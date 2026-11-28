@@ -7,7 +7,7 @@ import type { Clube, Jogador, Posicao } from "@newbras/data";
 import { marcar, type TextoMarcado } from "@newbras/textos";
 import { avancarCompeticao, lancarResultado } from "../competicoes/competicao";
 import { jogarDia } from "../competicoes/mundo";
-import type { ResultadoPartida } from "../partida/tipos";
+import type { Cobradores, ResultadoPartida } from "../partida/tipos";
 import { Rng } from "../rng";
 import { sortearLesao } from "../elenco/lesoes";
 import { idadeEm } from "../evolucao";
@@ -39,6 +39,8 @@ export interface SelecaoDoTecnico {
   empates: number;
   derrotas: number;
   titulos: string[];
+  /** Cobradores de bola parada na seleção. */
+  cobradores?: Cobradores;
 }
 
 /** Tamanho da convocação escolhida à mão (a lista de Copa vai até 26). */

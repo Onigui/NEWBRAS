@@ -49,6 +49,7 @@ import { FORMACOES, type Formacao, type Vaga } from "../partida/formacoes";
 import {
   CHANCE_HUMOR,
   TATICA_PADRAO,
+  type Cobradores,
   type Escalacao,
   type Humor,
   type JogadorPartida,
@@ -319,6 +320,8 @@ export interface Carreira {
   torcida?: number;
   /** Capitão escolhido pelo técnico (sem o campo, o de mais liderança). */
   capitao?: string;
+  /** Cobradores de pênalti, falta e escanteio escolhidos pelo técnico, em ordem. */
+  cobradores?: Cobradores;
   /** Jogos oficiais seguidos de cada jogador fora das posições dele. */
   foraDaPosicao?: Record<string, number>;
   /** Último pedido de aumento resolvido de cada jogador (dado ou negado). */
@@ -1130,7 +1133,25 @@ export function timeDoCompromisso(
     tatica: humano ? c.tatica : TATICA_PADRAO,
     cpu: !humano,
     ...(humano && !daSelecao ? { moral: c.moral } : {}),
+    ...(humano
+      ? cobradoresDoTime(daSelecao ? c.selecao?.cobradores : c.cobradores, jogadores)
+      : {}),
   };
+}
+
+/** Os cobradores do técnico que estão no elenco da partida (os outros saem da lista). */
+function cobradoresDoTime(
+  cobradores: Cobradores | undefined,
+  jogadores: readonly { id: string }[],
+): { cobradores?: Cobradores } {
+  if (!cobradores) return {};
+  const ids = new Set(jogadores.map((j) => j.id));
+  const r: { -readonly [K in keyof Cobradores]: Cobradores[K] } = {};
+  for (const tipo of ["penaltis", "faltas", "escanteios"] as const) {
+    const lista = (cobradores[tipo] ?? []).filter((id) => ids.has(id));
+    if (lista.length) r[tipo] = lista;
+  }
+  return Object.keys(r).length ? { cobradores: r } : {};
 }
 
 /** Opções da partida de um compromisso (a semente sai da carreira e do compromisso). */

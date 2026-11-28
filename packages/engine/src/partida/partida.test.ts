@@ -511,3 +511,34 @@ describe("decisão do técnico na lesão", () => {
     expect(p.eventos.some((e) => e.tipo === "substituicao" && e.jogador === fragil)).toBe(true);
   });
 });
+
+describe("cobradores escolhidos pelo técnico", () => {
+  it("o escolhido bate os pênaltis e abre a disputa; sem ele em campo, bate o melhor", () => {
+    const casa = timeDeTeste("A", 70);
+    // O goleiro é o cobrador (como um goleiro-artilheiro).
+    const goleiro = casa.escalacao.titulares[0]!;
+    const comCobrador = { ...casa, cobradores: { penaltis: [goleiro], escanteios: [goleiro] } };
+    let penaltis = 0;
+    let doGoleiro = 0;
+    let escanteios = 0;
+    for (let i = 0; i < 40; i++) {
+      const r = simularPartida({
+        semente: `cob${i}`,
+        casa: comCobrador,
+        fora: timeDeTeste("B", 70),
+        desempate: "penaltis",
+      });
+      const disputa = r.eventos.filter((e) => e.tipo === "disputa-penaltis" && e.time === "casa");
+      if (disputa.length) expect(disputa[0]!.jogador).toBe(goleiro);
+      r.eventos.forEach((e, k) => {
+        if (e.tipo !== "penalti" || e.time !== "casa") return;
+        const chute = r.eventos.slice(k + 1).find((x) => x.time === "casa" && x.jogador);
+        penaltis++;
+        if (chute?.jogador === goleiro) doGoleiro++;
+      });
+      escanteios += r.eventos.filter((e) => e.tipo === "escanteio" && e.time === "casa").length;
+    }
+    expect(escanteios).toBeGreaterThan(0);
+    expect(doGoleiro).toBe(penaltis);
+  });
+});
