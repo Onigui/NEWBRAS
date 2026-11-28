@@ -1020,3 +1020,17 @@ Fecha a Fase 15. As conversas de 27/11 ganham os pedidos que ficaram anotados pa
   - Na aba Início, o quadro da diretoria mostra a barra da torcida e o capitão.
 - **Teste de uma temporada** (respondendo sempre a segunda opção): o Sunderland teve 17 entrevistas antes de jogos e 17 depois. O Arsenal teve 16 e 18.
 - `ENGINE_VERSION` 0.45.0.
+
+## Capitão e cobradores escolhidos pelo técnico (28/11/2026)
+
+Pedido do dono depois da etapa 15d: escolher o capitão e quem bate pênaltis, faltas e escanteios, como decisão do técnico.
+
+- **Onde:** na aba Escalação e na tela antes do jogo, abaixo do campo, no quadro "Capitão e cobradores".
+- **Capitão:** a lista vem ordenada pela liderança e mostra o valor de cada um. Trocar o capitão tem o mesmo efeito do botão "Fazer capitão" da ficha (moral +10 para o novo, −8 para o antigo). Na seleção não há capitão, só os cobradores.
+- **Cobradores em ordem de preferência:** pênaltis (3), faltas (3) e escanteios (2). Cada opção mostra o valor do fundamento: finalização no pênalti, chute de longe na falta, cruzamento no escanteio.
+  - Na partida, bate o primeiro da lista que estiver em campo. Sem ninguém da lista em campo, ou com "Automático", bate o melhor no fundamento, como antes.
+  - O goleiro pode ser escolhido (o goleiro-artilheiro).
+  - Os cobradores de pênalti abrem a fila da disputa de pênaltis, na ordem; depois vêm os outros pela finalização.
+  - Quem deixa o elenco sai da lista sozinho. A vaga seguinte só abre com a anterior preenchida.
+- A seleção do técnico tem os próprios cobradores, escolhidos na tela antes do jogo dela.
+- `ENGINE_VERSION` 0.46.0.

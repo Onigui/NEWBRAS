@@ -43,6 +43,7 @@ import {
   CHANCE_HUMOR,
   EFEITO_HUMOR,
   TATICA_PADRAO,
+  type Cobradores,
   type Evento,
   type EstatisticasJogador,
   type EstatisticasTime,
@@ -1378,7 +1379,7 @@ export class Partida {
       return;
     }
     if (q.x > 77 && Math.abs(q.y - MEIO_Y) < 20 && this.rng.chance(0.35)) {
-      const batedor = this.melhor(vitima.lado, (a) => this.att(a, "chuteLonge"));
+      const batedor = this.cobrador(vitima.lado, "faltas", (a) => this.att(a, "chuteLonge"));
       if (batedor) {
         batedor.pos = { ...vitima.pos };
         this.darBola(batedor);
@@ -1397,9 +1398,23 @@ export class Partida {
     );
   }
 
+  /** O cobrador escolhido pelo técnico que estiver em campo; sem nenhum, o melhor no fundamento. */
+  private cobrador(
+    lado: LadoCampo,
+    tipo: keyof Cobradores,
+    valor: (a: Atleta) => number,
+  ): Atleta | null {
+    const emCampo = this.emCampoDe(lado);
+    for (const id of this.times[lado].dados.cobradores?.[tipo] ?? []) {
+      const a = emCampo.find((x) => x.j.id === id);
+      if (a) return a;
+    }
+    return this.melhor(lado, valor);
+  }
+
   private penalti(lado: LadoCampo): void {
     this.registrar("penalti", { time: lado });
-    const batedor = this.melhor(lado, (a) => this.att(a, "finalizacao"));
+    const batedor = this.cobrador(lado, "penaltis", (a) => this.att(a, "finalizacao"));
     if (!batedor) return;
     batedor.pos = noQuadro({ x: COMPRIMENTO - 11, y: MEIO_Y }, this.paraDireita(lado));
     this.darBola(batedor);
@@ -1494,7 +1509,7 @@ export class Partida {
       direita,
     );
     this.registrar("escanteio", { time: lado, ...this.xy(canto) });
-    const batedor = this.melhor(lado, (a) => this.att(a, "cruzamento"));
+    const batedor = this.cobrador(lado, "escanteios", (a) => this.att(a, "cruzamento"));
     if (!batedor) return;
     batedor.pos = canto;
     this.darBola(batedor);
@@ -2006,10 +2021,17 @@ export class Partida {
     this.periodo = 5;
     this.s = 0;
     const placar: [number, number] = [0, 0];
-    const fila = (lado: LadoCampo) =>
-      this.emCampoDe(lado)
-        .slice()
+    // A fila da disputa: os cobradores de pênalti do técnico, na ordem, e depois os melhores.
+    const fila = (lado: LadoCampo) => {
+      const emCampo = this.emCampoDe(lado);
+      const escolhidos = (this.times[lado].dados.cobradores?.penaltis ?? [])
+        .map((id) => emCampo.find((a) => a.j.id === id))
+        .filter((a): a is Atleta => !!a);
+      const resto = emCampo
+        .filter((a) => !escolhidos.includes(a))
         .sort((a, b) => this.att(b, "finalizacao") - this.att(a, "finalizacao"));
+      return [...escolhidos, ...resto];
+    };
     const filas = { casa: fila("casa"), fora: fila("fora") };
     const cobrar = (lado: LadoCampo, n: number) => {
       const batedores = filas[lado];

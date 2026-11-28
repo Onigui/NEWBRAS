@@ -98,6 +98,19 @@ export interface TimePartida {
   ajuste?: number;
   /** Moral do time, de 0 a 100 (padrão 50): rende até 3% a mais ou a menos. */
   moral?: number;
+  /** Cobradores escolhidos pelo técnico (o primeiro que estiver em campo bate). */
+  cobradores?: Cobradores;
+}
+
+/**
+ * Cobradores de bola parada, em ordem de preferência. Sem ninguém da lista em campo, bate o melhor
+ * no fundamento (finalização no pênalti, chute de longe na falta, cruzamento no escanteio). Os de
+ * pênalti também abrem a fila da disputa de pênaltis, na ordem.
+ */
+export interface Cobradores {
+  penaltis?: readonly string[];
+  faltas?: readonly string[];
+  escanteios?: readonly string[];
 }
 
 export type Desempate = "nenhum" | "penaltis" | "prorrogacao";

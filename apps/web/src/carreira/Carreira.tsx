@@ -20,6 +20,9 @@ import {
   plantaoDoCompromisso,
   proximoCompromisso,
   problemasDaConvocacao,
+  capitaoDe,
+  escolherCapitao,
+  lideranca,
   registrarJogo,
   agendaCompleta,
   atualizarCarreira,
@@ -60,6 +63,7 @@ import { MinhaSelecao } from "./MinhaSelecao";
 import { reservasDaCompeticao } from "@newbras/data";
 import { PainelDoAvanco, useAvanco } from "./Avanco";
 import { avisosDasAbas, type AvisoDaAba } from "./avisosDasAbas";
+import { Cobradores } from "./Cobradores";
 import { exportarCarreira } from "./salvamentos";
 import { TelaDeEspera } from "./TelaDeEspera";
 import { useCarreira, type MundoMontado } from "./useCarreira";
@@ -224,6 +228,10 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
     }
     return m;
   }, [avisos, jogadoresHoje, c, foraDeHoje]);
+  const liderancaDe = (id: string) => {
+    const j = mundo.jogador(id);
+    return j ? lideranca(j, c.data) : 0;
+  };
   const titularesFora = escalacaoHoje.titulares.filter((id) => id && foraDeHoje.has(id));
   const reservasFora = escalacaoHoje.reservas.filter((id) => foraDeHoje.has(id));
   // Avisos nas abas: o que chegou desde a última visita e o que espera uma ação.
@@ -450,6 +458,26 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
               }))
             }
           />
+          <Cobradores
+            jogadores={jogadoresHoje}
+            valor={selecaoHoje ? c.selecao?.cobradores : c.cobradores}
+            onMudar={(cobradores) =>
+              mudar((x) =>
+                selecaoHoje && x.selecao
+                  ? { ...x, selecao: { ...x.selecao, cobradores } }
+                  : { ...x, cobradores },
+              )
+            }
+            {...(selecaoHoje
+              ? {}
+              : {
+                  capitao: {
+                    atual: capitaoDe(c, mundo),
+                    onEscolher: (id: string) => mudar((x) => escolherCapitao(x, mundo, id)),
+                    lideranca: liderancaDe,
+                  },
+                })}
+          />
         </section>
       ) : (
         <>
@@ -522,6 +550,16 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
                       formacoesSalvas: [...x.formacoesSalvas.filter((g) => g.nome !== f.nome), f],
                     }))
                   }
+                />
+                <Cobradores
+                  jogadores={jogadores}
+                  valor={c.cobradores}
+                  onMudar={(cobradores) => mudar((x) => ({ ...x, cobradores }))}
+                  capitao={{
+                    atual: capitaoDe(c, mundo),
+                    onEscolher: (id) => mudar((x) => escolherCapitao(x, mundo, id)),
+                    lideranca: liderancaDe,
+                  }}
                 />
               </div>
             )}
