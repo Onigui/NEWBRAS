@@ -48,6 +48,8 @@ export interface JogadorPartida {
    * Pesa inteiro no cansaço e pela raiz na pancada.
    */
   risco?: number;
+  /** Frieza na hora decisiva (pênalti), de 10 a 99; sem ela, só o traço do jogador. */
+  frieza?: number;
 }
 
 /** Cadenciado: toque de bola para segurar o resultado e esfriar o jogo. */

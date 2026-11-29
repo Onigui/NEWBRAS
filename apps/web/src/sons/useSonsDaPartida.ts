@@ -1,7 +1,8 @@
 /**
- * Sons da partida ao vivo: apitos no início, intervalo, fim e cartões; a torcida no gol (grito para
- * o time dela, lamento para o outro), o "uuh" nos lances perigosos e o barulho de fundo enquanto a
- * bola rola. A torcida é a do técnico (ou a do mandante, num jogo só assistido).
+ * Sons da partida ao vivo: apitos no começo e no fim de cada tempo, nas faltas e nos cartões; a
+ * torcida no gol (grito para o time dela, lamento para o outro), o "uuuh" nos chutes para fora, nas
+ * defesas e na trave, e o barulho de fundo enquanto a bola rola. A torcida é a do técnico (ou a do
+ * mandante, num jogo só assistido).
  */
 import { useEffect, useRef } from "react";
 import type { Evento, LadoCampo } from "@newbras/engine";
@@ -19,7 +20,8 @@ export function useSonsDaPartida(
   terminada: boolean,
   humano: LadoCampo | null,
 ): void {
-  const vistos = useRef(eventos.length);
+  // Começa do zero: o apito inicial ("inicio") já está nos lances quando a tela abre.
+  const vistos = useRef(0);
   const placarAntes = useRef<[number, number]>([placar[0], placar[1]]);
   const torcedor: LadoCampo = humano ?? "casa";
 
@@ -34,13 +36,28 @@ export function useSonsDaPartida(
       return;
     }
     const timers: ReturnType<typeof setTimeout>[] = [];
+    const comIntervalo = novos.some((e) => e.tipo === "intervalo" || e.tipo === "fim-tempo-normal");
     for (const ev of novos) {
       switch (ev.tipo) {
         case "inicio":
-        case "reinicio":
-        case "inicio-prorrogacao":
         case "penalti":
           sons.apito();
+          break;
+        case "reinicio":
+        case "inicio-prorrogacao":
+          // Chegou junto com o fim do tempo anterior: o apito do recomeço vem depois.
+          if (comIntervalo) timers.push(setTimeout(sons.apito, 2200));
+          else sons.apito();
+          break;
+        case "falta":
+        case "impedimento":
+          sons.apitoFalta();
+          break;
+        case "chute-fora":
+          sons.quase(0.8);
+          break;
+        case "defesa":
+          sons.quase(0.9);
           break;
         case "intervalo":
         case "fim-tempo-normal":
@@ -56,7 +73,7 @@ export function useSonsDaPartida(
           sons.cartao(true);
           break;
         case "chute-trave":
-          sons.uuh();
+          sons.quase(1.25);
           break;
         case "gol":
         case "gol-contra": {

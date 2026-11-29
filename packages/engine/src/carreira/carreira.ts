@@ -41,6 +41,7 @@ import {
   type RegistroHistorico,
 } from "../competicoes/mundo";
 import { idadeEm } from "../evolucao";
+import { frieza } from "../partida/cobrancas";
 import { Rng } from "../rng";
 import { escalacaoAutomatica } from "../partida/escalacao";
 import { rotuloMinuto } from "../partida/narracao";
@@ -1009,8 +1010,11 @@ export function desmarcarAmistoso(c: Carreira, id: string): Carreira {
   return { ...c, agenda: c.agenda.filter((x) => x.id !== id) };
 }
 
-/** Jogador do banco com o estado da carreira, pronto para o motor. */
-export function jogadorParaPartida(j: Jogador, e: EstadoJogador): JogadorPartida {
+/**
+ * Jogador do banco com o estado da carreira, pronto para o motor. Com a data, entra a frieza pela
+ * idade (pênaltis).
+ */
+export function jogadorParaPartida(j: Jogador, e: EstadoJogador, data?: string): JogadorPartida {
   return {
     id: j.id,
     nome: j.nome,
@@ -1022,6 +1026,7 @@ export function jogadorParaPartida(j: Jogador, e: EstadoJogador): JogadorPartida
     humor: e.humor,
     ...(j.posicoesCampo ? { posicoesCampo: j.posicoesCampo } : {}),
     ...(j.numero !== undefined ? { numero: j.numero } : {}),
+    ...(data ? { frieza: frieza(j.id, idadeEm(j.nascimento, data), j.estrela) } : {}),
   };
 }
 
@@ -1037,7 +1042,7 @@ export function elencoParaPartida(c: Carreira, mundo: Mundo, clube: string): Jog
   return elenco.map((j) => {
     const e = estadoDe(c, j.id);
     return {
-      ...jogadorParaPartida(j, e),
+      ...jogadorParaPartida(j, e, c.data),
       risco: riscoDeLesao(j, c.data, c.semente, humano ? e.lesao : undefined),
     };
   });

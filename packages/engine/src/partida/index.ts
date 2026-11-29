@@ -1,6 +1,7 @@
 export * from "./campo";
 export * from "./formacoes";
 export * from "./tipos";
+export * from "./cobrancas";
 export {
   encaixe,
   escalacaoAutomatica,

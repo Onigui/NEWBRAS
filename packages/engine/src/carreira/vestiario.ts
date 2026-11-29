@@ -21,6 +21,7 @@ import { contratoDe, moralDe } from "../elenco/vida";
 import { idadeEm } from "../evolucao";
 import { salarioBase } from "../gerador/jogador";
 import type { ResultadoPartida } from "../partida/tipos";
+import { frieza } from "../partida/cobrancas";
 import { Rng } from "../rng";
 import type { Carreira, Compromisso, Mundo, Noticia } from "./carreira";
 import { estadoDe } from "./carreira";
@@ -51,19 +52,30 @@ export const moralDaTorcida = (c: Pick<Carreira, "torcida">): number =>
 
 // ------------------------------------------------------------------------------ Liderança
 
+/** Posições que costumam ter o capitão: o goleiro e o zagueiro veem o jogo todo de frente. */
+const LIDERANCA_DA_POSICAO: Record<Jogador["posicao"], number> = { G: 3, Z: 4, L: 0, M: 2, A: 0 };
+
 /**
- * Liderança do jogador (10 a 99): experiência (idade), força, estrela e um traço de personalidade
- * sorteado pelo id, o mesmo em todas as carreiras.
+ * Liderança do jogador (10 a 99), somando:
+ * - experiência pela idade (até 34 anos);
+ * - força (o craque é ouvido) e ser estrela;
+ * - a posição (goleiro, zagueiro e meio de campo costumam usar a braçadeira);
+ * - os jogos pelo clube do técnico (quem está há tempo no grupo);
+ * - um traço de personalidade e a frieza, os dois do jogador em qualquer carreira.
  */
-export function lideranca(j: Jogador, data: string): number {
+export function lideranca(j: Jogador, data: string, jogosNoClube = 0): number {
   const idade = idadeEm(j.nascimento, data);
-  const traco = new Rng(`lideranca:${j.id}`).float(-14, 14);
+  const traco = new Rng(`lideranca:${j.id}`).float(-12, 12);
+  const sangueFrio = (frieza(j.id) - 55) * 0.3;
   const v =
-    30 +
-    Math.min(16, Math.max(0, idade - 18)) * 2.4 +
-    (j.forca - 65) * 0.5 +
-    (j.estrela ? 8 : 0) +
-    traco;
+    25 +
+    Math.min(16, Math.max(0, idade - 18)) * 2.2 +
+    (j.forca - 65) * 0.45 +
+    (j.estrela ? 7 : 0) +
+    LIDERANCA_DA_POSICAO[j.posicao] +
+    Math.min(8, jogosNoClube / 20) +
+    traco +
+    sangueFrio;
   return Math.max(10, Math.min(99, Math.round(v)));
 }
 
@@ -73,8 +85,13 @@ export function capitaoDe(c: Carreira, mundo: Mundo): string | undefined {
   if (c.capitao && elenco.some((j) => j.id === c.capitao)) return c.capitao;
   return [...elenco]
     .filter((j) => !lesionado(c.jogadores[j.id], c.data))
-    .sort((a, b) => lideranca(b, c.data) - lideranca(a, c.data) || a.id.localeCompare(b.id))[0]?.id;
+    .sort((a, b) => liderancaNoClube(c, b) - liderancaNoClube(c, a) || a.id.localeCompare(b.id))[0]
+    ?.id;
 }
+
+/** A liderança com os jogos do jogador pelo clube do técnico. */
+export const liderancaNoClube = (c: Carreira, j: Jogador): number =>
+  lideranca(j, c.data, c.jogadores[j.id]?.jogos ?? 0);
 
 /** O técnico escolhe o capitão: ele ganha moral; o capitão que perde a braçadeira, perde. */
 export function escolherCapitao(c: Carreira, mundo: Mundo, id: string): Carreira {

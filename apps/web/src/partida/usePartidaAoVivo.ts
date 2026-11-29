@@ -80,6 +80,19 @@ export class ControleAoVivo {
     this.eventos = [...this.partida.eventos];
   }
 
+  /** O período mudou (intervalo ou prorrogação): avisa e para. */
+  private pararNoIntervalo(periodoAntes: number): boolean {
+    const p = this.partida;
+    const periodo = p.relogio.periodo;
+    if (periodo === periodoAntes || p.terminada || periodo === 5) return false;
+    this.aviso =
+      periodoAntes === 2
+        ? t("Fim do tempo normal: vai ter prorrogação. Faça suas mudanças e continue.")
+        : t("Intervalo: faça suas mudanças e continue.");
+    this.acumulado = 0;
+    return true;
+  }
+
   /**
    * Avança pelo tempo real que passou (ms), no ritmo pedido. Devolve "pausa" quando a partida
    * para sozinha (intervalo ou fim) e "segue" no resto.
@@ -140,17 +153,13 @@ export class ControleAoVivo {
           }
           this.seguraAte = agora + (this.voo ? VOO : 0) + (SEGURAR[importante.tipo] ?? 0);
           this.acumulado = 0;
+          // O lance importante foi no último segundo do tempo: segura a tela e para no intervalo.
+          if (this.pararNoIntervalo(periodoAntes)) return "pausa";
           break;
         }
       }
-      const periodo = p.relogio.periodo;
-      if (periodo !== periodoAntes && !p.terminada && periodo !== 5) {
-        this.aviso =
-          periodoAntes === 2
-            ? t("Fim do tempo normal: vai ter prorrogação. Faça suas mudanças e continue.")
-            : t("Intervalo: faça suas mudanças e continue.");
+      if (this.pararNoIntervalo(periodoAntes)) {
         this.anterior = this.atual;
-        this.acumulado = 0;
         return "pausa";
       }
     }

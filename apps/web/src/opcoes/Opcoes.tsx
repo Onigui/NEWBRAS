@@ -104,7 +104,8 @@ export function Opcoes() {
             disabled={!p.sons}
             onClick={() => {
               sons.apito();
-              setTimeout(() => sons.gol(), 600);
+              setTimeout(() => sons.quase(), 700);
+              setTimeout(() => sons.gol(), 2600);
             }}
             className="rounded border border-placar-borda px-2 py-0.5 text-xs hover:border-canarinho hover:text-canarinho disabled:opacity-40"
           >

@@ -193,3 +193,54 @@ body {
 .menos-movimento .confete {
   display: none;
 }
+
+/* Placas da partida (cartão, acréscimos, substituição, gol): entram de baixo, como na TV. */
+@keyframes placa-entra {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.96);
+  }
+}
+@keyframes cartao-sobe {
+  from {
+    opacity: 0;
+    transform: translateY(26px) rotate(-30deg);
+  }
+  to {
+    transform: rotate(-8deg);
+  }
+}
+@keyframes led-pisca {
+  0%,
+  40%,
+  80% {
+    opacity: 1;
+  }
+  20%,
+  60% {
+    opacity: 0.25;
+  }
+}
+.placa-da-partida {
+  animation: placa-entra 420ms cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
+.placa-atrasada {
+  animation-delay: 550ms;
+}
+.placa-cartao {
+  animation: cartao-sobe 520ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  animation-delay: 120ms;
+}
+.placa-led {
+  animation: led-pisca 1.2s linear 1 both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .placa-da-partida,
+  .placa-cartao,
+  .placa-led {
+    animation: none;
+  }
+  .placa-cartao {
+    transform: rotate(-8deg);
+  }
+}

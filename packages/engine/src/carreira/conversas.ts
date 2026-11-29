@@ -35,7 +35,7 @@ import {
   darAumento,
   escolherCapitao,
   jogoGrande,
-  lideranca,
+  liderancaNoClube,
   mexerNaTorcida,
   naPosicao,
   pedeAumento,
@@ -646,7 +646,7 @@ export function conversasDepoisDoJogo(
         titular &&
         moral >= 50 &&
         idadeEm(j.nascimento, x.data) >= 26 &&
-        lideranca(j, x.data) >= lideranca(capitao, x.data) + 12
+        liderancaNoClube(out, j) >= liderancaNoClube(out, capitao) + 12
       )
         candidatos.push({ id: j.id, tipo: "quer-ser-capitao", peso: 0.12 });
     }
@@ -685,7 +685,7 @@ export function conversasDepoisDoJogo(
     }
     // Briga no vestiário: time de moral baixa ou goleada sofrida. O capitão líder evita.
     const comBriga = out.conversas ?? [];
-    const lider = capitao ? lideranca(capitao, x.data) : 50;
+    const lider = capitao ? liderancaNoClube(out, capitao) : 50;
     if (
       doClube &&
       !nova &&

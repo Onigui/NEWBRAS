@@ -18,7 +18,7 @@ import {
 import {
   capitaoDe,
   escolherCapitao,
-  lideranca,
+  liderancaNoClube,
   avisoPoupar,
   contratoDe,
   convocadosDoClube,
@@ -492,7 +492,7 @@ function Vestiario({
     <div className="text-sm">
       <p className="mb-1 text-xs font-bold text-suave">{t("Vestiário")}</p>
       <p>
-        {t("Liderança: {valor}.", { valor: lideranca(l.j, c.data) })}{" "}
+        {t("Liderança: {valor}.", { valor: liderancaNoClube(c, l.j) })}{" "}
         {capitao && <span className="font-bold text-canarinho">{t("É o capitão.")}</span>}
       </p>
       {fora > 0 && (
