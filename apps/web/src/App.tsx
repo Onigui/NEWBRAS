@@ -3,6 +3,7 @@ import { Pitch } from "./components/Pitch";
 import type { ScreenId } from "./menu";
 import { MainMenu } from "./screens/MainMenu";
 import { ComingSoon } from "./screens/ComingSoon";
+import { TelaOpcoes } from "./screens/TelaOpcoes";
 import { Editor } from "./screens/Editor";
 import { Amistoso } from "./screens/Amistoso";
 import type { Carreira as CarreiraT } from "@newbras/engine";
@@ -37,6 +38,7 @@ export function App() {
     return <CarregarJogo onBack={() => setScreen(null)} onCarregar={setCarreira} />;
   if (screen === "editor") return <Editor onBack={() => setScreen(null)} />;
   if (screen === "amistoso") return <Amistoso onBack={() => setScreen(null)} />;
+  if (screen === "opcoes") return <TelaOpcoes onBack={() => setScreen(null)} />;
 
   return (
     <div className="relative min-h-dvh overflow-hidden">

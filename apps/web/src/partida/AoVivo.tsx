@@ -113,10 +113,21 @@ export function AoVivo({ opcoes, clubes, humano, onNovo, rotuloNovo, onTerminou,
     id ? (porId.get(id)?.numero ?? (i % 11) + 1) : undefined,
   );
 
-  // Espaço pausa e continua.
+  // Espaço ou Enter pausam e continuam; F1, F2 e F3 mudam a velocidade (como no Brasfoot).
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
-      if (e.code !== "Space" || (e.target as HTMLElement).closest("input, select, textarea"))
+      const velocidade = ({ F1: "lenta", F2: "normal", F3: "rapida" } as const)[
+        e.key as "F1" | "F2" | "F3"
+      ];
+      if (velocidade) {
+        e.preventDefault();
+        ao.setVelocidade(velocidade);
+        return;
+      }
+      if (
+        (e.code !== "Space" && e.key !== "Enter") ||
+        (e.target as HTMLElement).closest("input, select, textarea, button, a")
+      )
         return;
       e.preventDefault();
       if (ao.rodando) ao.pausar();

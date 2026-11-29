@@ -5,6 +5,7 @@
  * Ritmo (decisão de 25/11/2026): os 90 minutos duram cerca de 3, 4 ou 5 minutos reais. Os lances
  * de perigo andam mais devagar e os gols seguram a tela por alguns segundos.
  */
+import { preferencias } from "../opcoes/preferencias";
 import { useEffect, useState } from "react";
 import type { Evento, LadoCampo, OpcoesPartida, Quadro, ResultadoPartida } from "@newbras/engine";
 import { Partida } from "@newbras/engine";
@@ -228,7 +229,7 @@ export class ControleAoVivo {
 
 export function usePartidaAoVivo(opcoes: OpcoesPartida) {
   const [controle] = useState(() => new ControleAoVivo(opcoes));
-  const [velocidade, setVelocidade] = useState<Velocidade>("normal");
+  const [velocidade, setVelocidade] = useState<Velocidade>(() => preferencias().velocidadePartida);
   const [rodando, setRodando] = useState(true);
   const [, setVersao] = useState(0);
   const reler = () => setVersao((v) => v + 1);

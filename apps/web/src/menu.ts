@@ -54,7 +54,7 @@ export const MENU: readonly MenuItem[] = [
     label: t("Opções"),
     key: "o",
     description: t(
-      "Velocidade das partidas, avisos de contrato, sons e regras como o renascimento de lendas.",
+      "Velocidade das partidas e do calendário, menos movimento e a lista de atalhos.",
     ),
     fase: 16,
   },

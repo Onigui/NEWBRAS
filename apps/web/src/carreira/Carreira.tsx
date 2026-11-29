@@ -66,6 +66,9 @@ import { reservasDaCompeticao } from "@newbras/data";
 import { PainelDoAvanco, useAvanco } from "./Avanco";
 import { avisosDasAbas, type AvisoDaAba } from "./avisosDasAbas";
 import { Cobradores } from "./Cobradores";
+import { ATALHOS_DA_CARREIRA, ATALHOS_DA_PARTIDA } from "../opcoes/atalhos";
+import { Janela } from "../opcoes/Janela";
+import { ListaDeAtalhos, Opcoes } from "../opcoes/Opcoes";
 import { exportarCarreira } from "./salvamentos";
 import { TelaDeEspera } from "./TelaDeEspera";
 import { useCarreira, type MundoMontado } from "./useCarreira";
@@ -258,16 +261,37 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
       ),
     );
 
-  // F2 salva na hora; 1 a 9, 0 e P trocam de aba (fora de campos de texto).
+  // Atalhos do Brasfoot: F2 salva na hora, F3 abre as opções, F4 a F9 e Ctrl+F/Ctrl+T levam às
+  // telas; 1 a 9, 0 e P trocam de aba e ? mostra a lista (fora de campos de texto).
   const salvarAgora = cr.salvarAgora;
+  const [janela, setJanela] = useState<"opcoes" | "atalhos" | null>(null);
   const tecla = useCallback(
     (e: KeyboardEvent) => {
+      // Na partida, F1 a F3 mudam a velocidade (a partida cuida delas).
+      if (dia === "jogo" && (e.key === "F1" || e.key === "F2" || e.key === "F3")) return;
       if (e.key === "F2") {
         e.preventDefault();
         void salvarAgora();
         return;
       }
+      if (e.key === "F3") {
+        e.preventDefault();
+        setJanela((j) => (j === "opcoes" ? null : "opcoes"));
+        return;
+      }
       if (dia !== "hub" || (e.target as HTMLElement).closest("input, select, textarea")) return;
+      const destino = destinoDoAtalho(e);
+      if (destino) {
+        e.preventDefault();
+        setJanela(null);
+        setAba(destino);
+        return;
+      }
+      if (e.key === "?") {
+        setJanela((j) => (j === "atalhos" ? null : "atalhos"));
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       const a = ABAS.find((x) => x.tecla === e.key.toLowerCase());
       if (a) setAba(a.id);
     },
@@ -308,6 +332,19 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-7xl flex-col gap-4 p-4 lg:p-6">
+      {janela === "opcoes" && (
+        <Janela titulo={t("Opções")} onFechar={() => setJanela(null)}>
+          <Opcoes />
+        </Janela>
+      )}
+      {janela === "atalhos" && (
+        <Janela titulo={t("Atalhos")} onFechar={() => setJanela(null)}>
+          <div className="grid gap-6 md:grid-cols-2">
+            <ListaDeAtalhos titulo={t("Na carreira")} atalhos={ATALHOS_DA_CARREIRA} />
+            <ListaDeAtalhos titulo={t("Na partida")} atalhos={ATALHOS_DA_PARTIDA} />
+          </div>
+        </Janela>
+      )}
       <header className="flex flex-wrap items-center gap-4 rounded-md border-2 border-placar-borda bg-placar px-5 py-3">
         {clube && <Escudo clube={clube} tamanho={52} />}
         <div className="min-w-0 flex-1">
@@ -579,6 +616,23 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
       )}
     </div>
   );
+}
+
+/** As teclas de função do Brasfoot, no lugar equivalente do NewBras. */
+function destinoDoAtalho(e: KeyboardEvent): Aba | null {
+  if (e.ctrlKey || e.metaKey) {
+    const k = e.key.toLowerCase();
+    return k === "f" ? "financas" : k === "t" ? "calendario" : null;
+  }
+  const mapa: Partial<Record<string, Aba>> = {
+    F4: "jogos",
+    F5: "competicoes",
+    F6: "financas",
+    F7: "inicio",
+    F8: "mercado",
+    F9: "jogos",
+  };
+  return mapa[e.key] ?? null;
 }
 
 function AvisoNaAba({ aviso }: { aviso: AvisoDaAba | undefined }) {

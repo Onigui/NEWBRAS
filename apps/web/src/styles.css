@@ -86,3 +86,16 @@ body {
   animation-timing-function: linear;
   animation-fill-mode: forwards;
 }
+
+/* Opção "menos movimento" (tela Opções): corta as animações, como a preferência do sistema. */
+.menos-movimento *,
+.menos-movimento *::before,
+.menos-movimento *::after {
+  animation-duration: 1ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 1ms !important;
+}
+/* A barra do tempo de cada dia é informação, não enfeite: fica mesmo com menos movimento. */
+.menos-movimento .dia-passando {
+  animation-duration: var(--duracao-do-dia) !important;
+}

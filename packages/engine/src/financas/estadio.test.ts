@@ -90,14 +90,16 @@ function mundo(): Mundo {
     competicao: (id: string) =>
       id === "liga"
         ? ({ id, nome: "Liga", tipo: "liga", escopo: { tipo: "pais" } } as never)
-        : id === "liberta"
-          ? ({
-              id,
-              nome: "Liberta",
-              tipo: "continental",
-              escopo: { tipo: "confederacao" },
-            } as never)
-          : undefined,
+        : id === "copa"
+          ? ({ id, nome: "Copa", tipo: "copa", escopo: { tipo: "pais", pais: "BRA" } } as never)
+          : id === "liberta"
+            ? ({
+                id,
+                nome: "Liberta",
+                tipo: "continental",
+                escopo: { tipo: "confederacao" },
+              } as never)
+            : undefined,
     clube: (id: string) => clubes.find((c) => c.id === id),
     jogador: (id: string) => todos.find((j) => j.id === id),
     elenco: (id: string) => elencos[id] ?? [],
@@ -184,6 +186,20 @@ describe("ingressos com preço justo", () => {
     expect(noticias.some((n) => n.texto.startsWith("Protesto da torcida"))).toBe(true);
     expect(c.moral).toBe(58);
     expect(c.diretoria?.confianca).toBe(58);
+  });
+
+  it("copa nacional: a renda é dividida meio a meio, em casa e fora", () => {
+    const m = mundo();
+    const c = { ...nova(m), caixa: 0 };
+    const naLiga = bilheteriaDoJogo(c, m, jogo("l", { competicao: "liga" })).carreira.caixa!;
+    const naCopa = bilheteriaDoJogo(c, m, jogo("k", { competicao: "copa" }));
+    expect(naCopa.carreira.caixa).toBeCloseTo(naLiga / 2, -2);
+    expect(naCopa.noticias.some((n) => n.texto.startsWith("Copa: a renda"))).toBe(true);
+    const fora = bilheteriaDoJogo(c, m, jogo("f", { competicao: "copa", mando: "fora" }));
+    expect(fora.carreira.caixa).toBeGreaterThan(0);
+    expect(bilheteriaDoJogo(c, m, jogo("f", { competicao: "liga", mando: "fora" })).carreira).toBe(
+      c,
+    );
   });
 
   it("competição continental exige 20 mil lugares; sem isso, estádio alugado", () => {

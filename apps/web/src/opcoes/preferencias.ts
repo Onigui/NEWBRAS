@@ -1,0 +1,68 @@
+/**
+ * Preferências do jogador (tela Opções, F3): ficam neste navegador, fora do salvamento da carreira.
+ * Leitura e escrita protegidas, porque o armazenamento do navegador pode faltar.
+ */
+import { useSyncExternalStore } from "react";
+
+export type VelocidadeDaPartida = "lenta" | "normal" | "rapida";
+export type VelocidadeDoAvanco = "lenta" | "normal" | "rapida";
+
+export interface Preferencias {
+  /** Velocidade com que a partida ao vivo começa. */
+  velocidadePartida: VelocidadeDaPartida;
+  /** Velocidade com que o calendário vira as folhas ao avançar os dias. */
+  velocidadeAvanco: VelocidadeDoAvanco;
+  /** Menos movimento: corta as animações (além da preferência do sistema). */
+  menosMovimento: boolean;
+}
+
+export const PADRAO: Preferencias = {
+  velocidadePartida: "normal",
+  velocidadeAvanco: "normal",
+  menosMovimento: false,
+};
+
+const CHAVE = "newbras:preferencias";
+const ouvintes = new Set<() => void>();
+let atual: Preferencias = ler();
+
+function ler(): Preferencias {
+  try {
+    const bruto = globalThis.localStorage?.getItem(CHAVE);
+    return bruto ? { ...PADRAO, ...(JSON.parse(bruto) as Partial<Preferencias>) } : PADRAO;
+  } catch {
+    return PADRAO;
+  }
+}
+
+export function preferencias(): Preferencias {
+  return atual;
+}
+
+export function mudarPreferencias(mudanca: Partial<Preferencias>): void {
+  atual = { ...atual, ...mudanca };
+  try {
+    globalThis.localStorage?.setItem(CHAVE, JSON.stringify(atual));
+  } catch {
+    // Sem armazenamento: vale só até fechar a página.
+  }
+  aplicarNoDocumento(atual);
+  for (const f of ouvintes) f();
+}
+
+/** Menos movimento vira uma classe no <html> que o CSS usa para cortar as animações. */
+export function aplicarNoDocumento(p: Preferencias = atual): void {
+  if (typeof document === "undefined") return;
+  document.documentElement.classList.toggle("menos-movimento", p.menosMovimento);
+}
+
+export function usePreferencias(): Preferencias {
+  return useSyncExternalStore(
+    (f) => {
+      ouvintes.add(f);
+      return () => ouvintes.delete(f);
+    },
+    () => atual,
+    () => atual,
+  );
+}
