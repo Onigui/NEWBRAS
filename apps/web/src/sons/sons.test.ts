@@ -10,7 +10,8 @@ describe("sons", () => {
       sons.cartao(true);
       sons.gol();
       sons.golSofrido();
-      sons.uuh();
+      sons.quase();
+      sons.apitoFalta();
       sons.ambiente(true);
       sons.ambiente(false);
       sons.titulo();

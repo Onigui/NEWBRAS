@@ -25,6 +25,7 @@ import { MiniCampo, type CorTime } from "./MiniCampo";
 import { NotasAoVivo } from "./NotasAoVivo";
 import { Estatisticas, HUMOR, LanceALance, Notas } from "./Resumo";
 import { useSonsDaPartida } from "../sons/useSonsDaPartida";
+import { Placas } from "./Placas";
 import { NOME_VELOCIDADE, usePartidaAoVivo, type Velocidade } from "./usePartidaAoVivo";
 import { t } from "@newbras/textos";
 
@@ -161,6 +162,15 @@ export function AoVivo({
   const parcial = !fim && (aba !== "lances" || humano) ? partida.parcial() : null;
   const notas = new Map(parcial?.jogadores.map((j) => [j.id, j.nota]) ?? []);
   useSonsDaPartida(estado.eventos, partida.placar, ao.rodando, partida.terminada, humano);
+  const placas = (noCampo: boolean) => (
+    <Placas
+      noCampo={noCampo}
+      eventos={estado.eventos}
+      jogadores={porId}
+      clubes={clubes}
+      nomes={{ casa: opcoes.casa.nome, fora: opcoes.fora.nome }}
+    />
+  );
   const exibicao = estado.exibicao();
   const acrescimo = partida.acrescimoDado;
   const relogio = fim
@@ -171,6 +181,7 @@ export function AoVivo({
 
   return (
     <div className="flex flex-col gap-4">
+      {classico && placas(false)}
       <section className="flex items-center justify-center gap-4 rounded-md border-2 border-placar-borda bg-placar px-4 py-4 sm:gap-6">
         <div className="flex min-w-0 flex-1 items-center justify-end gap-3">
           <span className="truncate text-right font-placar text-2xl font-bold sm:text-3xl">
@@ -211,7 +222,8 @@ export function AoVivo({
       <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
         <div className="flex min-w-0 flex-col gap-3">
           {!classico && (
-            <div className="rounded-md border-2 border-placar-borda bg-placar p-2">
+            <div className="relative rounded-md border-2 border-placar-borda bg-placar p-2">
+              {placas(true)}
               <MiniCampo
                 anterior={exibicao.anterior}
                 atual={exibicao.atual}

@@ -1078,3 +1078,32 @@ Correção pedida pelo dono: toda seleção tem capitão.
   - Título, acesso e rebaixamento esperam o "Continuar"; a entrada e a troca seguem sozinhas. Esc ou Enter fecham qualquer uma.
   - Com menos movimento (sistema ou Opções), as telas aparecem paradas e sem confete.
 - **Opções:** sons (liga e desliga), volume com botão de testar, barulho da torcida durante a partida e telas de comemoração (liga e desliga).
+
+## Pedidos do dono em 29/11/2026: cobradores, liderança, sons e placas da partida
+
+- **Nota de cobrança** (`packages/engine/src/partida/cobrancas.ts`): bater bem uma bola parada não é um atributo só.
+  - **Pênalti:** finalização 45%, frieza 25%, passe (a precisão do toque) 15% e chute de longe (a força) 15%.
+  - **Falta:** chute de longe 35%, finalização 20%, passe 20%, cruzamento (a curva) 15% e armação (a leitura da barreira) 10%, mais o jeito para a bola parada.
+  - **Escanteio:** cruzamento 50%, passe 25%, armação 15% e chute de longe 10%, mais o jeito para a bola parada.
+  - **Frieza** (10 a 99): idade, estrela e um traço do jogador. **Jeito para a bola parada** (−6 a +6): só o traço. Os dois traços são os mesmos em qualquer carreira.
+  - O motor usa a nota para escolher o cobrador automático, para a cobrança em si (pênalti, falta direta, escanteio) e para a fila da disputa de pênaltis. O quadro de cobradores mostra a nota ao lado de cada nome.
+- **Liderança** (capitão): idade, força, estrela, a posição (goleiro +3, zagueiro +4, meio +2), os jogos pelo clube do técnico (até +8, um ponto a cada 20 jogos), um traço de personalidade e um pouco da frieza.
+- `ENGINE_VERSION` 0.48.0.
+- **Sons refeitos:**
+  - A torcida é feita de vozes, não de ruído. Dezenas de vozes, cada uma no seu tom e com vibrato, passam por filtros que dão a vogal: "ô" no grito de gol e nos cânticos, "u" no "uuuh" e na reprovação, "a" no lamento.
+  - O barulho de fundo junta o murmúrio das arquibancadas nas faixas da voz, a batucada (surdo, caixa e palmas, que vai e volta) e um cântico de vez em quando. Depois do gol, a batucada esquenta.
+  - **Apitos:**
+    - O apito do começo do jogo agora toca: ele já estava nos lances quando a tela abria.
+    - O recomeço depois do intervalo espera o fim do apito duplo.
+    - Falta e impedimento ganham um apito curto. O cartão ganha o apito forte da falta e, no vermelho, a reprovação da torcida.
+  - **Intervalo:** a partida às vezes não parava no intervalo (quando um lance importante caía no último segundo do tempo). Corrigido: agora para sempre.
+  - **Quase:** o "uuuh" das duas torcidas no chute para fora, na defesa difícil e, mais forte, na trave.
+  - Se a voz sintetizada não ficar boa o bastante, a alternativa é usar gravações de torcida de domínio público (CC0). Elas precisam ser baixadas fora do ambiente de desenvolvimento, que não acessa esses sites.
+- **Placas da partida, como na TV** (por cima do mini-campo; sem ele, embaixo da tela):
+  - cartão amarelo ou vermelho, com o cartão subindo, o número, o nome e o escudo;
+  - placa do quarto árbitro com os acréscimos, em LED verde;
+  - placa de substituição (entra e sai);
+  - gol com o autor, a assistência e o placar;
+  - atendimento médico e pênalti.
+  - Uma de cada vez. Com menos movimento, aparecem paradas.
+- **Nomes reais dos técnicos:** o banco já tem o campo `tecnico` em cada clube. Hoje está vazio, e o jogo gera um nome pelo país do clube. Técnicos mudam muito, então os nomes reais (clubes das ligas principais e seleções) entram na Fase 18, na atualização de dados antes do lançamento, e voltam por patch de dados a cada temporada. Clube sem técnico conhecido continua com o nome gerado.

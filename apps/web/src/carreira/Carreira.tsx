@@ -24,7 +24,7 @@ import {
   capitaoDe,
   escolherCapitao,
   escolherCapitaoDaSelecao,
-  lideranca,
+  liderancaNoClube,
   registrarJogo,
   agendaCompleta,
   atualizarCarreira,
@@ -241,7 +241,7 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
   }, [avisos, jogadoresHoje, c, foraDeHoje]);
   const liderancaDe = (id: string) => {
     const j = mundo.jogador(id);
-    return j ? lideranca(j, c.data) : 0;
+    return j ? liderancaNoClube(c, j) : 0;
   };
   const titularesFora = escalacaoHoje.titulares.filter((id) => id && foraDeHoje.has(id));
   const reservasFora = escalacaoHoje.reservas.filter((id) => foraDeHoje.has(id));

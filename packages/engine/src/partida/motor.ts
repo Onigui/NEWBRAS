@@ -17,6 +17,7 @@ import {
   type Posicao,
 } from "@newbras/data";
 import { Rng } from "../rng";
+import { notaDeCobranca, type TipoDeCobranca } from "./cobrancas";
 import {
   COMPRIMENTO,
   LARGURA,
@@ -646,6 +647,16 @@ export class Partida {
     const valor = limitar(base * a.fator * condicao * ajuste * machucado, 1, 100);
     a.efetivos[nome] = valor;
     return valor;
+  }
+
+  /** A nota de cobrança com a condição, a forma e o ajuste do dia (como os atributos). */
+  private cobranca(a: Atleta, tipo: TipoDeCobranca): number {
+    const base = notaDeCobranca(a.j, tipo);
+    const condicao = 0.9 + 0.1 * (a.condicao / 100);
+    const time = this.times[a.lado];
+    const ajuste = (time.dados.ajuste ?? 1) * time.forma * time.acomodacao * a.forma;
+    const machucado = a.est.lesionado ? NO_SACRIFICIO : 1;
+    return limitar(base * a.fator * condicao * ajuste * machucado, 1, 100);
   }
 
   /** Esquece os atributos guardados (a condição ou a vaga mudou). */
@@ -1379,7 +1390,7 @@ export class Partida {
       return;
     }
     if (q.x > 77 && Math.abs(q.y - MEIO_Y) < 20 && this.rng.chance(0.35)) {
-      const batedor = this.cobrador(vitima.lado, "faltas", (a) => this.att(a, "chuteLonge"));
+      const batedor = this.cobrador(vitima.lado, "faltas", (a) => this.cobranca(a, "faltas"));
       if (batedor) {
         batedor.pos = { ...vitima.pos };
         this.darBola(batedor);
@@ -1414,7 +1425,7 @@ export class Partida {
 
   private penalti(lado: LadoCampo): void {
     this.registrar("penalti", { time: lado });
-    const batedor = this.cobrador(lado, "penaltis", (a) => this.att(a, "finalizacao"));
+    const batedor = this.cobrador(lado, "penaltis", (a) => this.cobranca(a, "penaltis"));
     if (!batedor) return;
     batedor.pos = noQuadro({ x: COMPRIMENTO - 11, y: MEIO_Y }, this.paraDireita(lado));
     this.darBola(batedor);
@@ -1467,7 +1478,8 @@ export class Partida {
     const chance = limitar(
       0.38 +
         (this.att(alvo, "cabeceio") - defesaAerea) / 120 +
-        (this.att(dono, "cruzamento") - 65) / 250,
+        ((bolaParada ? this.cobranca(dono, "escanteios") : this.att(dono, "cruzamento")) - 65) /
+          250,
       0.15,
       0.8,
     );
@@ -1509,7 +1521,7 @@ export class Partida {
       direita,
     );
     this.registrar("escanteio", { time: lado, ...this.xy(canto) });
-    const batedor = this.cobrador(lado, "escanteios", (a) => this.att(a, "cruzamento"));
+    const batedor = this.cobrador(lado, "escanteios", (a) => this.cobranca(a, "escanteios"));
     if (!batedor) return;
     batedor.pos = canto;
     this.darBola(batedor);
@@ -1532,9 +1544,9 @@ export class Partida {
       tipo === "cabeca"
         ? this.att(dono, "cabeceio")
         : tipo === "falta"
-          ? this.att(dono, "chuteLonge")
+          ? this.cobranca(dono, "faltas")
           : tipo === "penalti"
-            ? this.att(dono, "finalizacao")
+            ? this.cobranca(dono, "penaltis")
             : d > 20
               ? 0.6 * this.att(dono, "chuteLonge") + 0.4 * this.att(dono, "finalizacao")
               : this.att(dono, "finalizacao");
@@ -2029,7 +2041,7 @@ export class Partida {
         .filter((a): a is Atleta => !!a);
       const resto = emCampo
         .filter((a) => !escolhidos.includes(a))
-        .sort((a, b) => this.att(b, "finalizacao") - this.att(a, "finalizacao"));
+        .sort((a, b) => this.cobranca(b, "penaltis") - this.cobranca(a, "penaltis"));
       return [...escolhidos, ...resto];
     };
     const filas = { casa: fila("casa"), fora: fila("fora") };
@@ -2040,7 +2052,7 @@ export class Partida {
       if (!batedor) return;
       const chance = limitar(
         0.75 +
-          (this.att(batedor, "finalizacao") - 70) / 300 -
+          (this.cobranca(batedor, "penaltis") - 70) / 300 -
           (goleiro ? (this.att(goleiro, "penalti") - 70) / 300 : -0.2),
         0.55,
         0.93,

@@ -2,30 +2,25 @@
  * Capitão e cobradores de bola parada: decisões do técnico. Em cada fundamento, o primeiro da lista
  * que estiver em campo bate; sem ninguém da lista, bate o melhor no fundamento.
  */
-import type { Cobradores as CobradoresDoTime, JogadorPartida } from "@newbras/engine";
+import {
+  notaDeCobranca,
+  type Cobradores as CobradoresDoTime,
+  type JogadorPartida,
+} from "@newbras/engine";
 import { t } from "@newbras/textos";
 
 type Tipo = keyof CobradoresDoTime;
 
-const TIPOS: {
-  tipo: Tipo;
-  nome: string;
-  atributo: "finalizacao" | "chuteLonge" | "cruzamento";
-  vagas: number;
-}[] = [
-  { tipo: "penaltis", nome: t("Pênaltis"), atributo: "finalizacao", vagas: 3 },
-  { tipo: "faltas", nome: t("Faltas"), atributo: "chuteLonge", vagas: 3 },
-  { tipo: "escanteios", nome: t("Escanteios"), atributo: "cruzamento", vagas: 2 },
+const TIPOS: { tipo: Tipo; nome: string; vagas: number }[] = [
+  { tipo: "penaltis", nome: t("Pênaltis"), vagas: 3 },
+  { tipo: "faltas", nome: t("Faltas"), vagas: 3 },
+  { tipo: "escanteios", nome: t("Escanteios"), vagas: 2 },
 ];
 
 const ORDINAL = [t("1º"), t("2º"), t("3º")];
 
 const campo =
   "rounded border border-placar-borda bg-placar px-1.5 py-1 text-xs text-cal focus:border-canarinho focus:outline-none";
-
-/** O valor do fundamento como o motor lê (sem o atributo, um terço da força). */
-const valorNo = (j: JogadorPartida, atributo: string) =>
-  Math.round((j.atributos as Partial<Record<string, number>>)[atributo] ?? j.forca * 0.35);
 
 export function Cobradores({
   jogadores,
@@ -56,7 +51,7 @@ export function Cobradores({
         <h3 className="text-sm font-bold">{t("Capitão e cobradores")}</h3>
         <p className="text-xs text-suave">
           {t(
-            "Bate o primeiro da lista que estiver em campo; sem ninguém dela, o melhor no fundamento. Os de pênalti também abrem a disputa de pênaltis, nessa ordem.",
+            "Bate o primeiro da lista que estiver em campo; sem ninguém dela, o de melhor nota de cobrança. A nota soma vários fundamentos: no pênalti, finalização, frieza, precisão e força do chute; na falta, chute de longe, finalização, passe, curva e leitura da barreira; no escanteio, cruzamento, passe e visão. Os de pênalti também abrem a disputa de pênaltis, nessa ordem.",
           )}
         </p>
       </div>
@@ -85,10 +80,10 @@ export function Cobradores({
             </select>
           </>
         )}
-        {TIPOS.map(({ tipo, nome, atributo, vagas }) => {
+        {TIPOS.map(({ tipo, nome, vagas }) => {
           const lista = valor?.[tipo] ?? [];
           const ordenados = [...jogadores].sort(
-            (a, b) => valorNo(b, atributo) - valorNo(a, atributo),
+            (a, b) => notaDeCobranca(b, tipo) - notaDeCobranca(a, tipo),
           );
           return (
             <div key={tipo} className="contents">
@@ -122,7 +117,7 @@ export function Cobradores({
                             {t("{ordem} {jogador} ({valor})", {
                               ordem: ORDINAL[i] ?? "",
                               jogador: j.nome,
-                              valor: valorNo(j, atributo),
+                              valor: notaDeCobranca(j, tipo),
                             })}
                           </option>
                         ))}
