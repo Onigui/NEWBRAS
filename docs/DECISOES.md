@@ -1117,3 +1117,120 @@ Correção pedida pelo dono: toda seleção tem capitão.
   - Arrastar alguém do banco para o espaço vazio da fileira de baixo tira ele do banco. Arrastar alguém de fora para o espaço vazio do banco põe ele no banco, se houver vaga. Vale também no amistoso.
   - Banco cheio continua sendo completado sozinho quando alguém sai do clube ou fica indisponível. Banco que o técnico deixou incompleto fica como ele deixou.
 - `ENGINE_VERSION` 0.49.0.
+
+## Sub-atributos e especialidades (pedido do dono, 29/11/2026; Fase 17, primeiro item)
+
+O dono pediu mais atributos por baixo dos principais e habilidades no estilo dos PlayStyles do EA FC e das skills do eFootball, ganhas sozinhas pela combinação dos atributos, com níveis bronze, prata e ouro, efeito de verdade no jogo e sem quebrar o equilíbrio. Entra como primeiro item da Fase 17. A recomendação é fazer antes da 16c (revisão visual), da 16e (traduções) e da 16f (calibragem e testes ponta a ponta), porque as três teriam de ser refeitas depois; a ordem final é do dono.
+
+### O que a pesquisa mostrou
+
+- **EA FC:** 6 notas no cartão (ritmo, chute, passe, drible, defesa, físico), calculadas de 29 atributos detalhados. Os PlayStyles são habilidades de situação, em dois níveis (normal e "+"); o FC 26 tem 35 a 36.
+- **O que dá errado lá:**
+  - Os PlayStyles passaram a valer mais que os atributos. Um atacante com 99 de finalização e sem Finesse Shot quase não marca de chute colocado, e o FC 27 promete "fazer os atributos importarem de novo".
+  - Alguns viraram turbo: Rapid e Quick Step fazem o jogador sair do zero de repente.
+  - O Finesse Shot precisou de nerf, e o meta ficou preso a meia dúzia de habilidades.
+  - No modo carreira não dá para ganhar nem treinar PlayStyles, e os jogadores gerados vêm com habilidades sem sentido para a posição (zagueiro com passe longo e chute forte).
+  - Habilidade comprada em evolução deixa um jogador fraco melhor que um craque no mesmo lance.
+  - A IA nem usa direito algumas habilidades (Power Shot, Trickster), e aí elas não fazem diferença.
+- **O que funciona lá:**
+  - No Clubs, cada PlayStyle tem pré-requisitos de atributo: o Finesse Shot prata pede 80 de visão, 75 de finalização e 80 de curva.
+  - O FC 27 limita o "+" a 3 por cartão e faz o efeito depender mais do atributo.
+  - Habilidade de defesa que anula uma de ataque deixa o jogo equilibrado.
+- **eFootball:**
+  - As skills são técnicas específicas (passe de primeira, cruzamento preciso, chute de primeira), separadas do estilo de jogo, que é o comportamento sem a bola.
+  - Ganham-se com treino, até 5 extras, e pesam menos que no FC.
+
+### Regras da nossa versão
+
+1. **Sai dos atributos, nunca é selo:** ninguém compra, sorteia ou recebe especialidade. Ela aparece quando os atributos chegam lá e some quando caem.
+2. **O degrau é pequeno:** passar de nível vale no máximo o que 3 ou 4 pontos de atributo valeriam naquele lance. Um jogador 1 ponto abaixo do bronze joga quase igual a quem tem bronze, e um craque sem a especialidade continua melhor que um jogador mediano com ela. O efeito multiplica o atributo efetivo do momento, então cansaço, lesão, humor e forma continuam valendo.
+3. **Só no lance dela:** cada especialidade mexe numa ação, numa situação: chute de fora da área, passe em profundidade, disputa pelo alto, arrancada. Nada de bônus geral.
+4. **Não soma no mesmo lance:** se duas valem para a mesma ação, conta só a mais forte.
+5. **Ouro é raro:** no máximo 3 em ouro por jogador; as outras ficam em prata.
+6. **Muda a decisão também:** como todo o jogo é simulado, a especialidade puxa a escolha (quem tem Bomba arrisca mais de fora, quem tem Drible tenta mais o um contra um). A puxada é pequena e respeita a tática.
+7. **Tem resposta:** cada especialidade de ataque tem uma de defesa que a anula, no todo ou em parte: Interceptação contra Enfiada, Marcação implacável contra Drible, Bloqueio contra Bomba, Dono da área contra Cabeceador.
+8. **Sem pisca-pisca:** para ganhar o nível, o jogador precisa passar da nota; para perder, precisa cair 2 pontos abaixo dela. A conta usa os atributos de base, não a forma do dia.
+9. **Acompanha a carreira:**
+   - O garoto da base ganha bronze, depois prata, conforme evolui.
+   - O veterano perde primeiro as físicas (Explosão, Velocista) e guarda as técnicas por mais tempo.
+   - Os gerados recebem atributos coerentes com a posição, então as especialidades fazem sentido sozinhas.
+10. **Transparente:**
+    - A ficha mostra o que cada uma faz, o que ela pede e quanto falta para o próximo nível ("faltam 2 de Aceleração para prata").
+    - A cor (bronze, prata, ouro) vem com ícone e letra, para quem não distingue cores.
+    - Olheiro e mercado filtram por especialidade, e a notícia avisa quando um jogador do clube sobe de nível.
+
+### Sub-atributos
+
+- **De linha:** 29 sub-atributos, como no FC, mais 2 de bola parada (31). Cada um dos 12 atributos de hoje vira a média ponderada dos seus:
+  - velocidade: aceleração e pique;
+  - resistência: fôlego e recuperação;
+  - força física: força, impulsão e agressividade;
+  - finalização: finalização, posicionamento ofensivo, frieza e voleio;
+  - chute de longe: chute de longe e força do chute;
+  - cabeceio: precisão de cabeça e tempo de bola;
+  - drible: drible, controle de bola, agilidade e equilíbrio;
+  - passe: passe curto e passe longo;
+  - cruzamento: cruzamento e efeito;
+  - armação: visão e reação;
+  - desarme: desarme em pé e carrinho;
+  - marcação: marcação e interceptação;
+  - bola parada: cobrança de falta e pênalti, que passam a alimentar a nota de cobrança da etapa 16b.
+- **De goleiro:** elasticidade e encaixe, além dos 5 de hoje (reflexo, colocação, saída, pênalti e reposição).
+- **Na ficha:** as 6 notas grandes, como no cartão do FC (VEL, FIN, PAS, DRI, DEF, FÍS; para o goleiro ELA, ENC, REP, REF, VEL, COL), e os sub-atributos agrupados embaixo. Os 12 de hoje viram contas internas do motor.
+- **Os 12 continuam a fonte:**
+  - Força, evolução, mercado e salvamentos não mudam.
+  - Cada sub-atributo é o atributo-pai mais uma diferença fixa do jogador, sorteada pela semente do id, com a média batendo exatamente com o pai. Assim, quando o pai evolui, os filhos evoluem juntos, e um zagueiro pode ter muita força e pouca agressividade.
+  - A atualização de dados pode cravar os sub-atributos das estrelas (a aceleração de um velocista de verdade, por exemplo).
+- **No motor:** usa o sub-atributo onde ele faz diferença: aceleração nos primeiros metros da corrida e pique na velocidade máxima, força do chute na bomba, interceptação no corte do passe, encaixe no rebote do goleiro.
+
+### Especialidades (31; números iniciais, calibrados na implementação)
+
+- **Como se calcula:** a nota de cada especialidade é a média ponderada de 2 ou 3 sub-atributos, e o sub-atributo principal também precisa passar do corte.
+- **Os cortes seguem a escala do NewBras:** no banco, a mediana de cada atributo de linha fica entre 40 e 49, e 99% dos jogadores ficam abaixo de 79 a 83. Os 90 do FC equivalem, aqui, a algo perto de 84.
+- **Pontos de partida:** bronze 68, prata 76 e ouro 84. A meta é cerca de um em cada três titulares de primeira divisão ter um bronze, prata no topo de 5% e ouro só nos craques (cerca de 1%).
+- **Efeito no lance:** +3%, +6% e +9% na taxa de acerto. Na decisão, a chance de escolher aquela jogada sobe 10%, 20% e 30%.
+
+| Especialidade                | Pede                                         | Efeito no lance                                          | Anulada por                   |
+| ---------------------------- | -------------------------------------------- | -------------------------------------------------------- | ----------------------------- |
+| Matador                      | finalização, posicionamento ofensivo, frieza | chute dentro da área no alvo e mais perigoso             | Bloqueio, goleiro Paredão     |
+| Chute colocado               | finalização, efeito, visão                   | chute da entrada da área mais preciso                    | Paredão                       |
+| Bomba                        | força do chute, chute de longe               | chute de fora da área mais forte (goleiro reage pior)    | Bloqueio                      |
+| Finalização de primeira      | voleio, reação, finalização                  | chute logo após passe ou cruzamento                      | Marcação implacável           |
+| Cabeceador                   | precisão de cabeça, tempo de bola, impulsão  | cabeçada no alvo e disputa no ataque                     | Dono da área                  |
+| Cobrador de falta            | cobrança de falta, efeito, força do chute    | falta direta                                             | Paredão                       |
+| Pênalti frio                 | pênalti, frieza                              | pênalti e disputa de pênaltis                            | Pegador de pênalti            |
+| Enfiada                      | visão, passe curto, passe longo              | passe em profundidade                                    | Interceptação                 |
+| Lançador                     | passe longo, visão, força do chute           | inversão e lançamento longo                              | Interceptação                 |
+| Tabela                       | passe curto, controle, reação                | passe de primeira sob pressão                            | Desarmador                    |
+| Cruzamento preciso           | cruzamento, efeito                           | cruzamento chega no alvo                                 | Dono da área                  |
+| Batedor de escanteio         | cruzamento, efeito, visão                    | escanteio mais perigoso                                  | Dono da área                  |
+| Drible                       | drible, agilidade, equilíbrio                | um contra um                                             | Marcação implacável           |
+| Domínio                      | controle de bola, reação                     | recepção sob pressão, perde menos a bola                 | Desarmador                    |
+| Protege a bola               | força, equilíbrio, controle                  | segura a bola contra o desarme                           | Trombador                     |
+| Condução                     | pique, drible, aceleração                    | corre com a bola perdendo pouca velocidade               | Marcação implacável           |
+| Explosão                     | aceleração, agilidade                        | arranque nos primeiros metros (sem turbo: no máximo +8%) | Marcação implacável           |
+| Velocista                    | pique, aceleração                            | velocidade máxima um pouco maior                         | (só a velocidade do marcador) |
+| Incansável                   | fôlego, recuperação                          | a condição cai menos no jogo e volta mais rápido         |                               |
+| Trombador                    | força, agressividade, equilíbrio             | disputa de corpo                                         | Protege a bola                |
+| Dono da área                 | impulsão, marcação, força                    | disputa pelo alto na defesa                              | Cabeceador                    |
+| Desarmador                   | desarme em pé, força, reação                 | desarme sem falta                                        | Domínio, Tabela               |
+| Carrinho preciso             | carrinho, desarme em pé                      | carrinho que acerta mais e faz menos falta               | Drible                        |
+| Interceptação                | interceptação, marcação, reação              | corta passe e lançamento                                 | Enfiada, Lançador             |
+| Marcação implacável          | marcação, aceleração, agilidade              | um contra um na defesa                                   | Drible, Explosão              |
+| Bloqueio                     | marcação, agressividade, impulsão            | bloqueia chute                                           | Matador, Bomba                |
+| Paredão (goleiro)            | reflexo, elasticidade                        | defesa difícil                                           | Chute colocado                |
+| Mãos seguras (goleiro)       | encaixe, colocação                           | menos rebote                                             | Bomba                         |
+| Goleiro de saída             | saída, velocidade, colocação                 | fecha o um contra um e sai bem no cruzamento             | Cabeceador                    |
+| Pegador de pênalti (goleiro) | pênalti, reflexo                             | pênalti e disputa de pênaltis                            | Pênalti frio                  |
+| Goleiro armador              | reposição, passe longo                       | reposição que puxa o contra-ataque                       | Interceptação                 |
+
+### Etapas previstas
+
+- **17a:** sub-atributos no banco, no gerador e na evolução (físicos caem antes), mais a ficha nova com as 6 notas e os sub-atributos.
+- **17b:**
+  - As especialidades: cálculo, histerese e limite de ouro.
+  - Os efeitos e as puxadas no motor, com aceleração de verdade na corrida.
+  - Calibragem para que gols, chutes, desarmes e posse da Série A e da Premier League fiquem onde estão hoje.
+  - `ENGINE_VERSION` sobe.
+- **17c:** especialidades na ficha, no cartão do campo, no olheiro e no mercado, com filtro; notícia de subida de nível; peso pequeno no valor de mercado e na escolha da CPU.
+- **Depois, se o dono quiser:** foco de treino para puxar um grupo de sub-atributos. É o que a comunidade do FC mais pede no modo carreira.
