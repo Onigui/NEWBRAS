@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   agendaCompleta,
   assumirSelecao,
+  capitaoDaSelecao,
+  escolherCapitaoDaSelecao,
   avancarAteJogo,
   compromissoDoDia,
   definirConvocacao,
@@ -50,6 +52,17 @@ describe("técnico de seleção", () => {
       expect(c.selecao?.convocados).toHaveLength(23);
       const convocacao = mundoNaData(base, c, c.data).elenco("BRA");
       expect(new Set(convocacao.map((j) => j.id))).toEqual(new Set(ids));
+      // Capitão da seleção: sem escolha, o convocado de mais liderança; o técnico pode trocar.
+      const mc = mundoNaData(base, c, c.data);
+      const automatico = capitaoDaSelecao(c, mc);
+      expect(ids).toContain(automatico);
+      const outro = ids.find((id) => id !== automatico)!;
+      c = escolherCapitaoDaSelecao(c, mc, outro);
+      expect(capitaoDaSelecao(c, mundoNaData(base, c, c.data))).toBe(outro);
+      expect(c.noticias[0]?.texto).toBe("{jogador} é o novo capitão da seleção {pais}.");
+      // Quem não foi convocado não vira capitão.
+      const naoConvocado = elegiveis.find((j) => !ids.includes(j.id))!.id;
+      expect(escolherCapitaoDaSelecao(c, mc, naoConvocado)).toBe(c);
       // Os jogos da seleção aparecem na agenda (quando as competições abrem) e o técnico os joga.
       let jogou = false;
       for (let i = 0; i < 80 && !jogou; i++) {
