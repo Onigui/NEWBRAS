@@ -24,6 +24,7 @@ import { Botao, Campo, estiloCampo } from "../editor/ui";
 import { MiniCampo, type CorTime } from "./MiniCampo";
 import { NotasAoVivo } from "./NotasAoVivo";
 import { Estatisticas, HUMOR, LanceALance, Notas } from "./Resumo";
+import { useSonsDaPartida } from "../sons/useSonsDaPartida";
 import { NOME_VELOCIDADE, usePartidaAoVivo, type Velocidade } from "./usePartidaAoVivo";
 import { t } from "@newbras/textos";
 
@@ -66,6 +67,8 @@ interface Props {
   onTerminou?: (resultado: ResultadoPartida) => void;
   /** Painel ao lado do jogo que acompanha o relógio (o plantão de gols da carreira). */
   plantao?: (agora: { minuto: number; placar: [number, number]; fim: boolean }) => ReactNode;
+  /** Parada até virar falso (a entrada do jogo grande está na tela). */
+  espera?: boolean;
 }
 
 /** Cores dos times no mini-campo; se as camisas titulares forem parecidas, o visitante usa a reserva. */
@@ -92,8 +95,17 @@ function distanciaDeCor(a: string, b: string): number {
   return Math.hypot(r1 - r2, g1 - g2, b1 - b2);
 }
 
-export function AoVivo({ opcoes, clubes, humano, onNovo, rotuloNovo, onTerminou, plantao }: Props) {
-  const ao = usePartidaAoVivo(opcoes);
+export function AoVivo({
+  opcoes,
+  clubes,
+  humano,
+  onNovo,
+  rotuloNovo,
+  onTerminou,
+  plantao,
+  espera = false,
+}: Props) {
+  const ao = usePartidaAoVivo(opcoes, espera);
   const { controle: estado, partida } = ao;
   const [classico, setClassico] = useState(false);
   const [todos, setTodos] = useState(false);
@@ -148,6 +160,7 @@ export function AoVivo({ opcoes, clubes, humano, onNovo, rotuloNovo, onTerminou,
   // Números de agora: só calculados quando alguém vai olhar (aba aberta ou painel de trocas).
   const parcial = !fim && (aba !== "lances" || humano) ? partida.parcial() : null;
   const notas = new Map(parcial?.jogadores.map((j) => [j.id, j.nota]) ?? []);
+  useSonsDaPartida(estado.eventos, partida.placar, ao.rodando, partida.terminada, humano);
   const exibicao = estado.exibicao();
   const acrescimo = partida.acrescimoDado;
   const relogio = fim

@@ -131,7 +131,6 @@ Etapa 16a (28/11/2026). Cada item de [PESQUISA.md](PESQUISA.md) conferido contra
 
 ## O que falta na Fase 16
 
-- 16b: sons da partida e animações nos momentos importantes.
 - 16c: revisão completa do visual.
 - 16d: tutorial.
 - 16e: traduções para os 14 idiomas e interface da direita para a esquerda no árabe.

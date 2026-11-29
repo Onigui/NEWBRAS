@@ -66,6 +66,8 @@ import { reservasDaCompeticao } from "@newbras/data";
 import { PainelDoAvanco, useAvanco } from "./Avanco";
 import { avisosDasAbas, type AvisoDaAba } from "./avisosDasAbas";
 import { Cobradores } from "./Cobradores";
+import { Comemoracao } from "./Comemoracao";
+import { useComemoracoes } from "./useComemoracoes";
 import { ATALHOS_DA_CARREIRA, ATALHOS_DA_PARTIDA } from "../opcoes/atalhos";
 import { Janela } from "../opcoes/Janela";
 import { ListaDeAtalhos, Opcoes } from "../opcoes/Opcoes";
@@ -137,6 +139,10 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
   const [aba, setAba] = useState<Aba>("inicio");
   const [dia, setDia] = useState<"hub" | "pre-jogo" | "jogo">("hub");
   const avanco = useAvanco(c, mundo, mudar);
+  const comemoracoes = useComemoracoes(c, mundo);
+  const telaDeComemoracao = comemoracoes.momento && (
+    <Comemoracao momento={comemoracoes.momento} onFechar={comemoracoes.fechar} />
+  );
   const [jogo, setJogo] = useState<{
     opcoes: OpcoesPartida;
     x: Compromisso;
@@ -306,7 +312,9 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
     const lado = jogo.x.mando === "casa" ? "casa" : "fora";
     return (
       <div className="mx-auto flex min-h-dvh max-w-7xl flex-col gap-4 p-4 lg:p-6">
+        {telaDeComemoracao}
         <AoVivo
+          espera={comemoracoes.momento?.tipo === "jogo-grande"}
           opcoes={jogo.opcoes}
           clubes={{
             casa: clubeOuSelecao(mundo, jogo.opcoes.casa.id),
@@ -332,6 +340,7 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-7xl flex-col gap-4 p-4 lg:p-6">
+      {telaDeComemoracao}
       {janela === "opcoes" && (
         <Janela titulo={t("Opções")} onFechar={() => setJanela(null)}>
           <Opcoes />
@@ -361,7 +370,13 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
         <Moral valor={c.moral} />
         <div className="flex flex-wrap gap-2">
           {hoje ? (
-            <Botao variante="primario" onClick={() => setDia("pre-jogo")}>
+            <Botao
+              variante="primario"
+              onClick={() => {
+                if (hoje) comemoracoes.abrirJogoDoDia(hoje);
+                setDia("pre-jogo");
+              }}
+            >
               {hoje.selecao
                 ? t("Jogo da seleção: {nomeCurto}", {
                     nomeCurto: adversarioHoje?.nomeCurto ?? hoje.adversario,
@@ -438,6 +453,7 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
                     : undefined
                 }
                 onClick={() => {
+                  comemoracoes.entrarNoJogo(hoje);
                   setJogo({
                     opcoes: partidaDoCompromisso(c, mundo, hoje),
                     x: hoje,

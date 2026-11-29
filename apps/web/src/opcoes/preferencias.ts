@@ -14,12 +14,24 @@ export interface Preferencias {
   velocidadeAvanco: VelocidadeDoAvanco;
   /** Menos movimento: corta as animações (além da preferência do sistema). */
   menosMovimento: boolean;
+  /** Sons do jogo (apitos, torcida, vinhetas). */
+  sons: boolean;
+  /** Volume dos sons, de 0 a 100. */
+  volume: number;
+  /** Barulho de fundo da torcida durante a partida. */
+  torcida: boolean;
+  /** Telas de comemoração (título, acesso, jogo grande, troca entre clube e seleção). */
+  comemoracoes: boolean;
 }
 
 export const PADRAO: Preferencias = {
   velocidadePartida: "normal",
   velocidadeAvanco: "normal",
   menosMovimento: false,
+  sons: true,
+  volume: 70,
+  torcida: true,
+  comemoracoes: true,
 };
 
 const CHAVE = "newbras:preferencias";
