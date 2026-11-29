@@ -414,6 +414,15 @@ function EscolhaTime({
               reservas: reservas.map((r) => (r === reserva ? fora : r)),
             })
           }
+          onAlternarBanco={(id) =>
+            onMudar({
+              ...escolha,
+              titulares: [...titulares],
+              reservas: reservas.includes(id)
+                ? reservas.filter((r) => r !== id)
+                : [...reservas, id].slice(0, RESERVAS_AMISTOSO),
+            })
+          }
           onPapel={(vaga, papel) => {
             const novos = escolha.vagas.map((_, i) => papeis[i] ?? null);
             novos[vaga] = papel;

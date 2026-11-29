@@ -1088,7 +1088,10 @@ export function escalacaoDoTecnico(
       titulares[i] = sugerido;
     }
   });
-  const reservas = [...salva.reservas, ...automatica.reservas]
+  // Banco cheio: quem saiu ou não pode jogar dá lugar ao melhor disponível. Banco que o técnico
+  // deixou incompleto (tirou gente de propósito ou não tinha quem pôr) fica como ele deixou.
+  const completar = salva.reservas.length >= tamanhoDoBanco;
+  const reservas = [...salva.reservas, ...(completar ? automatica.reservas : [])]
     .filter((id) => ids.has(id) && !usados.has(id))
     .filter((id, i, l) => l.indexOf(id) === i)
     .slice(0, tamanhoDoBanco);

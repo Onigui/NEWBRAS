@@ -233,6 +233,7 @@ export function EditorEscalacao({
         })}
         foraDoJogo={jogadores.filter((j) => !naLista.has(j.id))}
         onBanco={(vaga, entra, vagas) => escalar(entra, vaga, vagas)}
+        onAlternarBanco={alternarReserva}
         onTrocarReservas={(reserva, fora) =>
           onMudar({ ...valor, reservas: valor.reservas.map((r) => (r === reserva ? fora : r)) })
         }
