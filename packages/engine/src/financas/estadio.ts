@@ -14,7 +14,7 @@ import type { Carreira, Compromisso, Mundo, Noticia } from "../carreira/carreira
 import { somarDias } from "../carreira/datas";
 import { caixaDe } from "../mercado/comum";
 import { Rng } from "../rng";
-import { lancar, precoDoIngresso, receitaAnual } from "./financas";
+import { lancar, precoDoIngresso, receitaAnual, rendaDoJogo } from "./financas";
 
 export type Setor = "popular" | "central" | "camarote";
 export const SETORES: readonly Setor[] = ["popular", "central", "camarote"];
@@ -263,10 +263,46 @@ export function bilheteriaDoJogo(
   mundo: Mundo,
   x: Compromisso,
 ): { carreira: Carreira; noticias: Noticia[] } {
-  if (x.mando !== "casa" || x.neutro) return { carreira: c, noticias: [] };
+  if (x.neutro) return { carreira: c, noticias: [] };
+  // Copa nacional: a renda é dividida meio a meio entre os dois clubes (como no Brasfoot).
+  const comp = x.competicao ? mundo.competicao(x.competicao) : undefined;
+  const dividida = x.tipo === "oficial" && comp?.tipo === "copa" && comp.escopo.tipo === "pais";
+  if (x.mando !== "casa") {
+    if (!dividida) return { carreira: c, noticias: [] };
+    const cota = Math.round(
+      rendaDoJogo({ clube: x.adversario, moral: 60 }, mundo, false).renda / 2,
+    );
+    if (!cota) return { carreira: c, noticias: [] };
+    return {
+      carreira: lancar(c, mundo, x.data, { bilheteria: cota }),
+      noticias: [
+        {
+          data: x.data,
+          tipo: "carreira",
+          ...marcar("Copa: metade da renda do jogo fora de casa entrou no caixa ({valor}).", {
+            valor: cota,
+          }),
+        },
+      ],
+    };
+  }
   const p = publicoDoJogo(c, mundo, x);
-  let r = lancar(c, mundo, x.data, { bilheteria: p.renda }, p.publico);
+  let r = lancar(
+    c,
+    mundo,
+    x.data,
+    { bilheteria: dividida ? Math.round(p.renda / 2) : p.renda },
+    p.publico,
+  );
   const noticias: Noticia[] = [];
+  if (dividida)
+    noticias.push({
+      data: x.data,
+      tipo: "carreira",
+      ...marcar("Copa: a renda do jogo foi dividida com o visitante (ficaram {valor}).", {
+        valor: Math.round(p.renda / 2),
+      }),
+    });
   if (p.alugado)
     noticias.push({
       data: x.data,

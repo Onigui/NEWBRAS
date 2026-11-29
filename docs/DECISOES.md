@@ -1044,3 +1044,21 @@ Correção pedida pelo dono: toda seleção tem capitão.
 - Nas derrotas, o capitão segura até 30% da queda de confiança no técnico da seleção (pela liderança, a mesma regra do clube).
 - Se o novo capitão joga no clube do técnico, ganha 6 de moral pela honra. A troca vira notícia.
 - `ENGINE_VERSION` 0.47.0.
+
+## Fase 16: etapas e checklist de paridade (etapa 16a, 28/11/2026)
+
+- **Etapas da Fase 16:**
+  - 16a: checklist de paridade com o Brasfoot (`docs/PARIDADE.md`) e o que faltava dele: atalhos, tela de Opções, renda dividida nas copas.
+  - 16b: sons da partida e animações nos momentos importantes.
+  - 16c: revisão completa do visual.
+  - 16d: tutorial.
+  - 16e: traduções para os 14 idiomas e interface da direita para a esquerda no árabe.
+  - 16f: desempenho, ajuste fino da tática e testes de ponta a ponta (Marco C).
+- **Checklist:** todos os itens de `docs/PESQUISA.md` têm equivalente, igual ou melhor. Os trocados por ideia melhor estão marcados: futebol mundial no lugar da liga personalizada e das divisões de 10, motor espacial, folha mensal, renascimento de lendas, banco aberto.
+- **Atalhos do Brasfoot:**
+  - F3 abre as Opções por cima da carreira. F4 e F9 levam a Jogos, F5 a Competições, F6 e Ctrl+F a Finanças, F7 ao Início, F8 ao Mercado e Ctrl+T ao Calendário.
+  - ? mostra a lista de atalhos, e Esc fecha a janela.
+  - Na partida, Espaço ou Enter pausam, e F1, F2 e F3 escolhem a velocidade lenta, normal ou rápida.
+- **Opções** (pelo menu e F3), guardadas no navegador e valendo para todas as carreiras: velocidade padrão da partida, velocidade do calendário (trocar no avanço também vira a padrão) e menos movimento (corta as animações; a barra do tempo do dia fica, porque é informação). Sons e idioma entram nas Opções nas etapas 16b e 16e.
+- **Renda nas copas nacionais:** dividida meio a meio entre os dois clubes, como no Brasfoot. Em casa o clube fica com metade; fora, recebe metade da renda do mandante. As duas viram notícia.
+- **Vários técnicos humanos:** proposta de fazer depois do lançamento (v1.1), em "hot seat". Decisão pendente do dono.

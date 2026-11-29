@@ -4,7 +4,7 @@
  * na data, ou pular tudo de uma vez (com confirmação). Para sozinho no dia do jogo e quando algo
  * novo pede resposta (proposta, conversa, sondagem, convite, decisão).
  */
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import {
   avancarAteJogo,
   avancarDia,
@@ -18,6 +18,7 @@ import {
 } from "@newbras/engine";
 import { t } from "@newbras/textos";
 import { Botao } from "../editor/ui";
+import { mudarPreferencias, preferencias } from "../opcoes/preferencias";
 
 export type VelocidadeDoAvanco = "lenta" | "normal" | "rapida";
 /** Quanto tempo cada dia fica na tela antes de virar a folha. */
@@ -44,7 +45,14 @@ export function useAvanco(
   mudar: (f: (c: Carreira) => Carreira) => void,
 ) {
   const [ativo, setAtivo] = useState(false);
-  const [velocidade, setVelocidade] = useState<VelocidadeDoAvanco>("normal");
+  // Começa na velocidade escolhida nas Opções; trocar aqui vira a nova preferência.
+  const [velocidade, setVelocidadeLocal] = useState<VelocidadeDoAvanco>(
+    () => preferencias().velocidadeAvanco,
+  );
+  const setVelocidade = (v: VelocidadeDoAvanco) => {
+    setVelocidadeLocal(v);
+    mudarPreferencias({ velocidadeAvanco: v });
+  };
   const [noticias, setNoticias] = useState<Noticia[]>([]);
   const [motivo, setMotivo] = useState<string | null>(null);
   const [inicio, setInicio] = useState<string | null>(null);
@@ -142,7 +150,12 @@ export function PainelDoAvanco({ c, avanco }: { c: Carreira; avanco: Avanco }) {
             <div
               key={`${c.data}:${avanco.velocidade}`}
               className="dia-passando h-1 bg-canarinho"
-              style={{ animationDuration: `${ESPERA[avanco.velocidade]}ms` }}
+              style={
+                {
+                  animationDuration: `${ESPERA[avanco.velocidade]}ms`,
+                  "--duracao-do-dia": `${ESPERA[avanco.velocidade]}ms`,
+                } as CSSProperties
+              }
             />
           </div>
         )}
