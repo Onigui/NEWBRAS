@@ -4,6 +4,7 @@
  */
 import { t } from "@newbras/textos";
 import { Campo, estiloCampo } from "../editor/ui";
+import { sons } from "../sons/sons";
 import { ATALHOS_DA_CARREIRA, ATALHOS_DA_PARTIDA, type Atalho } from "./atalhos";
 import {
   mudarPreferencias,
@@ -62,31 +63,104 @@ export function Opcoes() {
             </select>
           </Campo>
         </div>
-        <label className="flex items-start gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="mt-1 accent-canarinho"
-            checked={p.menosMovimento}
-            onChange={(e) => mudarPreferencias({ menosMovimento: e.target.checked })}
-          />
-          <span>
-            {t("Menos movimento")}
-            <span className="block text-xs text-suave">
-              {t(
-                "Corta as animações da interface. O jogo já segue a preferência do sistema por menos movimento.",
-              )}
-            </span>
-          </span>
-        </label>
+        <Marcar
+          valor={p.menosMovimento}
+          onMudar={(menosMovimento) => mudarPreferencias({ menosMovimento })}
+          rotulo={t("Menos movimento")}
+          dica={t(
+            "Corta as animações da interface. O jogo já segue a preferência do sistema por menos movimento.",
+          )}
+        />
         <p className="text-xs text-suave">
           {t("As opções ficam guardadas neste navegador e valem para todas as carreiras.")}
         </p>
+      </section>
+      <section className="flex flex-col gap-3">
+        <h2 className="font-bold">{t("Sons e comemorações")}</h2>
+        <Marcar
+          valor={p.sons}
+          onMudar={(sons) => mudarPreferencias({ sons })}
+          rotulo={t("Sons")}
+          dica={t(
+            "Apitos do juiz, cartões, a torcida nos gols e nos lances perigosos, e as vinhetas de título.",
+          )}
+        />
+        <label className="flex max-w-md items-center gap-3 text-sm">
+          <span className="w-16 text-suave">{t("Volume")}</span>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            step={5}
+            value={p.volume}
+            disabled={!p.sons}
+            onChange={(e) => mudarPreferencias({ volume: Number(e.target.value) })}
+            className="flex-1 accent-canarinho"
+            aria-label={t("Volume")}
+          />
+          <span className="w-10 text-right tabular-nums">{p.volume}</span>
+          <button
+            type="button"
+            disabled={!p.sons}
+            onClick={() => {
+              sons.apito();
+              setTimeout(() => sons.gol(), 600);
+            }}
+            className="rounded border border-placar-borda px-2 py-0.5 text-xs hover:border-canarinho hover:text-canarinho disabled:opacity-40"
+          >
+            {t("Testar")}
+          </button>
+        </label>
+        <Marcar
+          valor={p.torcida}
+          onMudar={(torcida) => mudarPreferencias({ torcida })}
+          rotulo={t("Barulho da torcida durante a partida")}
+          desligado={!p.sons}
+        />
+        <Marcar
+          valor={p.comemoracoes}
+          onMudar={(comemoracoes) => mudarPreferencias({ comemoracoes })}
+          rotulo={t("Telas de comemoração")}
+          dica={t(
+            "Título, acesso, rebaixamento, a entrada dos jogos grandes e a troca entre o clube e a seleção.",
+          )}
+        />
       </section>
       <section className="grid gap-6 md:grid-cols-2">
         <ListaDeAtalhos titulo={t("Atalhos na carreira")} atalhos={ATALHOS_DA_CARREIRA} />
         <ListaDeAtalhos titulo={t("Atalhos na partida")} atalhos={ATALHOS_DA_PARTIDA} />
       </section>
     </div>
+  );
+}
+
+function Marcar({
+  valor,
+  onMudar,
+  rotulo,
+  dica,
+  desligado,
+}: {
+  valor: boolean;
+  onMudar: (v: boolean) => void;
+  rotulo: string;
+  dica?: string;
+  desligado?: boolean;
+}) {
+  return (
+    <label className={`flex items-start gap-2 text-sm ${desligado ? "opacity-50" : ""}`}>
+      <input
+        type="checkbox"
+        className="mt-1 accent-canarinho"
+        checked={valor}
+        disabled={desligado}
+        onChange={(e) => onMudar(e.target.checked)}
+      />
+      <span>
+        {rotulo}
+        {dica && <span className="block text-xs text-suave">{dica}</span>}
+      </span>
+    </label>
   );
 }
 

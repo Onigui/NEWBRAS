@@ -1,0 +1,81 @@
+/**
+ * Sons da partida ao vivo: apitos no início, intervalo, fim e cartões; a torcida no gol (grito para
+ * o time dela, lamento para o outro), o "uuh" nos lances perigosos e o barulho de fundo enquanto a
+ * bola rola. A torcida é a do técnico (ou a do mandante, num jogo só assistido).
+ */
+import { useEffect, useRef } from "react";
+import type { Evento, LadoCampo } from "@newbras/engine";
+import { sons } from "./sons";
+
+/** O "GOL!" aparece depois que a bola voa (a mesma espera da tela). */
+const ATRASO_DO_GOL = 550;
+/** Muitos lances de uma vez: o técnico pulou para o fim, só o apito final toca. */
+const PULO = 25;
+
+export function useSonsDaPartida(
+  eventos: readonly Evento[],
+  placar: readonly [number, number],
+  rodando: boolean,
+  terminada: boolean,
+  humano: LadoCampo | null,
+): void {
+  const vistos = useRef(eventos.length);
+  const placarAntes = useRef<[number, number]>([placar[0], placar[1]]);
+  const torcedor: LadoCampo = humano ?? "casa";
+
+  useEffect(() => {
+    const novos = eventos.slice(vistos.current);
+    vistos.current = eventos.length;
+    const antes = placarAntes.current;
+    placarAntes.current = [placar[0], placar[1]];
+    if (!novos.length) return;
+    if (novos.length > PULO) {
+      if (terminada) sons.apitoFinal();
+      return;
+    }
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    for (const ev of novos) {
+      switch (ev.tipo) {
+        case "inicio":
+        case "reinicio":
+        case "inicio-prorrogacao":
+        case "penalti":
+          sons.apito();
+          break;
+        case "intervalo":
+        case "fim-tempo-normal":
+          sons.apitoDuplo();
+          break;
+        case "fim":
+          sons.apitoFinal();
+          break;
+        case "cartao-amarelo":
+          sons.cartao();
+          break;
+        case "cartao-vermelho":
+          sons.cartao(true);
+          break;
+        case "chute-trave":
+          sons.uuh();
+          break;
+        case "gol":
+        case "gol-contra": {
+          // Quem marcou sai do placar (no gol contra, o time do evento não diz o lado).
+          const lado: LadoCampo =
+            placar[0] > antes[0] ? "casa" : placar[1] > antes[1] ? "fora" : (ev.time ?? "casa");
+          timers.push(
+            setTimeout(() => (lado === torcedor ? sons.gol() : sons.golSofrido()), ATRASO_DO_GOL),
+          );
+          break;
+        }
+      }
+    }
+    return () => timers.forEach(clearTimeout);
+  }, [eventos, placar, terminada, torcedor]);
+
+  // Barulho de fundo: liga com a bola rolando, desliga na pausa, no fim e ao sair da tela.
+  useEffect(() => {
+    sons.ambiente(rodando && !terminada);
+    return () => sons.ambiente(false);
+  }, [rodando, terminada]);
+}

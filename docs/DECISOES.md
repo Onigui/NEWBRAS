@@ -1062,3 +1062,19 @@ Correção pedida pelo dono: toda seleção tem capitão.
 - **Opções** (pelo menu e F3), guardadas no navegador e valendo para todas as carreiras: velocidade padrão da partida, velocidade do calendário (trocar no avanço também vira a padrão) e menos movimento (corta as animações; a barra do tempo do dia fica, porque é informação). Sons e idioma entram nas Opções nas etapas 16b e 16e.
 - **Renda nas copas nacionais:** dividida meio a meio entre os dois clubes, como no Brasfoot. Em casa o clube fica com metade; fora, recebe metade da renda do mandante. As duas viram notícia.
 - **Vários técnicos humanos:** proposta de fazer depois do lançamento (v1.1), em "hot seat". Decisão pendente do dono.
+
+## Sons e comemorações (etapa 16b, 28/11/2026)
+
+- **Sons sintetizados no navegador** (Web Audio, sem arquivos de áudio, nada de terceiros):
+  - Apito do juiz: um no início e no reinício, dois no intervalo, três no fim (o último longo); apito seco no cartão (dois no vermelho) e no pênalti.
+  - Torcida: grito no gol do time do técnico, lamento grave no gol sofrido, "uuh" na bola na trave e barulho de fundo enquanto a bola rola. Num amistoso só assistido, a torcida é a do mandante.
+  - O som do gol espera a bola chegar à rede, como o "GOL!" da tela. Quem pula para o fim só ouve o apito final.
+  - Vinhetas: fanfarra e torcida no título, vinheta curta no acesso, duas notas descendo no rebaixamento e o estádio enchendo na entrada do jogo grande.
+- **Telas de comemoração:**
+  - **Título** do clube ou da seleção do técnico: taça, "Campeão!", o escudo e a competição, com confete nas cores do clube.
+  - **Acesso e rebaixamento:** o escudo sobe (acesso) ou desce e perde a cor (rebaixamento), com a divisão da próxima temporada.
+  - **Entrada do jogo grande**, ao começar o jogo: os dois escudos entram pelos lados, com "Clássico", "Jogo de ida", "Decisão", "Jogo grande" ou "Seleção em campo". A partida espera a entrada acabar (2,8 segundos ou um clique) para a bola rolar.
+  - **Troca entre o clube e a seleção**, ao abrir o jogo do dia: "Data FIFA: hora de comandar a seleção" ou "De volta ao clube".
+  - Título, acesso e rebaixamento esperam o "Continuar"; a entrada e a troca seguem sozinhas. Esc ou Enter fecham qualquer uma.
+  - Com menos movimento (sistema ou Opções), as telas aparecem paradas e sem confete.
+- **Opções:** sons (liga e desliga), volume com botão de testar, barulho da torcida durante a partida e telas de comemoração (liga e desliga).

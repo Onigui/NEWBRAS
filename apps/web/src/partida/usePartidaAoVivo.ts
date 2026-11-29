@@ -227,10 +227,20 @@ export class ControleAoVivo {
   }
 }
 
-export function usePartidaAoVivo(opcoes: OpcoesPartida) {
+/**
+ * `espera`: a partida fica parada enquanto for verdadeiro (a entrada do jogo grande está na tela) e
+ * começa sozinha quando vira falso.
+ */
+export function usePartidaAoVivo(opcoes: OpcoesPartida, espera = false) {
   const [controle] = useState(() => new ControleAoVivo(opcoes));
   const [velocidade, setVelocidade] = useState<Velocidade>(() => preferencias().velocidadePartida);
-  const [rodando, setRodando] = useState(true);
+  const [rodando, setRodando] = useState(!espera);
+  const [esperava, setEsperava] = useState(espera);
+  if (esperava && !espera) {
+    // A entrada acabou: a bola rola (ajuste de estado durante a renderização, sem efeito).
+    setEsperava(false);
+    setRodando(true);
+  }
   const [, setVersao] = useState(0);
   const reler = () => setVersao((v) => v + 1);
 
