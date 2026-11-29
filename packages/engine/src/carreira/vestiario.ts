@@ -100,10 +100,56 @@ export function escolherCapitao(c: Carreira, mundo: Mundo, id: string): Carreira
 
 /** Quanto da queda de moral numa derrota o capitão segura (0 a 30%). */
 export function freioDoCapitao(c: Carreira, mundo: Mundo): number {
-  const id = capitaoDe(c, mundo);
+  return freioDe(mundo, capitaoDe(c, mundo), c.data);
+}
+
+function freioDe(mundo: Mundo, id: string | undefined, data: string): number {
   const j = id ? mundo.jogador(id) : undefined;
   if (!j) return 0;
-  return Math.max(0, Math.min(0.3, (lideranca(j, c.data) - 50) / 150));
+  return Math.max(0, Math.min(0.3, (lideranca(j, data) - 50) / 150));
+}
+
+/**
+ * O capitão da seleção do técnico: o escolhido, se está na convocação; senão, o convocado de mais
+ * liderança.
+ */
+export function capitaoDaSelecao(c: Carreira, mundo: Mundo): string | undefined {
+  const s = c.selecao;
+  if (!s) return undefined;
+  const convocados = mundo.elenco(s.pais);
+  if (s.capitao && convocados.some((j) => j.id === s.capitao)) return s.capitao;
+  return [...convocados].sort(
+    (a, b) => lideranca(b, c.data) - lideranca(a, c.data) || a.id.localeCompare(b.id),
+  )[0]?.id;
+}
+
+/** O técnico escolhe o capitão da seleção (quem é do clube dele ganha moral com a honra). */
+export function escolherCapitaoDaSelecao(c: Carreira, mundo: Mundo, id: string): Carreira {
+  const s = c.selecao;
+  if (!s || !mundo.elenco(s.pais).some((j) => j.id === id)) return c;
+  if (capitaoDaSelecao(c, mundo) === id) return { ...c, selecao: { ...s, capitao: id } };
+  let r: Carreira = { ...c, selecao: { ...s, capitao: id } };
+  if (mundo.elenco(c.clube).some((j) => j.id === id)) r = mexerMoral(r, id, 6);
+  const pais = mundo.clube(s.pais)?.nomeCurto ?? mundo.pais(s.pais)?.nome ?? s.pais;
+  return {
+    ...r,
+    noticias: [
+      {
+        data: c.data,
+        tipo: "carreira" as const,
+        ...marcar("{jogador} é o novo capitão da seleção {pais}.", {
+          jogador: mundo.jogador(id)?.nome ?? id,
+          pais,
+        }),
+      },
+      ...r.noticias,
+    ].slice(0, 200),
+  };
+}
+
+/** Quanto da queda de confiança numa derrota da seleção o capitão segura (0 a 30%). */
+export function freioDoCapitaoDaSelecao(c: Carreira, mundo: Mundo): number {
+  return freioDe(mundo, capitaoDaSelecao(c, mundo), c.data);
 }
 
 export function mexerMoral(c: Carreira, id: string, moral: number): Carreira {

@@ -1026,7 +1026,7 @@ Fecha a Fase 15. As conversas de 27/11 ganham os pedidos que ficaram anotados pa
 Pedido do dono depois da etapa 15d: escolher o capitão e quem bate pênaltis, faltas e escanteios, como decisão do técnico.
 
 - **Onde:** na aba Escalação e na tela antes do jogo, abaixo do campo, no quadro "Capitão e cobradores".
-- **Capitão:** a lista vem ordenada pela liderança e mostra o valor de cada um. Trocar o capitão tem o mesmo efeito do botão "Fazer capitão" da ficha (moral +10 para o novo, −8 para o antigo). Na seleção não há capitão, só os cobradores.
+- **Capitão:** a lista vem ordenada pela liderança e mostra o valor de cada um. Trocar o capitão tem o mesmo efeito do botão "Fazer capitão" da ficha (moral +10 para o novo, −8 para o antigo).
 - **Cobradores em ordem de preferência:** pênaltis (3), faltas (3) e escanteios (2). Cada opção mostra o valor do fundamento: finalização no pênalti, chute de longe na falta, cruzamento no escanteio.
   - Na partida, bate o primeiro da lista que estiver em campo. Sem ninguém da lista em campo, ou com "Automático", bate o melhor no fundamento, como antes.
   - O goleiro pode ser escolhido (o goleiro-artilheiro).
@@ -1034,3 +1034,13 @@ Pedido do dono depois da etapa 15d: escolher o capitão e quem bate pênaltis, f
   - Quem deixa o elenco sai da lista sozinho. A vaga seguinte só abre com a anterior preenchida.
 - A seleção do técnico tem os próprios cobradores, escolhidos na tela antes do jogo dela.
 - `ENGINE_VERSION` 0.46.0.
+
+## Capitão da seleção (28/11/2026)
+
+Correção pedida pelo dono: toda seleção tem capitão.
+
+- O técnico escolhe o capitão no painel da seleção (abaixo da convocação) ou na tela antes do jogo dela. A lista tem só os convocados, ordenados pela liderança.
+- Sem escolha, ou se o escolhido não for convocado, o capitão é o convocado de mais liderança.
+- Nas derrotas, o capitão segura até 30% da queda de confiança no técnico da seleção (pela liderança, a mesma regra do clube).
+- Se o novo capitão joga no clube do técnico, ganha 6 de moral pela honra. A troca vira notícia.
+- `ENGINE_VERSION` 0.47.0.

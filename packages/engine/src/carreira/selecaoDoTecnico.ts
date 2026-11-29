@@ -23,6 +23,7 @@ import type {
   ResultadoCompromisso,
 } from "./carreira";
 import { somarDias } from "./datas";
+import { freioDoCapitaoDaSelecao } from "./vestiario";
 import { mexerNaReputacao, nivelAlcancado, perfilDe, type ConviteDeEmprego } from "./tecnico";
 
 /** A seleção que o técnico comanda junto com o clube. */
@@ -41,6 +42,8 @@ export interface SelecaoDoTecnico {
   titulos: string[];
   /** Cobradores de bola parada na seleção. */
   cobradores?: Cobradores;
+  /** Capitão escolhido pelo técnico (sem o campo, o convocado de mais liderança). */
+  capitao?: string;
 }
 
 /** Tamanho da convocação escolhida à mão (a lista de Copa vai até 26). */
@@ -389,8 +392,10 @@ export function registrarJogoDaSelecao(
   const oficial = x.tipo === "oficial";
   const venceu = pro > contra || (pro === contra && !!r.penaltis && vencedorNosPenaltis(r, nosso));
   const perdeu = pro < contra || (pro === contra && !!r.penaltis && !venceu);
-  const delta = venceu ? (oficial ? 6 : 3) : perdeu ? (oficial ? -9 : -4) : oficial ? 0 : 1;
-  const confianca = Math.max(0, Math.min(100, s.confianca + delta));
+  const variacao = venceu ? (oficial ? 6 : 3) : perdeu ? (oficial ? -9 : -4) : oficial ? 0 : 1;
+  // Na derrota, o capitão segura parte da queda de confiança (até 30%, pela liderança dele).
+  const delta = variacao < 0 ? variacao * (1 - freioDoCapitaoDaSelecao(c, mundo)) : variacao;
+  const confianca = Math.max(0, Math.min(100, Math.round((s.confianca + delta) * 10) / 10));
   const selecao: SelecaoDoTecnico = {
     ...s,
     confianca,

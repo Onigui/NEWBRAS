@@ -6,6 +6,9 @@ import { useMemo, useState } from "react";
 import { NOME_POSICAO, type Posicao } from "@newbras/data";
 import {
   agendaCompleta,
+  capitaoDaSelecao,
+  escolherCapitaoDaSelecao,
+  lideranca,
   clubeOuSelecao,
   CONVOCACAO_MAXIMA,
   CONVOCACAO_MINIMA,
@@ -148,6 +151,26 @@ export function MinhaSelecao({
           )}
         </div>
       </div>
+      {!editando && convocacao.length > 0 && (
+        <Campo rotulo={t("Capitão da seleção")} className="max-w-72">
+          <select
+            className={estiloCampo}
+            value={capitaoDaSelecao(c, mundo) ?? ""}
+            onChange={(e) => mudar((x) => escolherCapitaoDaSelecao(x, mundo, e.target.value))}
+          >
+            {[...convocacao]
+              .sort((a, b) => lideranca(b, c.data) - lideranca(a, c.data))
+              .map((j) => (
+                <option key={j.id} value={j.id}>
+                  {t("{jogador} (liderança {valor})", {
+                    jogador: j.nome,
+                    valor: lideranca(j, c.data),
+                  })}
+                </option>
+              ))}
+          </select>
+        </Campo>
+      )}
       {editando && problemas.length > 0 && (
         <p className="text-xs text-[#ff8a7a]">
           {problemas.map((p) => t(p.texto, p.params)).join("; ")}.

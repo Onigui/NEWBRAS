@@ -36,7 +36,7 @@ export function Cobradores({
   jogadores: readonly JogadorPartida[];
   valor: CobradoresDoTime | undefined;
   onMudar: (c: CobradoresDoTime) => void;
-  /** Só no clube: o capitão de agora, se foi o técnico que escolheu e como trocar. */
+  /** O capitão de agora (do clube ou da seleção) e como trocar. */
   capitao?: {
     atual: string | undefined;
     onEscolher: (id: string) => void;

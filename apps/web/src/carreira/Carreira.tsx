@@ -20,8 +20,10 @@ import {
   plantaoDoCompromisso,
   proximoCompromisso,
   problemasDaConvocacao,
+  capitaoDaSelecao,
   capitaoDe,
   escolherCapitao,
+  escolherCapitaoDaSelecao,
   lideranca,
   registrarJogo,
   agendaCompleta,
@@ -468,15 +470,20 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
                   : { ...x, cobradores },
               )
             }
-            {...(selecaoHoje
-              ? {}
-              : {
-                  capitao: {
+            capitao={
+              selecaoHoje
+                ? {
+                    atual: capitaoDaSelecao(c, mundo),
+                    onEscolher: (id: string) =>
+                      mudar((x) => escolherCapitaoDaSelecao(x, mundo, id)),
+                    lideranca: liderancaDe,
+                  }
+                : {
                     atual: capitaoDe(c, mundo),
                     onEscolher: (id: string) => mudar((x) => escolherCapitao(x, mundo, id)),
                     lideranca: liderancaDe,
-                  },
-                })}
+                  }
+            }
           />
         </section>
       ) : (
