@@ -309,6 +309,13 @@ describe("carreira", () => {
     expect(e.titulares[10]).not.toBe("jogador-que-saiu");
     expect(e.titulares[10]).toBeTruthy();
     expect(new Set(e.titulares).size).toBe(11);
+    // Banco que o técnico deixou incompleto fica incompleto; o cheio é completado.
+    const curto: Carreira = {
+      ...salva,
+      escalacao: { ...salva.escalacao!, reservas: auto.reservas.slice(0, 4) },
+    };
+    expect(escalacaoDoTecnico(curto, jogadores).reservas).toEqual(auto.reservas.slice(0, 4));
+    expect(escalacaoDoTecnico(salva, jogadores).reservas).toHaveLength(auto.reservas.length);
   });
 
   it("rodízio: a CPU poupa quem está esgotado e o aviso aparece", () => {

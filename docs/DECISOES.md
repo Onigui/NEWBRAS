@@ -1107,3 +1107,13 @@ Correção pedida pelo dono: toda seleção tem capitão.
   - atendimento médico e pênalti.
   - Uma de cada vez. Com menos movimento, aparecem paradas.
 - **Nomes reais dos técnicos:** o banco já tem o campo `tecnico` em cada clube. Hoje está vazio, e o jogo gera um nome pelo país do clube. Técnicos mudam muito, então os nomes reais (clubes das ligas principais e seleções) entram na Fase 18, na atualização de dados antes do lançamento, e voltam por patch de dados a cada temporada. Clube sem técnico conhecido continua com o nome gerado.
+
+## Correções do banco e do cartão (29/11/2026)
+
+- **Arrastar do campo para o banco:** abaixo do campo, o desenho volta ao lugar e o jogador segue o ponteiro até o banco, com o anel em quem ele vai trocar. Antes, a bolinha ficava presa na borda do campo e a troca quase não acertava.
+- **Fechar o cartão do jogador:** além do X, de clicar de novo no jogador e do Esc, clicar no campo ou em qualquer lugar fora do editor também fecha.
+- **Banco incompleto:**
+  - O banco não precisa estar cheio para o jogo começar. O tamanho da competição é o máximo, não o mínimo; o que impede o início continua sendo só quem não pode jogar.
+  - Arrastar alguém do banco para o espaço vazio da fileira de baixo tira ele do banco. Arrastar alguém de fora para o espaço vazio do banco põe ele no banco, se houver vaga. Vale também no amistoso.
+  - Banco cheio continua sendo completado sozinho quando alguém sai do clube ou fica indisponível. Banco que o técnico deixou incompleto fica como ele deixou.
+- `ENGINE_VERSION` 0.49.0.

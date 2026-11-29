@@ -103,6 +103,11 @@ interface Props {
   onBanco?: (vaga: number, entra: string, vagas: Vaga[]) => void;
   /** Troca um reserva com alguém que estava fora da partida. */
   onTrocarReservas?: (reserva: string, fora: string) => void;
+  /**
+   * Põe no banco quem está fora do jogo (se o banco tem vaga) ou tira do banco, sem troca: o banco
+   * pode ficar incompleto (com desfalques, não há gente para todas as vagas).
+   */
+  onAlternarBanco?: (id: string) => void;
   /** Motivo de o banco não poder ser usado agora (sem trocas); null = pode. */
   bancoBloqueado?: string | null;
 }
@@ -164,9 +169,13 @@ export function EditorFormacao({
   foraDoJogo,
   onBanco,
   onTrocarReservas,
+  onAlternarBanco,
   bancoBloqueado = null,
 }: Props) {
   const svg = useRef<SVGSVGElement>(null);
+  const caixa = useRef<HTMLDivElement>(null);
+  /** Jogador do campo arrastado para baixo do campo (o desenho volta ao lugar; ele segue o ponteiro). */
+  const [fantasma, setFantasma] = useState<{ x: number; y: number } | null>(null);
   const [arrastando, setArrastando] = useState<number | null>(null);
   const inicio = useRef<{
     x: number;
@@ -210,6 +219,19 @@ export function EditorFormacao({
     window.addEventListener("keydown", fechar);
     return () => window.removeEventListener("keydown", fechar);
   }, [onSelecionar]);
+
+  // Clicar fora do editor fecha o cartão.
+  const cartaoAberto = selecionada !== null || reservaAberta !== null;
+  useEffect(() => {
+    if (!cartaoAberto) return;
+    const fora = (e: PointerEvent) => {
+      if (caixa.current?.contains(e.target as Node)) return;
+      setReservaAberta(null);
+      onSelecionar?.(null);
+    };
+    document.addEventListener("pointerdown", fora);
+    return () => document.removeEventListener("pointerdown", fora);
+  }, [cartaoAberto, onSelecionar]);
 
   /** Ponto do ponteiro no desenho (y da tela). */
   const noDesenho = (e: React.PointerEvent): { x: number; y: number } | null => {
@@ -277,7 +299,15 @@ export function EditorFormacao({
     return melhor;
   };
 
+  /** Em que fileira de baixo do campo está um ponto (banco ou fora do jogo). */
+  const grupoSob = (y: number): "banco" | "fora" | null => {
+    if (y < BANCO_Y - ENTRE_FILEIRAS / 2) return null;
+    const primeiraFora = fileiras.find((f) => f.grupo === "fora")?.y ?? BANCO_Y + ENTRE_FILEIRAS;
+    return y < primeiraFora - ENTRE_FILEIRAS / 2 ? "banco" : "fora";
+  };
+
   const limpar = () => {
+    setFantasma(null);
     setArrastando(null);
     setAlvo(null);
     setAlvoReserva(null);
@@ -305,6 +335,9 @@ export function EditorFormacao({
             doBanco.grupo === "banco" ? doBanco.id : alvoReserva,
             doBanco.grupo === "banco" ? alvoReserva : doBanco.id,
           );
+      } else if (onAlternarBanco && grupoSob(doBanco.y) !== doBanco.grupo) {
+        // Solto no espaço vazio da outra fileira: sai do banco, ou entra se houver vaga.
+        onAlternarBanco(doBanco.id);
       }
       limpar();
       return;
@@ -337,7 +370,7 @@ export function EditorFormacao({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="relative">
+      <div className="relative" ref={caixa}>
         <svg
           ref={svg}
           viewBox={`-6 -6 117 ${altura + 6}`}
@@ -369,10 +402,25 @@ export function EditorFormacao({
               ? (reservaSob(d.x, d.y)?.jogador.id ?? null)
               : null;
             setAlvoReserva(reserva);
+            // Abaixo do campo: o desenho volta ao lugar e o jogador segue o ponteiro até o banco.
+            if (comBanco && d.y > 70 && ocupantes[arrastando]) {
+              if (!fantasma && ini) onMudar(ini.vagas.map((v) => ({ ...v })));
+              setFantasma({ x: d.x, y: d.y });
+              setAlvo(null);
+              return;
+            }
+            if (fantasma) setFantasma(null);
             // O goleiro não sai do gol: só pode ser arrastado até o banco.
             if (arrastando === 0) return;
             setAlvo(reserva ? null : vagaSob(arrastando, p.x, p.y));
             mover(arrastando, p.x, p.y);
+          }}
+          onPointerDown={(e) => {
+            // Clicar no campo (fora de um jogador) fecha o cartão.
+            if (!(e.target as Element).closest("[data-jogador]")) {
+              setReservaAberta(null);
+              onSelecionar?.(null);
+            }
           }}
           onPointerUp={soltar}
           onPointerLeave={limpar}
@@ -408,6 +456,7 @@ export function EditorFormacao({
                 key={i}
                 transform={`translate(${v.x} ${tela(v.y)})`}
                 className={`group outline-none ${i === 0 ? "cursor-pointer" : "cursor-grab"}`}
+                data-jogador=""
                 onPointerDown={(e) => {
                   (e.target as Element).setPointerCapture?.(e.pointerId);
                   const p = paraCampo(e);
@@ -543,8 +592,12 @@ export function EditorFormacao({
                     {f.grupo === "banco"
                       ? bancoBloqueado
                         ? t("Banco: {motivo}", { motivo: bancoBloqueado })
-                        : t("Banco: arraste para o campo para trocar; clique para ver o jogador")
-                      : t("Fora do jogo: arraste para o banco ou para o campo")}
+                        : t(
+                            "Banco: arraste para o campo para trocar, ou para a fileira de baixo para tirar",
+                          )
+                      : t(
+                          "Fora do jogo: arraste para o banco (com vaga ou em cima de alguém) ou para o campo",
+                        )}
                   </text>
                 ) : null,
               )}
@@ -557,6 +610,7 @@ export function EditorFormacao({
                     key={j.id}
                     transform={`translate(${l.x} ${l.y})`}
                     className={`outline-none ${pode ? "cursor-grab" : "cursor-pointer"}`}
+                    data-jogador=""
                     opacity={pode ? (arrastado ? 0.35 : l.grupo === "fora" ? 0.8 : 1) : 0.5}
                     onPointerDown={(e) => {
                       (e.target as Element).setPointerCapture?.(e.pointerId);
@@ -633,6 +687,37 @@ export function EditorFormacao({
               const j = lugares.find((l) => l.jogador.id === doBanco.id)?.jogador;
               return j ? (
                 <g transform={`translate(${doBanco.x} ${doBanco.y})`} pointerEvents="none">
+                  <circle r={2.8} fill={COR[j.posicao]} stroke="#ffffff" strokeWidth={0.5} />
+                  <text
+                    y={0.8}
+                    textAnchor="middle"
+                    fontSize={melhorPosicao(j).length > 2 ? 1.8 : 2.2}
+                    fontWeight={800}
+                    fill="var(--color-placar)"
+                  >
+                    {melhorPosicao(j)}
+                  </text>
+                  <text
+                    y={5.5}
+                    textAnchor="middle"
+                    fontSize={2.3}
+                    fontWeight={700}
+                    fill="var(--color-cal)"
+                    stroke="var(--color-placar)"
+                    strokeWidth={0.5}
+                    paintOrder="stroke"
+                  >
+                    {j.nome.split(" ").at(-1)}
+                  </text>
+                </g>
+              ) : null;
+            })()}
+          {fantasma &&
+            arrastando !== null &&
+            (() => {
+              const j = ocupantes[arrastando];
+              return j ? (
+                <g transform={`translate(${fantasma.x} ${fantasma.y})`} pointerEvents="none">
                   <circle r={2.8} fill={COR[j.posicao]} stroke="#ffffff" strokeWidth={0.5} />
                   <text
                     y={0.8}
