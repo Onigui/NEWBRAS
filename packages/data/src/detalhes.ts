@@ -1,0 +1,244 @@
+/**
+ * Sub-atributos (os "detalhes" da ficha). Cada atributo do jogador se abre em 1 a 4 sub-atributos,
+ * e a média simples deles bate com o atributo: aceleração e pique formam a velocidade, chute de
+ * longe e força do chute formam o chute de longe, e assim por diante.
+ *
+ * Os 12 atributos de linha e os 5 de goleiro continuam a fonte: a força, a evolução, o mercado e os
+ * salvamentos usam só eles. Os sub-atributos saem deles mais uma diferença fixa de cada jogador
+ * (sorteada pelo id), ajustada pela posição e pela idade. Assim, quando o atributo evolui, os
+ * sub-atributos evoluem juntos, e dois jogadores com a mesma velocidade podem ser um de arranque e
+ * outro de pique.
+ *
+ * A frieza (personalidade) e as notas de bola parada também aparecem na ficha, mas saem do motor
+ * (ver `detalhesDoJogador` em @newbras/engine).
+ */
+import type { Atributo, Atributos } from "./atributos";
+import type { CaracteristicaGoleiro, CaracteristicaLinha, Posicao } from "./football";
+import { hashTexto } from "./visual";
+
+/** De que se compõe cada atributo de linha. O primeiro de cada grupo é o principal. */
+export const DETALHES_LINHA = {
+  velocidade: ["aceleracao", "pique"],
+  resistencia: ["folego", "recuperacao"],
+  forcaFisica: ["forca", "impulsao", "agressividade"],
+  finalizacao: ["finalizacao", "posicionamento", "voleio"],
+  chuteLonge: ["chuteLonge", "forcaDoChute"],
+  cabeceio: ["precisaoDeCabeca", "tempoDeBola"],
+  drible: ["drible", "controle", "agilidade", "equilibrio"],
+  passe: ["passeCurto", "passeLongo"],
+  cruzamento: ["cruzamento", "efeito"],
+  armacao: ["visao", "reacao"],
+  desarme: ["desarme", "carrinho"],
+  marcacao: ["marcacao", "interceptacao"],
+} as const satisfies Record<CaracteristicaLinha, readonly string[]>;
+
+/** De que se compõe cada atributo de goleiro. */
+export const DETALHES_GOLEIRO = {
+  reflexo: ["reflexo", "elasticidade"],
+  colocacao: ["colocacao", "encaixe"],
+  saida: ["saida"],
+  penalti: ["penalti"],
+  reposicao: ["reposicao"],
+} as const satisfies Record<CaracteristicaGoleiro, readonly string[]>;
+
+export type DetalheLinha = (typeof DETALHES_LINHA)[CaracteristicaLinha][number];
+export type DetalheGoleiro = (typeof DETALHES_GOLEIRO)[CaracteristicaGoleiro][number];
+/** Os que saem do motor: personalidade e notas de bola parada. */
+export type DetalheDoMotor = "frieza" | "cobrancaDeFalta" | "batidaDePenalti";
+export type Detalhe = DetalheLinha | DetalheGoleiro | DetalheDoMotor;
+export type Detalhes = Partial<Record<Detalhe, number>>;
+
+const GRUPOS = (posicao: Posicao): Readonly<Record<string, readonly string[]>> =>
+  posicao === "G" ? DETALHES_GOLEIRO : DETALHES_LINHA;
+
+/** Os sub-atributos de uma posição, na ordem da ficha. */
+export function detalhesDaPosicao(posicao: Posicao): readonly Detalhe[] {
+  return Object.values(GRUPOS(posicao)).flat() as Detalhe[];
+}
+
+/** O atributo de que o sub-atributo faz parte. */
+export function atributoDoDetalhe(posicao: Posicao, d: Detalhe): Atributo | undefined {
+  for (const [a, filhos] of Object.entries(GRUPOS(posicao)))
+    if (filhos.includes(d)) return a as Atributo;
+  return undefined;
+}
+
+/** Quanto cada sub-atributo se afasta do atributo, no máximo, antes do ajuste. */
+const ESPALHAMENTO = 7;
+
+/**
+ * Tendência da posição: o atacante se posiciona melhor do que conclui de voleio, o zagueiro
+ * cabeceia pelo tempo de bola, o lateral é mais arranque que pique. Somam zero em cada grupo.
+ */
+const DA_POSICAO: Readonly<Record<Posicao, Detalhes>> = {
+  G: {},
+  L: { aceleracao: 2, pique: -2, cruzamento: 1, efeito: -1, interceptacao: 1, marcacao: -1 },
+  Z: {
+    forca: 2,
+    agressividade: 1,
+    impulsao: -3,
+    tempoDeBola: 2,
+    precisaoDeCabeca: -2,
+    carrinho: 1,
+    desarme: -1,
+    passeCurto: 2,
+    passeLongo: -2,
+  },
+  M: { visao: 2, reacao: -2, passeCurto: 1, passeLongo: -1, controle: 2, agilidade: -2 },
+  A: {
+    posicionamento: 3,
+    voleio: -2,
+    finalizacao: -1,
+    precisaoDeCabeca: 2,
+    tempoDeBola: -2,
+    forcaDoChute: 2,
+    chuteLonge: -2,
+  },
+};
+
+/**
+ * A idade mexe dentro do grupo (a média continua a do atributo): depois dos 29 o arranque, a
+ * agilidade e a recuperação caem mais que o resto; antes dos 23 a leitura de jogo (posicionamento,
+ * visão, marcação) ainda está atrás.
+ */
+function daIdade(posicao: Posicao, idade: number | undefined): Detalhes {
+  if (idade === undefined || posicao === "G") return {};
+  const velho = Math.max(0, Math.min(8, idade - 29));
+  const novo = Math.max(0, Math.min(5, 23 - idade));
+  return {
+    aceleracao: -velho,
+    pique: velho,
+    agilidade: -velho,
+    controle: velho,
+    recuperacao: -velho,
+    folego: velho,
+    posicionamento: -novo,
+    finalizacao: novo,
+    visao: -novo,
+    reacao: novo,
+    marcacao: -novo,
+    interceptacao: novo,
+  };
+}
+
+/** Número entre −1 e 1, sempre o mesmo para o mesmo texto. */
+const sorteio = (texto: string) => (hashTexto(texto) / 4294967295) * 2 - 1;
+
+/**
+ * Os sub-atributos que saem dos atributos (sem frieza e bola parada). A média de cada grupo bate
+ * com o atributo; só não bate quando o atributo está tão perto de 1 ou de 100 que não há espaço.
+ */
+export function detalhesDosAtributos(
+  semente: string,
+  posicao: Posicao,
+  atributos: Atributos,
+  idade?: number,
+): Detalhes {
+  const r: Detalhes = {};
+  const tendencia = DA_POSICAO[posicao];
+  const idadeAjuste = daIdade(posicao, idade);
+  for (const [a, filhos] of Object.entries(GRUPOS(posicao)) as [Atributo, readonly Detalhe[]][]) {
+    const pai = atributos[a];
+    if (pai === undefined) continue;
+    if (filhos.length === 1) {
+      r[filhos[0]!] = pai;
+      continue;
+    }
+    // Diferença de cada um: sorteio do jogador + posição + idade, com soma zero no grupo.
+    const brutos = filhos.map(
+      (d) =>
+        sorteio(`${semente}:detalhe:${d}`) * ESPALHAMENTO +
+        (tendencia[d] ?? 0) +
+        (idadeAjuste[d] ?? 0),
+    );
+    const media = brutos.reduce((s, v) => s + v, 0) / brutos.length;
+    const valores = brutos.map((v) => Math.max(1, Math.min(100, Math.round(pai + v - media))));
+    // Arredondamento e limites: acerta um ponto por vez, a soma do grupo bate com o atributo.
+    let falta = pai * filhos.length - valores.reduce((s, v) => s + v, 0);
+    for (let i = 0; falta !== 0 && i < 4 * filhos.length * 20; i++) {
+      const k = i % filhos.length;
+      const v = valores[k]!;
+      if (falta > 0 && v < 100) {
+        valores[k] = v + 1;
+        falta--;
+      } else if (falta < 0 && v > 1) {
+        valores[k] = v - 1;
+        falta++;
+      }
+    }
+    filhos.forEach((d, k) => (r[d] = valores[k]!));
+  }
+  return r;
+}
+
+/** As 6 notas do cartão. */
+export const NOTAS_LINHA = ["VEL", "FIN", "PAS", "DRI", "DEF", "FIS"] as const;
+export const NOTAS_GOLEIRO = ["ELA", "ENC", "REP", "REF", "SAI", "COL"] as const;
+export type NotaDoCartao = (typeof NOTAS_LINHA)[number] | (typeof NOTAS_GOLEIRO)[number];
+
+/** Quanto cada sub-atributo pesa em cada nota do cartão (os pesos de cada nota somam 1). */
+export const COMPOSICAO_DAS_NOTAS: Readonly<
+  Record<NotaDoCartao, Readonly<Partial<Record<Detalhe, number>>>>
+> = {
+  VEL: { aceleracao: 0.45, pique: 0.55 },
+  FIN: {
+    finalizacao: 0.3,
+    posicionamento: 0.2,
+    chuteLonge: 0.15,
+    forcaDoChute: 0.15,
+    voleio: 0.1,
+    precisaoDeCabeca: 0.05,
+    batidaDePenalti: 0.05,
+  },
+  PAS: {
+    passeCurto: 0.35,
+    passeLongo: 0.2,
+    visao: 0.2,
+    cruzamento: 0.15,
+    efeito: 0.05,
+    cobrancaDeFalta: 0.05,
+  },
+  DRI: {
+    drible: 0.3,
+    controle: 0.25,
+    agilidade: 0.15,
+    equilibrio: 0.1,
+    reacao: 0.1,
+    frieza: 0.1,
+  },
+  DEF: {
+    marcacao: 0.3,
+    desarme: 0.25,
+    interceptacao: 0.2,
+    carrinho: 0.15,
+    tempoDeBola: 0.1,
+  },
+  FIS: { forca: 0.35, folego: 0.25, agressividade: 0.2, impulsao: 0.1, recuperacao: 0.1 },
+  ELA: { elasticidade: 1 },
+  ENC: { encaixe: 1 },
+  REP: { reposicao: 1 },
+  REF: { reflexo: 0.85, penalti: 0.15 },
+  SAI: { saida: 1 },
+  COL: { colocacao: 1 },
+};
+
+/**
+ * Os sub-atributos de cada nota do cartão, na ordem da ficha. Cada sub-atributo de linha está em
+ * uma nota só; no goleiro, a defesa de pênalti entra no reflexo e a frieza fica de fora.
+ */
+export function detalhesDaNota(n: NotaDoCartao): Detalhe[] {
+  return Object.keys(COMPOSICAO_DAS_NOTAS[n]) as Detalhe[];
+}
+
+/** As 6 notas do cartão, das que a posição usa. Sub-atributo que falta conta como 1. */
+export function notasDoCartao(posicao: Posicao, detalhes: Detalhes): Record<NotaDoCartao, number> {
+  const lista = posicao === "G" ? NOTAS_GOLEIRO : NOTAS_LINHA;
+  const r = {} as Record<NotaDoCartao, number>;
+  for (const n of lista) {
+    let soma = 0;
+    for (const [d, p] of Object.entries(COMPOSICAO_DAS_NOTAS[n]) as [Detalhe, number][])
+      soma += (detalhes[d] ?? 1) * p;
+    r[n] = Math.max(1, Math.min(99, Math.round(soma)));
+  }
+  return r;
+}

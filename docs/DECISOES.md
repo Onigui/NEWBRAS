@@ -1120,7 +1120,7 @@ Correção pedida pelo dono: toda seleção tem capitão.
 
 ## Sub-atributos e especialidades (pedido do dono, 29/11/2026; Fase 17, primeiro item)
 
-O dono pediu mais atributos por baixo dos principais e habilidades no estilo dos PlayStyles do EA FC e das skills do eFootball, ganhas sozinhas pela combinação dos atributos, com níveis bronze, prata e ouro, efeito de verdade no jogo e sem quebrar o equilíbrio. Entra como primeiro item da Fase 17. A recomendação é fazer antes da 16c (revisão visual), da 16e (traduções) e da 16f (calibragem e testes ponta a ponta), porque as três teriam de ser refeitas depois; a ordem final é do dono.
+O dono pediu mais atributos por baixo dos principais e habilidades no estilo dos PlayStyles do EA FC e das skills do eFootball, ganhas sozinhas pela combinação dos atributos, com níveis bronze, prata e ouro, efeito de verdade no jogo e sem quebrar o equilíbrio. Entra como primeiro item da Fase 17 e, a pedido do dono (30/11/2026), é feito antes da 16c (revisão visual), da 16e (traduções) e da 16f (calibragem e testes ponta a ponta), que teriam de ser refeitas depois. A Fase 16 continua da 16c quando a 17c fechar.
 
 ### O que a pesquisa mostrou
 
@@ -1234,3 +1234,28 @@ O dono pediu mais atributos por baixo dos principais e habilidades no estilo dos
   - `ENGINE_VERSION` sobe.
 - **17c:** especialidades na ficha, no cartão do campo, no olheiro e no mercado, com filtro; notícia de subida de nível; peso pequeno no valor de mercado e na escolha da CPU.
 - **Depois, se o dono quiser:** foco de treino para puxar um grupo de sub-atributos. É o que a comunidade do FC mais pede no modo carreira.
+
+### Etapa 17a feita (30/11/2026)
+
+- **Sub-atributos:**
+  - Saem dos atributos, sem campo novo no banco nem no salvamento. Cada um é o atributo-pai mais uma diferença sorteada pela semente do id (até 7 pontos), com tendência da posição. Por exemplo, o lateral tende a ter mais arranque que pique, o zagueiro mais tempo de bola que precisão de cabeça e o atacante mais posicionamento que voleio.
+  - A média de cada grupo bate exatamente com o atributo (conferido nos 94.577 jogadores do banco). Entre irmãos, a diferença típica é de 6 pontos; 1 em cada 10 grupos passa de 11.
+  - A idade mexe dentro do grupo. Depois dos 29, aceleração, agilidade e recuperação caem um ponto por ano em relação ao irmão (pique, controle, fôlego). Antes dos 23, posicionamento, visão e marcação ficam até 5 pontos atrás. Isso soma com a queda física que já existia nos atributos.
+  - A atualização de dados da Fase 18 pode trazer sub-atributos cravados para as estrelas; o campo entra quando houver esses dados.
+- **Mudanças no desenho:**
+  - A frieza não fica dentro da finalização. Ela é a mesma frieza da personalidade, que já pesa na cobrança de pênalti e na liderança. Assim o jogador não tem dois números de frieza diferentes. A finalização se abre em finalização, posicionamento e voleio. A conta continua dando 31 de linha: 28 que saem dos atributos, mais a frieza, a cobrança de falta e a batida de pênalti.
+  - As notas de cobrança de falta e de pênalti são as mesmas da escolha do cobrador (etapa 16b).
+  - No goleiro, a sexta nota é SAÍ (saída do gol), e não VEL: o goleiro não tem velocidade nos atributos. A defesa de pênalti entra no reflexo (15%).
+- **As 6 notas do cartão:**
+  - VEL: aceleração 45%, pique 55%.
+  - FIN: finalização, posicionamento, chute de longe, força do chute, voleio, precisão de cabeça e pênalti.
+  - PAS: passe curto, passe longo, visão, cruzamento, efeito e cobrança de falta.
+  - DRI: drible, controle, agilidade, equilíbrio, reação e frieza.
+  - DEF: marcação, desarme em pé, interceptação, carrinho e tempo de bola.
+  - FÍS: força, fôlego, agressividade, impulsão e recuperação.
+  - Cada sub-atributo de linha conta em uma nota só.
+- **Ficha do plantel:**
+  - As 6 notas grandes em cima e os sub-atributos agrupados embaixo; no goleiro, uma lista só.
+  - Passar o mouse mostra o que cada sub-atributo mede. Os sub-atributos das características aparecem em amarelo.
+  - A cor segue a escala do NewBras: verde forte a partir de 76, verde a partir de 64, amarelo a partir de 50, laranja a partir de 35, vermelho abaixo.
+- O motor ainda não usa os sub-atributos (isso é a 17b), então os resultados das partidas não mudam e o `ENGINE_VERSION` fica em 0.49.0.

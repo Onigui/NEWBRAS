@@ -40,7 +40,10 @@ export function frieza(id: string, idade?: number, estrela = false): number {
 }
 
 /** A nota de cobrança (0 a 100), sem condição, humor ou forma do dia. */
-export function notaDeCobranca(j: JogadorPartida, tipo: TipoDeCobranca): number {
+export function notaDeCobranca(
+  j: Pick<JogadorPartida, "id" | "atributos" | "forca" | "frieza">,
+  tipo: TipoDeCobranca,
+): number {
   const a = (k: Atributo) => j.atributos[k] ?? j.forca * 0.35;
   const jeito = jeitoParaBolaParada(j.id);
   let v: number;

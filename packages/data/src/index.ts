@@ -16,3 +16,4 @@ export * from "./visual";
 export * from "./atributos";
 export * from "./funcoes";
 export * from "./reservas";
+export * from "./detalhes";
