@@ -1,7 +1,10 @@
 import {
+  atributosDaPosicao,
   escalarAtributos,
   FAMILIA_POSICAO,
   gerarAtributos,
+  TETO_DO_PERFIL,
+  type Atributos,
   type ClubeEntrada,
   type JogadorEntrada,
   type PosicaoCampo,
@@ -10,6 +13,7 @@ import { Rng, fracaoDoPotencial, gerarJogador, idadeEm, salarioBase } from "@new
 import { pais } from "../mundo/paises";
 import { DATA_FONTE_ELENCOS, DATA_REFERENCIA } from "../referencia";
 import { NOTAVEIS } from "./notaveis";
+import { OLHEIRO } from "./olheiro";
 import { PAIS_POR_NOME_EN } from "./paises-en";
 
 /** Uma linha da fonte: nome|posições|número|idade|país|valor. */
@@ -145,6 +149,16 @@ const PERFIL_DO_CODIGO: Readonly<Record<string, string>> = {
   ST: "ST",
   Attacker: "ST",
 };
+
+/** As duas qualidades mais altas do perfil do olheiro, das que a posição usa. */
+function doisMaiores(posicao: Posicao, perfil: Atributos): Caracteristica[] {
+  const lista = atributosDaPosicao(posicao);
+  return (Object.entries(perfil) as [Caracteristica, number][])
+    .filter(([a]) => lista.includes(a))
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 2)
+    .map(([a]) => a);
+}
 
 function caracteristicas(rng: Rng, codigo: string): NonNullable<JogadorEntrada["caracteristicas"]> {
   const pesos = PERFIL[PERFIL_DO_CODIGO[codigo] ?? "CM"] ?? {};
@@ -306,6 +320,22 @@ export function jogadoresReais(
       if (posicao === "G") goleiros++;
 
       const forcaAuge = notavel?.forcaAuge;
+      // Perfil do olheiro (no nível de hoje) vai para a escala em que o perfil é montado (o auge).
+      const sorteadas = caracteristicas(rng, codigo);
+      const doPerfil = OLHEIRO[`${l.nome}@${slugClube}`] ?? OLHEIRO[l.nome];
+      // Perfil de goleiro não serve para jogador de linha (e vice-versa): nome igual, outro jogador.
+      const olheiro =
+        doPerfil &&
+        Object.keys(doPerfil).some((a) => atributosDaPosicao(posicao).includes(a as Caracteristica))
+          ? doPerfil
+          : undefined;
+      const baseDoPerfil = Math.min(TETO_DO_PERFIL, Math.max(forca, forcaAuge ?? 0));
+      const doOlheiro = olheiro
+        ? Object.fromEntries(
+            Object.entries(olheiro).map(([a, v]) => [a, Math.min(99, v + baseDoPerfil - forca)]),
+          )
+        : undefined;
+      const destaques = notavel?.destaques;
       const fimContrato = notavel?.contratoFim ?? `${anoRef + rng.int(1, 4)}-${o.fimDeContrato}`;
 
       jogadores.push({
@@ -318,18 +348,25 @@ export function jogadoresReais(
         ...(campo.length ? { posicoesCampo: campo } : {}),
         forca,
         potencial,
-        caracteristicas: notavel?.caracteristicas ?? caracteristicas(rng, codigo),
+        caracteristicas:
+          notavel?.caracteristicas ?? (olheiro ? doisMaiores(posicao, olheiro) : sorteadas),
         ...(notavel?.atributosAuge
           ? { atributos: escalarAtributos(posicao, notavel.atributosAuge, forca) }
-          : notavel?.destaques
+          : destaques || doOlheiro
             ? {
                 atributos: gerarAtributos({
                   semente: id,
                   posicao,
                   forca,
-                  ...(notavel.caracteristicas ? { caracteristicas: notavel.caracteristicas } : {}),
-                  destaques: notavel.destaques,
+                  // Com olheiro, as características saem dos atributos (o perfil manda).
+                  ...(notavel?.caracteristicas || !olheiro
+                    ? { caracteristicas: notavel?.caracteristicas ?? sorteadas }
+                    : {}),
+                  ...(destaques ? { destaques } : {}),
+                  ...(doOlheiro ? { molde: doOlheiro } : {}),
                   ...(forcaAuge !== undefined ? { forcaAuge: Math.max(forcaAuge, forca) } : {}),
+                  ...(campo[0] ? { posicaoCampo: campo[0] } : {}),
+                  idade: idadeEm(nascimento, DATA_REFERENCIA),
                 }),
               }
             : {}),

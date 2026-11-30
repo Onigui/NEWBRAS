@@ -10,9 +10,22 @@ import {
   type Caracteristica,
   type Posicao,
 } from "./football";
+import type { PosicaoCampo } from "./funcoes";
 import { hashTexto } from "./visual";
 
 export type Atributo = Caracteristica;
+
+/**
+ * A data do banco: as idades usadas para montar os atributos dos jogadores sem atributos à mão
+ * são as desta data (o banco reexporta como DATA_REFERENCIA). Muda junto com a atualização anual.
+ */
+export const DATA_DO_BANCO = "2026-07-01";
+
+/** Idade completa numa data (as duas no formato AAAA-MM-DD). */
+export function idadeNaData(nascimento: string, data: string): number {
+  const anos = Number(data.slice(0, 4)) - Number(nascimento.slice(0, 4));
+  return data.slice(5) < nascimento.slice(5) ? anos - 1 : anos;
+}
 export type Atributos = Partial<Record<Atributo, number>>;
 
 /** Atributos de cada posição: goleiro tem os seus; os outros, os de linha. */
@@ -174,10 +187,194 @@ export interface PerfilAtributos {
   forca: number;
   /** Características que o jogador deve ter (viram os atributos mais altos). */
   caracteristicas?: readonly Atributo[];
-  /** Valores fixos de atributos marcantes, na escala do auge (ex.: velocidade 99 do Bale). */
+  /**
+   * Valores fixos de atributos marcantes, na escala do auge (ex.: velocidade 99 do Bale). Abaixo
+   * da base valem como fraqueza (velocidade 50 de um volante lento).
+   */
   destaques?: Atributos;
   /** Força do auge: com ela, o perfil é montado no auge e reduzido para a força de hoje. */
   forcaAuge?: number;
+  /**
+   * Formato do perfil escrito à mão (o olheiro): os valores entram por cima do perfil da função,
+   * mas, diferente dos destaques, o ajuste para a força ainda os move (todos juntos, mantendo as
+   * distâncias). Já vêm na idade de hoje: a idade não mexe neles.
+   */
+  molde?: Atributos;
+  /** Posição de campo principal (volante, ponta, centroavante...): escolhe o perfil da função. */
+  posicaoCampo?: PosicaoCampo;
+  /** Idade quando os atributos são montados: o veterano perde velocidade e fôlego. */
+  idade?: number;
+}
+
+type Nivel = "principal" | "bom" | "medio" | "fraco";
+
+/**
+ * Perfil de cada função de linha: o volante desarma, marca e passa, mas não precisa ser veloz;
+ * o ponta é veloz e dribla, mas não cabeceia. Atributo fora da lista fica "médio".
+ */
+const PERFIL_DA_FUNCAO: Readonly<
+  Partial<Record<PosicaoCampo, { posicao: Posicao; niveis: Partial<Record<Atributo, Nivel>> }>>
+> = {
+  ZAG: {
+    posicao: "Z",
+    niveis: {
+      marcacao: "principal",
+      desarme: "principal",
+      cabeceio: "principal",
+      forcaFisica: "principal",
+      passe: "bom",
+      resistencia: "bom",
+      drible: "fraco",
+      cruzamento: "fraco",
+      finalizacao: "fraco",
+    },
+  },
+  LD: {
+    posicao: "L",
+    niveis: {
+      velocidade: "principal",
+      resistencia: "principal",
+      cruzamento: "principal",
+      marcacao: "bom",
+      desarme: "bom",
+      passe: "bom",
+      drible: "bom",
+      finalizacao: "fraco",
+      cabeceio: "fraco",
+    },
+  },
+  VOL: {
+    posicao: "M",
+    niveis: {
+      desarme: "principal",
+      marcacao: "principal",
+      passe: "principal",
+      resistencia: "principal",
+      forcaFisica: "bom",
+      armacao: "bom",
+      chuteLonge: "bom",
+      cruzamento: "fraco",
+      finalizacao: "fraco",
+    },
+  },
+  MC: {
+    posicao: "M",
+    niveis: {
+      passe: "principal",
+      armacao: "principal",
+      resistencia: "principal",
+      desarme: "bom",
+      chuteLonge: "bom",
+      drible: "bom",
+      marcacao: "bom",
+      cabeceio: "fraco",
+    },
+  },
+  MEI: {
+    posicao: "M",
+    niveis: {
+      armacao: "principal",
+      passe: "principal",
+      drible: "principal",
+      chuteLonge: "bom",
+      finalizacao: "bom",
+      velocidade: "bom",
+      desarme: "fraco",
+      marcacao: "fraco",
+      forcaFisica: "fraco",
+      cabeceio: "fraco",
+    },
+  },
+  MD: {
+    posicao: "M",
+    niveis: {
+      cruzamento: "principal",
+      velocidade: "principal",
+      resistencia: "principal",
+      drible: "bom",
+      passe: "bom",
+      armacao: "bom",
+      cabeceio: "fraco",
+      forcaFisica: "fraco",
+    },
+  },
+  PD: {
+    posicao: "A",
+    niveis: {
+      velocidade: "principal",
+      drible: "principal",
+      finalizacao: "bom",
+      cruzamento: "bom",
+      passe: "bom",
+      chuteLonge: "bom",
+      desarme: "fraco",
+      marcacao: "fraco",
+      cabeceio: "fraco",
+      forcaFisica: "fraco",
+    },
+  },
+  SA: {
+    posicao: "A",
+    niveis: {
+      finalizacao: "principal",
+      drible: "principal",
+      armacao: "principal",
+      passe: "bom",
+      chuteLonge: "bom",
+      velocidade: "bom",
+      desarme: "fraco",
+      marcacao: "fraco",
+      cruzamento: "fraco",
+    },
+  },
+  CA: {
+    posicao: "A",
+    niveis: {
+      finalizacao: "principal",
+      cabeceio: "principal",
+      forcaFisica: "principal",
+      velocidade: "bom",
+      drible: "bom",
+      chuteLonge: "bom",
+      desarme: "fraco",
+      marcacao: "fraco",
+      cruzamento: "fraco",
+    },
+  },
+};
+const PERFIL_COMPLETO: typeof PERFIL_DA_FUNCAO = {
+  ...PERFIL_DA_FUNCAO,
+  LE: PERFIL_DA_FUNCAO.LD!,
+  ME: PERFIL_DA_FUNCAO.MD!,
+  PE: PERFIL_DA_FUNCAO.PD!,
+};
+
+/** Quanto abaixo da base fica cada nível (mínimo e máximo sorteados). */
+const DISTANCIA_DO_NIVEL: Readonly<Record<Nivel, readonly [number, number]>> = {
+  principal: [-5, 4],
+  bom: [2, 10],
+  medio: [8, 18],
+  fraco: [16, 30],
+};
+
+/**
+ * A idade ao montar os atributos: depois dos 29, velocidade (2,5 por ano), resistência (1,5) e
+ * drible (0,5) caem; antes dos 21, força física, armação e marcação ainda estão atrás. O ajuste
+ * para a força devolve os pontos aos outros atributos, então o veterano fica mais técnico.
+ */
+function efeitoDaIdade(idade: number | undefined): Atributos {
+  // Acima de 42 não é jogador em atividade (lenda, planilha antiga): o perfil fica o do auge.
+  if (idade === undefined || idade > 42) return {};
+  const velho = Math.max(0, Math.min(8, idade - 29));
+  const novo = Math.max(0, Math.min(4, 21 - idade));
+  return {
+    velocidade: -2.5 * velho,
+    resistencia: -1.5 * velho,
+    drible: -0.5 * velho,
+    forcaFisica: -2 * novo,
+    armacao: -1.5 * novo,
+    marcacao: -1 * novo,
+  };
 }
 
 /**
@@ -195,7 +392,14 @@ export function gerarAtributos(p: PerfilAtributos): Atributos {
   const destaques = p.destaques ?? {};
   const r: Atributos = {};
 
+  const funcao = p.posicaoCampo ? PERFIL_COMPLETO[p.posicaoCampo] : undefined;
+  const perfil = funcao?.posicao === p.posicao ? funcao.niveis : undefined;
   for (const a of lista) {
+    if (perfil) {
+      const [min, max] = DISTANCIA_DO_NIVEL[perfil[a] ?? "medio"];
+      r[a] = limitar(base - rng.entre(min, max));
+      continue;
+    }
     const peso = PESOS[p.posicao][a] ?? 0;
     r[a] = limitar(
       peso
@@ -222,7 +426,11 @@ export function gerarAtributos(p: PerfilAtributos): Atributos {
     ...caracteristicas,
     ...(Object.keys(destaques) as Atributo[]),
   ]);
-  const menorMarcado = Math.min(...[...marcados].map((a) => r[a] ?? 100), 101);
+  // Destaque abaixo da base é fraqueza (a velocidade de um volante lento): não vira teto do resto.
+  const menorMarcado = Math.min(
+    ...[...marcados].filter((a) => (r[a] ?? 100) >= base).map((a) => r[a] ?? 100),
+    101,
+  );
   let teto = marcados.size
     ? menorMarcado - (caracteristicas.length === 1 ? DISTANCIA_SEGUNDA_CARACTERISTICA + 1 : 1)
     : 100;
@@ -230,6 +438,15 @@ export function gerarAtributos(p: PerfilAtributos): Atributos {
   if (teto < base + 2) teto = Math.max(teto, menorMarcado - 1);
   if (teto < base) teto = 100;
   for (const a of lista) if (!marcados.has(a)) r[a] = Math.min(r[a] ?? 1, teto);
+  // A idade vale até para as características (o veterano rápido já não é tão rápido); só os
+  // destaques escritos à mão ficam como estão.
+  const molde = p.molde ?? {};
+  if (p.posicao !== "G")
+    for (const [a, d] of Object.entries(efeitoDaIdade(p.idade)) as [Atributo, number][])
+      if (d && r[a] !== undefined && destaques[a] === undefined && molde[a] === undefined)
+        r[a] = limitar(r[a] + d);
+  for (const [a, v] of Object.entries(molde) as [Atributo, number][])
+    if (lista.includes(a) && !marcados.has(a)) r[a] = limitar(v);
 
   const atributos = ajustarParaForca(p.posicao, r, base, marcados, teto);
   return base === p.forca ? atributos : escalarAtributos(p.posicao, atributos, p.forca);

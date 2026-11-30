@@ -56,7 +56,7 @@ import { iconesNaBase } from "./lendas/icones";
 import { DATA_REFERENCIA } from "./referencia";
 
 export { DATA_REFERENCIA };
-export const VERSAO_BANCO = "0.37.0";
+export const VERSAO_BANCO = "0.38.0";
 
 interface PaisNoBanco {
   clubes: readonly ClubeEntrada[];
