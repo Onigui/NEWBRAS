@@ -11,7 +11,9 @@ import {
   atributosDaPosicao,
   caracteristicasDosAtributos,
   forcaDosAtributos,
+  DATA_DO_BANCO,
   gerarAtributos,
+  idadeNaData,
   type Atributos,
 } from "../atributos";
 import { POSICOES_CAMPO } from "../funcoes";
@@ -141,6 +143,8 @@ export const Jogador = z
         forca: j.forca,
         ...(j.caracteristicas ? { caracteristicas: j.caracteristicas } : {}),
         ...(j.forcaAuge !== undefined ? { forcaAuge: j.forcaAuge } : {}),
+        ...(j.posicoesCampo?.[0] ? { posicaoCampo: j.posicoesCampo[0] } : {}),
+        idade: idadeNaData(j.nascimento, DATA_DO_BANCO),
       });
     for (const a of atributosDaPosicao(j.posicao)) {
       const v = dados[a];

@@ -1259,3 +1259,41 @@ O dono pediu mais atributos por baixo dos principais e habilidades no estilo dos
   - Passar o mouse mostra o que cada sub-atributo mede. Os sub-atributos das características aparecem em amarelo.
   - A cor segue a escala do NewBras: verde forte a partir de 76, verde a partir de 64, amarelo a partir de 50, laranja a partir de 35, vermelho abaixo.
 - O motor ainda não usa os sub-atributos (isso é a 17b), então os resultados das partidas não mudam e o `ENGINE_VERSION` fica em 0.49.0.
+
+## Atributos mais perto do real (pedido do dono, 30/11/2026)
+
+Na ficha nova, o dono viu que o Xhaka (volante de 34 anos) tinha 89 de velocidade e defesa de zagueiro. O motivo: só os notáveis tinham atributos à mão. O resto saía sorteado pela força e pelas 5 posições do cadastro, sem olhar a função real nem a idade, e as características também eram sorteadas.
+
+- **Fonte dos números:**
+  - O dono pediu para extrair os atributos das cartas do EA FC 27 nos sites FUTBIN e FUTWIZ, e depois para usá-los como referência com outros nomes.
+  - Decisão: não usar os ratings do FC de jeito nenhum, nem renomeados, nem numa lista passada por fora para quem comprar. Os números são trabalho da EA, os dois sites proíbem extração automática e uso comercial, e uma lista entregue a quem comprou fica ligada ao NewBras mesmo vindo "por fora".
+  - Os números do NewBras são nossos: saem do gerador e do olheiro abaixo. A pendência do lançamento continua: banco real ou fictício na versão vendida.
+  - Quem quiser jogar com outros dados em casa usa a importação de planilha do editor, que já existe. Pode virar um "arquivo de opções" completo, como os do PES: cada um carrega o seu, por conta própria.
+- **Gerador por função e idade (correção, banco 0.38.0):**
+  - Cada posição de campo tem o seu perfil (volante, zagueiro, lateral, meia central, meia-armador, meia aberto, ponta, segundo atacante e centroavante), com atributos em quatro níveis: principal, bom, médio e fraco. O volante desarma, marca e passa, mas não precisa ser veloz; o ponta é veloz e dribla, mas não cabeceia.
+  - A idade na data do banco também conta. Depois dos 29, a velocidade cai 2,5 pontos por ano, a resistência 1,5 e o drible 0,5. Antes dos 21, força física, armação e marcação ficam atrás. O ajuste para a força devolve os pontos aos outros atributos, então o veterano fica mais técnico. Acima de 42 anos (lendas, planilhas antigas) a idade não mexe.
+  - Destaque escrito à mão abaixo da força passa a valer como fraqueza e não puxa o resto para baixo.
+- **Olheiro do NewBras** (`packages/banco/src/reais/olheiro.ts`):
+  - Primeira leva com 96 estrelas, escritas à mão a partir do que se vê do jogador em campo, em passos de 5, na escala do NewBras. Exemplo: Xhaka lento, passe longo e chute de longe fortes, marcação mediana.
+  - O perfil entra como "molde": dá o formato, e o ajuste para a força move tudo junto, mantendo as distâncias. A força de cada jogador não muda.
+  - Com olheiro, as características saem dos atributos, não do sorteio.
+  - Nome repetido no banco leva o clube ("Gabriel@arsenal"). Um teste confere que cada perfil acha exatamente um jogador da posição certa.
+  - As próximas levas entram por clube; o dono revisa o que achar estranho.
+- **Resultado:**
+  - Xhaka: VEL 56, PAS 91, DEF 78 (antes VEL 89, DEF 91).
+  - Haaland: FIN 95, FÍS 89, DEF 43.
+  - Na mediana do banco, a velocidade continua perto de 47.
+- **Próximo passo: altura e pé dominante.**
+  - Vêm do Wikidata (domínio público, CC0, liberado para uso comercial). O dono liberou o acesso à internet em 30/11/2026.
+  - Altura puxa cabeceio e força física (o baixo ganha agilidade); o pé dominante define o lado.
+- **Risco anotado para a Fase 18:**
+  - Os elencos reais foram copiados do FotMob em 24/11/2026, e os termos do FotMob proíbem usar os dados deles para fins comerciais.
+  - Antes de vender, os elencos da versão vendida precisam vir de uma fonte que permita uso comercial (o Wikidata, por exemplo, para nome, posição, nascimento e clube), ou a versão vendida usa o banco fictício. Isso entra na decisão pendente sobre banco real ou fictício.
+
+## Consumíveis pagos (ideia do dono, 30/11/2026; depois do lançamento)
+
+O dono quer, mais adiante, vender itens dentro do jogo pela Steam: impulsos temporários de atributos, aceleradores de evolução, recuperação de cansaço (mais rápida ou na hora) e o mesmo para lesões. Fica para depois do lançamento. Pontos para o desenho, quando chegar a hora:
+
+- **Nada aleatório pago:** sem caixa de recompensa, só compra direta de um item conhecido. O ECA Digital (Lei 15.211/2025, em vigor desde 17/03/2026) proíbe caixas de recompensa em jogos acessíveis a menores, e um jogo de futebol com classificação livre entra nisso.
+- **Jogo offline e de um jogador só:** item pago que encurta o jogo costuma gerar crítica nas avaliações da Steam. Os caminhos que pegam melhor são os itens que só mudam o ritmo (atalhos para quem tem pouco tempo, nunca vantagem que não dá para conseguir jogando), as expansões (ligas, modos, editor avançado) e os itens visuais.
+- **Integração:** compra pela Steam (microtransações ou DLC) e, nos celulares, pelas lojas da Apple e do Google, que têm regras próprias.

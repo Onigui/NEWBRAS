@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  aceitarConvite,
   anoDaTemporada,
   avancarAteJogo,
   compromissoDoDia,
@@ -40,7 +41,15 @@ function jogarAte(c0: Carreira, ate: string): Carreira {
       continue;
     }
     const r = avancarAteJogo(c, base);
-    if (r.carreira === c || r.carreira.perfil?.demitido) return r.carreira;
+    // Demitido (a meta pode falhar com as escalações automáticas): aceita o primeiro convite e
+    // segue, porque os prêmios do mundo continuam saindo.
+    const demitido = r.carreira.perfil?.demitido;
+    const convite = r.carreira.perfil?.convites?.[0];
+    if (demitido && convite) {
+      c = aceitarConvite(r.carreira, mundoNaData(base, r.carreira, r.carreira.data), convite.id);
+      continue;
+    }
+    if (r.carreira === c || demitido) return r.carreira;
     c = r.carreira;
   }
   return c;
