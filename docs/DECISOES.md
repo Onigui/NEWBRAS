@@ -1338,6 +1338,7 @@ Importador de planilha ampliado:
 - Novas colunas: altura, pé, perna ruim e todos os sub-atributos (`sub_...`), cravados no jogador.
 - O atributo vira a média dos sub-atributos informados.
 - Linha com id que já existe muda só as colunas preenchidas.
+  - Na atualização, um potencial menor que a força antiga não barra a linha, porque a força é recalculada pelos atributos novos.
 - A frieza cravada vale também para cobranças e liderança.
 - Pé e perna ruim aparecem na ficha.
 - O banco oficial não muda e o motor também não (a frieza só muda para jogadores importados com ela).
