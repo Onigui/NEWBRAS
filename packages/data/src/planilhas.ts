@@ -271,7 +271,9 @@ export function importarJogadoresCsv(
       lado: (l.lado || (posicao === "L" ? "" : "C")).toUpperCase(),
       posicoesCampo: posicoesDoTexto(l.posicoes_campo ?? ""),
       forca,
-      potencial: numero(l.potencial ?? "") ?? forca,
+      // Na atualização (força vinda do jogador de hoje), a força ainda vai ser recalculada pelos
+      // atributos novos: um potencial menor que a força antiga não é erro da planilha.
+      potencial: potencialDaLinha(numero(l.potencial ?? ""), forca, !original.forca),
       caracteristicas: caracteristicas.length ? caracteristicas : undefined,
       atributos: atributosDaLinha(l, l.id, posicao, forca, caracteristicas, detalhes),
       altura: numero(l.altura ?? ""),
@@ -300,6 +302,15 @@ export function importarJogadoresCsv(
   });
 
   return { itens, problemas };
+}
+
+function potencialDaLinha(
+  potencial: number | undefined,
+  forca: number | undefined,
+  forcaDeHoje: boolean,
+): number | undefined {
+  if (potencial === undefined) return forca;
+  return forcaDeHoje && forca !== undefined ? Math.max(potencial, forca) : potencial;
 }
 
 /**

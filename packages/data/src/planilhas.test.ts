@@ -109,6 +109,13 @@ describe("planilha de jogadores", () => {
     expect(novo.altura).toBe(171);
     expect(novo.atributos.velocidade).toBe(45);
     expect(novo.atributos.passe).toBe(j.atributos.passe);
+    // Potencial abaixo da força de hoje não barra a atualização (a força é recalculada).
+    const baixo = importarJogadoresCsv(
+      ["id;potencial;sub_aceleracao", `${j.id};${j.forca - 5};40`].join("\n"),
+      existentes,
+    );
+    expect(baixo.problemas).toEqual([]);
+    expect(baixo.itens[0]!.potencial).toBeGreaterThanOrEqual(baixo.itens[0]!.forca);
   });
 
   it("aponta a linha da planilha com problema e importa as outras", () => {
