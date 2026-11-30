@@ -4,6 +4,7 @@
  * notas de bola parada (as mesmas que escolhem os cobradores).
  */
 import {
+  alturaDoJogador,
   detalhesDosAtributos,
   notasDoCartao,
   type Detalhes,
@@ -16,7 +17,7 @@ import { frieza, notaDeCobranca } from "../partida/cobrancas";
 /** Todos os sub-atributos do jogador (com a data, entram os ajustes da idade). */
 export function detalhesDoJogador(j: Jogador, data?: string): Detalhes {
   const idade = data ? idadeEm(j.nascimento, data) : undefined;
-  const r = detalhesDosAtributos(j.id, j.posicao, j.atributos, idade);
+  const r = detalhesDosAtributos(j.id, j.posicao, j.atributos, idade, alturaDoJogador(j).cm);
   r.frieza = frieza(j.id, idade, j.estrela);
   if (j.posicao !== "G") {
     const p = { id: j.id, atributos: j.atributos, forca: j.forca, frieza: r.frieza };

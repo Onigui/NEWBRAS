@@ -30,4 +30,11 @@ describe("olheiro", () => {
     expect(haaland.caracteristicas).toContain("finalizacao");
     expect(haaland.atributos.desarme!).toBeLessThan(55);
   });
+
+  it("os jogadores reais trazem a altura do Wikidata", () => {
+    const saliba = banco.jogadores.find((j) => j.nome === "William Saliba")!;
+    expect(saliba.altura).toBe(192);
+    const comAltura = banco.jogadores.filter((j) => j.altura !== undefined).length;
+    expect(comAltura).toBeGreaterThan(5500);
+  });
 });

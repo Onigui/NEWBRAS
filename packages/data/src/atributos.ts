@@ -204,6 +204,73 @@ export interface PerfilAtributos {
   posicaoCampo?: PosicaoCampo;
   /** Idade quando os atributos são montados: o veterano perde velocidade e fôlego. */
   idade?: number;
+  /** Altura em cm (dos jogadores reais, do Wikidata): o alto cabeceia mais, o baixo dribla mais. */
+  altura?: number;
+}
+
+/** Altura média de cada posição, em cm (referência para os efeitos da altura). */
+export const ALTURA_MEDIA: Readonly<Record<Posicao, number>> = {
+  G: 189,
+  Z: 186,
+  L: 177,
+  M: 178,
+  A: 181,
+};
+
+const limitarEntre = (v: number, a: number) => Math.max(-a, Math.min(a, v));
+
+/**
+ * A altura mexe no perfil, em relação à média da posição: no jogador de linha, cada centímetro
+ * acima vale perto de 1 ponto de cabeceio e meio de força física, e tira um pouco de drible e de
+ * velocidade; no goleiro, ajuda colocação e saída e tira um pouco de reflexo. Com limites, para
+ * a altura não decidir o jogador sozinha.
+ */
+export function efeitoDaAltura(posicao: Posicao, altura: number | undefined): Atributos {
+  if (altura === undefined) return {};
+  const d = altura - ALTURA_MEDIA[posicao];
+  if (posicao === "G")
+    return {
+      colocacao: limitarEntre(0.4 * d, 6),
+      saida: limitarEntre(0.5 * d, 6),
+      reflexo: limitarEntre(-0.2 * d, 3),
+    };
+  return {
+    cabeceio: limitarEntre(0.9 * d, 12),
+    forcaFisica: limitarEntre(0.5 * d, 8),
+    drible: limitarEntre(-0.35 * d, 6),
+    velocidade: limitarEntre(-0.15 * d, 3),
+  };
+}
+
+/**
+ * Altura estimada de quem não tem altura conhecida: a média da posição, puxada pelo perfil (quem
+ * cabeceia e tem força tende a ser alto, quem dribla tende a ser baixo) e uma variação fixa do
+ * jogador. Sempre a mesma para o mesmo id.
+ */
+export function estimarAltura(semente: string, posicao: Posicao, atributos: Atributos): number {
+  const variacao = ((hashTexto(`${semente}:altura`) % 1000) / 1000) * 10 - 5;
+  let h = ALTURA_MEDIA[posicao] + variacao;
+  if (posicao !== "G") {
+    const vals = Object.values(atributos).filter((v): v is number => v !== undefined);
+    const media = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 50;
+    h +=
+      0.2 * ((atributos.cabeceio ?? media) - media) +
+      0.1 * ((atributos.forcaFisica ?? media) - media) -
+      0.12 * ((atributos.drible ?? media) - media);
+  }
+  return Math.round(Math.max(160, Math.min(204, h)));
+}
+
+/** A altura do jogador: a real, quando se sabe; senão, a estimada. */
+export function alturaDoJogador(j: {
+  id: string;
+  posicao: Posicao;
+  atributos: Atributos;
+  altura?: number | undefined;
+}): { cm: number; estimada: boolean } {
+  return j.altura !== undefined
+    ? { cm: j.altura, estimada: false }
+    : { cm: estimarAltura(j.id, j.posicao, j.atributos), estimada: true };
 }
 
 type Nivel = "principal" | "bom" | "medio" | "fraco";
@@ -441,8 +508,10 @@ export function gerarAtributos(p: PerfilAtributos): Atributos {
   // A idade vale até para as características (o veterano rápido já não é tão rápido); só os
   // destaques escritos à mão ficam como estão.
   const molde = p.molde ?? {};
-  if (p.posicao !== "G")
-    for (const [a, d] of Object.entries(efeitoDaIdade(p.idade)) as [Atributo, number][])
+  const efeitos: Atributos[] = [efeitoDaAltura(p.posicao, p.altura)];
+  if (p.posicao !== "G") efeitos.push(efeitoDaIdade(p.idade));
+  for (const efeito of efeitos)
+    for (const [a, d] of Object.entries(efeito) as [Atributo, number][])
       if (d && r[a] !== undefined && destaques[a] === undefined && molde[a] === undefined)
         r[a] = limitar(r[a] + d);
   for (const [a, v] of Object.entries(molde) as [Atributo, number][])

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { forcaDosAtributos, gerarAtributos } from "./atributos";
+import { alturaDoJogador, estimarAltura, forcaDosAtributos, gerarAtributos } from "./atributos";
 
 const media = (xs: number[]) => xs.reduce((s, v) => s + v, 0) / xs.length;
 const amostra = <T>(n: number, f: (i: number) => T): T[] =>
@@ -58,5 +58,34 @@ describe("gerador por função e idade", () => {
     });
     expect(a.cabeceio).toBe(40);
     expect(forcaDosAtributos("A", a)).toBe(85);
+  });
+});
+
+describe("altura", () => {
+  it("o alto cabeceia mais e dribla menos que o baixo, com a mesma força", () => {
+    const perfil = { posicao: "A" as const, forca: 80, posicaoCampo: "CA" as const, idade: 26 };
+    const alto = amostra(150, (i) => gerarAtributos({ semente: `h${i}`, ...perfil, altura: 195 }));
+    const baixo = amostra(150, (i) => gerarAtributos({ semente: `h${i}`, ...perfil, altura: 170 }));
+    expect(media(alto.map((a) => a.cabeceio!))).toBeGreaterThan(
+      media(baixo.map((a) => a.cabeceio!)) + 10,
+    );
+    expect(media(alto.map((a) => a.drible!))).toBeLessThan(media(baixo.map((a) => a.drible!)));
+    for (const a of alto) expect(forcaDosAtributos("A", a)).toBe(80);
+  });
+
+  it("estima a altura de quem não tem, sempre igual e dentro do razoável", () => {
+    const a = gerarAtributos({ semente: "e", posicao: "G", forca: 70 });
+    const h = estimarAltura("e", "G", a);
+    expect(h).toBe(estimarAltura("e", "G", a));
+    expect(h).toBeGreaterThanOrEqual(180);
+    expect(h).toBeLessThanOrEqual(198);
+    expect(alturaDoJogador({ id: "e", posicao: "G", atributos: a })).toEqual({
+      cm: h,
+      estimada: true,
+    });
+    expect(alturaDoJogador({ id: "e", posicao: "G", atributos: a, altura: 192 })).toEqual({
+      cm: 192,
+      estimada: false,
+    });
   });
 });

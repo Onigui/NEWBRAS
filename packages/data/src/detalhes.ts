@@ -12,7 +12,7 @@
  * A frieza (personalidade) e as notas de bola parada também aparecem na ficha, mas saem do motor
  * (ver `detalhesDoJogador` em @newbras/engine).
  */
-import type { Atributo, Atributos } from "./atributos";
+import { ALTURA_MEDIA, type Atributo, type Atributos } from "./atributos";
 import type { CaracteristicaGoleiro, CaracteristicaLinha, Posicao } from "./football";
 import { hashTexto } from "./visual";
 
@@ -121,6 +121,24 @@ function daIdade(posicao: Posicao, idade: number | undefined): Detalhes {
   };
 }
 
+/**
+ * A altura também mexe dentro do grupo: o alto salta mais e tem menos agilidade; o baixo é mais
+ * ágil e equilibrado. Em relação à média da posição, com limite de 15 cm.
+ */
+function daAltura(posicao: Posicao, altura: number | undefined): Detalhes {
+  if (altura === undefined || posicao === "G") return {};
+  const d = Math.max(-15, Math.min(15, altura - ALTURA_MEDIA[posicao]));
+  return {
+    impulsao: 0.3 * d,
+    forca: -0.15 * d,
+    agressividade: -0.15 * d,
+    agilidade: -0.3 * d,
+    equilibrio: -0.1 * d,
+    controle: 0.2 * d,
+    drible: 0.2 * d,
+  };
+}
+
 /** Número entre −1 e 1, sempre o mesmo para o mesmo texto. */
 const sorteio = (texto: string) => (hashTexto(texto) / 4294967295) * 2 - 1;
 
@@ -133,10 +151,12 @@ export function detalhesDosAtributos(
   posicao: Posicao,
   atributos: Atributos,
   idade?: number,
+  altura?: number,
 ): Detalhes {
   const r: Detalhes = {};
   const tendencia = DA_POSICAO[posicao];
   const idadeAjuste = daIdade(posicao, idade);
+  const alturaAjuste = daAltura(posicao, altura);
   for (const [a, filhos] of Object.entries(GRUPOS(posicao)) as [Atributo, readonly Detalhe[]][]) {
     const pai = atributos[a];
     if (pai === undefined) continue;
@@ -149,7 +169,8 @@ export function detalhesDosAtributos(
       (d) =>
         sorteio(`${semente}:detalhe:${d}`) * ESPALHAMENTO +
         (tendencia[d] ?? 0) +
-        (idadeAjuste[d] ?? 0),
+        (idadeAjuste[d] ?? 0) +
+        (alturaAjuste[d] ?? 0),
     );
     const media = brutos.reduce((s, v) => s + v, 0) / brutos.length;
     const valores = brutos.map((v) => Math.max(1, Math.min(100, Math.round(pai + v - media))));

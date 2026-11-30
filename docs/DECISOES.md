@@ -1297,3 +1297,18 @@ O dono quer, mais adiante, vender itens dentro do jogo pela Steam: impulsos temp
 - **Nada aleatório pago:** sem caixa de recompensa, só compra direta de um item conhecido. O ECA Digital (Lei 15.211/2025, em vigor desde 17/03/2026) proíbe caixas de recompensa em jogos acessíveis a menores, e um jogo de futebol com classificação livre entra nisso.
 - **Jogo offline e de um jogador só:** item pago que encurta o jogo costuma gerar crítica nas avaliações da Steam. Os caminhos que pegam melhor são os itens que só mudam o ritmo (atalhos para quem tem pouco tempo, nunca vantagem que não dá para conseguir jogando), as expansões (ligas, modos, editor avançado) e os itens visuais.
 - **Integração:** compra pela Steam (microtransações ou DLC) e, nos celulares, pelas lojas da Apple e do Google, que têm regras próprias.
+
+### Altura dos jogadores reais (30/11/2026)
+
+- **Fonte:** Wikidata (domínio público, CC0, uso comercial liberado). Cada nome do elenco é procurado pelo título do artigo da Wikipédia em inglês, português e espanhol, com e sem "(footballer)"/"(futebolista)", 50 por pedido. O jogador só entra quando o ano de nascimento bate com a idade do elenco e não há homônimo.
+- **Cobertura:** 6.147 dos 13.785 jogadores reais. Para os outros, o jogo estima a altura pela posição e pelos atributos (quem cabeceia e tem força tende a ser alto) e mostra "cerca de" na ficha.
+- **Pé dominante:** o Wikidata quase não tem esse dado (4 jogadores), então ficou de fora.
+- **Coleta:** o serviço de consultas do Wikidata (SPARQL) estava limitado a 1 pedido por minuto por causa de uma instabilidade, e a API comum também limitava o endereço do ambiente na nuvem. A coleta rodou no computador do dono, em rodadas de 150 segundos.
+- **Atualização:** o script `packages/banco/scripts/alturas-wikidata.py` refaz o arquivo e pode ser retomado do ponto em que parou.
+- **Efeito no gerador** (em relação à altura média da posição: goleiro 189 cm, zagueiro 186, atacante 181, meia 178, lateral 177; com limites, para a altura não decidir o jogador sozinha):
+  - No jogador de linha, cada centímetro acima da média vale perto de 0,9 ponto de cabeceio e 0,5 de força física, e tira 0,35 de drible e 0,15 de velocidade.
+  - No goleiro, ajuda a colocação e a saída e tira um pouco de reflexo.
+  - Nos sub-atributos, o alto salta mais e tem menos agilidade; o baixo é mais ágil e equilibrado.
+  - A força continua a mesma.
+- **Ficha:** a altura aparece no cabeçalho ("1,85 m", ou "cerca de 1,80 m" quando é estimada).
+- **Banco:** a versão sobe para 0.39.0.
