@@ -47,7 +47,7 @@ import {
   type EstadoJogador,
 } from "@newbras/engine";
 import { Folego } from "../components/EditorEscalacao";
-import { AtributosDaFicha } from "./Detalhes";
+import { AtributosDaFicha, textoDaAltura } from "./Detalhes";
 import { estiloCampo } from "../editor/ui";
 import { corDaNotaNaVaga } from "../components/EditorFormacao";
 import { HUMOR, IconeHumor } from "../partida/Resumo";
@@ -347,13 +347,17 @@ function Ficha({
       <div>
         <p className="font-placar text-3xl font-bold">{j.nome}</p>
         <p className="text-sm text-suave">
-          {t("{nomePosicao}, {idade} anos, força {forca} (potencial {potencial}){estrela}", {
-            nomePosicao: NOME_POSICAO[j.posicao],
-            idade: l.idade,
-            forca: j.forca,
-            potencial: j.potencial,
-            estrela: j.estrela ? t(", estrela") : "",
-          })}
+          {t(
+            "{nomePosicao}, {idade} anos, {altura}, força {forca} (potencial {potencial}){estrela}",
+            {
+              nomePosicao: NOME_POSICAO[j.posicao],
+              idade: l.idade,
+              altura: textoDaAltura(j),
+              forca: j.forca,
+              potencial: j.potencial,
+              estrela: j.estrela ? t(", estrela") : "",
+            },
+          )}
         </p>
       </div>
       <div className="grid grid-cols-2 gap-2 text-sm">

@@ -9,3 +9,4 @@ coverage/
 !.env.example
 .vite/
 packages/banco/saida/
+packages/banco/.cache-alturas.json

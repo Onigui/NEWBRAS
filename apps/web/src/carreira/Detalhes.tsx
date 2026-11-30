@@ -3,6 +3,7 @@
  * uma. Os sub-atributos das características do jogador aparecem em amarelo.
  */
 import {
+  alturaDoJogador,
   atributoDoDetalhe,
   detalhesDaNota,
   NOTAS_GOLEIRO,
@@ -78,6 +79,13 @@ const DETALHE: Record<Detalhe, { nome: string; mede: string }> = {
   penalti: { nome: t("Defesa de pênalti"), mede: t("Pegar pênalti.") },
   reposicao: { nome: t("Reposição"), mede: t("Repor a bola com as mãos e os pés.") },
 };
+
+/** "1,85 m"; estimada (sem altura conhecida) leva "cerca de". */
+export function textoDaAltura(j: Jogador): string {
+  const { cm, estimada } = alturaDoJogador(j);
+  const metros = (cm / 100).toFixed(2).replace(".", ",");
+  return estimada ? t("cerca de {metros} m", { metros }) : t("{metros} m", { metros });
+}
 
 /** Cor pela escala do NewBras (mediana do banco perto de 45; 76 já é dos 2% melhores). */
 export function corDoAtributo(v: number): string {

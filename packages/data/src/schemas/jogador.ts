@@ -76,6 +76,8 @@ export const Jogador = z
     atributos: z
       .partialRecord(z.enum([...CARACTERISTICAS_GOLEIRO, ...CARACTERISTICAS_LINHA]), Forca)
       .optional(),
+    /** Altura em centímetros (jogadores reais: Wikidata). Sem ela, o jogo estima pela posição. */
+    altura: z.int().min(150).max(215).optional(),
     /** Craque. Estrelas ficam fora dos leilões automáticos e podem renascer como lenda. */
     estrela: z.boolean().default(false),
     /** Está na categoria de base do clube (ainda não promovido ao elenco profissional). */
@@ -145,6 +147,7 @@ export const Jogador = z
         ...(j.forcaAuge !== undefined ? { forcaAuge: j.forcaAuge } : {}),
         ...(j.posicoesCampo?.[0] ? { posicaoCampo: j.posicoesCampo[0] } : {}),
         idade: idadeNaData(j.nascimento, DATA_DO_BANCO),
+        ...(j.altura !== undefined ? { altura: j.altura } : {}),
       });
     for (const a of atributosDaPosicao(j.posicao)) {
       const v = dados[a];

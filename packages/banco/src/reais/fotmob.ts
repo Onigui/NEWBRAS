@@ -12,6 +12,7 @@ import {
 import { Rng, fracaoDoPotencial, gerarJogador, idadeEm, salarioBase } from "@newbras/engine";
 import { pais } from "../mundo/paises";
 import { DATA_FONTE_ELENCOS, DATA_REFERENCIA } from "../referencia";
+import { ALTURAS } from "./alturas";
 import { NOTAVEIS } from "./notaveis";
 import { OLHEIRO } from "./olheiro";
 import { PAIS_POR_NOME_EN } from "./paises-en";
@@ -320,6 +321,7 @@ export function jogadoresReais(
       if (posicao === "G") goleiros++;
 
       const forcaAuge = notavel?.forcaAuge;
+      const altura = ALTURAS.get(`${slugClube}|${l.nome}`);
       // Perfil do olheiro (no nível de hoje) vai para a escala em que o perfil é montado (o auge).
       const sorteadas = caracteristicas(rng, codigo);
       const doPerfil = OLHEIRO[`${l.nome}@${slugClube}`] ?? OLHEIRO[l.nome];
@@ -367,11 +369,13 @@ export function jogadoresReais(
                   ...(forcaAuge !== undefined ? { forcaAuge: Math.max(forcaAuge, forca) } : {}),
                   ...(campo[0] ? { posicaoCampo: campo[0] } : {}),
                   idade: idadeEm(nascimento, DATA_REFERENCIA),
+                  ...(altura !== undefined ? { altura } : {}),
                 }),
               }
             : {}),
         estrela: (forcaAuge ?? 0) >= 85 || forca >= 82,
         clube: clube.id,
+        ...(altura !== undefined ? { altura } : {}),
         contrato: { fim: fimContrato, salario: salarioBase(forca) },
         ...(numero !== undefined ? { numero } : {}),
         ...(forcaAuge !== undefined ? { forcaAuge: Math.max(forcaAuge, forca) } : {}),
