@@ -12,17 +12,25 @@ import {
   type NotaDoCartao,
 } from "@newbras/data";
 import { idadeEm } from "../evolucao";
-import { frieza, notaDeCobranca } from "../partida/cobrancas";
+import { friezaDoJogador, notaDeCobranca } from "../partida/cobrancas";
 
 /** Todos os sub-atributos do jogador (com a data, entram os ajustes da idade). */
 export function detalhesDoJogador(j: Jogador, data?: string): Detalhes {
   const idade = data ? idadeEm(j.nascimento, data) : undefined;
-  const r = detalhesDosAtributos(j.id, j.posicao, j.atributos, idade, alturaDoJogador(j).cm);
-  r.frieza = frieza(j.id, idade, j.estrela);
+  const cravados = j.detalhes ?? {};
+  const r = detalhesDosAtributos(
+    j.id,
+    j.posicao,
+    j.atributos,
+    idade,
+    alturaDoJogador(j).cm,
+    cravados,
+  );
+  r.frieza = friezaDoJogador(j, data);
   if (j.posicao !== "G") {
     const p = { id: j.id, atributos: j.atributos, forca: j.forca, frieza: r.frieza };
-    r.cobrancaDeFalta = notaDeCobranca(p, "faltas");
-    r.batidaDePenalti = notaDeCobranca(p, "penaltis");
+    r.cobrancaDeFalta = cravados.cobrancaDeFalta ?? notaDeCobranca(p, "faltas");
+    r.batidaDePenalti = cravados.batidaDePenalti ?? notaDeCobranca(p, "penaltis");
   }
   return r;
 }

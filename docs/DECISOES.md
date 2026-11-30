@@ -1312,3 +1312,32 @@ O dono quer, mais adiante, vender itens dentro do jogo pela Steam: impulsos temp
   - A força continua a mesma.
 - **Ficha:** a altura aparece no cabeçalho ("1,85 m", ou "cerca de 1,80 m" quando é estimada).
 - **Banco:** a versão sobe para 0.39.0.
+
+## Fontes de dados avaliadas e lista real só no computador do dono (30/11/2026)
+
+O dono mandou bibliotecas e conjuntos públicos de dados de futebol. Avaliação para o jogo vendido:
+
+| Fonte                      | O que é                                                                                                                   | Para o jogo vendido                                                      |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| soccerdata                 | Raspadores de ClubElo, ESPN, FBref, Sofascore, SoFIFA, Understat, WhoScored (o do FotMob foi removido a pedido do FotMob) | Não: os sites proíbem uso comercial; o SoFIFA traz ratings do EA FC      |
+| EasySoccerData             | Raspador de Sofascore, Promiedos e FBref                                                                                  | Não: a responsabilidade pelos termos fica com quem usa                   |
+| datafc                     | Sofascore, ClubElo, eloratings.net e federação turca                                                                      | Não: os termos das fontes não liberam uso comercial                      |
+| salimt/football-datasets   | Cerca de 92 mil perfis do Transfermarkt                                                                                   | Não: o Transfermarkt diz que os dados são protegidos por direito autoral |
+| EAFC26-DataHub             | 18.405 jogadores do EA FC 26 (cartas normais)                                                                             | Não                                                                      |
+| hudl/open-data (StatsBomb) | Lances de algumas competições, para pesquisa                                                                              | Não; serve só de régua para calibrar médias do motor                     |
+| Copa de 2026 (CC0)         | 1.248 jogadores das 48 seleções, resultados e eventos                                                                     | Sim: domínio público                                                     |
+
+Decisões do dono:
+
+- **Versão vendida:** sai com jogadores genéricos. Com o importador de planilha, a comunidade faz as suas edições por conta própria.
+- **Dados reais do EA FC:** o dono quer a lista mais real possível para testar o jogo antes de lançar. Ela fica só com ele: a planilha é gerada no computador dele (a partir do EAFC26-DataHub), ele importa pelo editor, e o jogo guarda no navegador. A lista não vai para o repositório, que hoje é público (qualquer pessoa consegue abrir, mesmo sem o link). Os perfis do olheiro que estão no repositório continuam escritos pela equipe, não copiados.
+- **Repositório:** continua público por enquanto (GitHub Pages e CI sem limite). Quando passar para privado e para a Vercel, o dono vai criar uma conta nova para o jogo, e a sessão precisa pedir para ele entrar nela.
+
+Importador de planilha ampliado:
+
+- Novas colunas: altura, pé, perna ruim e todos os sub-atributos (`sub_...`), cravados no jogador.
+- O atributo vira a média dos sub-atributos informados.
+- Linha com id que já existe muda só as colunas preenchidas.
+- A frieza cravada vale também para cobranças e liderança.
+- Pé e perna ruim aparecem na ficha.
+- O banco oficial não muda e o motor também não (a frieza só muda para jogadores importados com ela).

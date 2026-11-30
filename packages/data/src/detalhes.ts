@@ -43,10 +43,28 @@ export const DETALHES_GOLEIRO = {
 
 export type DetalheLinha = (typeof DETALHES_LINHA)[CaracteristicaLinha][number];
 export type DetalheGoleiro = (typeof DETALHES_GOLEIRO)[CaracteristicaGoleiro][number];
-/** Os que saem do motor: personalidade e notas de bola parada. */
+/** Os que saem do motor: personalidade e notas de bola parada (a planilha pode cravar). */
 export type DetalheDoMotor = "frieza" | "cobrancaDeFalta" | "batidaDePenalti";
 export type Detalhe = DetalheLinha | DetalheGoleiro | DetalheDoMotor;
 export type Detalhes = Partial<Record<Detalhe, number>>;
+
+/** Todos os sub-atributos que a planilha pode cravar (linha, goleiro e os do motor). */
+export const TODOS_OS_DETALHES = [
+  ...new Set<Detalhe>([
+    ...Object.values(DETALHES_LINHA).flat(),
+    ...Object.values(DETALHES_GOLEIRO).flat(),
+    "frieza",
+    "cobrancaDeFalta",
+    "batidaDePenalti",
+  ]),
+] as [Detalhe, ...Detalhe[]];
+
+/** Os sub-atributos que valem para a posição, contando os do motor (o goleiro só tem frieza). */
+export function detalhesCravaveis(posicao: Posicao): readonly Detalhe[] {
+  return posicao === "G"
+    ? [...detalhesDaPosicao("G"), "frieza"]
+    : [...detalhesDaPosicao(posicao), "frieza", "cobrancaDeFalta", "batidaDePenalti"];
+}
 
 const GRUPOS = (posicao: Posicao): Readonly<Record<string, readonly string[]>> =>
   posicao === "G" ? DETALHES_GOLEIRO : DETALHES_LINHA;
@@ -152,6 +170,7 @@ export function detalhesDosAtributos(
   atributos: Atributos,
   idade?: number,
   altura?: number,
+  fixos: Detalhes = {},
 ): Detalhes {
   const r: Detalhes = {};
   const tendencia = DA_POSICAO[posicao];
@@ -160,12 +179,22 @@ export function detalhesDosAtributos(
   for (const [a, filhos] of Object.entries(GRUPOS(posicao)) as [Atributo, readonly Detalhe[]][]) {
     const pai = atributos[a];
     if (pai === undefined) continue;
-    if (filhos.length === 1) {
-      r[filhos[0]!] = pai;
+    // Cravados (vindos de planilha) ficam como estão; os outros do grupo fecham a média com o pai.
+    const livres = filhos.filter((d) => fixos[d] === undefined);
+    for (const d of filhos) if (fixos[d] !== undefined) r[d] = fixos[d];
+    if (!livres.length) {
+      // Grupo todo cravado: se o atributo mudou depois (evolução), os cravados andam juntos.
+      const delta = Math.round(pai - filhos.reduce((s, d) => s + fixos[d]!, 0) / filhos.length);
+      if (delta) for (const d of filhos) r[d] = Math.max(1, Math.min(100, fixos[d]! + delta));
       continue;
     }
-    // Diferença de cada um: sorteio do jogador + posição + idade, com soma zero no grupo.
-    const brutos = filhos.map(
+    const alvo = pai * filhos.length - filhos.reduce((s, d) => s + (fixos[d] ?? 0), 0);
+    if (livres.length === 1) {
+      r[livres[0]!] = Math.max(1, Math.min(100, Math.round(alvo)));
+      continue;
+    }
+    // Diferença de cada um: sorteio do jogador + posição + idade + altura, com soma zero.
+    const brutos = livres.map(
       (d) =>
         sorteio(`${semente}:detalhe:${d}`) * ESPALHAMENTO +
         (tendencia[d] ?? 0) +
@@ -173,11 +202,12 @@ export function detalhesDosAtributos(
         (alturaAjuste[d] ?? 0),
     );
     const media = brutos.reduce((s, v) => s + v, 0) / brutos.length;
-    const valores = brutos.map((v) => Math.max(1, Math.min(100, Math.round(pai + v - media))));
+    const base = alvo / livres.length;
+    const valores = brutos.map((v) => Math.max(1, Math.min(100, Math.round(base + v - media))));
     // Arredondamento e limites: acerta um ponto por vez, a soma do grupo bate com o atributo.
-    let falta = pai * filhos.length - valores.reduce((s, v) => s + v, 0);
-    for (let i = 0; falta !== 0 && i < 4 * filhos.length * 20; i++) {
-      const k = i % filhos.length;
+    let falta = Math.round(alvo) - valores.reduce((s, v) => s + v, 0);
+    for (let i = 0; falta !== 0 && i < 4 * livres.length * 20; i++) {
+      const k = i % livres.length;
       const v = valores[k]!;
       if (falta > 0 && v < 100) {
         valores[k] = v + 1;
@@ -187,7 +217,20 @@ export function detalhesDosAtributos(
         falta++;
       }
     }
-    filhos.forEach((d, k) => (r[d] = valores[k]!));
+    livres.forEach((d, k) => (r[d] = valores[k]!));
+  }
+  return r;
+}
+
+/**
+ * O atributo que sai dos sub-atributos informados (planilha): a média dos que vieram. Grupo sem
+ * nenhum informado fica de fora.
+ */
+export function atributosDosDetalhes(posicao: Posicao, detalhes: Detalhes): Atributos {
+  const r: Atributos = {};
+  for (const [a, filhos] of Object.entries(GRUPOS(posicao)) as [Atributo, readonly Detalhe[]][]) {
+    const vindos = filhos.map((d) => detalhes[d]).filter((v): v is number => v !== undefined);
+    if (vindos.length) r[a] = Math.round(vindos.reduce((s, v) => s + v, 0) / vindos.length);
   }
   return r;
 }

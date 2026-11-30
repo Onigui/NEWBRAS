@@ -12,7 +12,8 @@
  * A frieza (o sangue-frio na hora decisiva) vem da idade, de ser estrela e de um traço sorteado pelo
  * id; o jeito para a bola parada, de −6 a +6, só do traço.
  */
-import type { Atributo } from "@newbras/data";
+import type { Atributo, Jogador } from "@newbras/data";
+import { idadeEm } from "../evolucao";
 import { Rng } from "../rng";
 import type { Cobradores, JogadorPartida } from "./tipos";
 
@@ -37,6 +38,16 @@ export function frieza(id: string, idade?: number, estrela = false): number {
   const traco = new Rng(`frieza:${id}`).float(-15, 15);
   const experiencia = idade === undefined ? 0 : (Math.min(33, Math.max(18, idade)) - 24) * 2.2;
   return Math.max(10, Math.min(99, Math.round(55 + experiencia + (estrela ? 8 : 0) + traco)));
+}
+
+/** A frieza do jogador: a cravada pela planilha, quando houver; senão, a calculada. */
+export function friezaDoJogador(
+  j: Pick<Jogador, "id" | "nascimento" | "estrela" | "detalhes">,
+  data?: string,
+): number {
+  return (
+    j.detalhes?.frieza ?? frieza(j.id, data ? idadeEm(j.nascimento, data) : undefined, j.estrela)
+  );
 }
 
 /** A nota de cobrança (0 a 100), sem condição, humor ou forma do dia. */

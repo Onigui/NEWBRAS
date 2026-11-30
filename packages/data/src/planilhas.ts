@@ -5,6 +5,14 @@
 import { atributosDaPosicao, gerarAtributos, type Atributo, type Atributos } from "./atributos";
 import { escreverCsv, lerCsvComCabecalho, type Separador } from "./csv";
 import {
+  atributoDoDetalhe,
+  atributosDosDetalhes,
+  detalhesCravaveis,
+  TODOS_OS_DETALHES,
+  type Detalhe,
+  type Detalhes,
+} from "./detalhes";
+import {
   CARACTERISTICAS_GOLEIRO,
   CARACTERISTICAS_LINHA,
   NOME_CARACTERISTICA,
@@ -55,7 +63,40 @@ export const COLUNAS_JOGADORES = [
   "saida",
   "penalti",
   "reposicao",
+  "altura",
+  "pe",
+  "perna_ruim",
+  ...TODOS_OS_DETALHES.map((d) => colunaDoDetalhe(d)),
 ] as const;
+
+/** Coluna de cada sub-atributo: "sub_" + o nome em snake_case (aceleracao → sub_aceleracao). */
+export function colunaDoDetalhe(d: Detalhe): string {
+  return `sub_${d.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)}`;
+}
+
+/** "direito", "destro", "right" → D; "esquerdo", "canhoto", "left" → E; "ambidestro" → A. */
+function peDoTexto(valor: string): string | undefined {
+  const v = normalizar(valor);
+  if (!v) return undefined;
+  if (["d", "direito", "destro", "right", "r"].includes(v)) return "D";
+  if (["e", "esquerdo", "canhoto", "left", "l"].includes(v)) return "E";
+  if (["a", "ambidestro", "ambos", "both"].includes(v)) return "A";
+  return valor.toUpperCase();
+}
+
+/** Os sub-atributos da linha da planilha que valem para a posição. */
+function detalhesDaLinha(
+  l: Record<string, string>,
+  posicao: (typeof POSICOES)[number] | undefined,
+): Detalhes | undefined {
+  if (!posicao) return undefined;
+  const r: Detalhes = {};
+  for (const d of detalhesCravaveis(posicao)) {
+    const v = numero(l[colunaDoDetalhe(d)] ?? "");
+    if (v !== undefined) r[d] = v;
+  }
+  return Object.keys(r).length ? r : undefined;
+}
 
 /** Coluna da planilha de cada atributo (snake_case, como as outras colunas). */
 export const COLUNA_DO_ATRIBUTO: Readonly<Record<Atributo, string>> = {
@@ -89,6 +130,7 @@ function atributosDaLinha(
   posicao: (typeof POSICOES)[number] | undefined,
   forca: number | undefined,
   caracteristicas: readonly string[],
+  detalhes?: Detalhes,
 ): Atributos | undefined {
   if (!posicao) return undefined;
   const lista = atributosDaPosicao(posicao);
@@ -97,6 +139,8 @@ function atributosDaLinha(
     const v = numero(l[COLUNA_DO_ATRIBUTO[a]] ?? "");
     if (v !== undefined) informados[a] = v;
   }
+  // Sub-atributos informados mandam no atributo do grupo (a média deles).
+  if (detalhes) Object.assign(informados, atributosDosDetalhes(posicao, detalhes));
   const quantos = Object.keys(informados).length;
   if (quantos === 0) return undefined;
   if (quantos === lista.length || forca === undefined) return informados;
@@ -193,19 +237,29 @@ function posicoesDoTexto(t: string): string[] | undefined {
   return lista.length ? lista : undefined;
 }
 
-export function importarJogadoresCsv(conteudo: string): ResultadoPlanilha<JogadorT> {
+/**
+ * Importa jogadores. Com `existentes`, uma linha cujo id já está no banco só muda as colunas
+ * preenchidas (o resto vem do jogador de hoje): dá para mandar só id e atributos, por exemplo.
+ * Sub-atributos informados recalculam o atributo do grupo, mesmo que o jogador já tivesse um.
+ */
+export function importarJogadoresCsv(
+  conteudo: string,
+  existentes?: ReadonlyMap<string, JogadorT>,
+): ResultadoPlanilha<JogadorT> {
   const { linhas } = lerCsvComCabecalho(conteudo);
   const itens: JogadorT[] = [];
   const problemas: Problema[] = [];
 
-  linhas.forEach((l, i) => {
+  linhas.forEach((original, i) => {
     const onde = `linha ${i + 2}`;
+    const l = completarComExistente(original, existentes?.get(original.id ?? ""));
     const posicao = POSICAO_POR_TEXTO.get(normalizar(l.posicao ?? ""));
     const caracteristicas = [l.caracteristica_1, l.caracteristica_2]
       .filter((c): c is string => !!c)
       .map((c) => CARACTERISTICA_POR_TEXTO.get(normalizar(c)) ?? c);
     const forca = numero(l.forca ?? "");
     const contratoFim = data(l.contrato_fim ?? "");
+    const detalhes = detalhesDaLinha(l, posicao);
     const bruto = {
       id: l.id,
       nome: l.nome,
@@ -219,7 +273,11 @@ export function importarJogadoresCsv(conteudo: string): ResultadoPlanilha<Jogado
       forca,
       potencial: numero(l.potencial ?? "") ?? forca,
       caracteristicas: caracteristicas.length ? caracteristicas : undefined,
-      atributos: atributosDaLinha(l, l.id, posicao, forca, caracteristicas),
+      atributos: atributosDaLinha(l, l.id, posicao, forca, caracteristicas, detalhes),
+      altura: numero(l.altura ?? ""),
+      pe: peDoTexto(l.pe ?? ""),
+      pernaRuim: numero(l.perna_ruim ?? ""),
+      detalhes,
       estrela: simNao(l.estrela ?? ""),
       clube: texto(l.clube),
       contrato: contratoFim
@@ -244,41 +302,75 @@ export function importarJogadoresCsv(conteudo: string): ResultadoPlanilha<Jogado
   return { itens, problemas };
 }
 
+/**
+ * A linha da planilha por cima do jogador que já existe: colunas vazias ficam com o valor de hoje.
+ * Se a linha traz sub-atributos de um grupo, o atributo de hoje desse grupo sai, para a média dos
+ * sub-atributos novos valer.
+ */
+function completarComExistente(
+  l: Record<string, string>,
+  existente: JogadorT | undefined,
+): Record<string, string> {
+  if (!existente) return l;
+  const base = Object.fromEntries(
+    COLUNAS_JOGADORES.map((c, k) => [c, linhaDoJogador(existente)[k] ?? ""]),
+  );
+  const posicao = POSICAO_POR_TEXTO.get(normalizar(l.posicao || existente.posicao));
+  if (posicao)
+    for (const d of detalhesCravaveis(posicao)) {
+      if (!l[colunaDoDetalhe(d)]) continue;
+      const a = atributoDoDetalhe(posicao, d);
+      if (a) base[COLUNA_DO_ATRIBUTO[a]] = "";
+    }
+  const preenchidas = Object.fromEntries(Object.entries(l).filter(([, v]) => v !== ""));
+  return { ...base, ...preenchidas };
+}
+
+/** As células de um jogador, na ordem de COLUNAS_JOGADORES. */
+function linhaDoJogador(j: JogadorT): string[] {
+  const porColuna: Record<string, string> = {
+    id: j.id,
+    nome: j.nome,
+    nome_completo: j.nomeCompleto ?? "",
+    nascimento: j.nascimento,
+    nacionalidade: j.nacionalidade,
+    segunda_nacionalidade: j.segundaNacionalidade ?? "",
+    posicao: j.posicao,
+    lado: j.lado,
+    posicoes_campo: j.posicoesCampo?.join(" ") ?? "",
+    forca: String(j.forca),
+    potencial: String(j.potencial),
+    caracteristica_1: j.caracteristicas[0] ?? "",
+    caracteristica_2: j.caracteristicas[1] ?? "",
+    estrela: j.estrela ? "sim" : "nao",
+    clube: j.clube ?? "",
+    contrato_fim: j.contrato?.fim ?? "",
+    salario: j.contrato ? String(j.contrato.salario) : "",
+    multa_rescisoria:
+      j.contrato?.multaRescisoria !== undefined ? String(j.contrato.multaRescisoria) : "",
+    numero: j.numero ? String(j.numero) : "",
+    forca_auge: j.forcaAuge !== undefined ? String(j.forcaAuge) : "",
+    base: j.base ? "sim" : "nao",
+    altura: j.altura !== undefined ? String(j.altura) : "",
+    pe: j.pe ?? "",
+    perna_ruim: j.pernaRuim !== undefined ? String(j.pernaRuim) : "",
+  };
+  for (const a of Object.keys(COLUNA_DO_ATRIBUTO) as Atributo[]) {
+    const v = j.atributos[a];
+    porColuna[COLUNA_DO_ATRIBUTO[a]] = v !== undefined ? String(v) : "";
+  }
+  for (const d of TODOS_OS_DETALHES) {
+    const v = j.detalhes?.[d];
+    porColuna[colunaDoDetalhe(d)] = v !== undefined ? String(v) : "";
+  }
+  return COLUNAS_JOGADORES.map((c) => porColuna[c] ?? "");
+}
+
 export function exportarJogadoresCsv(
   jogadores: readonly JogadorT[],
   separador: Separador = ",",
 ): string {
-  const linhas = jogadores.map((j) => [
-    j.id,
-    j.nome,
-    j.nomeCompleto ?? "",
-    j.nascimento,
-    j.nacionalidade,
-    j.segundaNacionalidade ?? "",
-    j.posicao,
-    j.lado,
-    j.posicoesCampo?.join(" ") ?? "",
-    String(j.forca),
-    String(j.potencial),
-    j.caracteristicas[0] ?? "",
-    j.caracteristicas[1] ?? "",
-    j.estrela ? "sim" : "nao",
-    j.clube ?? "",
-    j.contrato?.fim ?? "",
-    j.contrato ? String(j.contrato.salario) : "",
-    j.contrato?.multaRescisoria !== undefined ? String(j.contrato.multaRescisoria) : "",
-    j.numero ? String(j.numero) : "",
-    j.forcaAuge !== undefined ? String(j.forcaAuge) : "",
-    j.base ? "sim" : "nao",
-    ...COLUNAS_JOGADORES.slice(COLUNAS_JOGADORES.indexOf("velocidade")).map((coluna) => {
-      const atributo = (Object.keys(COLUNA_DO_ATRIBUTO) as Atributo[]).find(
-        (a) => COLUNA_DO_ATRIBUTO[a] === coluna,
-      );
-      const v = atributo ? j.atributos[atributo] : undefined;
-      return v !== undefined ? String(v) : "";
-    }),
-  ]);
-  return escreverCsv([[...COLUNAS_JOGADORES], ...linhas], separador);
+  return escreverCsv([[...COLUNAS_JOGADORES], ...jogadores.map(linhaDoJogador)], separador);
 }
 
 export function importarClubesCsv(conteudo: string): ResultadoPlanilha<ClubeT> {

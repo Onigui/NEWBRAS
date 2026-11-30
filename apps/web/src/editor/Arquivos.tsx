@@ -100,8 +100,9 @@ export function Arquivos({
             : "",
         }),
       );
-    } else if (cabecalho.includes("posicao")) {
-      const r = importarJogadoresCsv(texto);
+    } else if (cabecalho.includes("posicao") || /(^|[,;])"?id"?([,;]|$)/.test(cabecalho)) {
+      // Linha com id que já existe muda só as colunas preenchidas (planilha de atualização).
+      const r = importarJogadoresCsv(texto, new Map(banco.jogadores.map((j) => [j.id, j])));
       onImportar({ jogadores: r.itens });
       setProblemas(r.problemas);
       setAviso(
@@ -115,7 +116,7 @@ export function Arquivos({
     } else {
       setAviso(
         t(
-          "Não reconheci a planilha: a primeira linha precisa ter as colunas de times (com abreviacao) ou de jogadores (com posicao).",
+          "Não reconheci a planilha: a primeira linha precisa ter as colunas de times (com abreviacao) ou de jogadores (com posicao, ou id para atualizar quem já existe).",
         ),
       );
     }
@@ -227,7 +228,7 @@ export function Arquivos({
         <h3 className="font-placar text-xl font-bold text-canarinho">{t("Importar")}</h3>
         <p className="mt-1 text-sm text-suave">
           {t(
-            "Planilha de times ou de jogadores (.csv) ou patch (.json). Linhas com o mesmo id substituem; ids novos entram no banco.",
+            "Planilha de times ou de jogadores (.csv) ou patch (.json). Jogador com id que já existe muda só nas colunas preenchidas; time com id que já existe é substituído; ids novos entram no banco.",
           )}
         </p>
         <input

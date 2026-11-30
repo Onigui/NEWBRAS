@@ -80,6 +80,37 @@ describe("planilha de jogadores", () => {
     expect(volta).toEqual(r.itens);
   });
 
+  it("lê sub-atributos, altura, pé e perna ruim; o atributo vira a média dos sub-atributos", () => {
+    const cab =
+      "id,nome,nascimento,nacionalidade,posicao,lado,forca,potencial,altura,pe,perna_ruim,sub_aceleracao,sub_pique,sub_forca_do_chute,sub_frieza";
+    const linha = "bra-c,Caio,2000-01-01,BRA,A,C,70,90,186,canhoto,4,90,80,88,77";
+    const r = importarJogadoresCsv([cab, linha].join("\n"));
+    expect(r.problemas).toEqual([]);
+    const c = r.itens[0]!;
+    expect(c).toMatchObject({ altura: 186, pe: "E", pernaRuim: 4 });
+    expect(c.detalhes).toEqual({ aceleracao: 90, pique: 80, forcaDoChute: 88, frieza: 77 });
+    expect(c.atributos.velocidade).toBe(85);
+    expect(c.atributos.chuteLonge).toBe(88);
+    const volta = importarJogadoresCsv(exportarJogadoresCsv(r.itens)).itens;
+    expect(volta).toEqual(r.itens);
+  });
+
+  it("com o jogador já no banco, a linha muda só as colunas preenchidas", () => {
+    const banco = Banco.parse(bancoExemplo());
+    const j = banco.jogadores.find((x) => x.posicao !== "G")!;
+    const existentes = new Map(banco.jogadores.map((x) => [x.id, x]));
+    const csv = ["id;sub_aceleracao;sub_pique;altura", `${j.id};40;50;171`].join("\n");
+    const r = importarJogadoresCsv(csv, existentes);
+    expect(r.problemas).toEqual([]);
+    const novo = r.itens[0]!;
+    expect(novo.nome).toBe(j.nome);
+    expect(novo.clube).toBe(j.clube);
+    expect(novo.nascimento).toBe(j.nascimento);
+    expect(novo.altura).toBe(171);
+    expect(novo.atributos.velocidade).toBe(45);
+    expect(novo.atributos.passe).toBe(j.atributos.passe);
+  });
+
   it("aponta a linha da planilha com problema e importa as outras", () => {
     const csv = [
       "id,nome,nascimento,nacionalidade,posicao,lado,forca,potencial,caracteristica_1",

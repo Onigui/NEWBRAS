@@ -63,6 +63,14 @@ Aceitam vírgula ou ponto e vírgula (o padrão do Excel em português) e nomes 
 
 **Jogadores:** `id, nome, nome_completo, nascimento, nacionalidade, segunda_nacionalidade, posicao, lado, posicoes_campo, forca, potencial, caracteristica_1, caracteristica_2, estrela, clube, contrato_fim, salario, multa_rescisoria, numero, forca_auge, base`, mais uma coluna por atributo: `velocidade, resistencia, forca_fisica, finalizacao, chute_longe, cabeceio, drible, passe, cruzamento, armacao, desarme, marcacao` (linha) e `reflexo, colocacao, saida, penalti, reposicao` (goleiro). Com todos os atributos da posição, a força e as características saem deles; com só alguns, o resto é gerado e os informados ficam por cima; sem nenhum, o jogo gera o perfil a partir da força e das características (sempre o mesmo para o mesmo id). As colunas `caracteristica_1` e `caracteristica_2` saem na exportação só como informação. `posicoes_campo` aceita as siglas separadas por espaço, vírgula ou ponto e vírgula (ex.: `PD CA`).
 
+Colunas extras de jogador:
+
+- `altura` (cm), `pe` (D, E ou A; aceita "destro", "canhoto", "ambidestro", "right", "left") e `perna_ruim` (1 a 5).
+- Um sub-atributo por coluna, com `sub_` e o nome em snake_case. Linha: `sub_aceleracao, sub_pique, sub_folego, sub_recuperacao, sub_forca, sub_impulsao, sub_agressividade, sub_finalizacao, sub_posicionamento, sub_voleio, sub_chute_longe, sub_forca_do_chute, sub_precisao_de_cabeca, sub_tempo_de_bola, sub_drible, sub_controle, sub_agilidade, sub_equilibrio, sub_passe_curto, sub_passe_longo, sub_cruzamento, sub_efeito, sub_visao, sub_reacao, sub_desarme, sub_carrinho, sub_marcacao, sub_interceptacao`. Goleiro: `sub_reflexo, sub_elasticidade, sub_colocacao, sub_encaixe, sub_saida, sub_penalti, sub_reposicao`. Para todos: `sub_frieza`; só linha: `sub_cobranca_de_falta, sub_batida_de_penalti`.
+- Sub-atributos informados ficam cravados no jogador, e o atributo do grupo vira a média deles (velocidade = média de aceleração e pique). Os sub-atributos que não vierem saem do atributo, fechando a média.
+
+Atualização: quando o id já existe no banco, a linha muda só as colunas preenchidas. Dá para mandar uma planilha só com `id` e as colunas que interessam (por exemplo `id;sub_aceleracao;sub_pique;altura`). Assim a comunidade pode montar e trocar seus próprios arquivos de dados.
+
 **Clubes:** `id, nome, nome_curto, abreviacao, pais, estado, cidade, estadio, capacidade, cor_primaria, cor_secundaria, cor_terciaria, reputacao, nivel, rivais, filial_de, tecnico, fundacao` (rivais separados por `|`; `filial_de` é o id do clube principal de uma equipe B ou sub-23)
 
 Linhas com problema são apontadas pelo número da linha e não impedem a importação das outras.

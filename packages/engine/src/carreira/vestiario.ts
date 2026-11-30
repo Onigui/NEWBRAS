@@ -66,7 +66,7 @@ const LIDERANCA_DA_POSICAO: Record<Jogador["posicao"], number> = { G: 3, Z: 4, L
 export function lideranca(j: Jogador, data: string, jogosNoClube = 0): number {
   const idade = idadeEm(j.nascimento, data);
   const traco = new Rng(`lideranca:${j.id}`).float(-12, 12);
-  const sangueFrio = (frieza(j.id) - 55) * 0.3;
+  const sangueFrio = ((j.detalhes?.frieza ?? frieza(j.id)) - 55) * 0.3;
   const v =
     25 +
     Math.min(16, Math.max(0, idade - 18)) * 2.2 +
