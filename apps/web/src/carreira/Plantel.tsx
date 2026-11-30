@@ -1,12 +1,11 @@
 /**
  * Plantel: o elenco com idade, força, potencial, condição física, humor, números da carreira e
- * contrato. Clicar num jogador abre a ficha, com os atributos e a nota dele em cada posição.
+ * contrato. Clicar num jogador abre a ficha, com as 6 notas do cartão, os sub-atributos e a nota
+ * dele em cada posição.
  */
 import { useMemo, useState } from "react";
 import {
-  atributosDaPosicao,
   melhorPapel,
-  NOME_CARACTERISTICA,
   NOME_POSICAO,
   NOME_POSICAO_CAMPO,
   notaNoPapel,
@@ -48,6 +47,7 @@ import {
   type EstadoJogador,
 } from "@newbras/engine";
 import { Folego } from "../components/EditorEscalacao";
+import { AtributosDaFicha } from "./Detalhes";
 import { estiloCampo } from "../editor/ui";
 import { corDaNotaNaVaga } from "../components/EditorFormacao";
 import { HUMOR, IconeHumor } from "../partida/Resumo";
@@ -369,19 +369,7 @@ function Ficha({
           </p>
         </div>
       </div>
-      <div>
-        <p className="mb-1 text-xs font-bold text-suave">{t("Atributos")}</p>
-        <ul className="grid grid-cols-2 gap-x-4 text-sm">
-          {atributosDaPosicao(j.posicao).map((a) => (
-            <li key={a} className="flex justify-between border-b border-white/5 py-0.5">
-              <span className={j.caracteristicas.includes(a) ? "font-bold text-canarinho" : ""}>
-                {NOME_CARACTERISTICA[a]}
-              </span>
-              <span className="font-bold">{j.atributos[a] ?? "?"}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <AtributosDaFicha j={j} data={c.data} />
       <div>
         <p className="mb-1 text-xs font-bold text-suave">
           {t("Nota em cada posição {naturais}", {
