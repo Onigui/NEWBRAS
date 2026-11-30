@@ -87,6 +87,15 @@ export function textoDaAltura(j: Jogador): string {
   return estimada ? t("cerca de {metros} m", { metros }) : t("{metros} m", { metros });
 }
 
+/** ", destro (perna ruim 4)"; vazio quando não se sabe o pé. */
+export function textoDoPe(j: Jogador): string {
+  if (!j.pe) return "";
+  const pe = { D: t("destro"), E: t("canhoto"), A: t("ambidestro") }[j.pe];
+  return j.pernaRuim !== undefined
+    ? t(", {pe} (perna ruim {nota})", { pe, nota: j.pernaRuim })
+    : t(", {pe}", { pe });
+}
+
 /** Cor pela escala do NewBras (mediana do banco perto de 45; 76 já é dos 2% melhores). */
 export function corDoAtributo(v: number): string {
   if (v >= 76) return "#4ade80";

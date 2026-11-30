@@ -16,6 +16,7 @@ import {
   idadeNaData,
   type Atributos,
 } from "../atributos";
+import { TODOS_OS_DETALHES } from "../detalhes";
 import { POSICOES_CAMPO } from "../funcoes";
 import { CodigoPais, Data, Id, NomeTexto } from "./comum";
 
@@ -78,6 +79,15 @@ export const Jogador = z
       .optional(),
     /** Altura em centímetros (jogadores reais: Wikidata). Sem ela, o jogo estima pela posição. */
     altura: z.int().min(150).max(215).optional(),
+    /** Pé dominante: D (destro), E (canhoto) ou A (ambidestro). */
+    pe: z.enum(["D", "E", "A"]).optional(),
+    /** Qualidade com a perna ruim, de 1 (quase não usa) a 5 (igual à boa). */
+    pernaRuim: z.int().min(1).max(5).optional(),
+    /**
+     * Sub-atributos cravados (vindos de planilha). Os que não vêm saem dos atributos, fechando a
+     * média de cada grupo; a frieza e as notas de bola parada também podem ser cravadas.
+     */
+    detalhes: z.partialRecord(z.enum(TODOS_OS_DETALHES), Forca).optional(),
     /** Craque. Estrelas ficam fora dos leilões automáticos e podem renascer como lenda. */
     estrela: z.boolean().default(false),
     /** Está na categoria de base do clube (ainda não promovido ao elenco profissional). */

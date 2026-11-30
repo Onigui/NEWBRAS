@@ -41,4 +41,12 @@ describe("detalhes do jogador", () => {
     expect(d.elasticidade).toBeDefined();
     expect(Object.keys(notasDoJogador(g))).toEqual(["ELA", "ENC", "REP", "REF", "SAI", "COL"]);
   });
+
+  it("respeita os sub-atributos cravados e fecha a média do grupo com os outros", () => {
+    const j = { ...jogador("A"), detalhes: { aceleracao: 95, frieza: 30 } } as Jogador;
+    const d = detalhesDoJogador(j, "2026-07-01");
+    expect(d.aceleracao).toBe(95);
+    expect(d.pique).toBe(Math.max(1, Math.min(100, 2 * j.atributos.velocidade! - 95)));
+    expect(d.frieza).toBe(30);
+  });
 });

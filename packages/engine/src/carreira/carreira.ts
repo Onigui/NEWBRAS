@@ -41,7 +41,7 @@ import {
   type RegistroHistorico,
 } from "../competicoes/mundo";
 import { idadeEm } from "../evolucao";
-import { frieza } from "../partida/cobrancas";
+import { friezaDoJogador } from "../partida/cobrancas";
 import { Rng } from "../rng";
 import { escalacaoAutomatica } from "../partida/escalacao";
 import { rotuloMinuto } from "../partida/narracao";
@@ -1026,7 +1026,7 @@ export function jogadorParaPartida(j: Jogador, e: EstadoJogador, data?: string):
     humor: e.humor,
     ...(j.posicoesCampo ? { posicoesCampo: j.posicoesCampo } : {}),
     ...(j.numero !== undefined ? { numero: j.numero } : {}),
-    ...(data ? { frieza: frieza(j.id, idadeEm(j.nascimento, data), j.estrela) } : {}),
+    ...(data || j.detalhes?.frieza !== undefined ? { frieza: friezaDoJogador(j, data) } : {}),
   };
 }
 

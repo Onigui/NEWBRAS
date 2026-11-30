@@ -47,7 +47,7 @@ import {
   type EstadoJogador,
 } from "@newbras/engine";
 import { Folego } from "../components/EditorEscalacao";
-import { AtributosDaFicha, textoDaAltura } from "./Detalhes";
+import { AtributosDaFicha, textoDaAltura, textoDoPe } from "./Detalhes";
 import { estiloCampo } from "../editor/ui";
 import { corDaNotaNaVaga } from "../components/EditorFormacao";
 import { HUMOR, IconeHumor } from "../partida/Resumo";
@@ -353,6 +353,7 @@ function Ficha({
               nomePosicao: NOME_POSICAO[j.posicao],
               idade: l.idade,
               altura: textoDaAltura(j),
+              pe: textoDoPe(j),
               forca: j.forca,
               potencial: j.potencial,
               estrela: j.estrela ? t(", estrela") : "",
