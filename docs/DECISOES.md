@@ -1284,7 +1284,7 @@ O dono pediu mais atributos por baixo dos principais e habilidades no estilo dos
 ### Pedidos do dono para a partida (01/12/2026, para conversar e encaixar)
 
 - **Animação da especialidade:** quando uma especialidade decide o lance, sai um destaque rápido do jogador (ícone e nome, na cor do nível) e depois vem o resultado. Entra na 17c, junto com as especialidades nas telas. O motor marca no evento qual especialidade pesou, sem mudar resultado.
-- **Ritmo da partida:** hoje os 90 minutos inteiros são acelerados para caber em 10, 5 ou 3 minutos, e o campo fica rápido demais para acompanhar. Proposta (aguarda o dono):
+- **Ritmo da partida:** hoje os 90 minutos inteiros são acelerados para caber em 10, 5 ou 3 minutos, e o campo fica rápido demais para acompanhar. **Aprovado pelo dono em 01/12/2026, entra no Lote 2** (junto com a reorganização da tela da partida):
   - Manter a simulação inteira (é o que dá estatísticas e campeonatos realistas, e não obriga a recalibrar nada) e mudar só a exibição.
   - Exibição por lances, como nos destaques do Football Manager: o tempo morto (bola rodando no meio, lateral, goleiro com a bola) passa rápido, e os lances de perigo (ataque no último terço, chute, bola parada, especialidade, cartão) desaceleram para perto do tempo real.
   - O jogo vê o lance chegando, porque o motor roda alguns segundos à frente no Worker. Os 10, 5 ou 3 minutos continuam sendo o tempo total, só distribuído pelo que importa.
@@ -1472,3 +1472,12 @@ Foi por isso que os dados reais importados saíam "baixos e estranhos": a nossa 
 3. Os sub-atributos ficam cravados, e o atributo vira a média.
 
 Colunas `sub_*` na mesma linha valem por cima. A lista real com as notas do FC continua só no computador do dono.
+
+## Pesquisa nas comunidades (01/12/2026)
+
+Documento: [NewBras — o que as comunidades pedem](https://claude.ai/artifact/KYJuQqGpR96s1kv9RAiYrt). Fóruns, análises e listas de desejos de Football Manager, EA FC, PES, Brasfoot e Top Eleven, com as ideias encaixadas por fase e prioridade.
+
+- Confirma decisões já tomadas: partida por lances (aprovada para o Lote 2), régua das especialidades (a comunidade do FC reclama de PlayStyles que não combinam com o jogador), venda única sem pagar para ganhar.
+- Entra como regra de toda tela: navegação rápida (voltar sempre volta, ordenação que não se perde, poucas telas até a informação). O FM 26 teve o motor elogiado e mesmo assim afundou pela interface.
+- Anotado para as fases em que cabe (sem antecipar): mapa de calor e de passes depois do jogo (Lote 2 e 16); instruções da beira do campo com efeito (proposta de táticas); CPU que explora a fraqueza do adversário (proposta de táticas); contratos coerentes com 12 meses restantes (Fase 12); preços realistas e IA ativa no mercado (Fase 13); torcida que reage a gastos e venda de ídolo (fases 14 e 15); papéis de liderança no elenco (17, junto do vestiário).
+- Três perguntas para o dono ficaram como comentários no documento: modo "time fraco de fictícios" antes do lançamento, ter ou não coletiva de imprensa, e liga entre amigos no lançamento.
