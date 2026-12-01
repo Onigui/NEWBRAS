@@ -76,7 +76,7 @@ const MINUTO_INICIAL: Readonly<Record<Periodo, number>> = { 1: 0, 2: 45, 3: 90, 
 /** Especialidade: +4% no valor usado no lance por nível (bronze, prata, ouro). */
 export const ESP_POR_NIVEL = 0.03;
 /** Especialidade: +10% na chance de escolher a jogada dela, por nível. */
-export const PUXADA_POR_NIVEL = 0.05;
+export const PUXADA_POR_NIVEL = 0.1;
 
 /** Especialidades de quem vem sem elas: calculadas pelos sub-atributos (sem histerese). */
 function especialidadesDoJogador(j: JogadorPartida): Especialidades {

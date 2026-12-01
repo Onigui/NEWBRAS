@@ -3,7 +3,7 @@
  * nota (média ponderada de 2 ou 3 sub-atributos, o primeiro é o principal) e três níveis: bronze,
  * prata e ouro. Regras em docs/DECISOES.md ("Sub-atributos e especialidades").
  */
-import type { Detalhe, Detalhes } from "./detalhes";
+import { detalhesDaPosicao, type Detalhe, type Detalhes } from "./detalhes";
 import type { Posicao } from "./football";
 
 export const ESPECIALIDADES = [
@@ -392,8 +392,57 @@ export const DADOS_ESPECIALIDADE: Readonly<Record<Especialidade, DadosEspecialid
   },
 };
 
-/** Nota de corte de cada nível (índice 1 bronze, 2 prata, 3 ouro). */
-export const CORTE_DO_NIVEL: readonly [number, number, number, number] = [0, 69, 81, 90];
+/**
+ * Notas de corte de bronze, prata e ouro de cada especialidade. Saem do banco: bronze fica com os
+ * 3% melhores naquela nota, prata com os 0,6% e ouro com os 0,1% (`pnpm especialidades:cortes`
+ * recalcula). Cada especialidade tem a sua régua porque os sub-atributos têm escalas diferentes.
+ */
+export const CORTES_DAS_ESPECIALIDADES: Readonly<
+  Record<Especialidade, readonly [number, number, number]>
+> = {
+  matador: [72, 81, 88],
+  chuteColocado: [69, 77, 84],
+  bomba: [73, 82, 90],
+  finalizacaoDePrimeira: [70, 80, 87],
+  cabeceador: [73, 84, 92],
+  cobradorDeFalta: [70, 78, 84],
+  penaltiFrio: [71, 76, 82],
+  enfiada: [73, 83, 91],
+  lancador: [73, 82, 90],
+  tabela: [74, 83, 90],
+  cruzamentoPreciso: [72, 83, 91],
+  batedorDeEscanteio: [70, 79, 87],
+  drible: [75, 85, 93],
+  dominio: [73, 82, 90],
+  protegeABola: [73, 81, 87],
+  conducao: [74, 84, 91],
+  explosao: [74, 84, 92],
+  velocista: [75, 85, 94],
+  incansavel: [75, 84, 91],
+  trombador: [73, 81, 88],
+  donoDaArea: [73, 82, 89],
+  desarmador: [72, 80, 87],
+  carrinhoPreciso: [76, 86, 93],
+  interceptacao: [73, 81, 88],
+  marcacaoImplacavel: [71, 79, 85],
+  bloqueio: [73, 82, 89],
+  paredao: [78, 86, 93],
+  maosSeguras: [79, 88, 93],
+  goleiroDeSaida: [75, 84, 91],
+  pegadorDePenalti: [70, 78, 87],
+  goleiroArmador: [72, 79, 86],
+};
+
+/** Percentis das réguas: bronze, prata e ouro (fração dos jogadores que passa). */
+export const PERCENTIS_DOS_NIVEIS: readonly [number, number, number] = [0.03, 0.006, 0.001];
+
+/**
+ * Destaque: a nota também precisa ficar esta distância acima da média dos sub-atributos do próprio
+ * jogador. A especialidade é o ponto forte dele, não um atributo bom entre vários iguais: o
+ * centroavante de finalização acima de tudo vira Matador; o volante bom em tudo fica só com o que
+ * sobressai.
+ */
+export const DESTAQUE = 10;
 /** Para perder um nível, a nota cai esta distância abaixo do corte (sem pisca-pisca). */
 export const MARGEM_PARA_PERDER = 2;
 /** O sub-atributo principal pode ficar até isto abaixo do corte. */
@@ -401,11 +450,21 @@ export const FOLGA_DO_PRINCIPAL = 4;
 /** No máximo três especialidades em ouro por jogador. */
 export const MAXIMO_DE_OUROS = 3;
 /**
- * No máximo seis especialidades por jogador: ficam as de nota mais alta, as que marcam o estilo
- * dele. Sem o limite, o craque de atributos altos em tudo teria quase todas, e elas deixariam de
- * dizer alguma coisa (no FC, os melhores têm de 6 a 8 PlayStyles).
+ * No máximo seis especialidades por jogador. Com a régua e o destaque, só os craques de muitos
+ * pontos fortes (1 em cada 700) chegam lá; o limite só corta o excesso deles.
  */
 export const MAXIMO_DE_ESPECIALIDADES = 6;
+
+/** Nota de corte do nível (1 bronze, 2 prata, 3 ouro). */
+export function corteDoNivel(e: Especialidade, nivel: NivelEspecialidade): number {
+  return CORTES_DAS_ESPECIALIDADES[e][nivel - 1] ?? 999;
+}
+
+/** Média dos sub-atributos do jogador na posição (a régua do destaque). */
+export function mediaDosDetalhes(posicao: Posicao, detalhes: Detalhes): number {
+  const lista = detalhesDaPosicao(posicao);
+  return lista.reduce((s, d) => s + (detalhes[d] ?? 0), 0) / Math.max(1, lista.length);
+}
 
 /** Especialidades possíveis na posição. */
 export function especialidadesDaPosicao(posicao: Posicao): Especialidade[] {
@@ -429,10 +488,17 @@ export function principalDaEspecialidade(e: Especialidade, detalhes: Detalhes): 
   return d ? (detalhes[d] ?? 0) : 0;
 }
 
-function nivelPela(nota: number, principal: number, folga: number): number {
+function nivelPela(
+  e: Especialidade,
+  nota: number,
+  principal: number,
+  media: number,
+  folga: number,
+): number {
+  if (nota < media + DESTAQUE - folga) return 0;
   let n = 0;
   for (const k of [1, 2, 3] as const) {
-    const corte = (CORTE_DO_NIVEL[k] ?? 999) - folga;
+    const corte = corteDoNivel(e, k) - folga;
     if (nota >= corte && principal >= corte - FOLGA_DO_PRINCIPAL) n = k;
   }
   return n;
@@ -448,14 +514,16 @@ export function especialidadesDosDetalhes(
   detalhes: Detalhes,
   anteriores?: Especialidades,
 ): Especialidades {
+  const media = mediaDosDetalhes(posicao, detalhes);
   const niveis: { e: Especialidade; n: number; nota: number }[] = [];
   for (const e of especialidadesDaPosicao(posicao)) {
     const nota = notaDaEspecialidade(e, detalhes);
     const principal = principalDaEspecialidade(e, detalhes);
-    let n = nivelPela(nota, principal, 0);
+    let n = nivelPela(e, nota, principal, media, 0);
     const antes = anteriores?.[e] ?? 0;
     // Mantém o nível que tinha enquanto não cair abaixo da margem.
-    if (antes > n) n = Math.max(n, Math.min(antes, nivelPela(nota, principal, MARGEM_PARA_PERDER)));
+    if (antes > n)
+      n = Math.max(n, Math.min(antes, nivelPela(e, nota, principal, media, MARGEM_PARA_PERDER)));
     if (n > 0) niveis.push({ e, n, nota });
   }
   niveis.sort((a, b) => b.nota - a.nota);
@@ -467,21 +535,27 @@ export function especialidadesDosDetalhes(
   return r;
 }
 
-/** Quanto falta (na nota) para o próximo nível; undefined se já é ouro. */
+/**
+ * Quanto falta para o próximo nível: na nota, no sub-atributo principal e no destaque (a nota
+ * acima da média do jogador). Undefined se já é ouro.
+ */
 export function faltaParaProximoNivel(
   e: Especialidade,
+  posicao: Posicao,
   detalhes: Detalhes,
   nivel: number,
-): { nivel: NivelEspecialidade; nota: number; principal: number } | undefined {
+): { nivel: NivelEspecialidade; nota: number; principal: number; destaque: number } | undefined {
   if (nivel >= 3) return undefined;
   const proximo = (nivel + 1) as NivelEspecialidade;
-  const corte = CORTE_DO_NIVEL[proximo] ?? 999;
+  const corte = corteDoNivel(e, proximo);
+  const nota = notaDaEspecialidade(e, detalhes);
   return {
     nivel: proximo,
-    nota: Math.max(0, Math.ceil(corte - notaDaEspecialidade(e, detalhes))),
+    nota: Math.max(0, Math.ceil(corte - nota)),
     principal: Math.max(
       0,
       Math.ceil(corte - FOLGA_DO_PRINCIPAL - principalDaEspecialidade(e, detalhes)),
     ),
+    destaque: Math.max(0, Math.ceil(mediaDosDetalhes(posicao, detalhes) + DESTAQUE - nota)),
   };
 }
