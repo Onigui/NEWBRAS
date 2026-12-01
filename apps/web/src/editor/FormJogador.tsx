@@ -3,7 +3,6 @@ import {
   FAMILIA_POSICAO,
   NOME_POSICAO_CAMPO,
   POSICOES_CAMPO,
-  atributosDaPosicao,
   caracteristicasDosAtributos,
   escalarAtributos,
   forcaDosAtributos,
@@ -15,12 +14,18 @@ import {
   NOME_POSICAO,
   POSICOES,
   problemasDoZod,
+  DETALHES_GOLEIRO,
+  DETALHES_LINHA,
   type Atributo,
+  type Detalhe,
+  type Detalhes,
   type Atributos,
   type Jogador as JogadorT,
   type Posicao,
   type Problema,
 } from "@newbras/data";
+import { detalhesDoJogador } from "@newbras/engine";
+import { DETALHE } from "../carreira/Detalhes";
 import { idade, nascimentoParaIdade } from "./datas";
 import { Botao, Campo, Dialogo, ListaProblemas, estiloCampo } from "./ui";
 import { t } from "@newbras/textos";
@@ -28,6 +33,10 @@ import { t } from "@newbras/textos";
 const estiloAtributo = `${estiloCampo.replace("w-full", "w-[4.5rem]")} shrink-0 py-1 text-right`;
 
 const NOME_LADO = { D: t("Direito"), E: t("Esquerdo"), C: t("Centro") } as const;
+
+/** Os grupos de sub-atributos de cada atributo da posição. */
+const gruposDe = (posicao: Posicao): Readonly<Partial<Record<Atributo, readonly Detalhe[]>>> =>
+  posicao === "G" ? DETALHES_GOLEIRO : DETALHES_LINHA;
 
 interface Props {
   jogador: JogadorT;
@@ -67,8 +76,10 @@ export function FormJogador({ jogador, novo, paises, dataReferencia, onSalvar, o
       const atributos = trocouGrupo
         ? gerarAtributos({ semente: atual.id, posicao, forca: atual.forca })
         : atual.atributos;
-      // As posições de campo da família antiga deixam de valer.
-      const { posicoesCampo, ...resto } = atual;
+      // As posições de campo da família antiga deixam de valer; os sub-atributos cravados de
+      // goleiro e de linha não servem um para o outro.
+      const { posicoesCampo, detalhes, ...semCampo } = atual;
+      const resto = !trocouGrupo && detalhes ? { ...semCampo, detalhes } : semCampo;
       const campo = posicoesCampo?.filter((p) => FAMILIA_POSICAO[p] === posicao);
       return comAtributos(
         { ...resto, lado, ...(campo?.length ? { posicoesCampo: campo } : {}) },
@@ -93,12 +104,60 @@ export function FormJogador({ jogador, novo, paises, dataReferencia, onSalvar, o
 
   const mudarForca = (texto: string) => {
     const forca = Math.max(1, Math.min(100, Math.round(Number(texto) || 1)));
-    setJ((atual) =>
-      comAtributos(atual, atual.posicao, escalarAtributos(atual.posicao, atual.atributos, forca)),
-    );
+    setJ((atual) => {
+      const atributos = escalarAtributos(atual.posicao, atual.atributos, forca);
+      // Sub-atributos cravados andam junto com o atributo do grupo.
+      const detalhes: Detalhes = { ...atual.detalhes };
+      for (const [a, filhos] of Object.entries(gruposDe(atual.posicao)) as [
+        Atributo,
+        readonly Detalhe[],
+      ][]) {
+        const delta = (atributos[a] ?? 0) - (atual.atributos[a] ?? 0);
+        for (const d of filhos)
+          if (detalhes[d] !== undefined)
+            detalhes[d] = Math.max(1, Math.min(100, detalhes[d] + delta));
+      }
+      return comAtributos(
+        Object.keys(detalhes).length ? { ...atual, detalhes } : atual,
+        atual.posicao,
+        atributos,
+      );
+    });
   };
 
+  /**
+   * Mudar um sub-atributo crava o grupo inteiro como está na tela (os irmãos não mudam) e o
+   * atributo do grupo vira a média deles.
+   */
+  const mudarDetalhe = (a: Atributo, d: Detalhe, texto: string) => {
+    const valor = Math.max(1, Math.min(100, Math.round(Number(texto) || 1)));
+    setJ((atual) => {
+      const agora = detalhesDoJogador(atual, dataReferencia);
+      const filhos = gruposDe(atual.posicao)[a] ?? [];
+      const detalhes: Detalhes = { ...atual.detalhes };
+      for (const f of filhos) detalhes[f] = f === d ? valor : (agora[f] ?? valor);
+      const media = Math.round(filhos.reduce((s, f) => s + (detalhes[f] ?? 0), 0) / filhos.length);
+      return comAtributos({ ...atual, detalhes }, atual.posicao, {
+        ...atual.atributos,
+        [a]: media,
+      });
+    });
+  };
+
+  /** Frieza e notas de bola parada: vazio volta ao valor calculado pelo jogo. */
+  const mudarExtra = (d: Detalhe, texto: string) =>
+    setJ((atual) => {
+      const detalhes: Detalhes = { ...atual.detalhes };
+      if (texto === "") delete detalhes[d];
+      else detalhes[d] = Math.max(1, Math.min(100, Math.round(Number(texto) || 1)));
+      const { detalhes: _, ...resto } = atual;
+      return Object.keys(detalhes).length ? { ...resto, detalhes } : resto;
+    });
+
   const numero = (texto: string) => (texto === "" ? undefined : Number(texto));
+
+  // Sub-atributos como o jogo os vê agora (cravados e calculados), para mostrar no formulário.
+  const detalhes = detalhesDoJogador(j, dataReferencia);
 
   const salvar = (e: FormEvent) => {
     e.preventDefault();
@@ -264,40 +323,134 @@ export function FormJogador({ jogador, novo, paises, dataReferencia, onSalvar, o
           </p>
         </Campo>
 
+        <Campo rotulo={t("Altura (cm)")}>
+          <input
+            className={estiloCampo}
+            type="number"
+            min={150}
+            max={215}
+            value={j.altura ?? ""}
+            placeholder={t("estimada")}
+            onChange={(e) => {
+              const { altura: _, ...resto } = j;
+              setJ(e.target.value ? { ...resto, altura: Number(e.target.value) } : resto);
+            }}
+          />
+        </Campo>
+        <Campo rotulo={t("Pé")}>
+          <select
+            className={estiloCampo}
+            value={j.pe ?? ""}
+            onChange={(e) => {
+              const { pe: _, ...resto } = j;
+              const v = e.target.value as "D" | "E" | "A" | "";
+              setJ(v ? { ...resto, pe: v } : resto);
+            }}
+          >
+            <option value="">{t("não informado")}</option>
+            <option value="D">{t("destro")}</option>
+            <option value="E">{t("canhoto")}</option>
+            <option value="A">{t("ambidestro")}</option>
+          </select>
+        </Campo>
+        <Campo rotulo={t("Perna ruim (1 a 5)")}>
+          <select
+            className={estiloCampo}
+            value={j.pernaRuim ?? ""}
+            onChange={(e) => {
+              const { pernaRuim: _, ...resto } = j;
+              setJ(e.target.value ? { ...resto, pernaRuim: Number(e.target.value) } : resto);
+            }}
+          >
+            <option value="">{t("não informada")}</option>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </Campo>
+
         <fieldset className="col-span-full rounded-lg border border-placar-borda p-3">
           <legend className="px-1 text-sm text-suave">
-            {t("Atributos (1 a 100). Os marcados com ● pesam na força desta posição.")}
+            {t(
+              "Atributos (1 a 100). Cada atributo é a média dos sub-atributos dele; os marcados com ● pesam na força desta posição. Número apagado: calculado pelo jogo (mudar um crava o grupo).",
+            )}
           </legend>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
-            {atributosDaPosicao(j.posicao).map((a) => {
-              const valor = j.atributos[a] ?? 1;
-              const pesa = (PESOS[j.posicao][a] ?? 0) > 0;
-              return (
-                <label key={a} className="flex items-center gap-2 text-sm">
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate">
-                      {pesa ? "● " : ""}
-                      {NOME_CARACTERISTICA[a]}
-                    </span>
-                    <span className="mt-1 block h-1 rounded bg-placar-borda">
-                      <span
-                        className="block h-full rounded bg-canarinho"
-                        style={{ width: `${valor}%` }}
-                      />
-                    </span>
-                  </span>
-                  <input
-                    className={estiloAtributo}
-                    type="number"
-                    min={1}
-                    max={100}
-                    value={valor}
-                    aria-label={NOME_CARACTERISTICA[a]}
-                    onChange={(e) => mudarAtributo(a, e.target.value)}
-                  />
-                </label>
-              );
-            })}
+          <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+            {(Object.entries(gruposDe(j.posicao)) as [Atributo, readonly Detalhe[]][]).map(
+              ([a, filhos]) => {
+                const valor = j.atributos[a] ?? 1;
+                const pesa = (PESOS[j.posicao][a] ?? 0) > 0;
+                return (
+                  <div key={a} className="text-sm">
+                    <p className="flex items-center justify-between border-b border-white/15 font-bold">
+                      <span>
+                        {pesa ? "● " : ""}
+                        {NOME_CARACTERISTICA[a]}
+                      </span>
+                      {filhos.length === 1 ? (
+                        <input
+                          className={estiloAtributo}
+                          type="number"
+                          min={1}
+                          max={100}
+                          value={valor}
+                          aria-label={NOME_CARACTERISTICA[a]}
+                          onChange={(e) => mudarAtributo(a, e.target.value)}
+                        />
+                      ) : (
+                        <span className="tabular-nums">{valor}</span>
+                      )}
+                    </p>
+                    {filhos.length > 1 &&
+                      filhos.map((d) => (
+                        <label
+                          key={d}
+                          className="mt-1 flex items-center gap-2"
+                          title={DETALHE[d].mede}
+                        >
+                          <span className="min-w-0 flex-1 truncate">{DETALHE[d].nome}</span>
+                          <input
+                            className={`${estiloAtributo} ${j.detalhes?.[d] === undefined ? "text-suave" : ""}`}
+                            type="number"
+                            min={1}
+                            max={100}
+                            value={detalhes[d] ?? valor}
+                            aria-label={DETALHE[d].nome}
+                            onChange={(e) => mudarDetalhe(a, d, e.target.value)}
+                          />
+                        </label>
+                      ))}
+                  </div>
+                );
+              },
+            )}
+          </div>
+          <p className="mt-3 border-t border-white/15 pt-2 text-sm text-suave">
+            {t(
+              "Personalidade e bola parada: vazio usa o valor calculado pelo jogo (aparece apagado).",
+            )}
+          </p>
+          <div className="mt-1 grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-3">
+            {(j.posicao === "G"
+              ? (["frieza"] as const)
+              : (["frieza", "cobrancaDeFalta", "batidaDePenalti"] as const)
+            ).map((d) => (
+              <label key={d} className="flex items-center gap-2" title={DETALHE[d].mede}>
+                <span className="min-w-0 flex-1 truncate">{DETALHE[d].nome}</span>
+                <input
+                  className={estiloAtributo}
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={j.detalhes?.[d] ?? ""}
+                  placeholder={String(detalhes[d] ?? "")}
+                  aria-label={DETALHE[d].nome}
+                  onChange={(e) => mudarExtra(d, e.target.value)}
+                />
+              </label>
+            ))}
           </div>
         </fieldset>
 

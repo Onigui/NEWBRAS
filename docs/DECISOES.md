@@ -1342,3 +1342,50 @@ Importador de planilha ampliado:
 - A frieza cravada vale também para cobranças e liderança.
 - Pé e perna ruim aparecem na ficha.
 - O banco oficial não muda e o motor também não (a frieza só muda para jogadores importados com ela).
+
+## Pedidos do dono de 01/12/2026: plano e lote 1
+
+**Plano combinado** (ordem: lote 1 → pesquisa em comunidades → lote 2 → lote 3 → 17b → proposta de táticas):
+
+- **Lote 1 (defeitos):** está nesta seção.
+- **Lote 2 (telas, sem a revisão visual):**
+  - Barra de condição embaixo das bolinhas (escalação, banco, partida), em tempo real na partida.
+  - Ícones de estado no lugar da bolinha laranja: band-aid (lesão curta), cruz vermelha (lesão longa), cartão (suspenso), uma ou duas setas vermelhas ou verdes (humor). Mais tarde, os bônus.
+  - Popup do jogador com abas: Resumo, Atributos, Especialidades, Histórico.
+  - Partida reorganizada:
+    - Placar à esquerda e controles à direita, na mesma linha.
+    - Abas ao lado do campo: Instruções (a primeira), Plantão, Jogo do dia e Tabela ao vivo.
+    - Saem o "sai/entra" e o texto de ajuda; o campo das trocas fica maior.
+    - Embaixo, Lance a lance, Estatísticas e Notas na largura toda, e as Notas com uma sub-aba por time.
+- **Lote 3 (força e dados):**
+  - Pesos da conta de força por posição calibrados usando a lista privada como régua. É um ajuste pela média de milhares de jogadores, e o resultado é uma fórmula nossa.
+  - A planilha privada passa a levar só as 6 notas de cada jogador, e o nosso gerador monta os sub-atributos em volta delas. As 6 notas por jogador continuam sendo do FC, então ficam só no computador do dono.
+- **Táticas mais profundas** (camadas de pressão, linha, largura, ritmo, saída de bola, instruções individuais e respostas da CPU, cada escolha com uma resposta possível): proposta para conversar. Entra na Fase 17, depois da 17b.
+- **Animações de entrada, intervalo e fim de jogo:** depois da 16c, porque os bonecos vão mudar. Sempre com botão "pular" e respeitando "menos movimento".
+- **Moeda nas configurações:** na 16e (idiomas). O jogo guarda os valores em reais e converte só para mostrar, com câmbio fixo do ano do banco.
+
+**Lote 1 (feito):**
+
+- **Reclamação de posição sem sentido** (Cucurella "jogando de ponta direita"):
+  - A contagem usava a função pedida para a vaga mesmo quando ela não cabia ali (sobra de outra formação) e lia a escalação salva, não a que entrou em campo.
+  - Agora segue o motor: a função só vale se couber na vaga, e conta quem jogou de verdade em cada vaga.
+- **Fôlego no popup durante a partida:** vem da partida em tempo real (e o humor também), não do começo do jogo.
+- **Pular para o fim:** a CPU passa a cuidar do time do técnico como cuida dos outros (trocas por cansaço e lesão, postura pelo placar).
+- **Pênalti:**
+  - O chute saía no mesmo segundo da marcação, e a placa "Pênalti" aparecia com o resultado pronto.
+  - Agora o batedor pega a bola e a cobrança sai uns 30 segundos de jogo depois, e o tempo não acaba antes do chute.
+- **Placas:**
+  - A partida para enquanto a placa está na tela (gol, cartão, pênalti, troca, lesão, acréscimo). Com várias no mesmo segundo, espera todas.
+  - Na velocidade rápida, a placa e a espera ficam 40% mais curtas; na lenta, 20% mais longas.
+- **Recuperação de fôlego:**
+  - Por dia: (6 + recuperação × 0,1), com recuperação sendo o sub-atributo, que já cai com a idade. Multiplica por 1,1 até 23 anos e perde 4% por ano depois dos 29. A carga dos últimos jogos tira até 40%. O goleiro conta como recuperação 70.
+  - Resultado: o médio sai de 65% e volta em 3 a 4 dias; de 40%, precisa de uns 5. O garoto de muito fôlego volta antes do veterano.
+  - Nova carga por jogador: +24 por jogo completo, −6 por dia. Acima de 40, o risco de lesão sobe (até o dobro com carga 100).
+- **Animação do calendário:**
+  - O botão "Avançar um dia" pulava o painel. Agora passa por ele (folha virando e notícias do dia) e para no dia seguinte.
+  - O "pular até o jogo" segue sem animação, de propósito. Com "reduzir animações" ligado no sistema, a folha não vira (é a preferência do sistema).
+- **Editor de jogador:**
+  - Sub-atributos agrupados por atributo. Mudar um crava o grupo como está na tela, e o atributo vira a média.
+  - Frieza e notas de bola parada podem ser cravadas (vazio usa o valor calculado).
+  - Também ganhou altura, pé e perna ruim. Mudar a força leva os cravados junto.
+- **Motor:** o `ENGINE_VERSION` vai para 0.50.0 (pênalti com espera e nova recuperação).

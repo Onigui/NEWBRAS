@@ -15,7 +15,7 @@ import type {
   Pais,
   Patch,
 } from "@newbras/data";
-import { RESERVAS_PADRAO, reservasDaCompeticao } from "@newbras/data";
+import { detalhesDosAtributos, RESERVAS_PADRAO, reservasDaCompeticao } from "@newbras/data";
 import { convocar } from "../selecoes/convocacao";
 import {
   avancarCompeticao,
@@ -158,6 +158,11 @@ export interface EstadoJogador {
   selecao?: { jogos: number; gols: number };
   /** Lesão: fora até a data. */
   lesao?: Lesao;
+  /**
+   * Carga dos últimos jogos (0 a 100): sobe com os minutos jogados e cai um pouco a cada dia.
+   * Carga alta deixa a recuperação mais lenta e o risco de lesão maior: rodar o elenco compensa.
+   */
+  carga?: number;
   /** Moral do jogador, de 0 a 100 (60 é o normal; sem o campo, 60). */
   moral?: number;
   /** Atacante: jogos seguidos sem marcar. */
@@ -613,11 +618,31 @@ function noticia(c: Carreira, n: Noticia): Noticia[] {
   return [n, ...c.noticias].slice(0, MAX_NOTICIAS);
 }
 
-/** Recuperação de um dia: mais rápida com resistência alta, mais lenta depois dos 30. */
-export function recuperacaoDiaria(j: Pick<Jogador, "atributos" | "nascimento">, data: string) {
-  const resistencia = j.atributos.resistencia ?? 60;
+/** Quanto a carga sobe por jogo completo (90 minutos) e quanto cai por dia. */
+export const CARGA_POR_JOGO = 24;
+export const CARGA_QUE_CAI_POR_DIA = 6;
+
+/**
+ * Recuperação de um dia, em pontos de condição. Quem manda é o sub-atributo recuperação (que já
+ * cai com a idade), mais um ajuste pela idade e a carga dos últimos jogos. Um jogador médio que
+ * terminou o jogo com 65% volta a 100% em 3 a 4 dias; o garoto de recuperação alta, em 2 a 3;
+ * o veterano de recuperação baixa, em 5 ou mais. Saindo de 40%, quase todos precisam de 5 dias.
+ */
+export function recuperacaoDiaria(
+  j: Pick<Jogador, "id" | "posicao" | "atributos" | "nascimento" | "altura" | "detalhes">,
+  data: string,
+  carga = 0,
+) {
   const idade = idadeEm(j.nascimento, data);
-  return Math.max(4, Math.min(22, 8 + resistencia * 0.12 - Math.max(0, idade - 30) * 0.6));
+  // O goleiro corre pouco e se recupera bem; o de linha depende do sub-atributo recuperação.
+  const recuperacao =
+    j.posicao === "G"
+      ? 70
+      : (detalhesDosAtributos(j.id, j.posicao, j.atributos, idade, j.altura, j.detalhes ?? {})
+          .recuperacao ?? 50);
+  const daIdade = idade <= 23 ? 1.1 : idade < 30 ? 1 : Math.max(0.7, 1 - 0.04 * (idade - 29));
+  const daCarga = 1 - Math.min(100, carga) / 250;
+  return Math.max(3, (6 + recuperacao * 0.1) * daIdade * daCarga);
 }
 
 /** Para onde o humor puxa hoje: moral do time, cansaço e falta de jogos. */
@@ -652,11 +677,13 @@ function viverDia(c: Carreira, mundo: Mundo, data: string): Record<string, Estad
       if (destino > atual) humor = sobe(humor);
       else if (destino < atual) humor = desce(humor);
     }
-    const condicao = j ? Math.min(100, e.condicao + recuperacaoDiaria(j, data)) : 100;
+    const condicao = j ? Math.min(100, e.condicao + recuperacaoDiaria(j, data, e.carga)) : 100;
+    const carga = Math.max(0, (e.carga ?? 0) - CARGA_QUE_CAI_POR_DIA);
     novos[id] = {
       ...e,
       humor,
       condicao: Math.round(condicao * 10) / 10,
+      ...(e.carga !== undefined ? { carga: Math.round(carga * 10) / 10 } : {}),
       // Lesionado sabe que não pode jogar: a conta de jogos sem jogar recomeça na volta.
       ...(lesionado(e, data) && e.semJogar ? { semJogar: 0 } : {}),
     };
@@ -1043,7 +1070,13 @@ export function elencoParaPartida(c: Carreira, mundo: Mundo, clube: string): Jog
     const e = estadoDe(c, j.id);
     return {
       ...jogadorParaPartida(j, e, c.data),
-      risco: riscoDeLesao(j, c.data, c.semente, humano ? e.lesao : undefined),
+      // Carga alta (muitos jogos seguidos) aumenta o risco de lesão: até o dobro com carga 100.
+      risco:
+        Math.round(
+          riscoDeLesao(j, c.data, c.semente, humano ? e.lesao : undefined) *
+            (1 + Math.max(0, (e.carga ?? 0) - 40) / 60) *
+            100,
+        ) / 100,
     };
   });
 }
@@ -1277,6 +1310,10 @@ function lancarJogo(c: Carreira, mundo: Mundo, x: Compromisso, r: ResultadoParti
       ...antes,
       humor,
       condicao: Math.round(e.condicaoFinal * 10) / 10,
+      carga: Math.min(
+        100,
+        Math.round(((antes.carga ?? 0) + (CARGA_POR_JOGO * e.minutos) / 90) * 10) / 10,
+      ),
       semJogar: 0,
       jogos: antes.jogos + 1,
       minutos: antes.minutos + e.minutos,

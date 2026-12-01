@@ -14,7 +14,13 @@
  * (o mesmo durante toda a carreira). A torcida (0 a 100, começa em 60) sobe com as vitórias, cai com
  * as derrotas e as respostas na imprensa, e dá moral a mais (ou a menos) nos jogos em casa.
  */
-import { posicaoDaVaga, posicoesNaturais, type Jogador, type PosicaoCampo } from "@newbras/data";
+import {
+  papelValido,
+  posicaoDaVaga,
+  posicoesNaturais,
+  type Jogador,
+  type PosicaoCampo,
+} from "@newbras/data";
 import { marcar } from "@newbras/textos";
 import { lesionado } from "../elenco/lesoes";
 import { contratoDe, moralDe } from "../elenco/vida";
@@ -195,10 +201,17 @@ export function posicoesJogadas(
   const minutos = new Map(
     r.jogadores.filter((e) => e.time === nosso).map((e) => [e.id, e.minutos]),
   );
-  esc.titulares.forEach((id, i) => {
+  // Quem entrou de verdade em cada vaga (a escalação salva pode ter sido completada pelo jogo,
+  // com lesionado ou suspenso trocado), e a posição da vaga como o motor entende: a função pedida
+  // só vale se couber na vaga (sobra de outra formação não conta).
+  const emCampo = r.vagas?.[nosso];
+  const titulares = emCampo?.length ? emCampo : esc.titulares;
+  titulares.forEach((id, i) => {
     const vaga = esc.vagas[i];
     if (!id || !vaga || (minutos.get(id) ?? 0) < 45) return;
-    out.set(id, esc.papeis[i]?.posicao ?? posicaoDaVaga(vaga));
+    const daVaga = posicaoDaVaga(vaga);
+    const papel = esc.papeis[i];
+    out.set(id, papel && papelValido(daVaga, papel) ? papel.posicao : daVaga);
   });
   return out;
 }

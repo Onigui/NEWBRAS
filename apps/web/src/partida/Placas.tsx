@@ -9,7 +9,8 @@ import type { Evento, JogadorPartida, LadoCampo } from "@newbras/engine";
 import { t } from "@newbras/textos";
 import { Escudo } from "../components/Escudo";
 
-const DURACAO: Partial<Record<Evento["tipo"], number>> = {
+/** Quanto cada placa fica na tela, em ms (a partida espera por ela, ver usePartidaAoVivo). */
+export const DURACAO_DAS_PLACAS: Partial<Record<Evento["tipo"], number>> = {
   "cartao-amarelo": 2600,
   "cartao-vermelho": 3200,
   acrescimo: 3200,
@@ -18,6 +19,15 @@ const DURACAO: Partial<Record<Evento["tipo"], number>> = {
   "gol-contra": 3400,
   lesao: 2600,
   penalti: 2200,
+};
+
+const DURACAO = DURACAO_DAS_PLACAS;
+
+/** Na velocidade rápida as placas (e a espera por elas) ficam mais curtas; na lenta, mais longas. */
+export const FATOR_DA_PLACA: Record<"lenta" | "normal" | "rapida", number> = {
+  lenta: 1.2,
+  normal: 1,
+  rapida: 0.6,
 };
 
 /** Muitos lances de uma vez: o técnico pulou, as placas ficam de fora. */
@@ -34,7 +44,10 @@ export function Placas({
   clubes,
   nomes,
   noCampo = false,
+  velocidade = "normal",
 }: {
+  /** Velocidade da partida: a placa dura o mesmo tempo que a partida espera por ela. */
+  velocidade?: "lenta" | "normal" | "rapida";
   /** Por cima do mini-campo (embaixo dele); sem o campo (modo clássico), embaixo da tela. */
   noCampo?: boolean;
   eventos: readonly Evento[];
@@ -61,9 +74,12 @@ export function Placas({
   const atual = fila[0];
   useEffect(() => {
     if (!atual) return;
-    const fim = setTimeout(() => setFila((f) => f.slice(1)), DURACAO[atual.ev.tipo] ?? 2500);
+    const fim = setTimeout(
+      () => setFila((f) => f.slice(1)),
+      (DURACAO[atual.ev.tipo] ?? 2500) * FATOR_DA_PLACA[velocidade],
+    );
     return () => clearTimeout(fim);
-  }, [atual]);
+  }, [atual, velocidade]);
 
   if (!atual) return null;
   const { ev } = atual;
