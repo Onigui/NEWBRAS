@@ -1264,18 +1264,31 @@ O dono pediu mais atributos por baixo dos principais e habilidades no estilo dos
 
 - **Cálculo:**
   - 31 especialidades (26 de linha, 5 de goleiro), cada uma com nota pela média ponderada de 2 ou 3 sub-atributos. O primeiro é o principal e pode ficar no máximo 4 pontos abaixo do corte.
-  - Cortes calibrados no banco: bronze 69, prata 81, ouro 90. Resultado: 36% dos titulares da primeira divisão têm alguma, 4,8% de todos os jogadores têm prata e 1% tem ouro (a meta da pesquisa).
   - Histerese: para perder um nível, a nota cai 2 pontos abaixo do corte. A carreira guarda as especialidades com que o jogador do clube jogou a última partida.
-  - **Limite novo de 6 por jogador**, além dos 3 em ouro. Ficam as de nota mais alta, as que marcam o estilo dele. Sem o limite, um jogador de força 80 tinha em média 12 especialidades, e elas deixavam de dizer alguma coisa. No FC, os melhores têm de 6 a 8 PlayStyles.
   - O Goleiro de saída pede saída e colocação (o goleiro não tem velocidade); o Goleiro armador pede reposição e frieza (não tem passe longo).
+- **Régua (revista no mesmo dia, a pedido do dono):**
+  - Na primeira versão, com um corte só para todas (bronze 69, prata 81, ouro 90), um jogador de força 80 chegava a ter 12 especialidades, e eu tinha posto um limite de 6. O dono apontou que limitar escondia o problema: a régua estava baixa, e especialidade tem que diferenciar.
+  - **Régua de cada especialidade pelo banco:** bronze fica com os 3% melhores naquela nota, prata com os 0,6% e ouro com os 0,1%. Cada uma tem a sua porque os sub-atributos têm escalas diferentes (velocista pede 75, 85 e 94; chute colocado, 69, 77 e 84). `pnpm especialidades:cortes` recalcula a tabela quando o banco mudar.
+  - **Destaque:** a nota também precisa ficar 10 pontos acima da média dos sub-atributos do próprio jogador. A especialidade é o ponto forte dele: quem é bom em tudo por igual não ganha nenhuma. Haaland fica com Matador, Cabeceador e Trombador; Van Dijk com Bloqueio, Dono da área e Cabeceador; Mbappé com Velocista, Explosão, Condução e Finalização de primeira.
+  - Resultado: 12% dos jogadores têm alguma. Por faixa de força (especialidades por jogador): 65 → 1,1 (só bronze); 70 → 2,1; 75 → 2,7; 80 → 3,0 (2 pratas e meia ouro); 85 → 3,0; 90 → 3,8.
+  - Os limites de 6 por jogador e 3 em ouro continuam, mas agora só cortam o excesso dos craques de muitos pontos fortes (1 em cada 700 jogadores).
 - **No motor** (cada uma só no seu lance; com várias no mesmo lance, vale a mais forte):
   - O valor usado no lance sobe 3% por nível (bronze 3%, prata 6%, ouro 9%), por cima do atributo efetivo, então cansaço, forma e lesão continuam valendo.
-  - A puxada na decisão ficou em 5% por nível (a pesquisa previa 10%). Com 10%, o favorito por 10 pontos de força passava de 75% de vitórias, porque os melhores têm mais especialidades.
+  - A puxada na decisão é de 10% por nível, como previsto.
   - A especialidade do adversário direto que a anula tira o efeito nível por nível (Marcação implacável ouro zera o Drible ouro). Teste confere.
   - Casos fora da regra dos 3%: Explosão tira até 30% do tempo de arranque (alguns centésimos de segundo); Velocista dá +1% de velocidade máxima por nível; Incansável cansa 4% menos e se recupera 4% mais rápido por nível, no jogo e entre os jogos; Bloqueio aumenta a chance de bloquear o chute em 6% por nível; Desarmador e Carrinho preciso fazem menos falta.
-- **Calibração**, média de 4 sementes de 1.500 jogos: 2,57 gols por jogo, mandante 45%, empates 28,5%, favorito 72,7%. Para compensar a vantagem que as especialidades dão aos melhores, a variação do dia de cada time subiu um pouco (desvio de 5% para 6%).
-- Testes: todas as 31 fazem efeito em algum lance; Matador, Interceptação, Drible, Desarmador, Paredão e Incansável mexem na estatística certa; o efeito é pequeno (cinco especialidades de chute em ouro no time inteiro dão menos de 35% a mais de gols).
-- Motor 0.52.0. A ficha, o cartão, o olheiro, o mercado e as notícias ficam para a 17c.
+- **Calibração**, média de 4 sementes de 1.500 jogos: 2,53 gols por jogo, mandante 45%, empates 29%, favorito 70%. A variação do dia de cada time subiu um pouco (desvio de 5% para 6%), o que dá mais zebra.
+- Testes: todas as 31 fazem efeito em algum lance; Matador, Interceptação, Drible, Desarmador, Paredão e Incansável mexem na estatística certa; o efeito é pequeno; quem é bom em tudo por igual não ganha nenhuma.
+- Motor 0.53.0. A ficha, o cartão, o olheiro, o mercado e as notícias ficam para a 17c.
+
+### Pedidos do dono para a partida (01/12/2026, para conversar e encaixar)
+
+- **Animação da especialidade:** quando uma especialidade decide o lance, sai um destaque rápido do jogador (ícone e nome, na cor do nível) e depois vem o resultado. Entra na 17c, junto com as especialidades nas telas. O motor marca no evento qual especialidade pesou, sem mudar resultado.
+- **Ritmo da partida:** hoje os 90 minutos inteiros são acelerados para caber em 10, 5 ou 3 minutos, e o campo fica rápido demais para acompanhar. Proposta (aguarda o dono):
+  - Manter a simulação inteira (é o que dá estatísticas e campeonatos realistas, e não obriga a recalibrar nada) e mudar só a exibição.
+  - Exibição por lances, como nos destaques do Football Manager: o tempo morto (bola rodando no meio, lateral, goleiro com a bola) passa rápido, e os lances de perigo (ataque no último terço, chute, bola parada, especialidade, cartão) desaceleram para perto do tempo real.
+  - O jogo vê o lance chegando, porque o motor roda alguns segundos à frente no Worker. Os 10, 5 ou 3 minutos continuam sendo o tempo total, só distribuído pelo que importa.
+  - Opções de exibição: "lances principais", "lances estendidos" e "jogo inteiro" (o de hoje).
 
 ## Atributos mais perto do real (pedido do dono, 30/11/2026)
 
