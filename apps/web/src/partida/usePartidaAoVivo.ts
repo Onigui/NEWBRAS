@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import type { Evento, LadoCampo, OpcoesPartida, Quadro, ResultadoPartida } from "@newbras/engine";
 import { Partida } from "@newbras/engine";
 import { t } from "@newbras/textos";
+import { DURACAO_DAS_PLACAS, FATOR_DA_PLACA } from "./Placas";
 
 export type Velocidade = "rapida" | "normal" | "lenta";
 
@@ -25,17 +26,18 @@ const VOO = 550;
 /** Quanto o ritmo cai com a bola perto de um dos gols. */
 const RITMO_PERIGO = 0.55;
 /** Quanto tempo real a tela segura em cada lance (milissegundos). */
+/**
+ * Quanto o jogo fica parado depois de cada lance, em ms. Lance com placa (gol, cartão, pênalti,
+ * troca, lesão, acréscimo) espera a placa sumir; os outros só seguram um instante para o lance
+ * ser visto.
+ */
 const SEGURAR: Partial<Record<Evento["tipo"], number>> = {
-  gol: 3200,
-  "gol-contra": 3200,
-  penalti: 1500,
   "penalti-perdido": 1500,
   "chute-trave": 1100,
   defesa: 700,
   "chute-fora": 450,
   bloqueio: 250,
-  "cartao-vermelho": 1500,
-  lesao: 1200,
+  ...DURACAO_DAS_PLACAS,
 };
 
 export type Instantaneo = Quadro & { dono: number | null };
@@ -151,7 +153,13 @@ export class ControleAoVivo {
               inicio: agora,
             };
           }
-          this.seguraAte = agora + (this.voo ? VOO : 0) + (SEGURAR[importante.tipo] ?? 0);
+          this.seguraAte =
+            agora +
+            (this.voo ? VOO : 0) +
+            // Vários lances no mesmo segundo (cartão e troca, por exemplo): as placas saem uma
+            // depois da outra, e o jogo espera todas.
+            novos.reduce((soma, ev) => soma + (SEGURAR[ev.tipo] ?? 0), 0) *
+              FATOR_DA_PLACA[velocidade];
           this.acumulado = 0;
           // O lance importante foi no último segundo do tempo: segura a tela e para no intervalo.
           if (this.pararNoIntervalo(periodoAntes)) return "pausa";
@@ -206,8 +214,9 @@ export class ControleAoVivo {
 
   /** Joga o resto de uma vez. */
   pular(): void {
-    // Sem ninguém decidindo, o motor volta a trocar o lesionado sozinho.
-    for (const l of this.humanos) this.partida.decidirNaHora(l, false);
+    // Sem ninguém decidindo, a CPU passa a cuidar do time do técnico até o fim (trocas por
+    // cansaço e lesão, postura pelo placar), como faz com os outros times.
+    for (const l of this.humanos) this.partida.entregarParaCpu(l);
     this.partida.simular();
     this.terminar();
   }

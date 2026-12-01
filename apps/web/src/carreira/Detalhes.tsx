@@ -33,7 +33,7 @@ const NOTA: Record<NotaDoCartao, { sigla: string; nome: string }> = {
 };
 
 /** Nome e o que mede cada sub-atributo. */
-const DETALHE: Record<Detalhe, { nome: string; mede: string }> = {
+export const DETALHE: Record<Detalhe, { nome: string; mede: string }> = {
   aceleracao: { nome: t("Aceleração"), mede: t("Arranque nos primeiros metros.") },
   pique: { nome: t("Pique"), mede: t("Velocidade máxima na corrida.") },
   folego: { nome: t("Fôlego"), mede: t("Quanto aguenta correr no jogo.") },

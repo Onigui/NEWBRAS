@@ -208,6 +208,8 @@ export class Partida {
   private dono: Atleta | null = null;
   private posse: LadoCampo = "casa";
   private acaoEm = 0;
+  /** Pênalti marcado esperando a cobrança (os jogadores se arrumam antes do chute). */
+  private penaltiPendente: Atleta | null = null;
   private conducao: Ponto | null = null;
   private ultimoPasse: { de: Atleta; t: number } | null = null;
 
@@ -405,6 +407,18 @@ export class Partida {
     for (const a of [...this.emCampoDe(lado)]) if (a.est.lesionado) this.tirarLesionado(time, a);
   }
 
+  /**
+   * O técnico pulou para o fim: daqui em diante a CPU cuida do time dele como cuida dos outros
+   * (troca cansados e lesionados, muda a postura pelo placar).
+   */
+  entregarParaCpu(lado: LadoCampo): void {
+    const time = this.times[lado];
+    if (time.dados.cpu) return;
+    time.dados = { ...time.dados, cpu: true };
+    time.reavaliar = true;
+    this.decidirNaHora(lado, false);
+  }
+
   /** Quem está em campo jogando machucado (esperando a decisão do técnico). */
   machucadosEmCampo(lado: LadoCampo): readonly string[] {
     return this.emCampoDe(lado)
@@ -568,6 +582,8 @@ export class Partida {
       delete placa.acrescimo;
     }
     if (this.acrescimo === null || this.s < regulamentar + this.acrescimo * 60) return;
+    // Pênalti marcado é cobrado mesmo com o tempo esgotado.
+    if (this.penaltiPendente) return;
     // Não apita no meio de um ataque perigoso: espera a bola sair da zona de ataque.
     if (this.dono && this.s < regulamentar + (this.acrescimo + 1) * 60) {
       const q = noQuadro(this.bola, this.paraDireita(this.dono.lado));
@@ -956,6 +972,7 @@ export class Partida {
   // ---------------------------------------------------------------- decisão
 
   private agir(): void {
+    if (this.cobrarPenaltiPendente()) return;
     if (!this.dono) {
       this.disputarBolaSolta();
       return;
@@ -1423,13 +1440,35 @@ export class Partida {
     return this.melhor(lado, valor);
   }
 
+  /**
+   * Pênalti marcado: o batedor pega a bola na marca e a cobrança sai uns 30 segundos depois
+   * (reclamação, arrumação na área), como na TV. Antes, o chute saía no mesmo segundo da marcação.
+   */
   private penalti(lado: LadoCampo): void {
     this.registrar("penalti", { time: lado });
     const batedor = this.cobrador(lado, "penaltis", (a) => this.cobranca(a, "penaltis"));
     if (!batedor) return;
-    batedor.pos = noQuadro({ x: COMPRIMENTO - 11, y: MEIO_Y }, this.paraDireita(lado));
+    batedor.pos = this.marcaDoPenalti(lado);
+    this.darBola(batedor);
+    this.penaltiPendente = batedor;
+    this.acaoEm = this.t + 30;
+  }
+
+  private marcaDoPenalti(lado: LadoCampo): Ponto {
+    return noQuadro({ x: COMPRIMENTO - 11, y: MEIO_Y }, this.paraDireita(lado));
+  }
+
+  /** Cobra o pênalti que estava esperando (se o batedor ainda estiver em campo com a bola). */
+  private cobrarPenaltiPendente(): boolean {
+    const batedor = this.penaltiPendente;
+    if (!batedor) return false;
+    this.penaltiPendente = null;
+    if (!batedor.emCampo) return false;
+    batedor.pos = this.marcaDoPenalti(batedor.lado);
+    this.bola = { ...batedor.pos };
     this.darBola(batedor);
     this.chutar(batedor, "penalti", 0);
+    return true;
   }
 
   private cruzar(dono: Atleta, bolaParada: boolean): void {

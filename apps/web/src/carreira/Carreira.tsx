@@ -4,7 +4,6 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  avancarDia,
   avisoPoupar,
   compromissoDoDia,
   dataCurta,
@@ -387,10 +386,7 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
             </Botao>
           ) : (
             <>
-              <Botao
-                disabled={avanco.ativo}
-                onClick={() => mudar((x) => avancarDia(x, mundo).carreira)}
-              >
+              <Botao disabled={avanco.ativo} onClick={avanco.umDia}>
                 {t("Avançar um dia")}
               </Botao>
               <Botao

@@ -56,6 +56,8 @@ export function useAvanco(
   const [noticias, setNoticias] = useState<Noticia[]>([]);
   const [motivo, setMotivo] = useState<string | null>(null);
   const [inicio, setInicio] = useState<string | null>(null);
+  // "Avançar um dia": passa pelo mesmo painel (com a folha do calendário), mas para no dia seguinte.
+  const [soUmDia, setSoUmDia] = useState(false);
 
   useEffect(() => {
     if (!ativo) return;
@@ -70,20 +72,22 @@ export function useAvanco(
       mudar(() => r.carreira);
       if (r.novidades.length) setNoticias((n) => [...r.novidades, ...n].slice(0, 40));
       const parar =
-        r.parouPor === "decisao"
-          ? t("Uma decisão espera por você.")
-          : compromissoDoDia(r.carreira)
-            ? t("Chegou o dia do jogo.")
-            : pendencias(r.carreira) > antes
-              ? t("Algo novo pede sua resposta: veja as novidades abaixo.")
-              : null;
+        soUmDia && !r.parouPor && !compromissoDoDia(r.carreira) && pendencias(r.carreira) <= antes
+          ? t("Um dia a mais.")
+          : r.parouPor === "decisao"
+            ? t("Uma decisão espera por você.")
+            : compromissoDoDia(r.carreira)
+              ? t("Chegou o dia do jogo.")
+              : pendencias(r.carreira) > antes
+                ? t("Algo novo pede sua resposta: veja as novidades abaixo.")
+                : null;
       if (parar) {
         setAtivo(false);
         setMotivo(parar);
       }
     }, ESPERA[velocidade]);
     return () => window.clearTimeout(id);
-  }, [ativo, c, mundo, mudar, velocidade]);
+  }, [ativo, c, mundo, mudar, velocidade, soUmDia]);
 
   return {
     ativo,
@@ -96,6 +100,14 @@ export function useAvanco(
       setNoticias([]);
       setMotivo(null);
       setInicio(c.data);
+      setSoUmDia(false);
+      setAtivo(true);
+    },
+    umDia: () => {
+      setNoticias([]);
+      setMotivo(null);
+      setInicio(c.data);
+      setSoUmDia(true);
       setAtivo(true);
     },
     parar: () => {
@@ -104,6 +116,7 @@ export function useAvanco(
     },
     continuar: () => {
       setMotivo(null);
+      setSoUmDia(false);
       setAtivo(true);
     },
     pularTudo: () => {

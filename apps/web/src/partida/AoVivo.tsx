@@ -169,6 +169,7 @@ export function AoVivo({
       jogadores={porId}
       clubes={clubes}
       nomes={{ casa: opcoes.casa.nome, fora: opcoes.fora.nome }}
+      velocidade={ao.velocidade}
     />
   );
   const exibicao = estado.exibicao();
@@ -408,7 +409,19 @@ function Comando({
   const [entra, setEntra] = useState("");
   const [selecionada, setSelecionada] = useState<number | null>(null);
   const escolhidos = partida.papeisEscolhidos(lado);
-  const ocupantes = emCampo.map((id) => (id ? (porId.get(id) ?? null) : null));
+  // O jogador como está agora (fôlego e humor da partida), para o cartão e a barra de fôlego.
+  const agora = (id: string, vaga: number) => {
+    const j = porId.get(id);
+    if (!j) return null;
+    const condicao = condicoes[vaga] ?? j.condicao;
+    const humor = humores.get(id) ?? j.humor;
+    return {
+      ...j,
+      ...(condicao !== undefined ? { condicao } : {}),
+      ...(humor !== undefined ? { humor } : {}),
+    };
+  };
+  const ocupantes = emCampo.map((id, i) => (id ? agora(id, i) : null));
   const vagaSai = sai ? emCampo.indexOf(sai) : -1;
   const [formacao, setFormacao] = useState<Formacao | "personalizada">(time.escalacao.formacao);
 
