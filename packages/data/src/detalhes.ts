@@ -306,3 +306,54 @@ export function notasDoCartao(posicao: Posicao, detalhes: Detalhes): Record<Nota
   }
   return r;
 }
+
+/** Coluna da planilha de cada nota do cartão. */
+export const COLUNA_DA_NOTA: Readonly<Record<NotaDoCartao, string>> = {
+  VEL: "nota_vel",
+  FIN: "nota_fin",
+  PAS: "nota_pas",
+  DRI: "nota_dri",
+  DEF: "nota_def",
+  FIS: "nota_fis",
+  ELA: "nota_ela",
+  ENC: "nota_enc",
+  REP: "nota_rep",
+  REF: "nota_ref",
+  SAI: "nota_sai",
+  COL: "nota_col",
+};
+
+const DO_MOTOR: ReadonlySet<Detalhe> = new Set(["frieza", "cobrancaDeFalta", "batidaDePenalti"]);
+
+/**
+ * Sub-atributos que fecham as notas do cartão pedidas: parte do perfil do jogador (`base`, que já
+ * traz função, idade e altura) e desloca os sub-atributos de cada nota até a nota bater. Cada
+ * sub-atributo de linha está numa nota só, então uma nota não mexe na outra. Frieza e notas de
+ * bola parada não são mexidas (saem do jogo).
+ */
+export function detalhesDasNotas(
+  posicao: Posicao,
+  base: Detalhes,
+  notas: Partial<Record<NotaDoCartao, number>>,
+): Detalhes {
+  const r: Detalhes = {};
+  const validos = new Set(detalhesDaPosicao(posicao));
+  for (const d of validos) if (base[d] !== undefined) r[d] = base[d];
+  const lista = posicao === "G" ? NOTAS_GOLEIRO : NOTAS_LINHA;
+  for (const n of lista) {
+    const alvo = notas[n];
+    if (alvo === undefined) continue;
+    const pesos = Object.entries(COMPOSICAO_DAS_NOTAS[n]) as [Detalhe, number][];
+    const moveis = pesos.filter(([d]) => validos.has(d) && !DO_MOTOR.has(d));
+    if (!moveis.length) continue;
+    // Até 4 rodadas: o limite de 1 a 100 pode segurar um sub-atributo, e os outros compensam.
+    for (let rodada = 0; rodada < 4; rodada++) {
+      const somaPesos = moveis.reduce((s, [, p]) => s + p, 0);
+      const atual = moveis.reduce((s, [d, p]) => s + (r[d] ?? 50) * p, 0) / somaPesos;
+      const delta = alvo - atual;
+      if (Math.abs(delta) < 0.5) break;
+      for (const [d] of moveis) r[d] = Math.max(1, Math.min(100, Math.round((r[d] ?? 50) + delta)));
+    }
+  }
+  return r;
+}

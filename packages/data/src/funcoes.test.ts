@@ -5,6 +5,7 @@ import {
   FUNCOES,
   FUNCOES_DA_POSICAO,
   melhorPapel,
+  VANTAGEM_FUNCAO_PADRAO,
   notaNoPapel,
   papeisPossiveis,
   papelValido,
@@ -79,7 +80,8 @@ describe("posições e funções", () => {
   it("as posições reais do jogador contam: o ponta rende mais na ponta do que de centroavante", () => {
     const ponta = jogador("A", "D", 84, { posicoesCampo: ["PD"] });
     const naPonta = notaNoPapel(ponta, melhorPapel(ponta, "PD"));
-    expect(naPonta).toBe(84);
+    // A função padrão da posição fica se outra não render claramente mais (até 2 pontos).
+    expect(naPonta).toBeGreaterThanOrEqual(84 - VANTAGEM_FUNCAO_PADRAO);
     expect(notaNoPapel(ponta, melhorPapel(ponta, "CA"))).toBeLessThan(naPonta);
     // O lateral que também joga de zagueiro não perde nada lá.
     const coringa = jogador("L", "D", 85, { posicoesCampo: ["LD", "LE", "ZAG"] });

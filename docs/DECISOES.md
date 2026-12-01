@@ -1389,3 +1389,56 @@ Importador de planilha ampliado:
   - Frieza e notas de bola parada podem ser cravadas (vazio usa o valor calculado).
   - Também ganhou altura, pé e perna ruim. Mudar a força leva os cravados junto.
 - **Motor:** o `ENGINE_VERSION` vai para 0.50.0 (pênalti com espera e nova recuperação).
+
+## Todo sub-atributo vale na partida, força recalibrada e planilha pelas 6 notas (01/12/2026)
+
+O dono perguntou se outros atributos, como a recuperação, apareciam na ficha sem efeito no jogo. A resposta era sim: o motor lia só os 12 atributos, e os sub-atributos eram só para ver. Agora o motor lê cada um deles, e um teste quebra se algum deixar de ser lido.
+
+**Como cada sub-atributo entra na partida** (sempre com os mesmos multiplicadores de antes: encaixe na vaga, condição, forma, ajuste do time e lesão):
+
+| Sub-atributo                                                                  | Onde pesa                                                                                                                      |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Aceleração                                                                    | Arranque e embalo (quem acelera melhor chega antes na bola solta e no passe em profundidade), condução, drible contra marcador |
+| Pique                                                                         | Velocidade máxima                                                                                                              |
+| Fôlego                                                                        | Cansaço durante o jogo                                                                                                         |
+| Recuperação                                                                   | Volta no intervalo e entre os jogos                                                                                            |
+| Força                                                                         | Bola aérea, proteção de bola e disputa de corpo                                                                                |
+| Impulsão                                                                      | Bola aérea                                                                                                                     |
+| Agressividade                                                                 | Quantas vezes dá o bote, faltas e cartões                                                                                      |
+| Finalização                                                                   | Chute de perto e escolha de chutar                                                                                             |
+| Posicionamento                                                                | Quem aparece para o cruzamento e a finalização                                                                                 |
+| Voleio                                                                        | Chute de primeira (até 2 segundos depois do passe)                                                                             |
+| Chute de longe e força do chute                                               | Chute de fora da área e chance de a bola entrar                                                                                |
+| Precisão de cabeça e tempo de bola                                            | Cabeçada e disputa aérea                                                                                                       |
+| Drible, controle, agilidade, equilíbrio                                       | Drible, proteção de bola e domínio sob pressão                                                                                 |
+| Passe curto e passe longo                                                     | Qualidade do passe, conforme a distância (20 a 35 m mistura os dois)                                                           |
+| Cruzamento e efeito                                                           | Qualidade do cruzamento; efeito também ajuda o chute de 14 a 26 m                                                              |
+| Visão                                                                         | Alcance do passe, risco aceito e passe em profundidade                                                                         |
+| Reação                                                                        | Bola solta e domínio                                                                                                           |
+| Desarme, carrinho, marcação, interceptação                                    | Bote (o carrinho é mais forte e faz mais falta), marcação de perto e corte do passe                                            |
+| Goleiro: reflexo, elasticidade, colocação, saída, encaixe, pênalti, reposição | Defesa conforme o tipo de chute, saída no cruzamento, segurar ou dar rebote, pênalti e alcance da reposição                    |
+| Frieza                                                                        | Chute de perto (até 12 m) sob pressão e disputa de pênaltis                                                                    |
+| Cobrança de falta e batida de pênalti                                         | Cobranças                                                                                                                      |
+
+- Calibração depois da mudança, com 1.500 jogos: 2,49 gols por jogo, mandante 44,5%, empates 29,6%, favorito por 10 pontos de força 70,8%. Faltas subiram de 20 para 27 por jogo e amarelos de 3 para 4,4: a agressividade passou a contar, e o gerador novo dá mais desarme aos defensores. Os dois ficam dentro da faixa do futebol brasileiro.
+- Motor 0.51.0.
+
+**Pesos da força recalibrados.** Os pesos de cada posição foram ajustados pela média de cerca de 18 mil jogadores da lista privada, usando-a só como régua. O resultado é uma fórmula nossa, e o erro médio caiu bastante:
+
+| Posição  | Erro antes | Erro depois |
+| -------- | ---------- | ----------- |
+| Goleiro  | 7,4        | 0,7         |
+| Lateral  | 2,0        | 1,4         |
+| Zagueiro | 1,4        | 0,5         |
+| Meia     | 5,0        | 2,4         |
+| Atacante | 2,7        | 2,2         |
+
+Foi por isso que os dados reais importados saíam "baixos e estranhos": a nossa conta pesava outras coisas. O goleiro agora quase só depende de reflexo e colocação, e o atacante, de finalização. Banco 0.40.0, porque o gerador muda os atributos de todos.
+
+**Planilha pelas 6 notas do cartão.** Pedido do dono: a planilha pode trazer só as 6 notas (`nota_vel, nota_fin, nota_pas, nota_dri, nota_def, nota_fis`; no goleiro `nota_ela, nota_enc, nota_rep, nota_ref, nota_sai, nota_col`). O importador:
+
+1. Monta o perfil do jogador pela função, idade e altura (como no gerador).
+2. Desloca os sub-atributos de cada nota até ela bater, então eles variam entre si.
+3. Os sub-atributos ficam cravados, e o atributo vira a média.
+
+Colunas `sub_*` na mesma linha valem por cima. A lista real com as notas do FC continua só no computador do dono.

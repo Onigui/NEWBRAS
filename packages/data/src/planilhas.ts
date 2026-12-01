@@ -2,12 +2,23 @@
  * Importação e exportação de clubes e jogadores em planilha (CSV).
  * É o caminho para atualizar elencos a cada janela sem digitar jogador por jogador no editor.
  */
-import { atributosDaPosicao, gerarAtributos, type Atributo, type Atributos } from "./atributos";
+import {
+  atributosDaPosicao,
+  DATA_DO_BANCO,
+  gerarAtributos,
+  idadeNaData,
+  type Atributo,
+  type Atributos,
+} from "./atributos";
 import { escreverCsv, lerCsvComCabecalho, type Separador } from "./csv";
 import {
   atributoDoDetalhe,
   atributosDosDetalhes,
+  COLUNA_DA_NOTA,
   detalhesCravaveis,
+  detalhesDasNotas,
+  detalhesDosAtributos,
+  type NotaDoCartao,
   TODOS_OS_DETALHES,
   type Detalhe,
   type Detalhes,
@@ -67,6 +78,7 @@ export const COLUNAS_JOGADORES = [
   "pe",
   "perna_ruim",
   ...TODOS_OS_DETALHES.map((d) => colunaDoDetalhe(d)),
+  ...Object.values(COLUNA_DA_NOTA),
 ] as const;
 
 /** Coluna de cada sub-atributo: "sub_" + o nome em snake_case (aceleracao → sub_aceleracao). */
@@ -259,7 +271,7 @@ export function importarJogadoresCsv(
       .map((c) => CARACTERISTICA_POR_TEXTO.get(normalizar(c)) ?? c);
     const forca = numero(l.forca ?? "");
     const contratoFim = data(l.contrato_fim ?? "");
-    const detalhes = detalhesDaLinha(l, posicao);
+    const detalhes = comNotas(l, posicao, forca, caracteristicas, detalhesDaLinha(l, posicao));
     const bruto = {
       id: l.id,
       nome: l.nome,
@@ -302,6 +314,40 @@ export function importarJogadoresCsv(
   });
 
   return { itens, problemas };
+}
+
+/**
+ * As 6 notas do cartão (colunas nota_vel... ou nota_ela... no goleiro): o perfil do jogador
+ * (função, idade e altura) é montado e os sub-atributos de cada nota se deslocam até a nota bater.
+ * Os sub-atributos informados em colunas próprias continuam valendo por cima.
+ */
+function comNotas(
+  l: Record<string, string>,
+  posicao: (typeof POSICOES)[number] | undefined,
+  forca: number | undefined,
+  caracteristicas: readonly string[],
+  detalhes: Detalhes | undefined,
+): Detalhes | undefined {
+  if (!posicao) return detalhes;
+  const notas: Partial<Record<NotaDoCartao, number>> = {};
+  for (const [n, coluna] of Object.entries(COLUNA_DA_NOTA) as [NotaDoCartao, string][]) {
+    const v = numero(l[coluna] ?? "");
+    if (v !== undefined && !Number.isNaN(v)) notas[n] = v;
+  }
+  if (!Object.keys(notas).length) return detalhes;
+  const nascimento = data(l.nascimento ?? "");
+  const altura = numero(l.altura ?? "");
+  const atributos =
+    atributosDaLinha(l, l.id, posicao, forca, caracteristicas) ??
+    gerarAtributos({ semente: l.id ?? "planilha", posicao, forca: forca ?? 60 });
+  const base = detalhesDosAtributos(
+    l.id ?? "planilha",
+    posicao,
+    atributos,
+    nascimento ? idadeNaData(nascimento, DATA_DO_BANCO) : undefined,
+    altura,
+  );
+  return { ...detalhesDasNotas(posicao, base, notas), ...detalhes };
 }
 
 function potencialDaLinha(
