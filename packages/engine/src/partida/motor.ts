@@ -10,8 +10,12 @@
  */
 import { chave } from "@newbras/textos";
 import {
+  DADOS_ESPECIALIDADE,
   DADOS_FUNCAO,
   detalhesDosAtributos,
+  especialidadesDosDetalhes,
+  type Especialidade,
+  type Especialidades,
   familiaridade,
   type Detalhe,
   type Detalhes,
@@ -69,6 +73,29 @@ const DURACAO: Readonly<Record<Periodo, number>> = { 1: 2700, 2: 2700, 3: 900, 4
 /** Minuto de relógio em que cada período começa. */
 const MINUTO_INICIAL: Readonly<Record<Periodo, number>> = { 1: 0, 2: 45, 3: 90, 4: 105, 5: 120 };
 /** Sub-atributos físicos: caem mais com o cansaço, como os atributos físicos. */
+/** Especialidade: +4% no valor usado no lance por nível (bronze, prata, ouro). */
+export const ESP_POR_NIVEL = 0.03;
+/** Especialidade: +10% na chance de escolher a jogada dela, por nível. */
+export const PUXADA_POR_NIVEL = 0.05;
+
+/** Especialidades de quem vem sem elas: calculadas pelos sub-atributos (sem histerese). */
+function especialidadesDoJogador(j: JogadorPartida): Especialidades {
+  const d = detalhesDosAtributos(
+    j.id,
+    j.posicao,
+    j.atributos,
+    undefined,
+    undefined,
+    j.detalhes ?? {},
+  );
+  return especialidadesDosDetalhes(j.posicao, {
+    ...d,
+    frieza: d.frieza ?? j.frieza ?? frieza(j.id),
+    cobrancaDeFalta: d.cobrancaDeFalta ?? notaDeCobranca(j, "faltas"),
+    batidaDePenalti: d.batidaDePenalti ?? notaDeCobranca(j, "penaltis"),
+  });
+}
+
 const FISICOS_D: ReadonlySet<Detalhe> = new Set([
   "aceleracao",
   "pique",
@@ -101,6 +128,8 @@ interface Atleta {
   d: Detalhes;
   /** Sub-atributos efetivos guardados (como os atributos). */
   efetivosD: Partial<Record<Detalhe, number>>;
+  /** Especialidades com o nível (1 bronze, 2 prata, 3 ouro). */
+  esp: Especialidades;
   /** Embalo da corrida, de 0 (parado) a 1 (no pique): a aceleração decide quanto sobe por segundo. */
   embalo: number;
   velocidade: number;
@@ -264,6 +293,7 @@ export class Partida {
       saiuEm: null,
       d: detalhesDosAtributos(j.id, j.posicao, j.atributos, undefined, undefined, j.detalhes ?? {}),
       efetivosD: {},
+      esp: j.especialidades ?? especialidadesDoJogador(j),
       embalo: 0.5,
       velocidade: 0,
       resistencia: j.atributos.resistencia ?? j.forca * 0.8,
@@ -348,7 +378,7 @@ export class Partida {
         const iluminado = rng.chance(CHANCE_DIA_ILUMINADO);
         a.forma = (1 + EFEITO_HUMOR[humor]) * (iluminado ? 1 + EFEITO_DIA_ILUMINADO : 1);
       }
-      const diaDoTime = 1 + limitar(rng.normal(0, 0.05), -0.1, 0.1);
+      const diaDoTime = 1 + limitar(rng.normal(0, 0.06), -0.12, 0.12);
       const mando = lado === "casa" && !this.opcoes.neutro ? 1 + VANTAGEM_MANDO : 1;
       const moral = 1 + ((limitar(time.dados.moral ?? 50, 0, 100) - 50) / 50) * 0.03;
       time.forma = diaDoTime * mando * moral;
@@ -660,7 +690,11 @@ export class Partida {
       // No intervalo, quem tem recuperação alta volta mais inteiro (de +2 a +6).
       for (const a of time.atletas)
         if (a.emCampo)
-          a.condicao = Math.min(100, a.condicao + 2 + 4 * (this.recuperacaoDe(a) / 100));
+          a.condicao = Math.min(
+            100,
+            a.condicao +
+              (2 + 4 * (this.recuperacaoDe(a) / 100)) * (1 + 0.04 * this.nivelEsp(a, "incansavel")),
+          );
   }
 
   private encerrar(): void {
@@ -733,7 +767,9 @@ export class Partida {
 
   private velocidadeMaxima(a: Atleta): number {
     // Velocidade máxima pelo pique; a aceleração decide o arranque (embalo, em movimentar).
-    if (!a.velocidade) a.velocidade = 4.2 + 3.3 * (this.sub(a, "pique") / 100);
+    if (!a.velocidade)
+      a.velocidade =
+        (4.2 + 3.3 * (this.sub(a, "pique") / 100)) * (1 + 0.01 * this.nivelEsp(a, "velocista"));
     return a.velocidade;
   }
 
@@ -751,7 +787,66 @@ export class Partida {
 
   /** Segundos perdidos para arrancar parado: quem tem aceleração alta sai na frente. */
   private arranque(a: Atleta): number {
-    return 0.4 * (1 - this.sub(a, "aceleracao") / 100);
+    // Explosão: até 30% menos tempo para arrancar no ouro (poucos centésimos, sem turbo).
+    return 0.4 * (1 - this.sub(a, "aceleracao") / 100) * (1 - 0.1 * this.nivelEsp(a, "explosao"));
+  }
+
+  // ---------------------------------------------------------------- especialidades
+
+  /**
+   * Nível da especialidade no lance (0 a 3): o do jogador menos o da melhor especialidade do
+   * adversário direto que anula esta.
+   */
+  private nivelEsp(a: Atleta, e: Especialidade, contra?: Atleta | null): number {
+    const n = a.esp[e] ?? 0;
+    if (!n) return 0;
+    this.lidosEsp?.add(e);
+    let tira = 0;
+    if (contra)
+      for (const x of DADOS_ESPECIALIDADE[e].anuladaPor) tira = Math.max(tira, contra.esp[x] ?? 0);
+    return Math.max(0, n - tira);
+  }
+
+  /**
+   * Multiplicador do valor usado no lance: +4% por nível (uns 3 pontos de atributo). Com várias
+   * especialidades para o mesmo lance, vale só a mais forte.
+   */
+  private esp(
+    a: Atleta,
+    es: Especialidade | readonly Especialidade[],
+    contra?: Atleta | null,
+  ): number {
+    let n = 0;
+    for (const e of typeof es === "string" ? [es] : es)
+      n = Math.max(n, this.nivelEsp(a, e, contra));
+    return 1 + ESP_POR_NIVEL * n;
+  }
+
+  /** Puxada na decisão: a jogada da especialidade fica 10% mais provável por nível. */
+  private puxa(a: Atleta, e: Especialidade): number {
+    return 1 + PUXADA_POR_NIVEL * this.nivelEsp(a, e);
+  }
+
+  /** O adversário mais perto de um ponto (para saber quem responde a uma especialidade). */
+  private maisPertoDe(lista: readonly Atleta[], p: Ponto, semGoleiro = true): Atleta | null {
+    let melhor: Atleta | null = null;
+    let menor = Infinity;
+    for (const o of lista) {
+      if (semGoleiro && o.vaga === 0) continue;
+      const d = distancia(o.pos, p);
+      if (d < menor) {
+        menor = d;
+        melhor = o;
+      }
+    }
+    return melhor;
+  }
+
+  /** Especialidades que fizeram efeito na partida (para o teste que garante que todas pesam). */
+  private lidosEsp: Set<Especialidade> | null = null;
+  registrarEspecialidades(): Set<Especialidade> {
+    this.lidosEsp = new Set();
+    return this.lidosEsp;
   }
 
   /** Jogo aéreo: impulsão, tempo de bola e força no corpo a corpo. */
@@ -933,7 +1028,12 @@ export class Partida {
         // Embalo: quem estava parado arranca mais devagar; a aceleração decide em quantos
         // segundos chega ao pique.
         a.embalo = disparando
-          ? Math.min(1, a.embalo + 0.15 + 0.25 * (this.sub(a, "aceleracao") / 100))
+          ? Math.min(
+              1,
+              a.embalo +
+                (0.15 + 0.25 * (this.sub(a, "aceleracao") / 100)) *
+                  (1 + 0.027 * this.nivelEsp(a, "explosao")),
+            )
           : Math.max(0.3, a.embalo - 0.3);
         const velocidade = disparando
           ? maxima * (0.75 + 0.25 * a.embalo)
@@ -946,7 +1046,12 @@ export class Partida {
         a.condicao = Math.max(
           0,
           a.condicao -
-            passo * 0.0046 * desgaste * a.comp.desgaste * (1.55 - this.folegoDe(a) / 100) -
+            passo *
+              0.0046 *
+              desgaste *
+              a.comp.desgaste *
+              (1.55 - this.folegoDe(a) / 100) *
+              (1 - 0.04 * this.nivelEsp(a, "incansavel")) -
             0.0006,
         );
       }
@@ -1103,6 +1208,9 @@ export class Partida {
     else if (d <= 25) wChute = 0.16 * (longe / nivel) ** 2;
     else if (d <= 32) wChute = 0.05 * (longe / nivel) ** 3;
     if (angulo > 18 && d < 20) wChute *= 0.25;
+    // Quem tem a especialidade do lance arrisca mais nele.
+    if (d > 18) wChute *= this.puxa(dono, "bomba");
+    else if (d > 14) wChute *= this.puxa(dono, "chuteColocado");
     // Livre na entrada da área, arrisca; cercado lá dentro, prefere servir quem chega.
     if (d > 16 && d <= 28 && maisPerto > 4) wChute *= 2.2;
     if (d <= 16 && pertos >= 2) wChute *= 0.6;
@@ -1110,10 +1218,16 @@ export class Partida {
 
     let wCruz = 0;
     if (q.x > 78 && angulo > 14)
-      wCruz = 1.5 * (cru / nivel) * (time.tatica.concentracao === "laterais" ? 1.4 : 1);
+      wCruz =
+        1.5 *
+        (cru / nivel) *
+        (time.tatica.concentracao === "laterais" ? 1.4 : 1) *
+        this.puxa(dono, "cruzamentoPreciso");
 
-    const wDrible = pertos > 0 || maisPerto < 3 ? 0.3 * (dri / nivel) ** 2 : 0.04 * (dri / nivel);
-    let wConduz = maisPerto > 6 ? 1.8 * (vel / nivel) : 0.25;
+    const wDrible =
+      (pertos > 0 || maisPerto < 3 ? 0.3 * (dri / nivel) ** 2 : 0.04 * (dri / nivel)) *
+      this.puxa(dono, "drible");
+    let wConduz = (maisPerto > 6 ? 1.8 * (vel / nivel) : 0.25) * this.puxa(dono, "conducao");
     if (q.x > 88) wConduz *= 0.4;
     let wPasse = 2.6 + (pertos > 0 ? 1 : 0) + (q.x < 35 ? 1 : 0);
     if (estilo === "contra-ataque" && q.x < 60) wPasse += 0.5;
@@ -1146,7 +1260,9 @@ export class Partida {
     // Visão: quem enxerga o jogo procura passes mais longe e lê melhor as linhas; no goleiro,
     // a reposição decide até onde ele põe a bola.
     const visao = goleiro ? this.sub(dono, "reposicao") : this.sub(dono, "visao");
-    const alcance = goleiro ? 45 + 30 * (visao / 100) : 45 * (0.9 + 0.2 * (visao / 100));
+    const alcance = goleiro
+      ? (45 + 30 * (visao / 100)) * (1 + 0.05 * this.nivelEsp(dono, "goleiroArmador"))
+      : 45 * (0.9 + 0.2 * (visao / 100));
     const leitura = 1.15 - 0.3 * (visao / 100);
     const estilo = time.tatica.estilo;
 
@@ -1181,7 +1297,7 @@ export class Partida {
             ((estilo === "ataque" ? 20 : estilo === "cadenciado" ? 28 : 26) * (q.x > 70 ? 1.8 : 1)),
         );
       if (estilo === "contra-ataque" && avanco > 15) nota *= 1.5;
-      if (dist > 30) nota *= 0.6;
+      if (dist > 30) nota *= 0.6 * this.puxa(dono, "lancador");
       if (goleiro && c.vaga !== 0 && rq.x < 30) nota *= 1.3;
       // Passe para trás na linha de fundo: quem chega de frente para o gol, na marca do pênalti.
       if (q.x > 85 && rq.x > 80 && rq.x < q.x && Math.abs(rq.y - MEIO_Y) < 14 && livre > 3)
@@ -1215,9 +1331,19 @@ export class Partida {
     const escolha = this.rng.weighted(opcoes, (o) => o.nota ** 2);
     // Passe curto até 20 m, longo a partir de 35 m, mistura no meio; goleiro usa a reposição.
     const peso = limitar((escolha.dist - 20) / 15, 0, 1);
-    const passe = goleiro
-      ? this.sub(dono, "reposicao")
-      : (1 - peso) * this.sub(dono, "passeCurto") + peso * this.sub(dono, "passeLongo");
+    // Especialidade do passe: lançamento longo, toque sob pressão ou a reposição do goleiro.
+    const marcadorDoAlvo = this.maisPertoDe(adversarios, escolha.c.pos);
+    const passe =
+      (goleiro
+        ? this.sub(dono, "reposicao")
+        : (1 - peso) * this.sub(dono, "passeCurto") + peso * this.sub(dono, "passeLongo")) *
+      (goleiro
+        ? this.esp(dono, "goleiroArmador", marcadorDoAlvo)
+        : escolha.dist > 30
+          ? this.esp(dono, "lancador", marcadorDoAlvo)
+          : pertos > 0
+            ? this.esp(dono, "tabela", this.maisPertoDe(adversarios, dono.pos))
+            : 1);
     time.est.passes++;
     dono.est.passes++;
 
@@ -1253,7 +1379,9 @@ export class Partida {
       this.ultimoPasse = { de: dono, t: this.t };
       escolha.c.pos = { ...escolha.c.pos };
       // Domínio sob pressão: com marcador colado, quem domina mal pode perder a bola.
-      const dominio = 0.7 * this.sub(escolha.c, "controle") + 0.3 * this.sub(escolha.c, "reacao");
+      const dominio =
+        (0.7 * this.sub(escolha.c, "controle") + 0.3 * this.sub(escolha.c, "reacao")) *
+        this.esp(escolha.c, "dominio", marcadorDoAlvo);
       if (
         escolha.livre < 1.8 &&
         this.rng.chance(limitar(0.12 * (1.4 - dominio / 100), 0.02, 0.15))
@@ -1283,7 +1411,16 @@ export class Partida {
     )[0];
     if (
       cortador &&
-      this.rng.chance(limitar(0.6 + 0.3 * (this.sub(cortador, "interceptacao") / 100), 0.6, 0.92))
+      this.rng.chance(
+        limitar(
+          0.6 +
+            0.3 *
+              ((this.sub(cortador, "interceptacao") * this.esp(cortador, "interceptacao", dono)) /
+                100),
+          0.6,
+          0.92,
+        ),
+      )
     ) {
       this.times[cortador.lado].est.interceptacoes++;
       cortador.est.interceptacoes++;
@@ -1349,7 +1486,8 @@ export class Partida {
         dono.comp.profundidade *
         c.comp.alvoProfundidade *
         // Visão: o passe que ninguém vê.
-        (0.8 + 0.4 * (this.sub(dono, "visao") / 100));
+        (0.8 + 0.4 * (this.sub(dono, "visao") / 100)) *
+        this.puxa(dono, "enfiada");
       if (estilo === "contra-ataque") nota *= 1.6;
       if (estilo === "cadenciado") nota *= 0.3;
       if (!melhor || nota > melhor.nota) melhor = { alvo, nota, receptor: c, distancia: dist };
@@ -1365,9 +1503,13 @@ export class Partida {
     const time = this.times[dono.lado];
     time.est.passes++;
     dono.est.passes++;
+    const adversarios = this.emCampoDe(outro(dono.lado));
     const precisao = limitar(
       0.86 +
-        (0.7 * this.sub(dono, "passeLongo") + 0.3 * this.sub(dono, "visao") - 65) / 220 -
+        ((0.7 * this.sub(dono, "passeLongo") + 0.3 * this.sub(dono, "visao")) *
+          this.esp(dono, "enfiada", this.maisPertoDe(adversarios, lance.alvo)) -
+          65) /
+          220 -
         0.003 * Math.max(0, lance.distancia - 25),
       0.5,
       0.97,
@@ -1393,9 +1535,10 @@ export class Partida {
   private conduzir(dono: Atleta, q: Ponto): void {
     const direita = this.paraDireita(dono.lado);
     const conducao =
-      0.4 * this.sub(dono, "aceleracao") +
-      0.3 * this.sub(dono, "pique") +
-      0.3 * this.sub(dono, "controle");
+      (0.4 * this.sub(dono, "aceleracao") +
+        0.3 * this.sub(dono, "pique") +
+        0.3 * this.sub(dono, "controle")) *
+      this.esp(dono, "conducao", this.maisPertoDe(this.emCampoDe(outro(dono.lado)), dono.pos));
     const avanco = this.rng.float(5, 9) * (0.8 + conducao / 250);
     const [de, ate] = dono.comp.corta;
     const y = q.y + (MEIO_Y - q.y) * this.rng.float(de, ate) + this.rng.float(-3, 3);
@@ -1420,10 +1563,12 @@ export class Partida {
     }
     const chance = limitar(
       0.52 +
-        (0.45 * this.sub(dono, "drible") +
+        ((0.45 * this.sub(dono, "drible") +
           0.3 * this.sub(dono, "agilidade") +
-          0.25 * this.sub(dono, "controle") -
-          (0.6 * this.sub(marcador, "desarme") + 0.4 * this.sub(marcador, "marcacao"))) /
+          0.25 * this.sub(dono, "controle")) *
+          this.esp(dono, ["drible", "explosao"], marcador) -
+          (0.6 * this.sub(marcador, "desarme") + 0.4 * this.sub(marcador, "marcacao")) *
+            this.esp(marcador, "marcacaoImplacavel", dono)) /
           130 +
         (this.sub(dono, "aceleracao") - this.sub(marcador, "aceleracao")) / 350,
       0.2,
@@ -1475,18 +1620,34 @@ export class Partida {
     // Carrinho: quem desliza melhor do que desarma em pé às vezes vai no chão (arrisca mais falta).
     const deCarrinho =
       this.sub(marcador, "carrinho") > this.sub(marcador, "desarme") && this.rng.chance(0.35);
-    const desarme = deCarrinho ? this.sub(marcador, "carrinho") : this.sub(marcador, "desarme");
+    // Desarmador e Carrinho preciso: acertam mais e fazem menos falta.
+    const espDesarme = deCarrinho
+      ? this.esp(marcador, "carrinhoPreciso", dono)
+      : this.esp(marcador, "desarmador", dono);
+    const desarme =
+      (deCarrinho ? this.sub(marcador, "carrinho") : this.sub(marcador, "desarme")) * espDesarme;
     // Dentro da área o defensor se cuida: falta ali é pênalti.
     const area = naArea(noQuadro(dono.pos, this.paraDireita(dono.lado)));
-    if (this.rng.chance(0.17 * dureza * agressivo * (deCarrinho ? 1.3 : 1) * (area ? 0.12 : 1))) {
+    if (
+      this.rng.chance(
+        (0.17 * dureza * agressivo * (deCarrinho ? 1.3 : 1) * (area ? 0.12 : 1)) /
+          (1 + 2 * (espDesarme - 1)),
+      )
+    ) {
       this.falta(marcador, dono);
       return true;
     }
     // Quem protege a bola: controle, drible, força e equilíbrio no corpo a corpo.
-    const protege = 0.6 * this.sub(dono, "controle") + 0.4 * this.sub(dono, "drible");
-    const corpo = 0.5 * this.sub(dono, "forca") + 0.5 * this.sub(dono, "equilibrio");
+    const protege =
+      (0.6 * this.sub(dono, "controle") + 0.4 * this.sub(dono, "drible")) *
+      this.esp(dono, "protegeABola", marcador);
+    const corpo =
+      (0.5 * this.sub(dono, "forca") + 0.5 * this.sub(dono, "equilibrio")) *
+      this.esp(dono, ["protegeABola", "trombador"], marcador);
     const chance = limitar(
-      0.45 + (desarme - protege) / 140 + (this.sub(marcador, "forca") - corpo) / 400,
+      0.45 +
+        (desarme - protege) / 140 +
+        (this.sub(marcador, "forca") * this.esp(marcador, "trombador", dono) - corpo) / 400,
       0.15,
       0.8,
     );
@@ -1652,7 +1813,13 @@ export class Partida {
     }
     if (
       goleiro &&
-      this.rng.chance(limitar(0.12 + (this.sub(goleiro, "saida") - 60) / 300, 0.05, 0.3))
+      this.rng.chance(
+        limitar(
+          0.12 + (this.sub(goleiro, "saida") * this.esp(goleiro, "goleiroDeSaida") - 60) / 300,
+          0.05,
+          0.3,
+        ),
+      )
     ) {
       this.darBola(goleiro);
       this.acaoEm = this.t + 5;
@@ -1670,14 +1837,16 @@ export class Partida {
       (a, b) => distancia(a.pos, alvo.pos) - distancia(b.pos, alvo.pos),
     )[0];
     const defesaAerea = marcador
-      ? Math.max(this.aereo(marcador), this.sub(marcador, "marcacao") * 0.9)
+      ? Math.max(this.aereo(marcador), this.sub(marcador, "marcacao") * 0.9) *
+        this.esp(marcador, "donoDaArea", alvo)
       : 30;
     const chance = limitar(
       0.38 +
-        (this.aereo(alvo) - defesaAerea) / 135 +
+        (this.aereo(alvo) * this.esp(alvo, "cabeceador", marcador) - defesaAerea) / 135 +
         ((bolaParada
-          ? this.cobranca(dono, "escanteios")
-          : 0.7 * this.sub(dono, "cruzamento") + 0.3 * this.sub(dono, "efeito")) -
+          ? this.cobranca(dono, "escanteios") * this.esp(dono, "batedorDeEscanteio", marcador)
+          : (0.7 * this.sub(dono, "cruzamento") + 0.3 * this.sub(dono, "efeito")) *
+            this.esp(dono, "cruzamentoPreciso", marcador)) -
           65) /
           250,
       0.15,
@@ -1757,6 +1926,25 @@ export class Partida {
               : deprimeira
                 ? 0.55 * this.sub(dono, "finalizacao") + 0.45 * this.sub(dono, "voleio")
                 : this.sub(dono, "finalizacao");
+    // Especialidade do chute (vale a mais forte das que cabem no lance). O marcador mais perto
+    // responde (Bloqueio, Marcação implacável...); o goleiro responde na defesa, mais abaixo.
+    const marcadorDoChute = this.maisPertoDe(this.emCampoDe(defesa), dono.pos);
+    const goleiroAdversario = this.goleiroDe(defesa);
+    const doChute: Especialidade[] = [];
+    if (tipo === "pe") {
+      if (d <= 16.5) doChute.push("matador");
+      if (d > 14 && d <= 26) doChute.push("chuteColocado");
+      if (d > 18) doChute.push("bomba");
+      if (deprimeira) doChute.push("finalizacaoDePrimeira");
+    }
+    habilidade *=
+      tipo === "cabeca"
+        ? this.esp(dono, "cabeceador", marcadorDoChute)
+        : tipo === "falta"
+          ? this.esp(dono, "cobradorDeFalta", goleiroAdversario)
+          : tipo === "penalti"
+            ? this.esp(dono, "penaltiFrio", goleiroAdversario)
+            : this.esp(dono, doChute, marcadorDoChute);
     // Cara a cara (perto do gol), a frieza conta: o nervoso erra mais, o frio decide.
     if ((tipo === "pe" || tipo === "cabeca") && d <= 12)
       habilidade *= 0.94 + 0.12 * ((this.friezaDe(dono) - 10) / 89);
@@ -1799,7 +1987,14 @@ export class Partida {
     const destino = (tipoDestino: "gol" | "fora" | "trave" | "bloqueio") =>
       this.destinoDoChute(q, direita, tipoDestino);
 
-    if (tipo === "pe" && this.rng.chance(0.08 + 0.05 * pertos + 0.08 * Math.min(3, nafrente))) {
+    // Bloqueio: o marcador se joga na frente do chute (Matador e Bomba respondem).
+    const bloqueia = marcadorDoChute
+      ? 1 + 2 * (this.esp(marcadorDoChute, "bloqueio", dono) - 1)
+      : 1;
+    if (
+      tipo === "pe" &&
+      this.rng.chance((0.08 + 0.05 * pertos + 0.08 * Math.min(3, nafrente)) * bloqueia)
+    ) {
       this.registrar("bloqueio", { ...base, destino: destino("bloqueio") });
       this.rebatida(defesa, dono.pos);
       return;
@@ -1856,8 +2051,14 @@ export class Partida {
                 0.2 * g("elasticidade") +
                 0.35 * g("colocacao") +
                 0.15 * g("saida");
+      // Paredão na defesa difícil, Pegador de pênalti no pênalti (quem chuta pode anular).
+      const espGoleiro = this.esp(
+        goleiro,
+        tipo === "penalti" ? "pegadorDePenalti" : "paredao",
+        dono,
+      );
       // Goleiro contra o nível de quem chuta, não contra uma régua fixa.
-      chanceGol *= limitar(1 - (nota - habilidade) / 140, 0.6, 1.35);
+      chanceGol *= limitar(1 - (nota * espGoleiro - habilidade) / 140, 0.6, 1.35);
       // Chute forte de fora é mais difícil de segurar.
       if (tipo === "pe" && d > 14) chanceGol *= 1 + (this.sub(dono, "forcaDoChute") - 65) / 500;
     } else chanceGol = Math.max(chanceGol, 0.85);
@@ -1886,7 +2087,11 @@ export class Partida {
     const r = this.rng.next();
     // Encaixe: goleiro de mãos seguras fica com a bola; o de mãos moles dá rebote na área.
     const segura = goleiro
-      ? limitar(0.42 + (this.sub(goleiro, "encaixe") - 65) / 250, 0.25, 0.55)
+      ? limitar(
+          0.42 + (this.sub(goleiro, "encaixe") * this.esp(goleiro, "maosSeguras", dono) - 65) / 250,
+          0.25,
+          0.55,
+        )
       : 0;
     if (r < 0.33) this.escanteio(dono.lado);
     else if (r < 0.33 + segura && goleiro) {
@@ -2285,9 +2490,13 @@ export class Partida {
       if (!batedor) return;
       const chance = limitar(
         0.75 +
-          (this.cobranca(batedor, "penaltis") - 70) / 300 -
+          (this.cobranca(batedor, "penaltis") * this.esp(batedor, "penaltiFrio", goleiro) - 70) /
+            300 -
           (goleiro
-            ? (0.7 * this.sub(goleiro, "penalti") + 0.3 * this.sub(goleiro, "reflexo") - 70) / 300
+            ? ((0.7 * this.sub(goleiro, "penalti") + 0.3 * this.sub(goleiro, "reflexo")) *
+                this.esp(goleiro, "pegadorDePenalti", batedor) -
+                70) /
+              300
             : -0.2),
         0.55,
         0.93,

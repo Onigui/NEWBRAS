@@ -5,6 +5,7 @@
  * Tudo é determinístico: o mesmo salvamento, avançado do mesmo jeito, dá o mesmo resultado.
  */
 import type {
+  Especialidades,
   Banco,
   Clube,
   Competicao,
@@ -15,7 +16,12 @@ import type {
   Pais,
   Patch,
 } from "@newbras/data";
-import { detalhesDosAtributos, RESERVAS_PADRAO, reservasDaCompeticao } from "@newbras/data";
+import {
+  detalhesDosAtributos,
+  especialidadesDosDetalhes,
+  RESERVAS_PADRAO,
+  reservasDaCompeticao,
+} from "@newbras/data";
 import { convocar } from "../selecoes/convocacao";
 import {
   avancarCompeticao,
@@ -42,7 +48,7 @@ import {
 } from "../competicoes/mundo";
 import { idadeEm } from "../evolucao";
 import { friezaDoJogador } from "../partida/cobrancas";
-import { detalhesDoJogador } from "../elenco/detalhes";
+import { detalhesDoJogador, especialidadesDoJogador } from "../elenco/detalhes";
 import { Rng } from "../rng";
 import { escalacaoAutomatica } from "../partida/escalacao";
 import { rotuloMinuto } from "../partida/narracao";
@@ -164,6 +170,11 @@ export interface EstadoJogador {
    * Carga alta deixa a recuperação mais lenta e o risco de lesão maior: rodar o elenco compensa.
    */
   carga?: number;
+  /**
+   * Especialidades com que jogou a última partida pelo clube do técnico: guardadas para a
+   * histerese (perde o nível só ao cair bem abaixo do corte, sem pisca-pisca).
+   */
+  especialidades?: Especialidades;
   /** Moral do jogador, de 0 a 100 (60 é o normal; sem o campo, 60). */
   moral?: number;
   /** Atacante: jogos seguidos sem marcar. */
@@ -636,14 +647,18 @@ export function recuperacaoDiaria(
 ) {
   const idade = idadeEm(j.nascimento, data);
   // O goleiro corre pouco e se recupera bem; o de linha depende do sub-atributo recuperação.
-  const recuperacao =
+  const detalhes =
     j.posicao === "G"
-      ? 70
-      : (detalhesDosAtributos(j.id, j.posicao, j.atributos, idade, j.altura, j.detalhes ?? {})
-          .recuperacao ?? 50);
+      ? undefined
+      : detalhesDosAtributos(j.id, j.posicao, j.atributos, idade, j.altura, j.detalhes ?? {});
+  const recuperacao = detalhes ? (detalhes.recuperacao ?? 50) : 70;
+  // Incansável: volta 4% mais rápido por nível.
+  const incansavel = detalhes
+    ? (especialidadesDosDetalhes(j.posicao, detalhes).incansavel ?? 0)
+    : 0;
   const daIdade = idade <= 23 ? 1.1 : idade < 30 ? 1 : Math.max(0.7, 1 - 0.04 * (idade - 29));
   const daCarga = 1 - Math.min(100, carga) / 250;
-  return Math.max(3, (6 + recuperacao * 0.1) * daIdade * daCarga);
+  return Math.max(3, (6 + recuperacao * 0.1) * daIdade * daCarga * (1 + 0.04 * incansavel));
 }
 
 /** Para onde o humor puxa hoje: moral do time, cansaço e falta de jogos. */
@@ -1056,6 +1071,7 @@ export function jogadorParaPartida(j: Jogador, e: EstadoJogador, data?: string):
     ...(j.numero !== undefined ? { numero: j.numero } : {}),
     ...(data || j.detalhes?.frieza !== undefined ? { frieza: friezaDoJogador(j, data) } : {}),
     detalhes: detalhesDoJogador(j, data),
+    especialidades: especialidadesDoJogador(j, data, e.especialidades),
   };
 }
 
@@ -1308,8 +1324,14 @@ function lancarJogo(c: Carreira, mundo: Mundo, x: Compromisso, r: ResultadoParti
     const perdeu = meu ? pro < contra : contra < pro;
     if (venceu && rng.chance(0.15)) humor = sobe(humor);
     if (perdeu && rng.chance(0.15)) humor = desce(humor);
+    // Do nosso time, guarda as especialidades do jogo para a histerese.
+    const jogador = meu ? mundo.jogador(e.id) : undefined;
+    const especialidades = jogador
+      ? especialidadesDoJogador(jogador, x.data, antes.especialidades)
+      : antes.especialidades;
     jogadores[e.id] = {
       ...antes,
+      ...(especialidades && Object.keys(especialidades).length ? { especialidades } : {}),
       humor,
       condicao: Math.round(e.condicaoFinal * 10) / 10,
       carga: Math.min(

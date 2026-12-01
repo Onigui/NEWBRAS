@@ -2,7 +2,15 @@
  * Tipos da partida: o que entra (times, escalações, táticas) e o que sai (eventos,
  * estatísticas, notas e, se pedido, os quadros para o mini-campo).
  */
-import type { Detalhes, Atributos, Lado, PapelEmCampo, Posicao, PosicaoCampo } from "@newbras/data";
+import type {
+  Detalhes,
+  Especialidades,
+  Atributos,
+  Lado,
+  PapelEmCampo,
+  Posicao,
+  PosicaoCampo,
+} from "@newbras/data";
 import type { Formacao, Vaga } from "./formacoes";
 
 export type LadoCampo = "casa" | "fora";
@@ -55,6 +63,11 @@ export interface JogadorPartida {
    * (a média de cada grupo bate com o atributo). Cada lance usa os sub-atributos que pesam nele.
    */
   detalhes?: Detalhes;
+  /**
+   * Especialidades com o nível (a carreira manda com a histerese, para não piscar). Sem elas, o
+   * motor calcula pelos sub-atributos.
+   */
+  especialidades?: Especialidades;
 }
 
 /** Cadenciado: toque de bola para segurar o resultado e esfriar o jogo. */

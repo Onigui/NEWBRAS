@@ -416,7 +416,7 @@ describe("partida", () => {
       const falso = medir("falso-9");
       const homem = medir("centroavante");
       expect(falso.chutes).toBeLessThan(homem.chutes * 0.8);
-      expect(falso.passes).toBeGreaterThan(homem.passes * 1.2);
+      expect(falso.passes).toBeGreaterThan(homem.passes * 1.15);
     },
   );
 

@@ -1260,6 +1260,23 @@ O dono pediu mais atributos por baixo dos principais e habilidades no estilo dos
   - A cor segue a escala do NewBras: verde forte a partir de 76, verde a partir de 64, amarelo a partir de 50, laranja a partir de 35, vermelho abaixo.
 - O motor ainda não usa os sub-atributos (isso é a 17b), então os resultados das partidas não mudam e o `ENGINE_VERSION` fica em 0.49.0.
 
+### Etapa 17b feita (01/12/2026)
+
+- **Cálculo:**
+  - 31 especialidades (26 de linha, 5 de goleiro), cada uma com nota pela média ponderada de 2 ou 3 sub-atributos. O primeiro é o principal e pode ficar no máximo 4 pontos abaixo do corte.
+  - Cortes calibrados no banco: bronze 69, prata 81, ouro 90. Resultado: 36% dos titulares da primeira divisão têm alguma, 4,8% de todos os jogadores têm prata e 1% tem ouro (a meta da pesquisa).
+  - Histerese: para perder um nível, a nota cai 2 pontos abaixo do corte. A carreira guarda as especialidades com que o jogador do clube jogou a última partida.
+  - **Limite novo de 6 por jogador**, além dos 3 em ouro. Ficam as de nota mais alta, as que marcam o estilo dele. Sem o limite, um jogador de força 80 tinha em média 12 especialidades, e elas deixavam de dizer alguma coisa. No FC, os melhores têm de 6 a 8 PlayStyles.
+  - O Goleiro de saída pede saída e colocação (o goleiro não tem velocidade); o Goleiro armador pede reposição e frieza (não tem passe longo).
+- **No motor** (cada uma só no seu lance; com várias no mesmo lance, vale a mais forte):
+  - O valor usado no lance sobe 3% por nível (bronze 3%, prata 6%, ouro 9%), por cima do atributo efetivo, então cansaço, forma e lesão continuam valendo.
+  - A puxada na decisão ficou em 5% por nível (a pesquisa previa 10%). Com 10%, o favorito por 10 pontos de força passava de 75% de vitórias, porque os melhores têm mais especialidades.
+  - A especialidade do adversário direto que a anula tira o efeito nível por nível (Marcação implacável ouro zera o Drible ouro). Teste confere.
+  - Casos fora da regra dos 3%: Explosão tira até 30% do tempo de arranque (alguns centésimos de segundo); Velocista dá +1% de velocidade máxima por nível; Incansável cansa 4% menos e se recupera 4% mais rápido por nível, no jogo e entre os jogos; Bloqueio aumenta a chance de bloquear o chute em 6% por nível; Desarmador e Carrinho preciso fazem menos falta.
+- **Calibração**, média de 4 sementes de 1.500 jogos: 2,57 gols por jogo, mandante 45%, empates 28,5%, favorito 72,7%. Para compensar a vantagem que as especialidades dão aos melhores, a variação do dia de cada time subiu um pouco (desvio de 5% para 6%).
+- Testes: todas as 31 fazem efeito em algum lance; Matador, Interceptação, Drible, Desarmador, Paredão e Incansável mexem na estatística certa; o efeito é pequeno (cinco especialidades de chute em ouro no time inteiro dão menos de 35% a mais de gols).
+- Motor 0.52.0. A ficha, o cartão, o olheiro, o mercado e as notícias ficam para a 17c.
+
 ## Atributos mais perto do real (pedido do dono, 30/11/2026)
 
 Na ficha nova, o dono viu que o Xhaka (volante de 34 anos) tinha 89 de velocidade e defesa de zagueiro. O motivo: só os notáveis tinham atributos à mão. O resto saía sorteado pela força e pelas 5 posições do cadastro, sem olhar a função real nem a idade, e as características também eram sorteadas.
