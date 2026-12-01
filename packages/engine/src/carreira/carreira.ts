@@ -42,6 +42,7 @@ import {
 } from "../competicoes/mundo";
 import { idadeEm } from "../evolucao";
 import { friezaDoJogador } from "../partida/cobrancas";
+import { detalhesDoJogador } from "../elenco/detalhes";
 import { Rng } from "../rng";
 import { escalacaoAutomatica } from "../partida/escalacao";
 import { rotuloMinuto } from "../partida/narracao";
@@ -1039,7 +1040,7 @@ export function desmarcarAmistoso(c: Carreira, id: string): Carreira {
 
 /**
  * Jogador do banco com o estado da carreira, pronto para o motor. Com a data, entra a frieza pela
- * idade (pênaltis).
+ * idade (pênaltis). Os sub-atributos vão completos (idade, altura e os cravados), os mesmos da ficha.
  */
 export function jogadorParaPartida(j: Jogador, e: EstadoJogador, data?: string): JogadorPartida {
   return {
@@ -1054,6 +1055,7 @@ export function jogadorParaPartida(j: Jogador, e: EstadoJogador, data?: string):
     ...(j.posicoesCampo ? { posicoesCampo: j.posicoesCampo } : {}),
     ...(j.numero !== undefined ? { numero: j.numero } : {}),
     ...(data || j.detalhes?.frieza !== undefined ? { frieza: friezaDoJogador(j, data) } : {}),
+    detalhes: detalhesDoJogador(j, data),
   };
 }
 

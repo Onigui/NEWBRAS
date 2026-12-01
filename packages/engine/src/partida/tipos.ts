@@ -2,7 +2,7 @@
  * Tipos da partida: o que entra (times, escalações, táticas) e o que sai (eventos,
  * estatísticas, notas e, se pedido, os quadros para o mini-campo).
  */
-import type { Atributos, Lado, PapelEmCampo, Posicao, PosicaoCampo } from "@newbras/data";
+import type { Detalhes, Atributos, Lado, PapelEmCampo, Posicao, PosicaoCampo } from "@newbras/data";
 import type { Formacao, Vaga } from "./formacoes";
 
 export type LadoCampo = "casa" | "fora";
@@ -50,6 +50,11 @@ export interface JogadorPartida {
   risco?: number;
   /** Frieza na hora decisiva (pênalti), de 10 a 99; sem ela, só o traço do jogador. */
   frieza?: number;
+  /**
+   * Sub-atributos (aceleração, pique, visão, impulsão...). Sem eles, o motor tira dos atributos
+   * (a média de cada grupo bate com o atributo). Cada lance usa os sub-atributos que pesam nele.
+   */
+  detalhes?: Detalhes;
 }
 
 /** Cadenciado: toque de bola para segurar o resultado e esfriar o jogo. */

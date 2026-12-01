@@ -9,6 +9,7 @@ import {
   importarJogadoresCsv,
 } from "./planilhas";
 import { Banco } from "./schemas/banco";
+import { notasDoCartao } from "./detalhes";
 
 describe("CSV", () => {
   it("lê aspas, aspas duplas, quebras de linha e BOM", () => {
@@ -116,6 +117,30 @@ describe("planilha de jogadores", () => {
     );
     expect(baixo.problemas).toEqual([]);
     expect(baixo.itens[0]!.potencial).toBeGreaterThanOrEqual(baixo.itens[0]!.forca);
+  });
+
+  it("monta os sub-atributos a partir das 6 notas do cartão", () => {
+    const cab =
+      "id,nome,nascimento,nacionalidade,posicao,lado,forca,potencial,altura,posicoes_campo,nota_vel,nota_fin,nota_pas,nota_dri,nota_def,nota_fis";
+    const linha = "bra-d,Davi,1998-05-05,BRA,M,C,70,80,180,VOL,48,74,87,73,78,82";
+    const r = importarJogadoresCsv([cab, linha].join("\n"));
+    expect(r.problemas).toEqual([]);
+    const d = r.itens[0]!;
+    const notas = notasDoCartao("M", {
+      ...d.detalhes,
+      frieza: 60,
+      cobrancaDeFalta: 70,
+      batidaDePenalti: 65,
+    });
+    // As notas batem (perto: frieza e bola parada entram com o valor do jogo).
+    expect(Math.abs(notas.VEL - 48)).toBeLessThanOrEqual(1);
+    expect(Math.abs(notas.PAS - 87)).toBeLessThanOrEqual(3);
+    expect(Math.abs(notas.DEF - 78)).toBeLessThanOrEqual(1);
+    expect(Math.abs(notas.FIS - 82)).toBeLessThanOrEqual(1);
+    // Os sub-atributos variam dentro da nota (não são todos iguais).
+    expect(
+      new Set([d.detalhes?.passeCurto, d.detalhes?.visao, d.detalhes?.cruzamento]).size,
+    ).toBeGreaterThan(1);
   });
 
   it("aponta a linha da planilha com problema e importa as outras", () => {
