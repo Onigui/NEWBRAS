@@ -1,0 +1,117 @@
+/**
+ * Especialidades na partida: todas fazem efeito em algum lance, o efeito vai no sentido certo e a
+ * especialidade de defesa anula a de ataque.
+ */
+import { describe, expect, it } from "vitest";
+import {
+  ESPECIALIDADES,
+  especialidadesDaPosicao,
+  type Especialidade,
+  type Especialidades,
+} from "@newbras/data";
+import { Partida } from "./motor";
+import { timeDeTeste } from "./teste-utils";
+import type { ResultadoPartida, TimePartida } from "./tipos";
+
+/** O time com as especialidades pedidas (no nível dado) em quem pode tê-las. */
+function com(
+  time: TimePartida,
+  lista: readonly Especialidade[],
+  nivel: 1 | 2 | 3 = 3,
+): TimePartida {
+  return {
+    ...time,
+    jogadores: time.jogadores.map((j) => {
+      const possiveis = new Set(especialidadesDaPosicao(j.posicao));
+      const especialidades: Especialidades = {};
+      for (const e of lista) if (possiveis.has(e)) especialidades[e] = nivel;
+      return { ...j, especialidades };
+    }),
+  };
+}
+
+function lote(
+  casaEsp: readonly Especialidade[],
+  foraEsp: readonly Especialidade[],
+  n: number,
+): ResultadoPartida[] {
+  const out: ResultadoPartida[] = [];
+  for (let i = 0; i < n; i++) {
+    const casa = com(timeDeTeste(`A${i % 3}`, 72), casaEsp);
+    const fora = com(timeDeTeste(`B${i % 4}`, 72), foraEsp);
+    out.push(new Partida({ semente: `esp-${i}`, casa, fora }).simular());
+  }
+  return out;
+}
+
+const soma = (rs: ResultadoPartida[], f: (r: ResultadoPartida) => number) =>
+  rs.reduce((s, r) => s + f(r), 0);
+
+describe("especialidades na partida", () => {
+  it("todas as especialidades fazem efeito em algum lance", { timeout: 60_000 }, () => {
+    const vistas = new Set<Especialidade>();
+    for (let i = 0; i < 12; i++) {
+      const p = new Partida({
+        semente: `todas-${i}`,
+        casa: com(timeDeTeste(`L${i}`, 70), ESPECIALIDADES),
+        fora: com(timeDeTeste(`M${i}`, 70), ESPECIALIDADES),
+      });
+      const registro = p.registrarEspecialidades();
+      p.simular();
+      for (const e of registro) vistas.add(e);
+    }
+    expect(ESPECIALIDADES.filter((e) => !vistas.has(e))).toEqual([]);
+  });
+
+  const casos: [Especialidade, string, (r: ResultadoPartida) => number, "sobe" | "desce"][] = [
+    ["matador", "gols", (r) => r.placar[0], "sobe"],
+    ["interceptacao", "interceptações", (r) => r.estatisticas.casa.interceptacoes, "sobe"],
+    ["drible", "dribles certos", (r) => r.estatisticas.casa.driblesCertos, "sobe"],
+    ["desarmador", "desarmes", (r) => r.estatisticas.casa.desarmes, "sobe"],
+    ["paredao", "gols sofridos", (r) => r.placar[1], "desce"],
+    [
+      "incansavel",
+      "fôlego no fim",
+      (r) =>
+        r.jogadores
+          .filter((j) => j.time === "casa" && j.minutos >= 90)
+          .reduce((s, j) => s + j.condicaoFinal, 0),
+      "sobe",
+    ],
+  ];
+  for (const [e, nome, medida, sentido] of casos)
+    it(`${e} mexe em ${nome}`, { timeout: 120_000 }, () => {
+      // O goleiro decide poucos lances por jogo: precisa de mais jogos para aparecer.
+      const n = e === "paredao" ? 200 : 40;
+      const sem = soma(lote([], [], n), medida);
+      const comEsp = soma(lote([e], [], n), medida);
+      if (sentido === "sobe") expect(comEsp).toBeGreaterThan(sem);
+      else expect(comEsp).toBeLessThan(sem);
+    });
+
+  it("a defesa anula: Marcação implacável tira o efeito do Drible", { timeout: 60_000 }, () => {
+    const n = 40;
+    const medida = (r: ResultadoPartida) => r.estatisticas.casa.driblesCertos;
+    const taxa = (rs: ResultadoPartida[]) =>
+      soma(rs, medida) /
+      Math.max(
+        1,
+        soma(rs, (r) => r.estatisticas.casa.dribles),
+      );
+    const sem = taxa(lote([], [], n));
+    const soDrible = taxa(lote(["drible"], [], n));
+    const anulado = taxa(lote(["drible"], ["marcacaoImplacavel"], n));
+    expect(soDrible).toBeGreaterThan(sem);
+    expect(anulado).toBeLessThan(soDrible);
+  });
+
+  it("o efeito é pequeno: o time não vira outro com especialidades", { timeout: 60_000 }, () => {
+    const n = 40;
+    const golsSem = soma(lote([], [], n), (r) => r.placar[0]);
+    const golsCom = soma(
+      lote(["matador", "chuteColocado", "bomba", "finalizacaoDePrimeira", "cabeceador"], [], n),
+      (r) => r.placar[0],
+    );
+    expect(golsCom / golsSem).toBeLessThan(1.35);
+  });
+});

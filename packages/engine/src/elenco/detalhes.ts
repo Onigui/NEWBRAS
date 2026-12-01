@@ -6,6 +6,8 @@
 import {
   alturaDoJogador,
   detalhesDosAtributos,
+  especialidadesDosDetalhes,
+  type Especialidades,
   notasDoCartao,
   type Detalhes,
   type Jogador,
@@ -38,4 +40,16 @@ export function detalhesDoJogador(j: Jogador, data?: string): Detalhes {
 /** As 6 notas do cartão do jogador. */
 export function notasDoJogador(j: Jogador, data?: string): Record<NotaDoCartao, number> {
   return notasDoCartao(j.posicao, detalhesDoJogador(j, data));
+}
+
+/**
+ * Especialidades do jogador na data, pelos sub-atributos de base (sem a forma do dia). Com as que
+ * ele tinha, vale a histerese: só perde o nível ao cair 2 pontos abaixo do corte.
+ */
+export function especialidadesDoJogador(
+  j: Jogador,
+  data?: string,
+  anteriores?: Especialidades,
+): Especialidades {
+  return especialidadesDosDetalhes(j.posicao, detalhesDoJogador(j, data), anteriores);
 }
