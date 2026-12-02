@@ -244,3 +244,13 @@ body {
     transform: rotate(-8deg);
   }
 }
+
+/*
+ * Abas de texto da partida (Jogo e Rodada): letras um pouco maiores, para preencher a área sem
+ * mudar o resto do desenho.
+ */
+.letra-maior {
+  --text-xs: 0.85rem;
+  --text-sm: 1rem;
+  font-size: 1.0625rem;
+}

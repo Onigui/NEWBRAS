@@ -23,13 +23,14 @@ import {
   especialidadesDaPosicao,
   especialidadesDosDetalhes,
   faltaParaProximoNivel,
-  NOME_POSICAO,
   NOME_POSICAO_CAMPO,
   notaNoPapel,
   papeisPossiveis,
   papelValido,
   posicaoDaVaga,
   posicoesNaturais,
+  melhorPapel,
+  POSICOES_CAMPO,
   type Detalhes,
   type Especialidade,
   type NivelEspecialidade,
@@ -785,13 +786,6 @@ export function EditorFormacao({
             jogador={jogadorAberto}
             vaga={vagaAberta !== null ? (vagas[vagaAberta] ?? null) : null}
             escolhido={vagaAberta !== null ? (papeis[vagaAberta] ?? null) : null}
-            onde={
-              vagaAberta !== null
-                ? t("Em campo")
-                : lugarAberto?.grupo === "banco"
-                  ? t("No banco")
-                  : t("Fora do jogo")
-            }
             aviso={avisos?.get(jogadorAberto.id)}
             historico={historicoDe?.(jogadorAberto.id)}
             onPapel={
@@ -985,7 +979,6 @@ function CartaoDoJogador({
   jogador: j,
   vaga,
   escolhido: pedido,
-  onde,
   aviso,
   historico,
   onPapel,
@@ -996,7 +989,6 @@ function CartaoDoJogador({
   jogador: JogadorPartida;
   vaga: Vaga | null;
   escolhido: PapelEmCampo | null;
-  onde: string;
   aviso: string | undefined;
   historico: ReactNode | undefined;
   onPapel?: ((papel: PapelEmCampo | null) => void) | undefined;
@@ -1013,9 +1005,12 @@ function CartaoDoJogador({
   const opcoes = posicao ? papeisPossiveis(posicao) : [];
   const mesmo = (a: PapelEmCampo | null, b: PapelEmCampo) =>
     !!a && a.posicao === b.posicao && a.funcao === b.funcao;
-  const naturais = j.posicoesCampo?.length
-    ? j.posicoesCampo.map((p) => NOME_POSICAO_CAMPO[p]).join(", ")
-    : NOME_POSICAO[j.posicao];
+  // Nota nas posições em que ele joga (as reais primeiro) e nas que chegam perto da força.
+  const reais = new Set(posicoesNaturais(j));
+  const porPosicao = POSICOES_CAMPO.map((p) => ({ p, nota: notaNoPapel(j, melhorPapel(j, p)) }))
+    .filter((x) => reais.has(x.p) || x.nota >= j.forca - 6)
+    .sort((a, b) => b.nota - a.nota)
+    .slice(0, 8);
   // À direita do jogador na metade de trás e à esquerda na da frente; para cima se estiver embaixo.
   const esquerda = ((ancora.x + 6) / 117) * 100;
   const topo = ((ancora.y + 6) / altura) * 100;
@@ -1037,25 +1032,28 @@ function CartaoDoJogador({
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="truncate font-bold">
-            {j.nome}{" "}
+          <p className="flex items-center gap-2 font-bold">
+            <span className="truncate">{j.nome}</span>
+            <span className="rounded-sm bg-white/10 px-1.5 text-xs tabular-nums" title={t("Força")}>
+              {j.forca}
+            </span>
             {atual && (
-              <span style={{ color: corDaNotaNaVaga(atual.nota, j.forca) }}>{atual.nota}</span>
+              <span
+                className="text-xs tabular-nums"
+                style={{ color: corDaNotaNaVaga(atual.nota, j.forca) }}
+                title={t("Nota nesta vaga")}
+              >
+                {t("{nota} aqui", { nota: atual.nota })}
+              </span>
             )}
           </p>
-          <p className="text-xs text-suave">
-            {t("{onde} · força {forca} · {posicoes}", {
-              onde,
-              forca: j.forca,
-              posicoes: naturais,
-            })}
-          </p>
-          <p className="text-xs text-suave">
-            {t("Fôlego {condicao}% · humor {humor}", {
-              condicao: Math.round(j.condicao ?? 100),
-              humor: HUMOR[j.humor ?? "normal"].nome.toLowerCase(),
-            })}
-          </p>
+          {/* Fôlego e humor em desenho, como no campo. */}
+          <svg viewBox="-6 -1.6 30 3.2" className="mt-1 h-4 w-32" aria-hidden>
+            <SetasDeHumor humor={j.humor} x={-3.5} y={0} />
+            <g transform="translate(12 0)">
+              <BarraDeCondicao valor={j.condicao} y={-0.6} meia={10} />
+            </g>
+          </svg>
           {aviso && <p className="text-xs text-[#ffb38a]">{aviso}</p>}
         </div>
         <button
@@ -1092,6 +1090,23 @@ function CartaoDoJogador({
       </div>
       {aba === "resumo" && (
         <>
+          <ul className="grid grid-cols-4 gap-1">
+            {porPosicao.map(({ p, nota }) => (
+              <li
+                key={p}
+                className={`flex flex-col items-center rounded py-1 ${reais.has(p) ? "bg-white/10 ring-1 ring-canarinho/60" : "bg-white/5"}`}
+                title={NOME_POSICAO_CAMPO[p]}
+              >
+                <span
+                  className="font-placar text-xl font-bold leading-none"
+                  style={{ color: corDaNotaNaVaga(nota, j.forca) }}
+                >
+                  {nota}
+                </span>
+                <span className="text-[0.65rem] font-bold text-suave">{p}</span>
+              </li>
+            ))}
+          </ul>
           {vaga && onPapel && (
             <fieldset className="flex flex-col gap-0.5">
               <legend className="mb-1 text-xs font-bold text-suave">{t("Posição e função")}</legend>

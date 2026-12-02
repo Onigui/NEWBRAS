@@ -1543,3 +1543,9 @@ Entram na Fase 17, depois da proposta de táticas, nesta ordem: 17c (especialida
   - **Especialidades:** cada uma com o nível (bronze, prata, ouro), o que faz e quanto falta para o próximo; embaixo, as que estão perto de chegar (até 6 pontos).
   - **Histórico:** os números do jogador no comando do técnico (jogos, minutos, gols, assistências, nota média, cartões, seleção, moral, lesão). Fora da carreira, a aba avisa que o histórico é da carreira.
 - Lote 2 completo.
+
+### Ajustes do dono no Lote 2 (02/12/2026)
+
+- **Letras um pouco maiores** nas abas de texto da partida (Jogo e Rodada: lance a lance, estatísticas, notas, plantão, jogos do dia, tabela ao vivo), para preencher a área sem mexer no resto: a letra pequena passa de 12 para 13,6 px e a média de 14 para 16 px.
+- **Popup sem texto repetido:** saíram as linhas "em campo · força · posições" e "fôlego · humor". No lugar, a força num selo, a nota na vaga, a barra de fôlego e as setas de humor desenhadas (como no campo). A aba Resumo abre com a nota do jogador nas posições em que ele joga (as reais com contorno amarelo, e as outras que chegam perto da força), para ver a qualquer momento onde ele rende.
+- **Clima na partida (ideia do dono, só visual):** chuva, garoa, neve, neblina, calor forte e jogo à noite, sem mexer no resultado. Camada de partículas por cima do campo do Ao vivo (gotas, flocos, névoa), gramado mais escuro e brilhante na chuva ou com manchas brancas na neve, refletores à noite. O clima sai do país, da época do ano (hemisfério) e do horário, sorteado pela semente da partida, para o mesmo jogo ter sempre o mesmo clima; aparece também no placar e no lance a lance ("debaixo de chuva"). Com "menos movimento", a chuva vira só a cor do gramado, sem partículas. Entra com as animações de entrada, intervalo e fim, depois da 16c.
