@@ -38,7 +38,8 @@ const somaCasa = (rs: ResultadoPartida[], f: (r: ResultadoPartida) => number) =>
 describe("sub-atributos na partida", () => {
   it("o motor lê todos os sub-atributos (nenhum fica só na ficha)", { timeout: 60_000 }, () => {
     const lidos = new Set<Detalhe>();
-    for (let i = 0; i < 12; i++) {
+    // Alguns sub-atributos só aparecem em lances raros (o voleio, por exemplo): 20 jogos.
+    for (let i = 0; i < 20; i++) {
       const p = new Partida({
         semente: `leitura-${i}`,
         casa: timeDeTeste(`L${i}`, 70),

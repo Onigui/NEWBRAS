@@ -50,7 +50,8 @@ const soma = (rs: ResultadoPartida[], f: (r: ResultadoPartida) => number) =>
 describe("especialidades na partida", () => {
   it("todas as especialidades fazem efeito em algum lance", { timeout: 60_000 }, () => {
     const vistas = new Set<Especialidade>();
-    for (let i = 0; i < 12; i++) {
+    // Algumas só aparecem em lances raros (o pênalti, por exemplo): 24 jogos.
+    for (let i = 0; i < 24; i++) {
       const p = new Partida({
         semente: `todas-${i}`,
         casa: com(timeDeTeste(`L${i}`, 70), ESPECIALIDADES),
