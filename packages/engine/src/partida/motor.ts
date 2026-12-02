@@ -163,6 +163,8 @@ interface Time {
   atletas: Atleta[];
   vagas: (Atleta | null)[];
   formacao: readonly Vaga[];
+  /** Vagas da forma sem a bola, casadas com as da formação (null = defende na própria). */
+  semBola: { de: readonly Vaga[]; nome: string; vagas: readonly Vaga[] } | null;
   /** Posição e função pedidas pelo técnico em cada vaga (null = a melhor de quem estiver lá). */
   papeis: (PapelEmCampo | null)[];
   trocas: number;
@@ -175,6 +177,8 @@ interface Time {
   reavaliar: boolean;
   /** Contas por trás das estatísticas da tática (linha média e pressão). */
   somaDaLinha: number;
+  /** Segundo da última falta tática (uma a cada 8 minutos, no máximo). */
+  ultimaFaltaTatica: number;
   amostrasDaLinha: number;
   passesDoAdversarioNoCampoDele: number;
   acoesDefensivasNoAtaque: number;
@@ -388,6 +392,7 @@ export class Partida {
       lado,
       dados,
       tatica: normalizarTatica(dados.tatica),
+      semBola: null,
       perfil: perfilDaTatica(normalizarTatica(dados.tatica)),
       atletas,
       vagas,
@@ -399,6 +404,7 @@ export class Partida {
       posturaCpu: 0,
       reavaliar: false,
       somaDaLinha: 0,
+      ultimaFaltaTatica: -999,
       amostrasDaLinha: 0,
       passesDoAdversarioNoCampoDele: 0,
       acoesDefensivasNoAtaque: 0,
@@ -957,6 +963,12 @@ export class Partida {
     else if (this.emTransicao() && pd.aoPerder === -1) quantos = 1;
     else if (pd.pressionaNoAlto && bolaDoDefensor > MEIO_X) quantos = Math.min(3, quantos + 1);
     else if (pd.esperaNoCampo && bolaDoDefensor > 65) quantos = 1;
+    // Especiais sem a bola: dobra nas pontas (bola aberta no próprio campo) e pressão no goleiro.
+    const bolaY = noQuadro(this.bola, this.paraDireita(defensor.lado)).y;
+    if (pd.especial.has("dobra-nas-pontas") && bolaDoDefensor < 60 && Math.abs(bolaY - MEIO_Y) > 18)
+      quantos = Math.min(3, quantos + 1);
+    if (pd.especial.has("pressionar-goleiro") && this.dono?.vaga === 0)
+      quantos = Math.max(quantos, 2);
     let p3: Atleta | null = null;
     let d3 = Infinity;
     let p1: Atleta | null = null;
@@ -1003,7 +1015,8 @@ export class Partida {
       if (transicao && !atacando && perfil.aoPerder === 1) avancoBase += 3;
       const kMarcacao = perfil.colado;
       // Correr mais (bloco alto, ritmo, pressão) cobra fôlego: o time cansa mais rápido.
-      const desgaste = perfil.desgaste;
+      // Trocar de forma a cada posse também cansa.
+      const desgaste = perfil.desgaste * (time.tatica.formacaoSemBola ? 1.1 : 1);
       const golX = direita ? 0 : COMPRIMENTO;
       const adversarios = atacando ? null : this.emCampoDe(outro(lado));
       // Linha de impedimento: o penúltimo adversário (contando o goleiro), no quadro de ataque.
@@ -1040,8 +1053,14 @@ export class Partida {
           ty = this.bola.y;
           correndo = true;
         } else {
-          // Vaga deslocada pela bola e pela fase, no quadro de ataque do time.
-          const vaga = time.formacao[a.vaga] as Vaga;
+          // Vaga deslocada pela bola e pela fase, no quadro de ataque do time. Sem a bola, a forma
+          // sem a bola (se o técnico escolheu uma).
+          // A troca de forma leva tempo: nos 6 segundos depois de recuperar, o time ainda está na
+          // forma de defesa (o contra-ataque sai mais lento); nos 4 depois de perder, ainda na de
+          // ataque (fica exposto).
+          const desde = this.t - this.trocaDePosseEm;
+          const semBola = (atacando ? desde <= 6 : desde > 4) ? this.vagasSemBola(time) : null;
+          const vaga = (semBola?.[a.vaga] ?? time.formacao[a.vaga]) as Vaga;
           const goleiro = vaga.posicao === "G";
           const comp = a.comp;
           let avanco = 0;
@@ -1078,6 +1097,25 @@ export class Partida {
             y += (by - y) * 0.12;
             y += (MEIO_Y - y) * (perfil.fecharMeio - 0.12);
           }
+          // Instruções especiais com a bola: laterais por dentro, ultrapassagem e toque curto.
+          if (atacando && !goleiro && vaga.posicao === "L") {
+            if (perfil.especial.has("laterais-por-dentro")) {
+              y += (MEIO_Y - y) * 0.45;
+              x -= 2;
+            } else if (
+              perfil.especial.has("ultrapassagem") &&
+              bx > 55 &&
+              Math.sign(by - MEIO_Y) === Math.sign(vaga.y - MEIO_Y)
+            )
+              x += 8;
+          }
+          if (atacando && !goleiro && perfil.especial.has("toque-curto")) {
+            x += (bx - x) * 0.1;
+            y += (by - y) * 0.15;
+          }
+          // Três na frente: os atacantes mais adiantados não voltam, esperando o contra-ataque.
+          if (!atacando && perfil.especial.has("tres-na-frente") && vaga.posicao === "A")
+            x = Math.max(x, 62 - (avancoBase - perfil.avancoDefendendo));
           // Atacando, o ponta abre e o ponta invertido (ou o meia por dentro) fecha para o meio.
           if (atacando && comp.largura && bx > 50) {
             const lado = vaga.y < MEIO_Y ? -1 : 1;
@@ -1101,7 +1139,9 @@ export class Partida {
           if (adversarios && !goleiro) {
             // Quem marcar é revisto a cada 3 segundos; a posição do marcado, a cada segundo.
             let perto = a.marcado;
-            if (this.t % 3 === 0 || (perto && !perto.emCampo)) {
+            const craque = this.craqueMarcado(time, a);
+            if (craque) perto = craque;
+            else if (this.t % 3 === 0 || (perto && !perto.emCampo)) {
               perto = null;
               let menor = 14 * 14;
               for (const o of adversarios) {
@@ -1128,7 +1168,7 @@ export class Partida {
                   ? (perfil.esperaNoCampo ? 0.1 : 0) +
                     (perfil.linha < 0 && (vaga.posicao === "Z" || vaga.posicao === "L") ? 0.15 : 0)
                   : 0) + (transicao && perfil.aoPerder === -1 ? 0.1 : 0);
-              const k = Math.min(0.95, kMarcacao + encaixe);
+              const k = craque ? 0.9 : Math.min(0.95, kMarcacao + encaixe);
               tx += (mx - tx) * k;
               ty += (my - ty) * k;
             }
@@ -1363,6 +1403,7 @@ export class Partida {
       return;
     }
     // Sob pressão, o marcador pode dar o bote antes da jogada.
+    if (pertos > 0 && this.faltaTatica(dono, q, adversarios)) return;
     if (pertos > 0 && this.bote(dono, adversarios)) return;
 
     const fin = this.sub(dono, "finalizacao");
@@ -1395,7 +1436,7 @@ export class Partida {
     else if (d <= 16 && pertos === 1) wChute *= 0.8;
 
     let wCruz = 0;
-    if (q.x > 78 && angulo > 14)
+    if (q.x > (perfil.especial.has("cruzar-cedo") ? 66 : 78) && angulo > 14)
       wCruz = 1.5 * (cru / nivel) * perfil.cruzamento * this.puxa(dono, "cruzamentoPreciso");
 
     const wDrible =
@@ -1444,6 +1485,7 @@ export class Partida {
     const recuperou = this.emTransicao() ? perfil.aoRecuperar : 0;
     // Saída de bola: no próprio terço, a saída escolhida decide entre o curto e o longo.
     const saindo = q.x < 30;
+    const pivo = perfil.especial.has("pivo") ? this.pivoDo(time) : null;
 
     const opcoes: Array<{
       c: Atleta;
@@ -1474,6 +1516,10 @@ export class Partida {
         Math.exp(avanco / (perfil.escalaDoAvanco * (q.x > 70 ? 1.8 : 1)));
       if (avanco > 15) nota *= perfil.profundidade ** 0.8 * (recuperou === 1 ? 1.3 : 1);
       if (dist > 30) nota *= 0.6 * this.puxa(dono, "lancador") * perfil.lancamento;
+      // Instruções especiais: toque curto, pivô e inversão de jogo.
+      if (perfil.especial.has("toque-curto")) nota *= dist < 15 ? 1.3 : dist > 30 ? 0.7 : 1;
+      if (perfil.especial.has("pivo") && c === pivo && dist > 18 && rq.x > 55) nota *= 1.6;
+      if (perfil.especial.has("inversao") && Math.abs(rq.y - q.y) > 28) nota *= 1.5;
       if (saindo) nota *= dist > 30 ? perfil.saidaLonga : dist < 25 ? perfil.saidaCurta : 1;
       // Setor e lado preferidos: o passe para lá vale mais.
       const aberto = Math.abs(rq.y - MEIO_Y) > 15;
@@ -1503,6 +1549,7 @@ export class Partida {
           direita,
           adversarios,
           perfil.profundidade *
+            (perfil.especial.has("bola-nas-costas") ? 1.6 : 1) *
             (recuperou === 1 ? 1.5 : recuperou === -1 ? 0.5 : 1) *
             (saindo ? perfil.saidaLonga ** 0.5 : 1),
         );
@@ -1545,7 +1592,9 @@ export class Partida {
     if (escolha.rq.x > q.x && escolha.rq.x > MEIO_X) {
       const linhas = adversarios.map((o) => noQuadro(o.pos, direita).x).sort((a, b) => b - a);
       const penultimo = linhas[1] ?? COMPRIMENTO;
-      if (escolha.rq.x > penultimo + 1 && this.rng.chance(0.8)) {
+      // Linha de impedimento armada: a defesa sobe junto e pega mais gente.
+      const armada = this.times[outro(dono.lado)].perfil.especial.has("impedimento");
+      if (escolha.rq.x > penultimo + (armada ? 0.3 : 1) && this.rng.chance(armada ? 0.9 : 0.8)) {
         time.est.impedimentos++;
         this.registrar("impedimento", {
           time: dono.lado,
@@ -1571,7 +1620,13 @@ export class Partida {
       time.perfil.precisao +
       (saindo ? time.perfil.segurancaNaSaida : 0) -
       // Pressão alta do adversário: sair jogando lá atrás fica mais difícil.
-      (saindo && this.times[outro(dono.lado)].perfil.pressionaNoAlto ? 0.035 : 0);
+      (saindo && this.times[outro(dono.lado)].perfil.pressionaNoAlto ? 0.035 : 0) -
+      // Pressão no goleiro: o passe curto dele fica arriscado.
+      (goleiro &&
+      escolha.dist < 30 &&
+      this.times[outro(dono.lado)].perfil.especial.has("pressionar-goleiro")
+        ? 0.05
+        : 0);
     chance = limitar(chance, 0.3, 0.985);
     const duracao = Math.max(1, Math.round(escolha.dist / 16));
 
@@ -1918,7 +1973,7 @@ export class Partida {
     };
   }
 
-  private falta(infrator: Atleta, vitima: Atleta): void {
+  private falta(infrator: Atleta, vitima: Atleta, tatica = false): void {
     const time = this.times[infrator.lado];
     time.est.faltas++;
     this.acaoDefensiva(infrator);
@@ -1930,7 +1985,8 @@ export class Partida {
       outro: vitima.j.id,
       ...this.xy(vitima.pos),
     });
-    const dureza = time.perfil.boteCartao;
+    // Falta tática para parar o contra-ataque: o cartão vem mais fácil.
+    const dureza = time.perfil.boteCartao * (tatica ? 1.5 : 1);
     if (this.rng.chance(0.003 * dureza)) this.expulsar(infrator, false);
     else if (
       this.rng.chance(
@@ -2076,6 +2132,107 @@ export class Partida {
     this.bola = { ...batedor.pos };
     this.darBola(batedor, false);
     this.chutar(batedor, "penalti", 0);
+    return true;
+  }
+
+  /**
+   * Vagas da forma sem a bola, casadas com as da formação em uso (cada vaga de ataque vai para a
+   * vaga de defesa mais perto, o goleiro com o goleiro). Refeitas quando a formação muda.
+   */
+  private vagasSemBola(time: Time): readonly Vaga[] | null {
+    const nome = time.tatica.formacaoSemBola;
+    const destino = nome ? FORMACOES[nome as Formacao] : undefined;
+    if (!nome || !destino || destino.length !== time.formacao.length) {
+      time.semBola = null;
+      return null;
+    }
+    if (time.semBola && time.semBola.de === time.formacao && time.semBola.nome === nome)
+      return time.semBola.vagas;
+    const livres = destino.map((v, i) => ({ v, i }));
+    const casadas: Vaga[] = new Array(time.formacao.length);
+    // Pares por distância, do mais perto para o mais longe (o goleiro sempre com o goleiro).
+    const pares: { a: number; b: number; d: number }[] = [];
+    time.formacao.forEach((va, a) =>
+      livres.forEach(({ v, i }) =>
+        pares.push({
+          a,
+          b: i,
+          d:
+            va.posicao === "G" || v.posicao === "G"
+              ? va.posicao === v.posicao
+                ? -1
+                : 9999
+              : Math.hypot(va.x - v.x, (va.y - v.y) * 1.3),
+        }),
+      ),
+    );
+    pares.sort((p, q) => p.d - q.d);
+    const usadosA = new Set<number>();
+    const usadosB = new Set<number>();
+    for (const p of pares) {
+      if (usadosA.has(p.a) || usadosB.has(p.b)) continue;
+      casadas[p.a] = destino[p.b] as Vaga;
+      usadosA.add(p.a);
+      usadosB.add(p.b);
+    }
+    time.semBola = { de: time.formacao, nome, vagas: casadas };
+    return casadas;
+  }
+
+  /**
+   * Marcar o craque: o melhor marcador do time cola no jogador mais forte do adversário. Devolve
+   * o craque se `a` é quem marca.
+   */
+  private craqueMarcado(time: Time, a: Atleta): Atleta | null {
+    if (!time.perfil.especial.has("marcar-o-craque") || a.vaga === 0) return null;
+    let marcador: Atleta | null = null;
+    for (const o of this.emCampoDe(time.lado))
+      if (
+        o.vaga !== 0 &&
+        (!marcador ||
+          this.sub(o, "marcacao") + this.sub(o, "desarme") >
+            this.sub(marcador, "marcacao") + this.sub(marcador, "desarme"))
+      )
+        marcador = o;
+    if (marcador !== a) return null;
+    let craque: Atleta | null = null;
+    for (const o of this.emCampoDe(outro(time.lado)))
+      if (o.vaga !== 0 && (!craque || o.j.forca > craque.j.forca)) craque = o;
+    return craque;
+  }
+
+  /** Pivô: o atacante que segura a bola de costas (alto e forte). */
+  private pivoDo(time: Time): Atleta | null {
+    let melhor: Atleta | null = null;
+    let nota = -1;
+    for (const a of this.emCampoDe(time.lado)) {
+      const p = time.formacao[a.vaga]?.posicao;
+      if (p !== "A") continue;
+      const n = this.aereo(a) + this.sub(a, "forca");
+      if (n > nota) {
+        nota = n;
+        melhor = a;
+      }
+    }
+    return melhor;
+  }
+
+  /**
+   * Falta tática: logo depois de o adversário recuperar a bola, no meio do campo, o mais perto
+   * para o contra-ataque com uma falta (e o cartão vem mais fácil).
+   */
+  private faltaTatica(dono: Atleta, q: Ponto, adversarios: readonly Atleta[]): boolean {
+    const defesa = this.times[outro(dono.lado)];
+    if (!defesa.perfil.especial.has("falta-tatica") || !this.emTransicao()) return false;
+    if (q.x < 25 || q.x > 75) return false;
+    // Uma por contra-ataque de verdade: no máximo uma a cada 8 minutos, e quem já tem amarelo
+    // não arrisca.
+    if (this.t - defesa.ultimaFaltaTatica < 480) return false;
+    const marcador = this.maisPertoDe(adversarios, dono.pos);
+    if (!marcador || marcador.amarelos > 0 || distancia(marcador.pos, dono.pos) > 3) return false;
+    if (!this.rng.chance(0.3)) return false;
+    defesa.ultimaFaltaTatica = this.t;
+    this.falta(marcador, dono, true);
     return true;
   }
 

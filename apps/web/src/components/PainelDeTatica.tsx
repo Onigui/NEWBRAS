@@ -4,11 +4,19 @@
  * carreira) e na aba Instruções da partida.
  */
 import {
+  alternarEspecial,
   comBolaParada,
   comInstrucoes,
+  ESPECIAIS_COM_BOLA,
+  ESPECIAIS_SEM_BOLA,
   ESTILOS_PRONTOS,
+  MAXIMO_DE_ESPECIAIS,
+  NOMES_FORMACOES,
+  temEspecial,
   taticaDoEstilo,
   type BolaParada,
+  type EspecialComBola,
+  type EspecialSemBola,
   type Estilo,
   type Instrucoes,
   type Tatica,
@@ -382,6 +390,67 @@ const BOLA_PARADA: readonly OpcaoDaBolaParada[] = [
   },
 ];
 
+const ESPECIAL: Record<EspecialComBola | EspecialSemBola, { nome: string; efeito: string }> = {
+  "toque-curto": {
+    nome: t("Toque curto"),
+    efeito: t("Aproximação e tabelas no meio. Sofre contra pressão alta bem feita."),
+  },
+  "bola-nas-costas": {
+    nome: t("Bola nas costas"),
+    efeito: t("Lançamento atrás da linha quando ela sobe. Pouco adianta contra linha recuada."),
+  },
+  pivo: {
+    nome: t("Pivô"),
+    efeito: t("Bola no centroavante, que segura e distribui. Sofre contra zagueiro forte."),
+  },
+  "laterais-por-dentro": {
+    nome: t("Laterais por dentro"),
+    efeito: t("Laterais viram meio-campistas com a bola. Abre as pontas para o contra-ataque."),
+  },
+  ultrapassagem: {
+    nome: t("Ultrapassagem"),
+    efeito: t("Lateral passa por fora do ponta. Deixa espaço atrás dele."),
+  },
+  inversao: {
+    nome: t("Inversão de jogo"),
+    efeito: t(
+      "Muda o lado rápido para achar o lado fraco. Contra bloco que desliza bem, rende menos.",
+    ),
+  },
+  "cruzar-cedo": {
+    nome: t("Cruzar cedo"),
+    efeito: t("Cruza antes da linha de fundo. Contra zagueiros altos, rende pouco."),
+  },
+  impedimento: {
+    nome: t("Linha de impedimento"),
+    efeito: t(
+      "A linha sobe junto e pega mais impedimentos. Quem infiltra na hora certa fica sozinho.",
+    ),
+  },
+  "marcar-o-craque": {
+    nome: t("Marcar o craque"),
+    efeito: t(
+      "Seu melhor marcador cola no jogador mais forte do adversário. Abre espaço para outro.",
+    ),
+  },
+  "pressionar-goleiro": {
+    nome: t("Pressionar o goleiro"),
+    efeito: t("Atrapalha a saída curta do goleiro. Ele responde com a bola longa."),
+  },
+  "tres-na-frente": {
+    nome: t("Três na frente"),
+    efeito: t("Os atacantes não voltam, esperando o contra-ataque. O meio fica sobrecarregado."),
+  },
+  "falta-tatica": {
+    nome: t("Falta tática"),
+    efeito: t("Para o contra-ataque com uma falta. Mais cartões."),
+  },
+  "dobra-nas-pontas": {
+    nome: t("Dobra nas pontas"),
+    efeito: t("Dois em cima de quem tem a bola aberta. O meio e o outro lado ficam abertos."),
+  },
+};
+
 const GRUPOS: ReadonlyArray<{ id: Grupo; nome: string }> = [
   { id: "com", nome: t("Com a bola") },
   { id: "transicao", nome: t("Transição") },
@@ -470,6 +539,79 @@ export function PainelDeTatica({
           </fieldset>
         ))}
       </div>
+      <fieldset className="grid gap-3 rounded-md bg-white/5 p-3 md:grid-cols-2">
+        <legend className="px-1 text-sm font-bold text-canarinho">
+          {t("Instruções especiais")}
+        </legend>
+        {(
+          [
+            { nome: t("Com a bola"), lista: ESPECIAIS_COM_BOLA, ligadas: tatica.especiais.comBola },
+            { nome: t("Sem a bola"), lista: ESPECIAIS_SEM_BOLA, ligadas: tatica.especiais.semBola },
+          ] as const
+        ).map((g) => (
+          <div key={g.nome} className="flex flex-col gap-1.5">
+            <span className="text-xs font-bold">
+              {t("{grupo}: escolha até {n}", { grupo: g.nome, n: MAXIMO_DE_ESPECIAIS })}
+              <span className="ml-1 text-suave">
+                ({g.ligadas.length}/{MAXIMO_DE_ESPECIAIS})
+              </span>
+            </span>
+            <div className="flex flex-wrap gap-1">
+              {g.lista.map((e) => {
+                const ligada = temEspecial(tatica, e);
+                const cheio = !ligada && g.ligadas.length >= MAXIMO_DE_ESPECIAIS;
+                return (
+                  <button
+                    key={e}
+                    type="button"
+                    aria-pressed={ligada}
+                    disabled={cheio}
+                    title={ESPECIAL[e].efeito}
+                    onClick={() => onMudar(alternarEspecial(tatica, e))}
+                    className={`rounded px-2 py-1 text-xs font-bold ${
+                      ligada
+                        ? "bg-canarinho text-placar"
+                        : cheio
+                          ? "cursor-not-allowed bg-white/5 text-suave"
+                          : "bg-white/10 hover:bg-white/20 focus-visible:bg-white/20"
+                    }`}
+                  >
+                    {ESPECIAL[e].nome}
+                  </button>
+                );
+              })}
+            </div>
+            {g.ligadas.map((e) => (
+              <p key={e} className="text-[0.7rem] leading-snug text-suave">
+                <strong className="text-cal">{ESPECIAL[e].nome}:</strong> {ESPECIAL[e].efeito}
+              </p>
+            ))}
+          </div>
+        ))}
+        <label className="flex flex-col gap-1 md:col-span-2">
+          <span className="text-xs font-bold">{t("Forma sem a bola")}</span>
+          <select
+            className="w-full max-w-xs rounded border border-placar-borda bg-placar px-2 py-1 text-sm"
+            value={tatica.formacaoSemBola ?? ""}
+            onChange={(ev) => onMudar({ ...tatica, formacaoSemBola: ev.target.value || null })}
+          >
+            <option value="">{t("A mesma formação")}</option>
+            {NOMES_FORMACOES.map((f) => (
+              <option key={f} value={f}>
+                {f}
+              </option>
+            ))}
+          </select>
+          <span className="text-[0.7rem] leading-snug text-suave">
+            {tatica.formacaoSemBola
+              ? t(
+                  "Sem a bola, o time se arruma no {f}. A troca de forma leva uns segundos e cansa mais.",
+                  { f: tatica.formacaoSemBola },
+                )
+              : t("O time defende na própria formação, com os ajustes das funções.")}
+          </span>
+        </label>
+      </fieldset>
       <fieldset className="grid gap-x-4 gap-y-2.5 rounded-md bg-white/5 p-3 md:grid-cols-2 xl:grid-cols-3">
         <legend className="px-1 text-sm font-bold text-canarinho">{t("Bola parada")}</legend>
         {BOLA_PARADA.map((b) => {

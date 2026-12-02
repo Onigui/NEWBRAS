@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { simularPartida } from "./motor";
+import { timeDeTeste } from "./teste-utils";
 import {
+  alternarEspecial,
   comInstrucoes,
   estiloDasInstrucoes,
   ESTILOS_PRONTOS,
@@ -8,6 +11,7 @@ import {
   perfilDaTatica,
   TATICA_PADRAO,
   taticaDoEstilo,
+  type Tatica,
 } from "./tatica";
 
 describe("tática em camadas (17c)", () => {
@@ -60,5 +64,52 @@ describe("tática em camadas (17c)", () => {
     expect(retranca.ferrolho).toBeGreaterThan(eq.ferrolho);
     const duro = perfilDaTatica(comInstrucoes(TATICA_PADRAO, { bote: 1 }));
     expect(duro.boteFalta).toBeGreaterThan(eq.boteFalta);
+  });
+});
+
+describe("instruções especiais (17c)", () => {
+  it("no máximo 2 com a bola e 2 sem a bola; ligar de novo desliga", () => {
+    let t = alternarEspecial(TATICA_PADRAO, "pivo");
+    t = alternarEspecial(t, "inversao");
+    t = alternarEspecial(t, "cruzar-cedo");
+    expect(t.especiais.comBola).toEqual(["pivo", "inversao"]);
+    t = alternarEspecial(t, "pivo");
+    expect(t.especiais.comBola).toEqual(["inversao"]);
+    t = alternarEspecial(t, "impedimento");
+    expect(t.especiais.semBola).toEqual(["impedimento"]);
+    // Mudar de estilo não apaga as especiais nem a forma sem a bola.
+    const outro = taticaDoEstilo("retranca", { ...t, formacaoSemBola: "4-5-1" });
+    expect(outro.especiais.semBola).toEqual(["impedimento"]);
+    expect(outro.formacaoSemBola).toBe("4-5-1");
+    // Lixo ou excesso no salvamento é limpo.
+    const lida = normalizarTatica({
+      instrucoes: {},
+      especiais: { comBola: ["pivo", "x", "inversao", "toque-curto"], semBola: [] },
+    });
+    expect(lida.especiais.comBola).toEqual(["pivo", "inversao"]);
+  });
+
+  it("a linha de impedimento pega mais gente e a falta tática dá mais cartões", () => {
+    const medir = (tatica: Tatica) => {
+      let impedimentos = 0;
+      let amarelos = 0;
+      for (let i = 0; i < 40; i++) {
+        const r = simularPartida({
+          semente: `esp-${i}`,
+          casa: timeDeTeste("A", 70, { tatica, cpu: false }),
+          fora: timeDeTeste("B", 70, { cpu: false }),
+        });
+        impedimentos += r.estatisticas.fora.impedimentos;
+        amarelos += r.estatisticas.casa.amarelos;
+      }
+      return { impedimentos, amarelos };
+    };
+    const base = medir(TATICA_PADRAO);
+    expect(medir(alternarEspecial(TATICA_PADRAO, "impedimento")).impedimentos).toBeGreaterThan(
+      base.impedimentos * 1.5,
+    );
+    expect(medir(alternarEspecial(TATICA_PADRAO, "falta-tatica")).amarelos).toBeGreaterThan(
+      base.amarelos * 1.3,
+    );
   });
 });

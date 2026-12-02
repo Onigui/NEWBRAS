@@ -78,10 +78,59 @@ export const BOLA_PARADA_PADRAO: BolaParada = {
   faltaLateral: "cruzar",
 };
 
+export type EspecialComBola =
+  | "toque-curto"
+  | "bola-nas-costas"
+  | "pivo"
+  | "laterais-por-dentro"
+  | "ultrapassagem"
+  | "inversao"
+  | "cruzar-cedo";
+
+export type EspecialSemBola =
+  | "impedimento"
+  | "marcar-o-craque"
+  | "pressionar-goleiro"
+  | "tres-na-frente"
+  | "falta-tatica"
+  | "dobra-nas-pontas";
+
+export const ESPECIAIS_COM_BOLA: readonly EspecialComBola[] = [
+  "toque-curto",
+  "bola-nas-costas",
+  "pivo",
+  "laterais-por-dentro",
+  "ultrapassagem",
+  "inversao",
+  "cruzar-cedo",
+];
+export const ESPECIAIS_SEM_BOLA: readonly EspecialSemBola[] = [
+  "impedimento",
+  "marcar-o-craque",
+  "pressionar-goleiro",
+  "tres-na-frente",
+  "falta-tatica",
+  "dobra-nas-pontas",
+];
+/** Como no PES: poucas e fortes. O limite obriga a escolher. */
+export const MAXIMO_DE_ESPECIAIS = 2;
+
+/** Instruções especiais (até 2 com a bola e 2 sem a bola). */
+export interface Especiais {
+  comBola: EspecialComBola[];
+  semBola: EspecialSemBola[];
+}
+
 export interface Tatica {
   estilo: Estilo;
   instrucoes: Instrucoes;
   bolaParada: BolaParada;
+  especiais: Especiais;
+  /**
+   * Formação para quando não tem a bola (ataca num 4-3-3 e defende num 4-5-1, por exemplo). Sem
+   * ela, o time defende na própria formação.
+   */
+  formacaoSemBola: string | null;
 }
 
 /** Tática como era guardada antes da 17c (Brasfoot: estilo, marcação e concentração). */
@@ -140,6 +189,11 @@ export function taticaDoEstilo(estilo: EstiloPronto, manter?: Tatica): Tatica {
     estilo,
     instrucoes: instrucoesDoEstilo(estilo),
     bolaParada: { ...(manter?.bolaParada ?? BOLA_PARADA_PADRAO) },
+    especiais: {
+      comBola: [...(manter?.especiais.comBola ?? [])],
+      semBola: [...(manter?.especiais.semBola ?? [])],
+    },
+    formacaoSemBola: manter?.formacaoSemBola ?? null,
   };
 }
 
@@ -159,7 +213,28 @@ export function estiloDasInstrucoes(i: Instrucoes): Estilo {
 /** Muda instruções e acerta o nome do estilo (vira "personalizado" se não bater com um pronto). */
 export function comInstrucoes(t: Tatica, mudancas: Partial<Instrucoes>): Tatica {
   const instrucoes = { ...t.instrucoes, ...mudancas };
-  return { estilo: estiloDasInstrucoes(instrucoes), instrucoes, bolaParada: t.bolaParada };
+  return { ...t, estilo: estiloDasInstrucoes(instrucoes), instrucoes };
+}
+
+/**
+ * Liga ou desliga uma instrução especial. Com 2 já ligadas no mesmo grupo, ligar outra não faz
+ * nada (a tela mostra o limite).
+ */
+export function alternarEspecial(t: Tatica, e: EspecialComBola | EspecialSemBola): Tatica {
+  const grupo = (ESPECIAIS_COM_BOLA as string[]).includes(e) ? "comBola" : "semBola";
+  const lista = t.especiais[grupo] as string[];
+  const nova = lista.includes(e)
+    ? lista.filter((x) => x !== e)
+    : lista.length >= MAXIMO_DE_ESPECIAIS
+      ? lista
+      : [...lista, e];
+  return { ...t, especiais: { ...t.especiais, [grupo]: nova } };
+}
+
+export function temEspecial(t: Tatica, e: EspecialComBola | EspecialSemBola): boolean {
+  return (
+    (t.especiais.comBola as string[]).includes(e) || (t.especiais.semBola as string[]).includes(e)
+  );
 }
 
 /** Muda a bola parada; o estilo continua o mesmo. */
@@ -182,9 +257,24 @@ export function normalizarTatica(bruta: unknown): Tatica {
   if (!bruta || typeof bruta !== "object") return taticaDoEstilo("equilibrado");
   const b = bruta as Partial<Tatica> & Partial<TaticaAntiga>;
   const bolaParada = { ...BOLA_PARADA_PADRAO, ...(b.bolaParada ?? {}) };
+  const especiais: Especiais = {
+    comBola: (b.especiais?.comBola ?? [])
+      .filter((e) => (ESPECIAIS_COM_BOLA as string[]).includes(e))
+      .slice(0, MAXIMO_DE_ESPECIAIS),
+    semBola: (b.especiais?.semBola ?? [])
+      .filter((e) => (ESPECIAIS_SEM_BOLA as string[]).includes(e))
+      .slice(0, MAXIMO_DE_ESPECIAIS),
+  };
+  const formacaoSemBola = typeof b.formacaoSemBola === "string" ? b.formacaoSemBola : null;
   if (b.instrucoes && typeof b.instrucoes === "object") {
     const instrucoes = { ...INSTRUCOES_PADRAO, ...b.instrucoes };
-    return { estilo: estiloDasInstrucoes(instrucoes), instrucoes, bolaParada };
+    return {
+      estilo: estiloDasInstrucoes(instrucoes),
+      instrucoes,
+      bolaParada,
+      especiais,
+      formacaoSemBola,
+    };
   }
   const antigo = ESTILO_ANTIGO[b.estilo as TaticaAntiga["estilo"]];
   const pronto = (ESTILOS_PRONTOS as string[]).includes(b.estilo ?? "")
@@ -194,7 +284,13 @@ export function normalizarTatica(bruta: unknown): Tatica {
   if (b.marcacao === "pesada" || b.marcacao === "muito-pesada") instrucoes.pressao = b.marcacao;
   if (b.concentracao === "meio" || b.concentracao === "laterais")
     instrucoes.atacarPor = b.concentracao;
-  return { estilo: estiloDasInstrucoes(instrucoes), instrucoes, bolaParada };
+  return {
+    estilo: estiloDasInstrucoes(instrucoes),
+    instrucoes,
+    bolaParada,
+    especiais,
+    formacaoSemBola,
+  };
 }
 
 /** Números que o motor usa, tirados das instruções. */
@@ -256,6 +352,8 @@ export interface PerfilTatico {
   ferrolho: number;
   /** Segundos a mais para a defesa chegar na bola nas costas (linha alta demora a virar). */
   viradaDaLinha: number;
+  /** Instruções especiais ligadas. */
+  especial: ReadonlySet<EspecialComBola | EspecialSemBola>;
 }
 
 const FATOR_PRESSAO: Readonly<Record<Pressao, number>> = {
@@ -316,6 +414,9 @@ export function perfilDaTatica(t: Tatica): PerfilTatico {
       (i.bloco === -1 ? 0.3 : 0) +
       (i.linha === -1 ? 0.2 : 0) +
       (i.fechar === "meio" ? 0.15 : 0),
-    viradaDaLinha: i.linha === 1 ? 0.2 : i.linha === -1 ? -0.15 : 0,
+    viradaDaLinha:
+      (i.linha === 1 ? 0.2 : i.linha === -1 ? -0.15 : 0) +
+      (t.especiais.semBola.includes("impedimento") ? 0.1 : 0),
+    especial: new Set([...t.especiais.comBola, ...t.especiais.semBola]),
   };
 }
