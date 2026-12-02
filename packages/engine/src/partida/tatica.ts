@@ -55,9 +55,33 @@ export interface Instrucoes {
   fechar: Fechar;
 }
 
+export type BatidaDeEscanteio = "fechada" | "aberta" | "curta" | "primeiro-pau" | "segundo-pau";
+export type MarcacaoNaBolaParada = "zona" | "mista" | "individual";
+
+/** Bola parada (17c): não faz parte do estilo, fica igual quando o estilo muda. */
+export interface BolaParada {
+  /** Escanteio a favor: como bate e quantos vão para a área (3 a 6). */
+  batida: BatidaDeEscanteio;
+  naArea: 3 | 4 | 5 | 6;
+  /** Escanteio contra: como marca e quantos ficam na frente para o contra-ataque (0 a 2). */
+  marcacao: MarcacaoNaBolaParada;
+  naFrente: 0 | 1 | 2;
+  /** Falta pelo lado, perto da área: cruzar na área ou rolar curto. */
+  faltaLateral: "cruzar" | "rolar";
+}
+
+export const BOLA_PARADA_PADRAO: BolaParada = {
+  batida: "fechada",
+  naArea: 4,
+  marcacao: "mista",
+  naFrente: 1,
+  faltaLateral: "cruzar",
+};
+
 export interface Tatica {
   estilo: Estilo;
   instrucoes: Instrucoes;
+  bolaParada: BolaParada;
 }
 
 /** Tática como era guardada antes da 17c (Brasfoot: estilo, marcação e concentração). */
@@ -110,8 +134,13 @@ export function instrucoesDoEstilo(estilo: EstiloPronto): Instrucoes {
   return { ...INSTRUCOES_PADRAO, ...MUDANCAS[estilo] };
 }
 
-export function taticaDoEstilo(estilo: EstiloPronto): Tatica {
-  return { estilo, instrucoes: instrucoesDoEstilo(estilo) };
+/** Tática de um estilo pronto; a bola parada vem de `manter` (ou o padrão). */
+export function taticaDoEstilo(estilo: EstiloPronto, manter?: Tatica): Tatica {
+  return {
+    estilo,
+    instrucoes: instrucoesDoEstilo(estilo),
+    bolaParada: { ...(manter?.bolaParada ?? BOLA_PARADA_PADRAO) },
+  };
 }
 
 export const TATICA_PADRAO: Tatica = taticaDoEstilo("equilibrado");
@@ -130,7 +159,12 @@ export function estiloDasInstrucoes(i: Instrucoes): Estilo {
 /** Muda instruções e acerta o nome do estilo (vira "personalizado" se não bater com um pronto). */
 export function comInstrucoes(t: Tatica, mudancas: Partial<Instrucoes>): Tatica {
   const instrucoes = { ...t.instrucoes, ...mudancas };
-  return { estilo: estiloDasInstrucoes(instrucoes), instrucoes };
+  return { estilo: estiloDasInstrucoes(instrucoes), instrucoes, bolaParada: t.bolaParada };
+}
+
+/** Muda a bola parada; o estilo continua o mesmo. */
+export function comBolaParada(t: Tatica, mudancas: Partial<BolaParada>): Tatica {
+  return { ...t, bolaParada: { ...t.bolaParada, ...mudancas } };
 }
 
 const ESTILO_ANTIGO: Readonly<Record<TaticaAntiga["estilo"], EstiloPronto>> = {
@@ -147,9 +181,10 @@ const ESTILO_ANTIGO: Readonly<Record<TaticaAntiga["estilo"], EstiloPronto>> = {
 export function normalizarTatica(bruta: unknown): Tatica {
   if (!bruta || typeof bruta !== "object") return taticaDoEstilo("equilibrado");
   const b = bruta as Partial<Tatica> & Partial<TaticaAntiga>;
+  const bolaParada = { ...BOLA_PARADA_PADRAO, ...(b.bolaParada ?? {}) };
   if (b.instrucoes && typeof b.instrucoes === "object") {
     const instrucoes = { ...INSTRUCOES_PADRAO, ...b.instrucoes };
-    return { estilo: estiloDasInstrucoes(instrucoes), instrucoes };
+    return { estilo: estiloDasInstrucoes(instrucoes), instrucoes, bolaParada };
   }
   const antigo = ESTILO_ANTIGO[b.estilo as TaticaAntiga["estilo"]];
   const pronto = (ESTILOS_PRONTOS as string[]).includes(b.estilo ?? "")
@@ -159,7 +194,7 @@ export function normalizarTatica(bruta: unknown): Tatica {
   if (b.marcacao === "pesada" || b.marcacao === "muito-pesada") instrucoes.pressao = b.marcacao;
   if (b.concentracao === "meio" || b.concentracao === "laterais")
     instrucoes.atacarPor = b.concentracao;
-  return { estilo: estiloDasInstrucoes(instrucoes), instrucoes };
+  return { estilo: estiloDasInstrucoes(instrucoes), instrucoes, bolaParada };
 }
 
 /** Números que o motor usa, tirados das instruções. */

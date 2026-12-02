@@ -1594,3 +1594,22 @@ Muitas vezes um dos times joga de branco, a mesma cor da bola, e fica difícil a
 
 - **Partida em 3D (opção, não substitui o 2D):** aprovada como ideia para depois da 16c, junto das animações de entrada e intervalo e do clima. Estilo próprio (não realista), câmeras de TV, do alto e atrás do gol, e a altura da bola tirada dos lances só para a tela. Antes da etapa, uma demo curta para o dono aprovar o visual.
 - **Preço:** conversa antes do lançamento (Fase 18), com comparação de jogos de técnico, o que a comunidade acha justo e modelos de preço (único, desconto de lançamento, preço regional). A ideia do dono: preço baixo e justo, que faça o jogador sentir que valeu cada centavo.
+
+## 17c, lote T2a feito: bola parada com as regras e ensaiada (02/12/2026)
+
+Pedido do dono: o que foi feito no pênalti vale para toda bola parada. Como corrige o que já existia, entrou junto com a bola parada que estava prevista para o lote T2.
+
+- **Arrumação até a cobrança** (antes, escanteio e falta saíam no mesmo segundo): escanteio 10 s, falta direta 12 s, falta cruzada 10 s, falta comum 4 s, lateral 3 s, tiro de meta 6 s. Cada um vai para o lugar dele correndo ou trotando, e o lance sai das posições de verdade.
+- **Regras:** na falta e no escanteio, a defesa fica a 9,15 m da bola; no lateral, a 2 m; no tiro de meta, o adversário fica fora da área. Escanteio e falta perto da área já armados saem antes do apito final.
+- **Falta direta:** barreira de 3 a 5 (conforme a distância) a 9,15 m, cobrindo o canto do lado da bola, com o goleiro no outro canto; três atacantes na área e um encostado na barreira; o resto da defesa marca quem está na área.
+- **Escanteio e falta cruzada:** quem vai para a área segue a bola parada do time (3 a 6, os melhores no alto), um fica na entrada da área para o rebote; a defesa marca por zona, mista ou individual e deixa 0, 1 ou 2 na frente para o contra-ataque; o goleiro fica na linha.
+- **Bola parada da tática** (fica igual quando o estilo muda): batida do escanteio (fechada, aberta, primeiro pau, segundo pau, curta), quantos vão para a área, marcação no escanteio contra, quantos ficam na frente e falta pelo lado (cruzar ou rolar). Efeitos pequenos e com resposta: área lotada vence a marcação individual e perde para a zona; batida fechada faz o goleiro sair mais; deixar gente na frente abre a área. Gol por escanteio fica perto de 4%.
+- **Calibração:** com o adversário fora da área no tiro de meta, sumiram alguns gols de roubada na saída de bola (de 2,54 para 2,37 por jogo). A chance de gol de cada chute subiu um pouco (xG base 0,95 para 1,0; cabeça 0,5 para 0,53) e tudo voltou para dentro das metas, inclusive o favorito com 10 de força a mais (71,1%).
+- Motor 0.56.0.
+
+## Divulgação e nome do jogo (pedido do dono, 02/12/2026)
+
+Com o jogo pronto ou perto disso (antes da Fase 18), conversar sobre:
+
+- **Página da Steam:** trailer e capturas, seguindo o que os jogos de técnico fazem (é o primeiro contato do jogador com o jogo). Levar exemplos, uma proposta de roteiro do vídeo e a lista de imagens (cápsula, capturas, GIFs).
+- **Nome:** manter NewBras ou trocar por um que soe mais como jogo de futebol. Levar opções e conferir se estão livres (marca, Steam, domínio).

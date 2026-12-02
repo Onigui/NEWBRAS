@@ -4,9 +4,11 @@
  * carreira) e na aba Instruções da partida.
  */
 import {
+  comBolaParada,
   comInstrucoes,
   ESTILOS_PRONTOS,
   taticaDoEstilo,
+  type BolaParada,
   type Estilo,
   type Instrucoes,
   type Tatica,
@@ -280,6 +282,106 @@ const INSTRUCOES: readonly Instrucao[] = [
   },
 ];
 
+interface OpcaoDaBolaParada {
+  chave: keyof BolaParada;
+  rotulo: string;
+  opcoes: ReadonlyArray<{ valor: BolaParada[keyof BolaParada]; nome: string; efeito: string }>;
+}
+
+const BOLA_PARADA: readonly OpcaoDaBolaParada[] = [
+  {
+    chave: "batida",
+    rotulo: t("Escanteio a favor: batida"),
+    opcoes: [
+      {
+        valor: "fechada",
+        nome: t("Fechada"),
+        efeito: t("A bola vem em direção ao gol: mais cabeçadas perigosas; o goleiro sai mais."),
+      },
+      {
+        valor: "aberta",
+        nome: t("Aberta"),
+        efeito: t("Foge do goleiro; a cabeçada sai mais longe do gol."),
+      },
+      {
+        valor: "primeiro-pau",
+        nome: t("Primeiro pau"),
+        efeito: t("Procura quem está no primeiro pau, para desviar."),
+      },
+      {
+        valor: "segundo-pau",
+        nome: t("Segundo pau"),
+        efeito: t("Longe do goleiro, no segundo pau; cabeçada mais difícil."),
+      },
+      {
+        valor: "curta",
+        nome: t("Curta"),
+        efeito: t("Toca para o lado e o jogo segue; sem cruzamento direto."),
+      },
+    ],
+  },
+  {
+    chave: "naArea",
+    rotulo: t("Escanteio a favor: quantos vão para a área"),
+    opcoes: [
+      { valor: 3, nome: "3", efeito: t("Menos chance no alto; o time fica protegido atrás.") },
+      { valor: 4, nome: "4", efeito: t("O normal.") },
+      {
+        valor: 5,
+        nome: "5",
+        efeito: t("Mais gente no alto; menos gente atrás para o contra-ataque."),
+      },
+      { valor: 6, nome: "6", efeito: t("Área lotada; o contra-ataque do adversário fica livre.") },
+    ],
+  },
+  {
+    chave: "marcacao",
+    rotulo: t("Escanteio contra: marcação"),
+    opcoes: [
+      {
+        valor: "zona",
+        nome: t("Zona"),
+        efeito: t("Cada um cuida de um espaço: bom contra área lotada, fraco contra poucos."),
+      },
+      {
+        valor: "mista",
+        nome: t("Mista"),
+        efeito: t("Metade em cima dos melhores no alto, metade na zona."),
+      },
+      {
+        valor: "individual",
+        nome: t("Individual"),
+        efeito: t("Cada um com o seu: bom contra poucos, sofre com a área lotada."),
+      },
+    ],
+  },
+  {
+    chave: "naFrente",
+    rotulo: t("Escanteio contra: quantos ficam na frente"),
+    opcoes: [
+      { valor: 0, nome: "0", efeito: t("Todos defendem; sem contra-ataque depois.") },
+      { valor: 1, nome: "1", efeito: t("Um esperando o contra-ataque no meio-campo.") },
+      {
+        valor: 2,
+        nome: "2",
+        efeito: t("Dois na frente: contra-ataque perigoso; um a menos na área."),
+      },
+    ],
+  },
+  {
+    chave: "faltaLateral",
+    rotulo: t("Falta pelo lado, perto da área"),
+    opcoes: [
+      {
+        valor: "cruzar",
+        nome: t("Cruzar na área"),
+        efeito: t("Área cheia e cruzamento, como no escanteio."),
+      },
+      { valor: "rolar", nome: t("Rolar curto"), efeito: t("Toca curto e mantém a posse.") },
+    ],
+  },
+];
+
 const GRUPOS: ReadonlyArray<{ id: Grupo; nome: string }> = [
   { id: "com", nome: t("Com a bola") },
   { id: "transicao", nome: t("Transição") },
@@ -304,7 +406,7 @@ export function PainelDeTatica({
               type="button"
               role="radio"
               aria-checked={tatica.estilo === e}
-              onClick={() => onMudar(taticaDoEstilo(e))}
+              onClick={() => onMudar(taticaDoEstilo(e, tatica))}
               className={`rounded px-2.5 py-1 text-sm font-bold ${
                 tatica.estilo === e
                   ? "bg-canarinho text-placar"
@@ -368,6 +470,46 @@ export function PainelDeTatica({
           </fieldset>
         ))}
       </div>
+      <fieldset className="grid gap-x-4 gap-y-2.5 rounded-md bg-white/5 p-3 md:grid-cols-2 xl:grid-cols-3">
+        <legend className="px-1 text-sm font-bold text-canarinho">{t("Bola parada")}</legend>
+        {BOLA_PARADA.map((b) => {
+          const atual = tatica.bolaParada[b.chave];
+          const escolhida = b.opcoes.find((o) => o.valor === atual);
+          return (
+            <div key={b.chave} className="flex flex-col gap-1">
+              <span className="text-xs font-bold" id={`bola-parada-${b.chave}`}>
+                {b.rotulo}
+              </span>
+              <div
+                className="flex flex-wrap gap-1"
+                role="radiogroup"
+                aria-labelledby={`bola-parada-${b.chave}`}
+              >
+                {b.opcoes.map((o) => (
+                  <button
+                    key={String(o.valor)}
+                    type="button"
+                    role="radio"
+                    aria-checked={o.valor === atual}
+                    title={o.efeito}
+                    onClick={() =>
+                      onMudar(comBolaParada(tatica, { [b.chave]: o.valor } as Partial<BolaParada>))
+                    }
+                    className={`min-w-10 flex-1 rounded px-1.5 py-1 text-xs font-bold leading-tight ${
+                      o.valor === atual
+                        ? "bg-canarinho text-placar"
+                        : "bg-white/10 hover:bg-white/20 focus-visible:bg-white/20"
+                    }`}
+                  >
+                    {o.nome}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[0.7rem] leading-snug text-suave">{escolhida?.efeito}</p>
+            </div>
+          );
+        })}
+      </fieldset>
     </div>
   );
 }
