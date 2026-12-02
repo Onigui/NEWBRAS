@@ -10,6 +10,8 @@ import {
   desenhoDaFormacao,
   FAIXA_MEIO_ATAQUE,
   formacaoPersonalizada,
+  frieza,
+  notaDeCobranca,
   LIMITES_VAGA,
   papelNaVaga,
   validarFormacao,
@@ -995,8 +997,15 @@ function CartaoDoJogador({
   onFechar: () => void;
 }) {
   const [aba, setAba] = useState<"resumo" | "atributos" | "especialidades" | "historico">("resumo");
-  const detalhes: Detalhes =
+  // Sem os sub-atributos da carreira (amistoso), a frieza e as notas de bola parada saem do jogo.
+  const base: Detalhes =
     j.detalhes ?? detalhesDosAtributos(j.id, j.posicao, j.atributos, undefined, undefined, {});
+  const detalhes: Detalhes = {
+    ...base,
+    frieza: base.frieza ?? j.frieza ?? frieza(j.id),
+    cobrancaDeFalta: base.cobrancaDeFalta ?? notaDeCobranca(j, "faltas"),
+    batidaDePenalti: base.batidaDePenalti ?? notaDeCobranca(j, "penaltis"),
+  };
   const posicao = vaga ? posicaoDaVaga(vaga) : null;
   // Escolha feita para o lugar antigo da vaga não vale mais depois de arrastar.
   const escolhido = pedido && posicao && papelValido(posicao, pedido) ? pedido : null;
@@ -1026,11 +1035,11 @@ function CartaoDoJogador({
     <div
       role="dialog"
       aria-label={j.nome}
-      className="absolute z-10 flex max-h-[92%] w-80 flex-col gap-2 overflow-y-auto rounded-md border border-placar-borda bg-[#15212d] p-3 text-sm shadow-lg"
+      className="absolute z-10 flex h-[min(92%,27rem)] w-80 flex-col gap-2 rounded-md border border-placar-borda bg-[#15212d] p-3 text-sm shadow-lg"
       style={{ ...lado, ...vertical }}
       onPointerDown={(e) => e.stopPropagation()}
     >
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex shrink-0 items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="flex items-center gap-2 font-bold">
             <span className="truncate">{j.nome}</span>
@@ -1048,12 +1057,17 @@ function CartaoDoJogador({
             )}
           </p>
           {/* Fôlego e humor em desenho, como no campo. */}
-          <svg viewBox="-6 -1.6 30 3.2" className="mt-1 h-4 w-32" aria-hidden>
-            <SetasDeHumor humor={j.humor} x={-3.5} y={0} />
-            <g transform="translate(12 0)">
-              <BarraDeCondicao valor={j.condicao} y={-0.6} meia={10} />
-            </g>
-          </svg>
+          <p className="mt-1 flex items-center gap-1.5">
+            <svg viewBox="-6 -1.6 30 3.2" className="h-4 w-32 shrink-0" aria-hidden>
+              <SetasDeHumor humor={j.humor} x={-3.5} y={0} />
+              <g transform="translate(12 0)">
+                <BarraDeCondicao valor={j.condicao} y={-0.6} meia={10} />
+              </g>
+            </svg>
+            <span className="text-xs font-bold tabular-nums" title={t("Fôlego")}>
+              {Math.round(j.condicao ?? 100)}%
+            </span>
+          </p>
           {aviso && <p className="text-xs text-[#ffb38a]">{aviso}</p>}
         </div>
         <button
@@ -1065,7 +1079,7 @@ function CartaoDoJogador({
           ×
         </button>
       </div>
-      <div className="flex gap-1 border-b border-white/10 pb-1" role="tablist">
+      <div className="flex shrink-0 gap-1 border-b border-white/10 pb-1" role="tablist">
         {(
           [
             ["resumo", t("Resumo")],
@@ -1088,71 +1102,76 @@ function CartaoDoJogador({
           </button>
         ))}
       </div>
-      {aba === "resumo" && (
-        <>
-          <ul className="grid grid-cols-4 gap-1">
-            {porPosicao.map(({ p, nota }) => (
-              <li
-                key={p}
-                className={`flex flex-col items-center rounded py-1 ${reais.has(p) ? "bg-white/10 ring-1 ring-canarinho/60" : "bg-white/5"}`}
-                title={NOME_POSICAO_CAMPO[p]}
-              >
-                <span
-                  className="font-placar text-xl font-bold leading-none"
-                  style={{ color: corDaNotaNaVaga(nota, j.forca) }}
+      {/* O popup tem sempre o mesmo tamanho: o conteúdo da aba rola por dentro. */}
+      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-1">
+        {aba === "resumo" && (
+          <>
+            <ul className="grid grid-cols-4 gap-1">
+              {porPosicao.map(({ p, nota }) => (
+                <li
+                  key={p}
+                  className={`flex flex-col items-center rounded py-1 ${reais.has(p) ? "bg-white/10 ring-1 ring-canarinho/60" : "bg-white/5"}`}
+                  title={NOME_POSICAO_CAMPO[p]}
                 >
-                  {nota}
-                </span>
-                <span className="text-[0.65rem] font-bold text-suave">{p}</span>
-              </li>
-            ))}
-          </ul>
-          {vaga && onPapel && (
-            <fieldset className="flex flex-col gap-0.5">
-              <legend className="mb-1 text-xs font-bold text-suave">{t("Posição e função")}</legend>
-              <OpcaoPapel
-                ativo={!escolhido}
-                titulo={t("Automática{automatico}", {
-                  automatico: automatico ? `: ${nomeDoPapel(automatico.papel)}` : "",
-                })}
-                nota={automatico?.nota}
-                forca={j.forca}
-                onClick={() => onPapel(null)}
-              />
-              {opcoes.map((p) => (
-                <OpcaoPapel
-                  key={`${p.posicao}-${p.funcao}`}
-                  ativo={mesmo(escolhido, p)}
-                  titulo={nomeDoPapel(p)}
-                  descricao={DADOS_FUNCAO[p.funcao].descricao}
-                  nota={notaNoPapel(j, p)}
-                  forca={j.forca}
-                  onClick={() => onPapel(p)}
-                />
+                  <span
+                    className="font-placar text-xl font-bold leading-none"
+                    style={{ color: corDaNotaNaVaga(nota, j.forca) }}
+                  >
+                    {nota}
+                  </span>
+                  <span className="text-[0.65rem] font-bold text-suave">{p}</span>
+                </li>
               ))}
-            </fieldset>
-          )}
-          {!vaga && (
-            <p className="text-xs text-suave">
-              {t("Arraste o jogador para cima de quem está em campo para fazer a troca.")}
-            </p>
-          )}
-        </>
-      )}
-      {aba === "atributos" && (
-        <PainelDeAtributos posicao={j.posicao} detalhes={detalhes} compacto />
-      )}
-      {aba === "especialidades" && (
-        <PainelDeEspecialidades
-          posicao={j.posicao}
-          detalhes={detalhes}
-          especialidades={j.especialidades ?? especialidadesDosDetalhes(j.posicao, detalhes)}
-        />
-      )}
-      {aba === "historico" &&
-        (historico ?? (
-          <p className="text-xs text-suave">{t("O histórico do jogador aparece na carreira.")}</p>
-        ))}
+            </ul>
+            {vaga && onPapel && (
+              <fieldset className="flex flex-col gap-0.5">
+                <legend className="mb-1 text-xs font-bold text-suave">
+                  {t("Posição e função")}
+                </legend>
+                <OpcaoPapel
+                  ativo={!escolhido}
+                  titulo={t("Automática{automatico}", {
+                    automatico: automatico ? `: ${nomeDoPapel(automatico.papel)}` : "",
+                  })}
+                  nota={automatico?.nota}
+                  forca={j.forca}
+                  onClick={() => onPapel(null)}
+                />
+                {opcoes.map((p) => (
+                  <OpcaoPapel
+                    key={`${p.posicao}-${p.funcao}`}
+                    ativo={mesmo(escolhido, p)}
+                    titulo={nomeDoPapel(p)}
+                    descricao={DADOS_FUNCAO[p.funcao].descricao}
+                    nota={notaNoPapel(j, p)}
+                    forca={j.forca}
+                    onClick={() => onPapel(p)}
+                  />
+                ))}
+              </fieldset>
+            )}
+            {!vaga && (
+              <p className="text-xs text-suave">
+                {t("Arraste o jogador para cima de quem está em campo para fazer a troca.")}
+              </p>
+            )}
+          </>
+        )}
+        {aba === "atributos" && (
+          <PainelDeAtributos posicao={j.posicao} detalhes={detalhes} compacto />
+        )}
+        {aba === "especialidades" && (
+          <PainelDeEspecialidades
+            posicao={j.posicao}
+            detalhes={detalhes}
+            especialidades={j.especialidades ?? especialidadesDosDetalhes(j.posicao, detalhes)}
+          />
+        )}
+        {aba === "historico" &&
+          (historico ?? (
+            <p className="text-xs text-suave">{t("O histórico do jogador aparece na carreira.")}</p>
+          ))}
+      </div>
     </div>
   );
 }
