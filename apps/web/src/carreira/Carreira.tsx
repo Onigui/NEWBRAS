@@ -51,7 +51,7 @@ import { Calendario } from "./Calendario";
 import { Competicoes } from "./Competicoes";
 import { Premios } from "./Premios";
 import { Jogos } from "./Jogos";
-import { abasDoPlantao, Plantao } from "./Plantao";
+import { abasDoPlantao, FaixaDoPlantao, Plantao } from "./Plantao";
 import { Plantel } from "./Plantel";
 import { Selecoes } from "./Selecoes";
 import { Base } from "./Base";
@@ -334,6 +334,7 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
                 aba={aba}
               />
             ),
+            faixa: (agora) => <FaixaDoPlantao mundo={mundo} jogos={jogo.plantao} agora={agora} />,
           }}
           onNovo={() => {
             setJogo(null);

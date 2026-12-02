@@ -17,10 +17,15 @@ interface Props {
   anterior: Instantaneo;
   atual: Instantaneo;
   fracao: number;
-  cores: { casa: CorTime; fora: CorTime };
+  cores: {
+    casa: CorTime;
+    fora: CorTime;
+  };
   numeros: readonly (number | undefined)[];
   destaque: Evento | null;
   rotuloDestaque?: string;
+  /** Ocupa a altura de quem o contém (centralizado, sem distorcer). */
+  preencher?: boolean;
 }
 
 const tela = (y: number) => 68 - y;
@@ -35,13 +40,14 @@ export function MiniCampo({
   numeros,
   destaque,
   rotuloDestaque,
+  preencher = false,
 }: Props) {
   const bx = entre(anterior.bola[0], atual.bola[0], fracao);
   const by = entre(anterior.bola[1], atual.bola[1], fracao);
   return (
     <svg
       viewBox="-6 -6 117 80"
-      className="w-full rounded-md"
+      className={`${preencher ? "h-full" : ""} w-full rounded-md`}
       role="img"
       aria-label={t("Mini-campo da partida")}
     >

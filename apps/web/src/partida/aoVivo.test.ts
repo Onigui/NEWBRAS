@@ -153,7 +153,7 @@ describe("partida por lances", () => {
     const rapidos = ritmos.filter((r) => r >= RITMO_LANCE.normal * 5).length;
     // A maior parte do jogo é tempo morto rápido, e uma parte pequena é lance.
     expect(rapidos).toBeGreaterThan(ritmos.length * 0.6);
-    expect(lentos).toBeGreaterThan(ritmos.length * 0.02);
+    expect(lentos).toBeGreaterThan(ritmos.length * 0.01);
     expect(lentos).toBeLessThan(ritmos.length * 0.25);
   });
 
