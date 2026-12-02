@@ -3,6 +3,7 @@ export * from "./formacoes";
 export * from "./tipos";
 export * from "./tatica";
 export * from "./planos";
+export * from "./individuais";
 export { casarVagas, previaDaTatica, type PreviaDaTatica } from "./previa";
 export * from "./cobrancas";
 export {

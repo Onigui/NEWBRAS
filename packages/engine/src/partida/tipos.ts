@@ -13,6 +13,7 @@ import type {
 } from "@newbras/data";
 import type { Tatica, TaticaAntiga } from "./tatica";
 import type { Planos } from "./planos";
+import type { InstrucoesIndividuais } from "./individuais";
 import type { Formacao, Vaga } from "./formacoes";
 
 export type LadoCampo = "casa" | "fora";
@@ -97,6 +98,8 @@ export interface TimePartida {
   tatica?: Tatica | TaticaAntiga;
   /** Planos B e C e os gatilhos (o plano A é a tática e a formação de início). */
   planos?: Planos;
+  /** Instruções individuais por id de jogador (até 3 cada). */
+  individuais?: Record<string, InstrucoesIndividuais>;
   /**
    * A CPU troca cansados e lesionados sozinha. O time do humano só troca lesionado sozinho quando
    * ninguém decide na hora (simulação ou pular para o fim); ao vivo, quem decide é o técnico.

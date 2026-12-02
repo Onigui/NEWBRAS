@@ -92,6 +92,11 @@ export const FUNCOES = [
   "pivo",
   "falso-9",
   "atacante-velocidade",
+  // Novas na 17c.
+  "lateral-invertido",
+  "zagueiro-que-sai",
+  "meia-infiltrador",
+  "ponta-que-volta",
 ] as const;
 export type Funcao = (typeof FUNCOES)[number];
 
@@ -106,6 +111,57 @@ export interface DadosFuncao {
 }
 
 export const DADOS_FUNCAO: Record<Funcao, DadosFuncao> = {
+  "lateral-invertido": {
+    nome: "Lateral invertido",
+    descricao: "Fecha por dentro e vira meio-campista com a bola; cruza pouco.",
+    familia: "L",
+    pesos: {
+      passe: 2.5,
+      marcacao: 2,
+      desarme: 2,
+      armacao: 1.5,
+      velocidade: 1.5,
+      resistencia: 1,
+    },
+  },
+  "zagueiro-que-sai": {
+    nome: "Zagueiro que sai na marcação",
+    descricao: "Sai da linha para pegar o atacante que recua para receber; ganha no corpo.",
+    familia: "Z",
+    pesos: {
+      marcacao: 3,
+      desarme: 3,
+      forcaFisica: 2,
+      velocidade: 2,
+      cabeceio: 1,
+    },
+  },
+  "meia-infiltrador": {
+    nome: "Meia infiltrador",
+    descricao: "Chega na área de surpresa, vindo de trás, e recebe nas costas da zaga.",
+    familia: "M",
+    pesos: {
+      finalizacao: 2,
+      velocidade: 2,
+      resistencia: 2,
+      passe: 1.5,
+      drible: 1,
+      armacao: 1,
+    },
+  },
+  "ponta-que-volta": {
+    nome: "Ponta que volta",
+    descricao: "Ajuda o lateral na marcação; ataca menos e defende mais.",
+    familia: "A",
+    pesos: {
+      velocidade: 2.5,
+      resistencia: 2.5,
+      marcacao: 2,
+      desarme: 1.5,
+      cruzamento: 1.5,
+      drible: 1,
+    },
+  },
   goleiro: {
     nome: "Goleiro",
     descricao: "Fica no gol e defende.",
@@ -393,16 +449,16 @@ export const DADOS_FUNCAO: Record<Funcao, DadosFuncao> = {
 /** Funções de cada posição de campo; a primeira é a padrão. */
 export const FUNCOES_DA_POSICAO: Record<PosicaoCampo, readonly Funcao[]> = {
   GOL: ["goleiro", "goleiro-libero"],
-  ZAG: ["zagueiro", "zagueiro-construtor", "libero"],
-  LD: ["lateral", "lateral-defensivo", "ala"],
-  LE: ["lateral", "lateral-defensivo", "ala"],
+  ZAG: ["zagueiro", "zagueiro-construtor", "libero", "zagueiro-que-sai"],
+  LD: ["lateral", "lateral-defensivo", "ala", "lateral-invertido"],
+  LE: ["lateral", "lateral-defensivo", "ala", "lateral-invertido"],
   VOL: ["volante", "volante-construtor"],
-  MC: ["meio-campista", "box-to-box", "armador"],
+  MC: ["meio-campista", "box-to-box", "armador", "meia-infiltrador"],
   MD: ["meia-aberto", "meia-por-dentro"],
   ME: ["meia-aberto", "meia-por-dentro"],
   MEI: ["meia-armador", "meia-atacante"],
-  PD: ["ponta", "ponta-invertido"],
-  PE: ["ponta", "ponta-invertido"],
+  PD: ["ponta", "ponta-invertido", "ponta-que-volta"],
+  PE: ["ponta", "ponta-invertido", "ponta-que-volta"],
   SA: ["segundo-atacante"],
   CA: ["centroavante", "pivo", "falso-9", "atacante-velocidade"],
 };

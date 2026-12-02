@@ -541,6 +541,10 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
             avisos={avisosHoje}
             icones={iconesHoje}
             historicoDe={historicoDe}
+            individuaisDe={(id) => c.individuais?.[id]}
+            onIndividuais={(id, ind) =>
+              mudar((x) => ({ ...x, individuais: { ...x.individuais, [id]: ind } }))
+            }
             indisponiveis={foraDeHoje}
             guardadas={c.formacoesSalvas}
             onGuardar={(f) =>
@@ -647,6 +651,10 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
                   avisos={avisos}
                   icones={icones}
                   historicoDe={historicoDe}
+                  individuaisDe={(id) => c.individuais?.[id]}
+                  onIndividuais={(id, ind) =>
+                    mudar((x) => ({ ...x, individuais: { ...x.individuais, [id]: ind } }))
+                  }
                   indisponiveis={foraDeHoje}
                   guardadas={c.formacoesSalvas}
                   onGuardar={(f) =>

@@ -67,6 +67,7 @@ import {
 } from "../partida/tipos";
 import { normalizarTatica, TATICA_PADRAO, type Tatica } from "../partida/tatica";
 import type { Planos } from "../partida/planos";
+import type { InstrucoesIndividuais } from "../partida/individuais";
 import { eventosDoDia, inicioDaCarreira } from "./calendario";
 import { dataCurta, somarDias } from "./datas";
 import { diaDosConvocados, foraPelaSelecao, noticiaDaConvocacao } from "./selecao";
@@ -272,6 +273,8 @@ export interface Carreira {
   tatica: Tatica;
   /** Planos B e C e os gatilhos (o plano A é a tática acima com a escalação). */
   planos?: Planos;
+  /** Instruções individuais por id de jogador (até 3 cada). */
+  individuais?: Record<string, InstrucoesIndividuais>;
   formacoesSalvas: FormacaoSalva[];
   /** Amistosos (os jogos oficiais ficam nas competições). */
   agenda: Compromisso[];
@@ -1193,6 +1196,7 @@ export function timeDoCompromisso(
         : escalacaoAutomatica(jogadores, "4-4-2", { reservas }),
     tatica: humano ? c.tatica : TATICA_PADRAO,
     ...(humano && c.planos ? { planos: c.planos } : {}),
+    ...(humano && c.individuais ? { individuais: c.individuais } : {}),
     cpu: !humano,
     ...(humano && !daSelecao ? { moral: c.moral } : {}),
     ...(humano

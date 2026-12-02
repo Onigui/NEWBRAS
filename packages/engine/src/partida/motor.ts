@@ -23,6 +23,7 @@ import {
   type Posicao,
 } from "@newbras/data";
 import { clonarProfundo } from "./clonar";
+import { limparIndividuais, type InstrucoesIndividuais } from "./individuais";
 import { casarVagas } from "./previa";
 import { gatilhoBate, normalizarPlanos, type LetraDoPlano, type Planos } from "./planos";
 import {
@@ -152,6 +153,8 @@ interface Atleta {
   forma: number;
   /** Posição e função em campo (null no banco). */
   papel: PapelEmCampo | null;
+  /** Instruções individuais do técnico (até 3). */
+  ind: InstrucoesIndividuais;
   /** Como a função joga (posicionamento e preferências). */
   comp: Comportamento;
 }
@@ -354,6 +357,7 @@ export class Partida {
       marcado: null,
       forma: 1,
       papel: null,
+      ind: dados.individuais?.[j.id] ?? {},
       comp: COMPORTAMENTO.goleiro,
       est: {
         id: j.id,
@@ -509,6 +513,19 @@ export class Partida {
     this.semTecnicoNaTela = true;
     while (!this.encerrada) this.passo();
     return this.resultado();
+  }
+
+  /** Instruções individuais de quem está no time (por id). */
+  individuais(lado: LadoCampo): Record<string, InstrucoesIndividuais> {
+    const saida: Record<string, InstrucoesIndividuais> = {};
+    for (const a of this.times[lado].atletas) if (Object.keys(a.ind).length) saida[a.j.id] = a.ind;
+    return saida;
+  }
+
+  /** Muda as instruções individuais de um jogador (limpas e com o limite de 3). */
+  mudarIndividuais(lado: LadoCampo, id: string, ind: InstrucoesIndividuais): void {
+    const a = this.times[lado].atletas.find((x) => x.j.id === id);
+    if (a) a.ind = limparIndividuais(ind);
   }
 
   /** Plano em uso. */
@@ -1069,7 +1086,9 @@ export class Partida {
     let d2 = Infinity;
     for (const a of this.emCampoDe(defensor.lado)) {
       if (a.vaga === 0 && !bolaNaArea) continue;
-      const d = distancia(a.pos, this.bola);
+      // Pressionar mais (ou segurar a posição) muda quem vai na bola.
+      const d =
+        distancia(a.pos, this.bola) * (a.ind.pressao === 1 ? 0.7 : a.ind.pressao === -1 ? 1.6 : 1);
       if (d < d1) {
         p3 = p2;
         d3 = d2;
@@ -1205,6 +1224,16 @@ export class Partida {
             x += (bx - x) * 0.1;
             y += (by - y) * 0.15;
           }
+          // Instruções individuais: aberto ou por dentro, mais atrás ou pisando na área, voltar ou
+          // ficar na frente.
+          if (atacando && !goleiro) {
+            if (a.ind.posicao === 1 && Math.abs(vaga.y - MEIO_Y) > 4)
+              y += Math.sign(vaga.y - MEIO_Y) * 5;
+            else if (a.ind.posicao === -1) y += (MEIO_Y - y) * 0.4;
+            if (a.ind.avanco) x += a.ind.avanco * 5;
+            if (a.ind.avanco === 1 && bx > 72) x = Math.max(x, Math.min(bx + 6, 91));
+          }
+          if (!atacando && !goleiro && a.ind.voltar === false) x = Math.max(x, 60);
           // Três na frente: os atacantes mais adiantados não voltam, esperando o contra-ataque.
           if (!atacando && perfil.especial.has("tres-na-frente") && vaga.posicao === "A")
             x = Math.max(x, 62 - (avancoBase - perfil.avancoDefendendo));
@@ -1520,7 +1549,10 @@ export class Partida {
     // Quem tem a especialidade do lance arrisca mais nele.
     // Último terço: chutar de fora ou trabalhar até a área.
     if (d > 18) wChute *= perfil.chuteDeFora;
-    if (d > 18) wChute *= this.puxa(dono, "bomba");
+    // Instrução individual de chute de fora: manda até sobre a especialidade.
+    const chuteDeFora = dono.ind.chuteDeFora ?? 0;
+    if (d > 18) wChute *= chuteDeFora === -1 ? 0.45 : this.puxa(dono, "bomba");
+    if (d > 18 && chuteDeFora === 1) wChute *= 1.8;
     else if (d > 14) wChute *= this.puxa(dono, "chuteColocado");
     // Livre na entrada da área, arrisca; cercado lá dentro, prefere servir quem chega.
     if (d > 16 && d <= 28 && maisPerto > 4) wChute *= 2.2;
@@ -1534,7 +1566,8 @@ export class Partida {
     const wDrible =
       (pertos > 0 || maisPerto < 3 ? 0.3 * (dri / nivel) ** 2 : 0.04 * (dri / nivel)) *
       this.puxa(dono, "drible") *
-      perfil.drible;
+      perfil.drible *
+      (dono.ind.drible === 1 ? 1.6 : dono.ind.drible === -1 ? 0.45 : 1);
     let wConduz =
       (maisPerto > 6 ? 1.8 * (vel / nivel) : 0.25) * this.puxa(dono, "conducao") * perfil.conducao;
     if (recuperou === 1) wConduz *= 1.3;
@@ -1605,7 +1638,12 @@ export class Partida {
         (0.5 + livre / 10) *
         (0.4 + linha / 6) *
         // No terço final, avançar pesa menos: o jogo roda para quem chega de trás.
-        Math.exp(avanco / (perfil.escalaDoAvanco * (q.x > 70 ? 1.8 : 1)));
+        Math.exp(
+          avanco /
+            (perfil.escalaDoAvanco *
+              (q.x > 70 ? 1.8 : 1) *
+              (dono.ind.passe === 1 ? 0.85 : dono.ind.passe === -1 ? 1.15 : 1)),
+        );
       if (avanco > 15) nota *= perfil.profundidade ** 0.8 * (recuperou === 1 ? 1.3 : 1);
       if (dist > 30) nota *= 0.6 * this.puxa(dono, "lancador") * perfil.lancamento;
       // Instruções especiais: toque curto, pivô e inversão de jogo.
@@ -1630,7 +1668,12 @@ export class Partida {
       // Quem decide pesa o risco: passe arriscado só compensa se avança muito.
       const risco =
         (linha < 1.5 ? 0.2 : linha < 3 ? 0.06 : 0) + (livre < 1.5 ? 0.22 : livre < 3.5 ? 0.08 : 0);
-      nota *= (1 - risco) ** (perfil.expoenteDoRisco * (recuperou === -1 ? 1.2 : 1) * leitura);
+      nota *=
+        (1 - risco) **
+        (perfil.expoenteDoRisco *
+          (recuperou === -1 ? 1.2 : 1) *
+          (dono.ind.passe === -1 ? 1.35 : dono.ind.passe === 1 ? 0.7 : 1) *
+          leitura);
       opcoes.push({ c, rq, dist, linha, livre, nota });
     }
     const profundidade = goleiro
@@ -1940,7 +1983,9 @@ export class Partida {
       this.acaoEm = this.t + 1;
       return;
     }
-    const dureza = this.times[marcador.lado].perfil.boteFalta;
+    const dureza =
+      this.times[marcador.lado].perfil.boteFalta *
+      (marcador.ind.bote === 1 ? 1.35 : marcador.ind.bote === -1 ? 0.72 : 1);
     // Na área, o defensor evita derrubar: falta ali é pênalti.
     const naAreaDrible = naArea(noQuadro(dono.pos, this.paraDireita(dono.lado)));
     const agressivo = 0.7 + 0.6 * (this.sub(marcador, "agressividade") / 100);
@@ -1968,7 +2013,10 @@ export class Partida {
       }
     }
     if (!marcador) return false;
-    const dureza = this.times[marcador.lado].perfil.boteFrequencia * 1.03;
+    const dureza =
+      this.times[marcador.lado].perfil.boteFrequencia *
+      1.03 *
+      (marcador.ind.bote === 1 ? 1.15 : marcador.ind.bote === -1 ? 0.8 : 1);
     // Agressividade: quem gosta da dividida dá mais botes e faz mais falta.
     const agressivo = 0.7 + 0.6 * (this.sub(marcador, "agressividade") / 100);
     if (!this.rng.chance(0.1 * dureza * marcador.comp.bote * agressivo)) return false;
