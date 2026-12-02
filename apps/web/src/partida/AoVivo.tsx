@@ -1,9 +1,10 @@
 /**
- * Tela de partida (Fase 7): placar, mini-campo ao vivo ou modo clássico, controles de ritmo,
- * trocas e instruções do técnico durante o jogo, e o resumo no fim.
+ * Tela de partida (Fase 7, reorganizada no Lote 2): na primeira linha o placar à esquerda e os
+ * controles à direita; no meio o campo e, ao lado, as abas Instruções, Plantão, Jogos do dia e
+ * Tabela ao vivo; embaixo, na largura toda, Lance a lance, Estatísticas e Notas.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { camisasDoClube, corDeTexto, NOME_POSICAO, type Clube } from "@newbras/data";
+import { camisasDoClube, corDeTexto, type Clube } from "@newbras/data";
 import {
   FORMACOES,
   NOMES_FORMACOES,
@@ -18,15 +19,21 @@ import {
   type ResultadoPartida,
   type TimePartida,
 } from "@newbras/engine";
-import { EditorFormacao, papelENota } from "../components/EditorFormacao";
+import { EditorFormacao } from "../components/EditorFormacao";
 import { Escudo } from "../components/Escudo";
 import { Botao, Campo, estiloCampo } from "../editor/ui";
 import { MiniCampo, type CorTime } from "./MiniCampo";
 import { NotasAoVivo } from "./NotasAoVivo";
-import { Estatisticas, HUMOR, LanceALance, Notas } from "./Resumo";
+import { Estatisticas, LanceALance, Notas } from "./Resumo";
 import { useSonsDaPartida } from "../sons/useSonsDaPartida";
 import { Placas } from "./Placas";
-import { NOME_VELOCIDADE, usePartidaAoVivo, type Velocidade } from "./usePartidaAoVivo";
+import {
+  NOME_EXIBICAO,
+  NOME_VELOCIDADE,
+  usePartidaAoVivo,
+  type Exibicao,
+  type Velocidade,
+} from "./usePartidaAoVivo";
 import { t } from "@newbras/textos";
 
 const NOME_ESTILO: Record<Estilo, string> = {
@@ -56,6 +63,17 @@ const ROTULO_DESTAQUE: Partial<Record<Evento["tipo"], string>> = {
   lesao: t("LESÃO"),
 };
 
+/** Abas do plantão ao lado do campo: gols saindo, placares do dia e a tabela ao vivo. */
+export type AbaDoPlantao = "plantao" | "jogos" | "tabela";
+type AbaDoLado = "time" | "instrucoes" | AbaDoPlantao;
+const NOME_ABA_DO_LADO: Record<AbaDoLado, string> = {
+  time: t("Time"),
+  instrucoes: t("Instruções"),
+  plantao: t("Plantão"),
+  jogos: t("Jogos do dia"),
+  tabela: t("Tabela ao vivo"),
+};
+
 interface Props {
   opcoes: OpcoesPartida;
   clubes: Record<LadoCampo, Clube | undefined>;
@@ -66,8 +84,14 @@ interface Props {
   rotuloNovo?: string;
   /** Chamado uma vez, quando o jogo termina (a carreira lança o resultado). */
   onTerminou?: (resultado: ResultadoPartida) => void;
-  /** Painel ao lado do jogo que acompanha o relógio (o plantão de gols da carreira). */
-  plantao?: (agora: { minuto: number; placar: [number, number]; fim: boolean }) => ReactNode;
+  /** Abas ao lado do jogo que acompanham o relógio (o plantão de gols da carreira). */
+  plantao?: {
+    abas: readonly AbaDoPlantao[];
+    render: (
+      agora: { minuto: number; placar: [number, number]; fim: boolean },
+      aba: AbaDoPlantao,
+    ) => ReactNode;
+  };
   /** Parada até virar falso (a entrada do jogo grande está na tela). */
   espera?: boolean;
 }
@@ -111,6 +135,14 @@ export function AoVivo({
   const [classico, setClassico] = useState(false);
   const [todos, setTodos] = useState(false);
   const [aba, setAba] = useState<"lances" | "estatisticas" | "notas">("lances");
+  const [notasDe, setNotasDe] = useState<LadoCampo>(humano ?? "casa");
+  const fimDoJogo = !!estado.resultado;
+  const abasDoLado: AbaDoLado[] = [
+    ...(humano && !fimDoJogo ? (["time", "instrucoes"] as const) : []),
+    ...(plantao?.abas ?? []),
+  ];
+  const [abaDoLado, setAbaDoLado] = useState<AbaDoLado | undefined>(abasDoLado[0]);
+  const ladoAtivo = abaDoLado && abasDoLado.includes(abaDoLado) ? abaDoLado : abasDoLado[0];
   const times: Record<LadoCampo, TimePartida> = { casa: opcoes.casa, fora: opcoes.fora };
   const porId = useMemo(
     () => new Map([...opcoes.casa.jogadores, ...opcoes.fora.jogadores].map((j) => [j.id, j])),
@@ -160,7 +192,7 @@ export function AoVivo({
   }, [fim, onTerminou]);
   // Números de agora: só calculados quando alguém vai olhar (aba aberta ou painel de trocas).
   const parcial = !fim && (aba !== "lances" || humano) ? partida.parcial() : null;
-  const notas = new Map(parcial?.jogadores.map((j) => [j.id, j.nota]) ?? []);
+  const numerosDoJogo = fim ?? parcial;
   useSonsDaPartida(estado.eventos, partida.placar, ao.rodando, partida.terminada, humano);
   const placas = (noCampo: boolean) => (
     <Placas
@@ -180,50 +212,148 @@ export function AoVivo({
       ? t("Intervalo")
       : rotuloMinuto({ ...partida.relogio, minuto: partida.relogio.minuto });
 
+  const agora = {
+    minuto: partida.relogio.minuto,
+    placar: [partida.placar[0], partida.placar[1]] as [number, number],
+    fim: !!fim,
+  };
+  const abaBotao = (ativo: boolean) =>
+    `rounded-t-md border-2 border-b-0 px-4 py-2 font-bold ${
+      ativo
+        ? "border-placar-borda bg-placar text-canarinho"
+        : "border-transparent bg-white/5 text-suave hover:text-cal"
+    }`;
+
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
       {classico && placas(false)}
-      <section className="flex items-center justify-center gap-4 rounded-md border-2 border-placar-borda bg-placar px-4 py-4 sm:gap-6">
-        <div className="flex min-w-0 flex-1 items-center justify-end gap-3">
-          <span className="truncate text-right font-placar text-2xl font-bold sm:text-3xl">
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-md border-2 border-placar-borda bg-placar px-3 py-2">
+        <div className="flex min-w-0 items-center gap-3">
+          {clubes.casa && <Escudo clube={clubes.casa} tamanho={36} />}
+          <span className="max-w-[10rem] truncate font-placar text-xl font-bold">
             {opcoes.casa.nome}
           </span>
-          {clubes.casa && <Escudo clube={clubes.casa} tamanho={48} />}
-        </div>
-        <div className="text-center">
-          <p
-            className="font-placar text-6xl font-black text-canarinho tabular-nums"
+          <span
+            className="font-placar text-4xl font-black text-canarinho tabular-nums"
             aria-label={t("Placar")}
           >
             {partida.placar[0]} x {partida.placar[1]}
-          </p>
-          <p className="text-sm font-bold text-suave tabular-nums" aria-live="polite">
-            {relogio}
-            {fim?.penaltis
-              ? t(" (pênaltis {penaltis} x {penaltis2})", {
-                  penaltis: fim.penaltis[0],
-                  penaltis2: fim.penaltis[1],
-                })
-              : ""}
-          </p>
-          {!fim && !estado.aviso && acrescimo !== null && (
-            <p className="mt-1 inline-block rounded bg-canarinho px-2 py-0.5 text-xs font-black text-placar">
-              {t("+{acrescimo} de acréscimo", { acrescimo })}
-            </p>
-          )}
-        </div>
-        <div className="flex min-w-0 flex-1 items-center gap-3">
-          {clubes.fora && <Escudo clube={clubes.fora} tamanho={48} />}
-          <span className="truncate font-placar text-2xl font-bold sm:text-3xl">
+          </span>
+          <span className="max-w-[10rem] truncate font-placar text-xl font-bold">
             {opcoes.fora.nome}
           </span>
+          {clubes.fora && <Escudo clube={clubes.fora} tamanho={36} />}
+          <span className="flex flex-col text-sm font-bold text-suave tabular-nums">
+            <span aria-live="polite">
+              {relogio}
+              {fim?.penaltis
+                ? t(" (pênaltis {penaltis} x {penaltis2})", {
+                    penaltis: fim.penaltis[0],
+                    penaltis2: fim.penaltis[1],
+                  })
+                : ""}
+            </span>
+            {!fim && !estado.aviso && acrescimo !== null && (
+              <span className="rounded bg-canarinho px-1.5 text-xs font-black text-placar">
+                {t("+{acrescimo} de acréscimo", { acrescimo })}
+              </span>
+            )}
+            {!fim && ao.rodando && estado.acelerando && (
+              <span className="text-xs text-[#7cc4f5]" title={t("Tempo sem lance de perigo")}>
+                {t("⏩ acelerando")}
+              </span>
+            )}
+          </span>
+        </div>
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+          {fim ? (
+            <Botao variante="primario" onClick={onNovo}>
+              {rotuloNovo ?? t("Novo jogo")}
+            </Botao>
+          ) : ao.rodando ? (
+            <Botao variante="primario" onClick={ao.pausar}>
+              {t("Pausar (espaço)")}
+            </Botao>
+          ) : (
+            <Botao variante="primario" onClick={ao.continuar}>
+              {t("Continuar (espaço)")}
+            </Botao>
+          )}
+          {!fim && <Botao onClick={ao.pular}>{t("Pular para o fim")}</Botao>}
+          {!fim && (
+            <select
+              className={estiloCampo.replace("w-full", "w-auto")}
+              aria-label={t("Velocidade")}
+              value={ao.velocidade}
+              onChange={(e) => ao.setVelocidade(e.target.value as Velocidade)}
+            >
+              {(Object.keys(NOME_VELOCIDADE) as Velocidade[]).map((v) => (
+                <option key={v} value={v}>
+                  {NOME_VELOCIDADE[v]}
+                </option>
+              ))}
+            </select>
+          )}
+          {!fim && (
+            <select
+              className={estiloCampo.replace("w-full", "w-auto")}
+              aria-label={t("Exibição")}
+              value={ao.exibicao}
+              onChange={(e) => ao.setExibicao(e.target.value as Exibicao)}
+            >
+              {(Object.keys(NOME_EXIBICAO) as Exibicao[]).map((v) => (
+                <option key={v} value={v}>
+                  {NOME_EXIBICAO[v]}
+                </option>
+              ))}
+            </select>
+          )}
+          <Botao onClick={() => setClassico((c) => !c)}>
+            {classico ? t("Mini-campo") : t("Modo clássico")}
+          </Botao>
         </div>
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
-        <div className="flex min-w-0 flex-col gap-3">
-          {!classico && (
-            <div className="relative rounded-md border-2 border-placar-borda bg-placar p-2">
+      {estado.aviso && (
+        <p
+          className="rounded-md border-2 border-canarinho bg-placar px-4 py-3 font-bold"
+          role="status"
+        >
+          {estado.aviso}
+        </p>
+      )}
+
+      {/* Duas colunas iguais: o campo do jogo dá a altura, e o painel ao lado rola por dentro. */}
+      <div className={`grid gap-3 ${ladoAtivo ? "lg:grid-cols-2" : ""}`}>
+        <div className="flex min-w-0 flex-col">
+          <div className="flex items-end justify-between gap-2">
+            <span className={abaBotao(true)}>{classico ? t("Lance a lance") : t("Ao vivo")}</span>
+            {!classico && (
+              <span className="pb-1.5 text-xs text-suave">
+                {t("{nome} ataca para a {periodo}.", {
+                  nome: opcoes.casa.nome,
+                  periodo:
+                    partida.relogio.periodo === 1 || partida.relogio.periodo === 3
+                      ? "direita"
+                      : "esquerda",
+                })}
+              </span>
+            )}
+          </div>
+          {classico ? (
+            <div className="rounded-b-md rounded-tr-md border-2 border-placar-borda bg-placar p-3 lg:aspect-[1.25]">
+              <LanceALance
+                eventos={estado.eventos}
+                contexto={contexto}
+                todos={todos}
+                onTodos={() => setTodos((x) => !x)}
+                recentesPrimeiro={!fim}
+                altura="max-h-[24rem]"
+                semMoldura
+              />
+            </div>
+          ) : (
+            <div className="relative flex flex-col justify-center rounded-b-md rounded-tr-md border-2 border-placar-borda bg-placar p-2 lg:aspect-[1.25]">
               {placas(true)}
               <MiniCampo
                 anterior={exibicao.anterior}
@@ -236,165 +366,152 @@ export function AoVivo({
                   ? { rotuloDestaque: ROTULO_DESTAQUE[exibicao.destaque.tipo] }
                   : {})}
               />
-              <p className="px-1 pt-1 text-xs text-suave">
-                {t("{nome} ataca para a {periodo}. Bola com contorno branco: quem está com ela.", {
-                  nome: opcoes.casa.nome,
-                  periodo:
-                    partida.relogio.periodo === 1 || partida.relogio.periodo === 3
-                      ? "direita"
-                      : "esquerda",
-                })}
-              </p>
             </div>
           )}
-          {estado.aviso && (
-            <p
-              className="rounded-md border-2 border-canarinho bg-placar px-4 py-3 font-bold"
-              role="status"
-            >
-              {estado.aviso}
-            </p>
-          )}
-          {!fim && (
-            <div className="flex gap-1" role="tablist" aria-label={t("O que ver durante o jogo")}>
-              {(
-                [
-                  ["lances", t("Lance a lance")],
-                  ["estatisticas", t("Estatísticas")],
-                  ["notas", t("Notas dos jogadores")],
-                ] as const
-              ).map(([id, rotulo]) => (
+        </div>
+
+        {ladoAtivo && (
+          <aside className="flex min-h-[28rem] min-w-0 flex-col">
+            <div className="flex flex-wrap gap-1" role="tablist" aria-label={t("Ao lado do jogo")}>
+              {abasDoLado.map((id) => (
                 <button
                   key={id}
                   type="button"
                   role="tab"
-                  aria-selected={aba === id}
-                  className={`rounded-t-md border-2 border-b-0 px-3 py-1.5 text-sm font-bold ${
-                    aba === id
-                      ? "border-placar-borda bg-placar text-cal"
-                      : "border-transparent text-suave hover:text-cal"
-                  }`}
-                  onClick={() => setAba(id)}
+                  aria-selected={ladoAtivo === id}
+                  className={abaBotao(ladoAtivo === id)}
+                  onClick={() => setAbaDoLado(id)}
                 >
-                  {rotulo}
+                  {NOME_ABA_DO_LADO[id]}
                 </button>
               ))}
             </div>
-          )}
-          {(fim || aba === "lances") && (
-            <LanceALance
-              eventos={estado.eventos}
-              contexto={contexto}
-              todos={todos}
-              onTodos={() => setTodos((x) => !x)}
-              recentesPrimeiro={!fim}
-              altura={classico ? "max-h-[36rem]" : "max-h-72"}
-            />
-          )}
-          {!fim && aba === "estatisticas" && parcial && (
-            <Estatisticas estatisticas={parcial.estatisticas} />
-          )}
-          {!fim && aba === "notas" && parcial && (
-            <section className="rounded-md border-2 border-placar-borda bg-placar p-4">
-              <NotasAoVivo
-                jogadores={parcial.jogadores}
-                times={times}
-                emCampo={{ casa: partida.emCampo("casa"), fora: partida.emCampo("fora") }}
-                destacar={humano}
-              />
-              <p className="mt-2 text-xs text-suave">
-                {t(
-                  "Nota parcial, considerando o placar de agora: verde acima de 7, amarela de 6 a 7, vermelha abaixo de 6. Fôlego em vermelho: abaixo de 60%.",
+            <div className="relative flex-1 rounded-b-md rounded-tr-md border-2 border-placar-borda bg-placar">
+              <div className="overflow-y-auto p-3 lg:absolute lg:inset-0">
+                {(ladoAtivo === "time" || ladoAtivo === "instrucoes") && humano && !fim && (
+                  <Comando
+                    parte={ladoAtivo}
+                    lado={humano}
+                    time={times[humano]}
+                    partida={partida}
+                    porId={porId}
+                    onMudou={ao.atualizar}
+                  />
                 )}
-              </p>
-            </section>
-          )}
-        </div>
-
-        <aside className="flex min-w-0 flex-col gap-3">
-          <section className="flex flex-col gap-3 rounded-md border-2 border-placar-borda bg-placar p-4">
-            <div className="flex flex-wrap gap-2">
-              {fim ? (
-                <Botao variante="primario" onClick={onNovo}>
-                  {rotuloNovo ?? t("Novo jogo")}
-                </Botao>
-              ) : ao.rodando ? (
-                <Botao variante="primario" onClick={ao.pausar}>
-                  {t("Pausar (espaço)")}
-                </Botao>
-              ) : (
-                <Botao variante="primario" onClick={ao.continuar}>
-                  {t("Continuar (espaço)")}
-                </Botao>
-              )}
-              {!fim && <Botao onClick={ao.pular}>{t("Pular para o fim")}</Botao>}
-              <Botao onClick={() => setClassico((c) => !c)}>
-                {classico ? t("Mini-campo") : t("Modo clássico")}
-              </Botao>
+                {ladoAtivo !== "time" &&
+                  ladoAtivo !== "instrucoes" &&
+                  plantao?.render(agora, ladoAtivo)}
+              </div>
             </div>
-            {!fim && (
-              <Campo rotulo={t("Velocidade")}>
-                <select
-                  className={estiloCampo}
-                  value={ao.velocidade}
-                  onChange={(e) => ao.setVelocidade(e.target.value as Velocidade)}
-                >
-                  {(Object.keys(NOME_VELOCIDADE) as Velocidade[]).map((v) => (
-                    <option key={v} value={v}>
-                      {NOME_VELOCIDADE[v]}
-                    </option>
-                  ))}
-                </select>
-              </Campo>
-            )}
-          </section>
-
-          {plantao?.({
-            minuto: partida.relogio.minuto,
-            placar: [partida.placar[0], partida.placar[1]],
-            fim: !!fim,
-          })}
-
-          {humano && !fim && (
-            <Comando
-              lado={humano}
-              time={times[humano]}
-              partida={partida}
-              porId={porId}
-              notas={notas}
-              onMudou={ao.atualizar}
-            />
-          )}
-        </aside>
+          </aside>
+        )}
       </div>
 
-      {fim && (
-        <>
-          <Estatisticas estatisticas={fim.estatisticas} />
-          <div className="grid gap-4 md:grid-cols-2">
-            <Notas resultado={fim} time={opcoes.casa} lado="casa" />
-            <Notas resultado={fim} time={opcoes.fora} lado="fora" />
-          </div>
-        </>
-      )}
+      <section className="flex flex-col">
+        <div className="flex flex-wrap gap-1" role="tablist" aria-label={t("O que ver do jogo")}>
+          {(
+            [
+              ["lances", t("Lance a lance")],
+              ["estatisticas", t("Estatísticas")],
+              ["notas", t("Notas")],
+            ] as const
+          ).map(([id, rotulo]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={aba === id}
+              className={abaBotao(aba === id)}
+              onClick={() => setAba(id)}
+            >
+              {rotulo}
+            </button>
+          ))}
+        </div>
+        <div className="rounded-b-md rounded-tr-md border-2 border-placar-borda bg-placar p-3">
+          {aba === "lances" &&
+            (classico ? (
+              <p className="text-sm text-suave">
+                {t("No modo clássico, o lance a lance fica no lugar do campo.")}
+              </p>
+            ) : (
+              <LanceALance
+                eventos={estado.eventos}
+                contexto={contexto}
+                todos={todos}
+                onTodos={() => setTodos((x) => !x)}
+                recentesPrimeiro={!fim}
+                altura="max-h-80"
+                semMoldura
+              />
+            ))}
+          {aba === "estatisticas" && numerosDoJogo && (
+            <Estatisticas estatisticas={numerosDoJogo.estatisticas} semMoldura />
+          )}
+          {aba === "notas" && (
+            <div className="flex flex-col gap-2">
+              <div className="flex gap-1" role="tablist" aria-label={t("Notas de qual time")}>
+                {(["casa", "fora"] as const).map((l) => (
+                  <button
+                    key={l}
+                    type="button"
+                    role="tab"
+                    aria-selected={notasDe === l}
+                    onClick={() => setNotasDe(l)}
+                    className={`rounded-sm px-3 py-1 text-sm font-bold ${
+                      notasDe === l ? "bg-canarinho text-placar" : "bg-white/10 hover:bg-white/20"
+                    }`}
+                  >
+                    {times[l].nome}
+                  </button>
+                ))}
+              </div>
+              {fim ? (
+                <Notas resultado={fim} time={times[notasDe]} lado={notasDe} semMoldura />
+              ) : (
+                parcial && (
+                  <>
+                    <NotasAoVivo
+                      jogadores={parcial.jogadores}
+                      times={times}
+                      emCampo={{ casa: partida.emCampo("casa"), fora: partida.emCampo("fora") }}
+                      destacar={humano}
+                      lado={notasDe}
+                    />
+                    <p className="text-xs text-suave">
+                      {t(
+                        "Nota parcial, considerando o placar de agora: verde acima de 7, amarela de 6 a 7, vermelha abaixo de 6. Fôlego em vermelho: abaixo de 60%.",
+                      )}
+                    </p>
+                  </>
+                )
+              )}
+            </div>
+          )}
+        </div>
+      </section>
     </div>
   );
 }
 
-/** Painel do técnico: trocas, tática e formação durante o jogo. */
+/**
+ * Painel do técnico: instruções, formação e trocas (arrastando do banco para o campo) durante o
+ * jogo.
+ */
 function Comando({
+  parte,
   lado,
   time,
   partida,
   porId,
-  notas,
   onMudou,
 }: {
+  /** "time": formação e trocas no campo; "instrucoes": como o time joga. */
+  parte: "time" | "instrucoes";
   lado: LadoCampo;
   time: TimePartida;
   partida: ReturnType<typeof usePartidaAoVivo>["partida"];
   porId: Map<string, TimePartida["jogadores"][number]>;
-  notas: ReadonlyMap<string, number>;
   onMudou: () => void;
 }) {
   const emCampo = partida.emCampo(lado);
@@ -405,8 +522,6 @@ function Comando({
   const restantes = partida.trocasRestantes(lado);
   const tatica = partida.tatica(lado);
   const vagas = partida.vagas(lado);
-  const [sai, setSai] = useState("");
-  const [entra, setEntra] = useState("");
   const [selecionada, setSelecionada] = useState<number | null>(null);
   const escolhidos = partida.papeisEscolhidos(lado);
   // O jogador como está agora (fôlego e humor da partida), para o cartão e a barra de fôlego.
@@ -422,184 +537,138 @@ function Comando({
     };
   };
   const ocupantes = emCampo.map((id, i) => (id ? agora(id, i) : null));
-  const vagaSai = sai ? emCampo.indexOf(sai) : -1;
   const [formacao, setFormacao] = useState<Formacao | "personalizada">(time.escalacao.formacao);
-
-  const nome = (id: string | null) => (id ? (porId.get(id)?.nome ?? id) : "");
 
   return (
     <>
-      <section className="flex flex-col gap-2 rounded-md border-2 border-placar-borda bg-placar p-4">
-        <h2 className="font-placar text-2xl font-bold">{t("Substituições")}</h2>
-        <p className="text-xs text-suave">
-          {t("{restantes} Fôlego e nota de agora entre parênteses.", {
-            restantes:
-              restantes > 0
-                ? t("Pode fazer mais {restantes} {restantes2}.", {
-                    restantes,
-                    restantes2: restantes === 1 ? "troca" : "trocas",
-                  })
-                : t("Sem trocas disponíveis."),
-          })}
-        </p>
-        <Campo rotulo={t("Sai")}>
-          <select className={estiloCampo} value={sai} onChange={(e) => setSai(e.target.value)}>
-            <option value="">{t("Escolha quem sai")}</option>
-            {emCampo.map((id, i) =>
-              id ? (
-                <option key={id} value={id}>
-                  {t("{nome} (fôlego {condicoes}%{has}, humor {nome2})", {
-                    nome: machucados.has(id)
-                      ? t("{nome}, machucado", { nome: nome(id) })
-                      : nome(id),
-                    condicoes: condicoes[i],
-                    has: notas.has(id) ? t(", nota {get}", { get: notas.get(id)?.toFixed(1) }) : "",
-                    nome2: HUMOR[humores.get(id) ?? "normal"].nome.toLowerCase(),
-                  })}
-                </option>
-              ) : null,
-            )}
-          </select>
-        </Campo>
-        <Campo rotulo={t("Entra")}>
-          <select className={estiloCampo} value={entra} onChange={(e) => setEntra(e.target.value)}>
-            <option value="">{t("Escolha quem entra")}</option>
-            {reservas.map((id) => {
-              const j = porId.get(id);
-              const vaga = vagaSai >= 0 ? vagas[vagaSai] : undefined;
-              const nota = j && vaga ? papelENota(j, vaga, escolhidos[vagaSai]).nota : null;
-              return (
-                <option key={id} value={id}>
-                  {t("{nome} ({j}, força {forca}{nota})", {
-                    nome: j?.nome,
-                    j: j ? NOME_POSICAO[j.posicao] : "",
-                    forca: j?.forca,
-                    nota: nota !== null ? t(", nota {nota} na vaga", { nota }) : "",
-                  })}
-                </option>
-              );
-            })}
-          </select>
-        </Campo>
-        <Botao
-          variante="primario"
-          onClick={() => {
-            if (sai && entra && partida.substituir(lado, sai, entra)) {
-              setSai("");
-              setEntra("");
-              onMudou();
-            }
-          }}
-        >
-          {t("Fazer a troca")}
-        </Botao>
-      </section>
-
-      <section className="flex flex-col gap-2 rounded-md border-2 border-placar-borda bg-placar p-4">
-        <h2 className="font-placar text-2xl font-bold">{t("Instruções")}</h2>
-        <div className="grid grid-cols-2 gap-2">
-          <Campo rotulo={t("Estilo")}>
-            <select
-              className={estiloCampo}
-              value={tatica.estilo}
-              onChange={(e) => {
-                partida.mudarTatica(lado, { estilo: e.target.value as Estilo });
-                onMudou();
-              }}
-            >
-              {(Object.keys(NOME_ESTILO) as Estilo[]).map((v) => (
-                <option key={v} value={v}>
-                  {NOME_ESTILO[v]}
-                </option>
-              ))}
-            </select>
-          </Campo>
-          <Campo rotulo={t("Marcação")}>
-            <select
-              className={estiloCampo}
-              value={tatica.marcacao}
-              onChange={(e) => {
-                partida.mudarTatica(lado, { marcacao: e.target.value as Marcacao });
-                onMudou();
-              }}
-            >
-              {(Object.keys(NOME_MARCACAO) as Marcacao[]).map((v) => (
-                <option key={v} value={v}>
-                  {NOME_MARCACAO[v]}
-                </option>
-              ))}
-            </select>
-          </Campo>
-          <Campo rotulo={t("Ataques")} className="col-span-2">
-            <select
-              className={estiloCampo}
-              value={tatica.concentracao}
-              onChange={(e) => {
-                partida.mudarTatica(lado, { concentracao: e.target.value as Concentracao });
-                onMudou();
-              }}
-            >
-              {(Object.keys(NOME_CONCENTRACAO) as Concentracao[]).map((v) => (
-                <option key={v} value={v}>
-                  {NOME_CONCENTRACAO[v]}
-                </option>
-              ))}
-            </select>
-          </Campo>
-          <Campo rotulo={t("Formação")} className="col-span-2">
-            <select
-              className={estiloCampo}
-              value={formacao}
-              onChange={(e) => {
-                const valor = e.target.value as Formacao | "personalizada";
-                setFormacao(valor);
-                if (valor !== "personalizada" && partida.mudarFormacao(lado, FORMACOES[valor]))
+      {parte === "instrucoes" && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <fieldset className="flex flex-col gap-2 rounded-md bg-white/5 p-3">
+            <legend className="px-1 text-sm font-bold text-canarinho">{t("Com a bola")}</legend>
+            <Campo rotulo={t("Estilo")}>
+              <select
+                className={estiloCampo}
+                value={tatica.estilo}
+                onChange={(e) => {
+                  partida.mudarTatica(lado, { estilo: e.target.value as Estilo });
                   onMudou();
-              }}
-            >
-              {NOMES_FORMACOES.map((f) => (
-                <option key={f} value={f}>
-                  {f}
-                </option>
-              ))}
-              <option value="personalizada">{t("Personalizada")}</option>
-            </select>
-          </Campo>
+                }}
+              >
+                {(Object.keys(NOME_ESTILO) as Estilo[]).map((v) => (
+                  <option key={v} value={v}>
+                    {NOME_ESTILO[v]}
+                  </option>
+                ))}
+              </select>
+            </Campo>
+            <Campo rotulo={t("Ataques")}>
+              <select
+                className={estiloCampo}
+                value={tatica.concentracao}
+                onChange={(e) => {
+                  partida.mudarTatica(lado, { concentracao: e.target.value as Concentracao });
+                  onMudou();
+                }}
+              >
+                {(Object.keys(NOME_CONCENTRACAO) as Concentracao[]).map((v) => (
+                  <option key={v} value={v}>
+                    {NOME_CONCENTRACAO[v]}
+                  </option>
+                ))}
+              </select>
+            </Campo>
+          </fieldset>
+          <fieldset className="flex flex-col gap-2 rounded-md bg-white/5 p-3">
+            <legend className="px-1 text-sm font-bold text-canarinho">{t("Sem a bola")}</legend>
+            <Campo rotulo={t("Marcação")}>
+              <select
+                className={estiloCampo}
+                value={tatica.marcacao}
+                onChange={(e) => {
+                  partida.mudarTatica(lado, { marcacao: e.target.value as Marcacao });
+                  onMudou();
+                }}
+              >
+                {(Object.keys(NOME_MARCACAO) as Marcacao[]).map((v) => (
+                  <option key={v} value={v}>
+                    {NOME_MARCACAO[v]}
+                  </option>
+                ))}
+              </select>
+            </Campo>
+          </fieldset>
         </div>
-        <EditorFormacao
-          vagas={vagas}
-          ocupantes={ocupantes}
-          papeis={escolhidos}
-          machucados={machucados}
-          selecionada={selecionada}
-          onSelecionar={setSelecionada}
-          onMudar={(novas) => {
-            setFormacao("personalizada");
-            if (partida.mudarFormacao(lado, novas)) onMudou();
-          }}
-          onTrocarVagas={(a, b, antes) => {
-            partida.mudarFormacao(lado, antes);
-            if (partida.trocarVagas(lado, a, b)) onMudou();
-          }}
-          banco={reservas.flatMap((id) => {
-            const j = porId.get(id);
-            return j ? [j] : [];
-          })}
-          bancoBloqueado={restantes > 0 ? null : t("sem trocas disponíveis")}
-          onPapel={(vaga, papel) => {
-            partida.mudarPapel(lado, vaga, papel);
-            onMudou();
-          }}
-          onBanco={(vaga, reserva, antes) => {
-            partida.mudarFormacao(lado, antes);
-            const sai = emCampo[vaga];
-            if (sai && partida.substituir(lado, sai, reserva)) {
-              setSelecionada(null);
-              onMudou();
-            } else onMudou();
-          }}
-        />
-      </section>
+      )}
+      {parte === "time" && (
+        <section className="flex h-full min-h-[26rem] flex-col gap-1">
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-2 text-sm font-bold">
+              {t("Formação")}
+              <select
+                className={estiloCampo.replace("w-full", "w-auto").replace("py-1.5", "py-1")}
+                value={formacao}
+                onChange={(e) => {
+                  const valor = e.target.value as Formacao | "personalizada";
+                  setFormacao(valor);
+                  if (valor !== "personalizada" && partida.mudarFormacao(lado, FORMACOES[valor]))
+                    onMudou();
+                }}
+              >
+                {NOMES_FORMACOES.map((f) => (
+                  <option key={f} value={f}>
+                    {f}
+                  </option>
+                ))}
+                <option value="personalizada">{t("Personalizada")}</option>
+              </select>
+            </label>
+            <p className="text-xs text-suave">
+              {restantes > 0
+                ? t("Trocas: arraste do banco para o campo. Pode fazer mais {restantes}.", {
+                    restantes,
+                  })
+                : t("Sem trocas disponíveis.")}
+            </p>
+          </div>
+          <div className="min-h-0 flex-1">
+            <EditorFormacao
+              vagas={vagas}
+              ocupantes={ocupantes}
+              papeis={escolhidos}
+              machucados={machucados}
+              selecionada={selecionada}
+              onSelecionar={setSelecionada}
+              onMudar={(novas) => {
+                setFormacao("personalizada");
+                if (partida.mudarFormacao(lado, novas)) onMudou();
+              }}
+              onTrocarVagas={(a, b, antes) => {
+                partida.mudarFormacao(lado, antes);
+                if (partida.trocarVagas(lado, a, b)) onMudou();
+              }}
+              banco={reservas.flatMap((id) => {
+                const j = porId.get(id);
+                return j ? [j] : [];
+              })}
+              bancoBloqueado={restantes > 0 ? null : t("sem trocas disponíveis")}
+              semAjuda
+              caber
+              onPapel={(vaga, papel) => {
+                partida.mudarPapel(lado, vaga, papel);
+                onMudou();
+              }}
+              onBanco={(vaga, reserva, antes) => {
+                partida.mudarFormacao(lado, antes);
+                const sai = emCampo[vaga];
+                if (sai && partida.substituir(lado, sai, reserva)) {
+                  setSelecionada(null);
+                  onMudou();
+                } else onMudou();
+              }}
+            />
+          </div>
+        </section>
+      )}
     </>
   );
 }

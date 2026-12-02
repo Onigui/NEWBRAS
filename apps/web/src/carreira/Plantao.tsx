@@ -3,7 +3,7 @@
  * mesmo relógio, com os gols aparecendo no minuto em que saem, e a tabela do grupo muda ao vivo.
  * Os placares já vêm simulados (os mesmos que o dia vai registrar); aqui só se revela até o minuto.
  */
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import {
   comPlacaresParciais,
   nomeCurtoDaCompeticao,
@@ -17,6 +17,7 @@ import {
 } from "@newbras/engine";
 import { Escudo } from "../components/Escudo";
 import { zonaDaPosicao } from "./Competicoes";
+import type { AbaDoPlantao } from "../partida/AoVivo";
 import { t } from "@newbras/textos";
 
 export interface Agora {
@@ -32,6 +33,31 @@ interface Props {
   x: Compromisso;
   jogos: readonly JogoSimulado[];
   agora: Agora;
+  aba: AbaDoPlantao;
+}
+
+/** O grupo de pontos corridos do jogo do técnico (sem ele, não há tabela ao vivo). */
+function grupoDoJogo(c: Carreira, mundo: Mundo, x: Compromisso) {
+  const comp = x.competicao ? mundo.competicao(x.competicao) : undefined;
+  const estado = x.competicao ? c.competicoes.competicoes[x.competicao] : undefined;
+  const nosso = estado && x.indice !== undefined ? estado.jogos[x.indice] : undefined;
+  const grupos =
+    comp && nosso && comp.fases[nosso.fase]?.tipo !== "mata-mata" ? nosso.grupo : undefined;
+  return { comp, estado, nosso, grupos };
+}
+
+/** Quais abas do plantão fazem sentido neste jogo. */
+export function abasDoPlantao(
+  c: Carreira,
+  mundo: Mundo,
+  x: Compromisso,
+  jogos: readonly JogoSimulado[],
+): AbaDoPlantao[] {
+  const { grupos } = grupoDoJogo(c, mundo, x);
+  const abas: AbaDoPlantao[] = [];
+  if (jogos.length) abas.push("plantao", "jogos");
+  if (grupos !== undefined) abas.push("tabela");
+  return abas;
 }
 
 /** Placar de um jogo simulado até o minuto (o final, se o jogo do técnico acabou). */
@@ -41,16 +67,11 @@ function placarAte(j: JogoSimulado, agora: Agora): [number, number] {
   return [ate.filter((g) => g.lado === "casa").length, ate.filter((g) => g.lado === "fora").length];
 }
 
-export function Plantao({ c, mundo, x, jogos, agora }: Props) {
-  const [aba, setAba] = useState<"gols" | "tabela">("gols");
+export function Plantao({ c, mundo, x, jogos, agora, aba }: Props) {
   const nome = (id: string) => mundo.clube(id)?.nomeCurto ?? id;
 
   // Jogo do técnico e o grupo dele, se a fase for de pontos corridos.
-  const comp = x.competicao ? mundo.competicao(x.competicao) : undefined;
-  const estado = x.competicao ? c.competicoes.competicoes[x.competicao] : undefined;
-  const nosso = estado && x.indice !== undefined ? estado.jogos[x.indice] : undefined;
-  const grupos =
-    comp && nosso && comp.fases[nosso.fase]?.tipo !== "mata-mata" ? nosso.grupo : undefined;
+  const { comp, estado, nosso, grupos } = grupoDoJogo(c, mundo, x);
 
   const porCompeticao = useMemo(() => {
     const m = new Map<string, JogoSimulado[]>();
@@ -69,8 +90,7 @@ export function Plantao({ c, mundo, x, jogos, agora }: Props) {
         .filter((g) => agora.fim || g.minuto <= agora.minuto)
         .map((g) => ({ j, g, placar: placarAteGol(j, g) })),
     )
-    .sort((a, b) => b.g.minuto - a.g.minuto)
-    .slice(0, 6);
+    .sort((a, b) => b.g.minuto - a.g.minuto);
 
   const tabela = useMemo(() => {
     if (!comp || !estado || !nosso || grupos === undefined || x.indice === undefined) return null;
@@ -87,44 +107,17 @@ export function Plantao({ c, mundo, x, jogos, agora }: Props) {
     return { antes, linhas };
   }, [comp, estado, nosso, grupos, x.indice, jogos, agora]);
 
-  if (!jogos.length && !tabela) return null;
-
   return (
-    <section
-      className="flex flex-col gap-2 rounded-md border-2 border-placar-borda bg-placar p-3"
-      aria-label={t("Plantão")}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="font-placar text-xl font-bold">{t("Plantão")}</h2>
-        {tabela && (
-          <div className="flex gap-1" role="tablist" aria-label={t("Plantão")}>
-            {(
-              [
-                ["gols", t("Jogos do dia")],
-                ["tabela", t("Tabela ao vivo")],
-              ] as const
-            ).map(([id, rotulo]) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={aba === id}
-                onClick={() => setAba(id)}
-                className={`rounded-sm px-2 py-1 text-xs font-bold ${aba === id ? "bg-canarinho text-placar" : "bg-white/10 hover:bg-white/20"}`}
-              >
-                {rotulo}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {(aba === "gols" || !tabela) && (
-        <div className="flex max-h-[26rem] flex-col gap-3 overflow-y-auto pr-1">
-          {ultimos.length > 0 && (
-            <ul className="flex flex-col gap-0.5 text-xs" aria-live="polite">
+    <section className="flex flex-col gap-2" aria-label={t("Plantão")}>
+      {aba === "plantao" && (
+        <div className="flex flex-col gap-1">
+          {ultimos.length > 0 ? (
+            <ul className="flex flex-col gap-1 text-sm" aria-live="polite">
               {ultimos.map(({ j, g, placar }) => (
-                <li key={`${j.competicao}-${j.indice}-${g.minuto}-${g.jogador}`}>
+                <li
+                  key={`${j.competicao}-${j.indice}-${g.minuto}-${g.jogador}`}
+                  className="rounded bg-white/5 px-2 py-1"
+                >
                   <span className="font-bold text-canarinho tabular-nums">
                     {g.minuto}
                     &apos;
@@ -140,7 +133,14 @@ export function Plantao({ c, mundo, x, jogos, agora }: Props) {
                 </li>
               ))}
             </ul>
+          ) : (
+            <p className="text-sm text-suave">{t("Nenhum gol nos outros jogos ainda.")}</p>
           )}
+        </div>
+      )}
+
+      {aba === "jogos" && (
+        <div className="flex flex-col gap-3">
           {porCompeticao.map(([id, lista]) => {
             const cp = mundo.competicao(id);
             const e = c.competicoes.competicoes[id];
@@ -205,7 +205,7 @@ export function Plantao({ c, mundo, x, jogos, agora }: Props) {
       )}
 
       {aba === "tabela" && tabela && comp && estado && nosso && (
-        <div className="max-h-[26rem] overflow-y-auto pr-1">
+        <div>
           <table className="w-full text-sm">
             <thead className="text-xs text-suave">
               <tr className="border-b border-placar-borda">

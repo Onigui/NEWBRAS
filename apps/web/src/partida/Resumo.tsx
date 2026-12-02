@@ -64,6 +64,7 @@ export function LanceALance({
   onTodos,
   recentesPrimeiro = false,
   altura = "max-h-[32rem]",
+  semMoldura = false,
 }: {
   eventos: readonly Evento[];
   contexto: ContextoNarracao;
@@ -71,13 +72,15 @@ export function LanceALance({
   onTodos: () => void;
   recentesPrimeiro?: boolean;
   altura?: string;
+  /** Dentro de uma aba (a moldura e o título já estão em volta). */
+  semMoldura?: boolean;
 }) {
   const lista = eventos.filter((e) => todos || PRINCIPAIS.has(e.tipo));
   const ordem = recentesPrimeiro ? [...lista].reverse() : lista;
   return (
-    <section className="min-w-0 rounded-md border-2 border-placar-borda bg-placar p-4">
+    <section className={moldura(semMoldura)}>
       <div className="mb-2 flex items-center justify-between">
-        <h2 className="font-placar text-2xl font-bold">{t("Lance a lance")}</h2>
+        {!semMoldura && <h2 className="font-placar text-2xl font-bold">{t("Lance a lance")}</h2>}
         <label className="flex items-center gap-2 text-sm text-suave">
           <input type="checkbox" checked={todos} onChange={onTodos} />
           {t("Todos os lances")}
@@ -100,10 +103,16 @@ export function LanceALance({
   );
 }
 
+/** Moldura das seções; dentro de uma aba, sem borda nem fundo próprios. */
+const moldura = (sem: boolean) =>
+  sem ? "min-w-0" : "min-w-0 rounded-md border-2 border-placar-borda bg-placar p-4";
+
 export function Estatisticas({
   estatisticas,
+  semMoldura = false,
 }: {
   estatisticas: Readonly<Record<LadoCampo, EstatisticasTime>>;
+  semMoldura?: boolean;
 }) {
   const { casa: c, fora: f } = estatisticas;
   const linhas: Array<[string, string | number, string | number]> = [
@@ -121,8 +130,8 @@ export function Estatisticas({
     [t("Defesas do goleiro"), c.defesas, f.defesas],
   ];
   return (
-    <section className="rounded-md border-2 border-placar-borda bg-placar p-4">
-      <h2 className="mb-2 font-placar text-2xl font-bold">{t("Estatísticas")}</h2>
+    <section className={moldura(semMoldura)}>
+      {!semMoldura && <h2 className="mb-2 font-placar text-2xl font-bold">{t("Estatísticas")}</h2>}
       <table className="w-full text-sm">
         <tbody>
           {linhas.map(([nome, a, b]) => (
@@ -142,18 +151,22 @@ export function Notas({
   resultado,
   time,
   lado,
+  semMoldura = false,
 }: {
   resultado: ResultadoPartida;
   time: TimePartida;
   lado: LadoCampo;
+  semMoldura?: boolean;
 }) {
   const porId = new Map(time.jogadores.map((j) => [j.id, j]));
   const jogadores = resultado.jogadores.filter((j) => j.time === lado);
   return (
-    <section className="rounded-md border-2 border-placar-borda bg-placar p-4">
-      <h2 className="mb-2 font-placar text-2xl font-bold">
-        {t("Notas:")} {time.nome}
-      </h2>
+    <section className={moldura(semMoldura)}>
+      {!semMoldura && (
+        <h2 className="mb-2 font-placar text-2xl font-bold">
+          {t("Notas:")} {time.nome}
+        </h2>
+      )}
       <table className="w-full text-sm">
         <thead className="text-left text-xs text-suave">
           <tr>

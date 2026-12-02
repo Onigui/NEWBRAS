@@ -22,6 +22,7 @@ import {
   type PapelEmCampo,
   type Posicao,
 } from "@newbras/data";
+import { clonarProfundo } from "./clonar";
 import { Rng } from "../rng";
 import { frieza, notaDeCobranca, type TipoDeCobranca } from "./cobrancas";
 import {
@@ -405,6 +406,15 @@ export class Partida {
     return this.eventosRegistrados;
   }
   /** Período e minuto de relógio atuais, para a tela. */
+  /**
+   * Cópia da partida no estado de agora, para prever o que vem: avançando a cópia, saem os mesmos
+   * lances que a original vai ter, enquanto ninguém mudar nada (troca, tática, formação). Os lances e
+   * quadros já registrados não são copiados um a um (não mudam).
+   */
+  prever(): Partida {
+    return clonarProfundo(this as Partida, new Set(["eventosRegistrados", "quadros"]));
+  }
+
   get relogio(): { periodo: Periodo; minuto: number; acrescimo?: number } {
     return this.minutoDe(this.s);
   }

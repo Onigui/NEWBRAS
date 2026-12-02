@@ -110,6 +110,13 @@ interface Props {
   onAlternarBanco?: (id: string) => void;
   /** Motivo de o banco não poder ser usado agora (sem trocas); null = pode. */
   bancoBloqueado?: string | null;
+  /** Sem o texto de ajuda embaixo (na partida, o espaço vai para o campo). */
+  semAjuda?: boolean;
+  /**
+   * Cabe na altura de quem o contém (a aba Time da partida): o campo e o banco encolhem juntos,
+   * sem rolagem, para dar para arrastar do banco para o campo.
+   */
+  caber?: boolean;
 }
 
 /** Distância (em metros) para o jogador solto contar como em cima de outro. */
@@ -171,6 +178,8 @@ export function EditorFormacao({
   onTrocarReservas,
   onAlternarBanco,
   bancoBloqueado = null,
+  semAjuda = false,
+  caber = false,
 }: Props) {
   const svg = useRef<SVGSVGElement>(null);
   const caixa = useRef<HTMLDivElement>(null);
@@ -369,12 +378,16 @@ export function EditorFormacao({
         : null;
 
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className="relative" ref={caixa}>
+    <div className={`flex flex-col gap-1.5 ${caber ? "h-full min-h-0 items-center" : ""}`}>
+      <div
+        className={caber ? "relative h-full max-w-full" : "relative"}
+        style={caber ? { aspectRatio: `117 / ${altura + 6}` } : undefined}
+        ref={caixa}
+      >
         <svg
           ref={svg}
           viewBox={`-6 -6 117 ${altura + 6}`}
-          className="w-full touch-none rounded select-none"
+          className={`${caber ? "h-full" : ""} w-full touch-none rounded select-none`}
           onPointerMove={(e) => {
             if (doBanco) {
               const d = noDesenho(e);
@@ -769,18 +782,20 @@ export function EditorFormacao({
           />
         )}
       </div>
-      <p className="text-xs text-suave">
-        {t(
-          "Desenho {desenhoDaFormacao}. Arraste para mudar o lugar; solte em cima de outro jogador (em campo, no banco ou fora do jogo) para trocar os dois. Clique e solte para ver o jogador e escolher a posição e a função. O número é a nota do jogador naquela vaga (verde: rende o que vale; amarelo e laranja: rende menos; vermelho: improvisado). Até 36 m do próprio gol é defesa e até {inicio} m é meio-campo. Na faixa clara, de {inicio} a {fim} m, o jogador mantém o setor de onde veio: o meia sobe até perto da área e o atacante recua sem mudar de setor. Depois de {fim} m é ataque. Campo útil de {xMin} a {xMax} m.",
-          {
-            desenhoDaFormacao: desenhoDaFormacao(vagas),
-            inicio: FAIXA_MEIO_ATAQUE.inicio,
-            fim: FAIXA_MEIO_ATAQUE.fim,
-            xMin: LIMITES_VAGA.xMin,
-            xMax: LIMITES_VAGA.xMax,
-          },
-        )}
-      </p>
+      {!semAjuda && (
+        <p className="text-xs text-suave">
+          {t(
+            "Desenho {desenhoDaFormacao}. Arraste para mudar o lugar; solte em cima de outro jogador (em campo, no banco ou fora do jogo) para trocar os dois. Clique e solte para ver o jogador e escolher a posição e a função. O número é a nota do jogador naquela vaga (verde: rende o que vale; amarelo e laranja: rende menos; vermelho: improvisado). Até 36 m do próprio gol é defesa e até {inicio} m é meio-campo. Na faixa clara, de {inicio} a {fim} m, o jogador mantém o setor de onde veio: o meia sobe até perto da área e o atacante recua sem mudar de setor. Depois de {fim} m é ataque. Campo útil de {xMin} a {xMax} m.",
+            {
+              desenhoDaFormacao: desenhoDaFormacao(vagas),
+              inicio: FAIXA_MEIO_ATAQUE.inicio,
+              fim: FAIXA_MEIO_ATAQUE.fim,
+              xMin: LIMITES_VAGA.xMin,
+              xMax: LIMITES_VAGA.xMax,
+            },
+          )}
+        </p>
+      )}
       {problemas.length > 0 && <p className="text-xs text-[#ff8a7e]">{problemas.join("; ")}.</p>}
     </div>
   );

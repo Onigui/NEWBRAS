@@ -6,10 +6,13 @@ import { useSyncExternalStore } from "react";
 
 export type VelocidadeDaPartida = "lenta" | "normal" | "rapida";
 export type VelocidadeDoAvanco = "lenta" | "normal" | "rapida";
+export type ExibicaoDaPartida = "principais" | "estendidos" | "inteiro";
 
 export interface Preferencias {
   /** Velocidade com que a partida ao vivo começa. */
   velocidadePartida: VelocidadeDaPartida;
+  /** Como a partida é mostrada: só os lances principais, os estendidos ou o jogo inteiro. */
+  exibicaoPartida: ExibicaoDaPartida;
   /** Velocidade com que o calendário vira as folhas ao avançar os dias. */
   velocidadeAvanco: VelocidadeDoAvanco;
   /** Menos movimento: corta as animações (além da preferência do sistema). */
@@ -26,6 +29,7 @@ export interface Preferencias {
 
 export const PADRAO: Preferencias = {
   velocidadePartida: "normal",
+  exibicaoPartida: "principais",
   velocidadeAvanco: "normal",
   menosMovimento: false,
   sons: true,

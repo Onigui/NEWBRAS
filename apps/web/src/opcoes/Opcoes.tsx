@@ -9,9 +9,11 @@ import { ATALHOS_DA_CARREIRA, ATALHOS_DA_PARTIDA, type Atalho } from "./atalhos"
 import {
   mudarPreferencias,
   usePreferencias,
+  type ExibicaoDaPartida,
   type VelocidadeDaPartida,
   type VelocidadeDoAvanco,
 } from "./preferencias";
+import { NOME_EXIBICAO } from "../partida/usePartidaAoVivo";
 
 const NOME_DA_VELOCIDADE: Record<VelocidadeDaPartida, string> = {
   lenta: t("Lenta"),
@@ -28,7 +30,7 @@ export function Opcoes() {
         <div className="grid gap-3 sm:grid-cols-2">
           <Campo
             rotulo={t("Velocidade da partida ao vivo")}
-            dica={t("Lenta: os 90 minutos em uns 5 minutos reais; rápida, em uns 3.")}
+            dica={t("Os 90 minutos em uns 10 minutos reais (lenta), 5 (normal) ou 3 (rápida).")}
           >
             <select
               className={estiloCampo}
@@ -40,6 +42,26 @@ export function Opcoes() {
               {(["lenta", "normal", "rapida"] as const).map((v) => (
                 <option key={v} value={v}>
                   {NOME_DA_VELOCIDADE[v]}
+                </option>
+              ))}
+            </select>
+          </Campo>
+          <Campo
+            rotulo={t("Exibição da partida")}
+            dica={t(
+              "Por lances, o tempo morto passa rápido e os lances de perigo aparecem com calma. Jogo inteiro mostra tudo no mesmo ritmo.",
+            )}
+          >
+            <select
+              className={estiloCampo}
+              value={p.exibicaoPartida}
+              onChange={(e) =>
+                mudarPreferencias({ exibicaoPartida: e.target.value as ExibicaoDaPartida })
+              }
+            >
+              {(Object.keys(NOME_EXIBICAO) as ExibicaoDaPartida[]).map((v) => (
+                <option key={v} value={v}>
+                  {NOME_EXIBICAO[v]}
                 </option>
               ))}
             </select>
