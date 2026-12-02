@@ -517,7 +517,7 @@ export function AoVivo({
                   </span>
                 )}
               </div>
-              <div className="min-h-0 flex-1 overflow-y-auto">
+              <div className="letra-maior min-h-0 flex-1 overflow-y-auto">
                 {abaDoJogo === "lances" && (
                   <LanceALance
                     eventos={estado.eventos}
@@ -575,7 +575,7 @@ export function AoVivo({
                   ))}
                 </div>
               )}
-              <div className="min-h-0 flex-1 overflow-y-auto">
+              <div className="letra-maior min-h-0 flex-1 overflow-y-auto">
                 {plantao.render(agora, abaDaRodada ?? plantao.abas[0] ?? "plantao")}
               </div>
             </div>
