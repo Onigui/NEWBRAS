@@ -433,6 +433,7 @@ export function AoVivo({
                     cores={cores}
                     numeros={numeros}
                     destaque={exibicao.destaque}
+                    rastro={estado.rastro()}
                     preencher
                     {...(exibicao.destaque && ROTULO_DESTAQUE[exibicao.destaque.tipo]
                       ? { rotuloDestaque: ROTULO_DESTAQUE[exibicao.destaque.tipo] }

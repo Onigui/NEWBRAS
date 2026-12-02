@@ -172,3 +172,36 @@ describe("partida por lances", () => {
     expect(c.resultado?.placar).toEqual(pulada.resultado?.placar);
   });
 });
+
+describe("rastro da bola", () => {
+  it("é curto, some com o tempo, não pula e não muda o jogo", () => {
+    const c = new ControleAoVivo({ semente: "rastro", casa: time("A"), fora: time("B") });
+    let agora = 0;
+    let maior = 0;
+    for (let i = 0; i < 2000 && !c.resultado; i++) {
+      agora += 16;
+      if (c.passo(agora, 16, "normal", "inteiro") === "pausa") c.continuar();
+      c.registrarRastro(agora);
+      const r = c.rastro();
+      maior = Math.max(maior, r.length);
+      for (const p of r) {
+        expect(p.idade).toBeGreaterThanOrEqual(0);
+        expect(p.idade).toBeLessThanOrEqual(1);
+      }
+      for (let k = 1; k < r.length; k++) {
+        expect(Math.hypot(r[k]!.x - r[k - 1]!.x, r[k]!.y - r[k - 1]!.y)).toBeLessThanOrEqual(12);
+      }
+    }
+    // Quadros de 16 ms em 280 ms: cerca de 18 pontos no máximo.
+    expect(maior).toBeGreaterThan(5);
+    expect(maior).toBeLessThanOrEqual(19);
+    // Parado, o tempo passa e o rastro some.
+    c.agora = agora + 1000;
+    expect(c.rastro().every((p) => p.idade === 1)).toBe(true);
+    // O rastro é só da tela: o mesmo jogo sem ele termina igual.
+    c.pular();
+    const sem = new ControleAoVivo({ semente: "rastro", casa: time("A"), fora: time("B") });
+    sem.pular();
+    expect(c.resultado?.placar).toEqual(sem.resultado?.placar);
+  });
+});

@@ -26,6 +26,8 @@ interface Props {
   rotuloDestaque?: string;
   /** Ocupa a altura de quem o contém (centralizado, sem distorcer). */
   preencher?: boolean;
+  /** Onde a bola acabou de passar (do mais antigo ao mais novo), para o rastro atrás dela. */
+  rastro?: readonly { x: number; y: number; idade: number }[];
 }
 
 const tela = (y: number) => 68 - y;
@@ -41,6 +43,7 @@ export function MiniCampo({
   destaque,
   rotuloDestaque,
   preencher = false,
+  rastro = [],
 }: Props) {
   const bx = entre(anterior.bola[0], atual.bola[0], fracao);
   const by = entre(anterior.bola[1], atual.bola[1], fracao);
@@ -52,6 +55,38 @@ export function MiniCampo({
       aria-label={t("Mini-campo da partida")}
     >
       <MarcacoesCampo />
+      {rastro.length > 1 && (
+        // Rastro curto atrás da bola (embaixo dos jogadores): some aos poucos, só para dar a noção de movimento. Fica
+        // escondido com "menos movimento".
+        <g className="rastro-bola" strokeLinecap="butt" pointerEvents="none">
+          {rastro.slice(1).map((p, i) => {
+            const de = rastro[i] as (typeof rastro)[number];
+            const vida = 1 - p.idade;
+            if (vida <= 0) return null;
+            return (
+              <line
+                key={i}
+                x1={de.x}
+                y1={tela(de.y)}
+                x2={p.x}
+                y2={tela(p.y)}
+                stroke="#fff6c4"
+                strokeOpacity={0.75 * vida}
+                strokeWidth={0.35 + 1.1 * vida}
+              />
+            );
+          })}
+          <line
+            x1={(rastro[rastro.length - 1] as (typeof rastro)[number]).x}
+            y1={tela((rastro[rastro.length - 1] as (typeof rastro)[number]).y)}
+            x2={bx}
+            y2={tela(by)}
+            stroke="#fff6c4"
+            strokeOpacity={0.75}
+            strokeWidth={1.45}
+          />
+        </g>
+      )}
       {Array.from({ length: 22 }, (_, i) => {
         const x = entre(anterior.posicoes[i * 2] ?? NaN, atual.posicoes[i * 2] ?? NaN, fracao);
         const y = entre(
@@ -76,7 +111,7 @@ export function MiniCampo({
           </g>
         );
       })}
-      <circle cx={bx} cy={tela(by)} r={0.85} fill="#ffffff" stroke="#1d2b3a" strokeWidth={0.25} />
+      <circle cx={bx} cy={tela(by)} r={0.9} fill="#ffffff" stroke="#111b26" strokeWidth={0.35} />
       {destaque && rotuloDestaque && (
         <g>
           <rect

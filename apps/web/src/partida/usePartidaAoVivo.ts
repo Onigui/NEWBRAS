@@ -98,6 +98,11 @@ const SEGURAR: Partial<Record<Evento["tipo"], number>> = {
 
 export type Instantaneo = Quadro & { dono: number | null };
 
+/** Quanto tempo (ms reais) o rastro da bola leva para sumir. */
+export const DURACAO_DO_RASTRO = 280;
+/** Salto da bola entre dois quadros (metros) que deixa de ser movimento e apaga o rastro. */
+const SALTO_DO_RASTRO = 12;
+
 /**
  * Estado mutável da partida ao vivo, fora do React: o laço de animação avança o motor aqui e o
  * componente só relê. Separado do hook para poder ser testado sem navegador.
@@ -124,6 +129,8 @@ export class ControleAoVivo {
   acelerando = false;
   /** Segundos de jogo já passados (um por avanço do motor). */
   private passos = 0;
+  /** Onde a bola esteve na tela nos últimos instantes (só visual: o rastro atrás dela). */
+  private rastroDaBola: { x: number; y: number; t: number }[] = [];
   /** Segundos de jogo já mostrados. */
   get segundosJogados(): number {
     return this.passos;
@@ -363,6 +370,31 @@ export class ControleAoVivo {
     };
   }
 
+  /**
+   * Guarda onde a bola está agora na tela, para o rastro. Um salto grande (saída de bola depois do
+   * gol, troca de lado, tempo morto passando rápido) apaga o rastro, que só mostra movimento de
+   * verdade. Não mexe em nada da partida.
+   */
+  registrarRastro(agora: number): void {
+    const e = this.exibicao();
+    const x = e.anterior.bola[0] + (e.atual.bola[0] - e.anterior.bola[0]) * e.fracao;
+    const y = e.anterior.bola[1] + (e.atual.bola[1] - e.anterior.bola[1]) * e.fracao;
+    if (Number.isNaN(x) || Number.isNaN(y)) return;
+    const ultimo = this.rastroDaBola[this.rastroDaBola.length - 1];
+    if (ultimo && Math.hypot(x - ultimo.x, y - ultimo.y) > SALTO_DO_RASTRO) this.rastroDaBola = [];
+    this.rastroDaBola.push({ x, y, t: agora });
+    this.rastroDaBola = this.rastroDaBola.filter((p) => agora - p.t <= DURACAO_DO_RASTRO);
+  }
+
+  /** O rastro da bola agora: posições do mais antigo ao mais novo e quanto cada uma já sumiu (0 a 1). */
+  rastro(): { x: number; y: number; idade: number }[] {
+    return this.rastroDaBola.map((p) => ({
+      x: p.x,
+      y: p.y,
+      idade: Math.min(1, Math.max(0, (this.agora - p.t) / DURACAO_DO_RASTRO)),
+    }));
+  }
+
   /** Joga o resto de uma vez. */
   pular(): void {
     // Sem ninguém decidindo, a CPU passa a cuidar do time do técnico até o fim (trocas por
@@ -426,6 +458,7 @@ export function usePartidaAoVivo(opcoes: OpcoesPartida, espera = false) {
       const dt = agora - ultimo;
       ultimo = agora;
       const situacao = controle.passo(agora, dt, velocidade, exibicao);
+      controle.registrarRastro(agora);
       setVersao((v) => v + 1);
       if (situacao === "pausa") setRodando(false);
       else quadro = requestAnimationFrame(passo);
