@@ -744,6 +744,11 @@ function Comando({
               semAjuda
               caber
               historicoDe={historicoDe}
+              individuaisDe={(id) => partida.individuais(lado)[id]}
+              onIndividuais={(id, ind) => {
+                partida.mudarIndividuais(lado, id, ind);
+                onMudou();
+              }}
               onPapel={(vaga, papel) => {
                 partida.mudarPapel(lado, vaga, papel);
                 onMudou();

@@ -12,6 +12,7 @@ import {
   type Humor,
   type JogadorPartida,
   type Vaga,
+  type InstrucoesIndividuais,
 } from "@newbras/engine";
 import type { PapelEmCampo } from "@newbras/data";
 import { Botao, Campo, estiloCampo } from "../editor/ui";
@@ -74,6 +75,9 @@ interface Props {
   icones?: ReadonlyMap<string, IconeEstado>;
   /** Aba Histórico do popup do jogador. */
   historicoDe?: (id: string) => ReactNode;
+  /** Instruções individuais (aba Instruções do popup). */
+  individuaisDe?: (id: string) => InstrucoesIndividuais | undefined;
+  onIndividuais?: (id: string, ind: InstrucoesIndividuais) => void;
   /** Quem não pode jogar (lesionados, suspensos, convocados): a escalação automática pula. */
   indisponiveis?: ReadonlySet<string>;
   /** Reservas que o banco comporta no próximo jogo (regra da competição). */
@@ -91,6 +95,8 @@ export function EditorEscalacao({
   avisos,
   icones,
   historicoDe,
+  individuaisDe,
+  onIndividuais,
   indisponiveis,
   tamanhoBanco = TAMANHO_BANCO,
   competicaoDoBanco,
@@ -252,6 +258,8 @@ export function EditorEscalacao({
         avisos={avisos}
         icones={icones}
         historicoDe={historicoDe}
+        individuaisDe={individuaisDe}
+        onIndividuais={onIndividuais}
         onPapel={(vaga, papel) => {
           const papeis = valor.vagas.map((_, i) => valor.papeis[i] ?? null);
           papeis[vaga] = papel;

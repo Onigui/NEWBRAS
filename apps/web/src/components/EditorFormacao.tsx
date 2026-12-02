@@ -5,6 +5,7 @@
  * fora); clicar e soltar abre o cartão do jogador, com a posição e a função quando ele está em campo.
  * O goleiro fica no gol.
  */
+import { InstrucoesDoJogador } from "./InstrucoesDoJogador";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   desenhoDaFormacao,
@@ -17,6 +18,7 @@ import {
   validarFormacao,
   type JogadorPartida,
   type Vaga,
+  type InstrucoesIndividuais,
 } from "@newbras/engine";
 import {
   DADOS_ESPECIALIDADE,
@@ -108,6 +110,9 @@ interface Props {
   icones?: ReadonlyMap<string, IconeEstado> | undefined;
   /** Aba Histórico do popup (números na carreira); sem ela, a aba avisa que é da carreira. */
   historicoDe?: ((id: string) => ReactNode) | undefined;
+  /** Instruções individuais (aba Instruções do popup); sem `onIndividuais`, a aba não aparece. */
+  individuaisDe?: ((id: string) => InstrucoesIndividuais | undefined) | undefined;
+  onIndividuais?: ((id: string, ind: InstrucoesIndividuais) => void) | undefined;
   /** Reservas, na primeira fileira abaixo do campo. */
   banco?: readonly JogadorPartida[];
   /** Quem fica fora da partida (antes do jogo), nas fileiras de baixo. */
@@ -197,6 +202,8 @@ export function EditorFormacao({
   semAjuda = false,
   icones,
   historicoDe,
+  individuaisDe,
+  onIndividuais,
   caber = false,
 }: Props) {
   const svg = useRef<SVGSVGElement>(null);
@@ -790,6 +797,10 @@ export function EditorFormacao({
             escolhido={vagaAberta !== null ? (papeis[vagaAberta] ?? null) : null}
             aviso={avisos?.get(jogadorAberto.id)}
             historico={historicoDe?.(jogadorAberto.id)}
+            individuais={individuaisDe?.(jogadorAberto.id) ?? {}}
+            onIndividuais={
+              onIndividuais ? (ind) => onIndividuais(jogadorAberto.id, ind) : undefined
+            }
             onPapel={
               vagaAberta !== null && onPapel ? (papel) => onPapel(vagaAberta, papel) : undefined
             }
@@ -983,6 +994,8 @@ function CartaoDoJogador({
   escolhido: pedido,
   aviso,
   historico,
+  individuais,
+  onIndividuais,
   onPapel,
   onFechar,
 }: {
@@ -993,10 +1006,14 @@ function CartaoDoJogador({
   escolhido: PapelEmCampo | null;
   aviso: string | undefined;
   historico: ReactNode | undefined;
+  individuais: InstrucoesIndividuais;
+  onIndividuais?: ((ind: InstrucoesIndividuais) => void) | undefined;
   onPapel?: ((papel: PapelEmCampo | null) => void) | undefined;
   onFechar: () => void;
 }) {
-  const [aba, setAba] = useState<"resumo" | "atributos" | "especialidades" | "historico">("resumo");
+  const [aba, setAba] = useState<
+    "resumo" | "atributos" | "especialidades" | "historico" | "instrucoes"
+  >("resumo");
   // Sem os sub-atributos da carreira (amistoso), a frieza e as notas de bola parada saem do jogo.
   const base: Detalhes =
     j.detalhes ?? detalhesDosAtributos(j.id, j.posicao, j.atributos, undefined, undefined, {});
@@ -1079,13 +1096,14 @@ function CartaoDoJogador({
           ×
         </button>
       </div>
-      <div className="flex shrink-0 gap-1 border-b border-white/10 pb-1" role="tablist">
+      <div className="flex shrink-0 flex-wrap gap-1 border-b border-white/10 pb-1" role="tablist">
         {(
           [
             ["resumo", t("Resumo")],
             ["atributos", t("Atributos")],
             ["especialidades", t("Especialidades")],
             ["historico", t("Histórico")],
+            ...(onIndividuais ? ([["instrucoes", t("Instruções")]] as const) : []),
           ] as const
         ).map(([id, rotulo]) => (
           <button
@@ -1165,6 +1183,13 @@ function CartaoDoJogador({
             posicao={j.posicao}
             detalhes={detalhes}
             especialidades={j.especialidades ?? especialidadesDosDetalhes(j.posicao, detalhes)}
+          />
+        )}
+        {aba === "instrucoes" && onIndividuais && (
+          <InstrucoesDoJogador
+            valor={individuais}
+            funcao={atual?.papel.funcao}
+            onMudar={onIndividuais}
           />
         )}
         {aba === "historico" &&
