@@ -165,7 +165,9 @@ export function Plantao({ c, mundo, x, jogos, agora, aba }: Props) {
                           {agora.placar[0]} x {agora.placar[1]}
                         </td>
                         <td className="truncate py-0.5">{nome(nosso.fora)}</td>
-                        <td className="w-12 py-0.5 text-right text-xs">{t("seu jogo")}</td>
+                        <td className="w-20 py-0.5 text-right text-xs whitespace-nowrap">
+                          {t("seu jogo")}
+                        </td>
                       </tr>
                     )}
                     {lista.map((j) => {
@@ -184,7 +186,7 @@ export function Plantao({ c, mundo, x, jogos, agora, aba }: Props) {
                             {p[0]} x {p[1]}
                           </td>
                           <td className="truncate py-0.5">{nome(j.fora)}</td>
-                          <td className="w-12 py-0.5 text-right text-xs text-suave">
+                          <td className="w-20 py-0.5 text-right text-xs whitespace-nowrap text-suave">
                             {agora.fim && j.penaltis
                               ? t("pên. {penaltis}-{penaltis2}", {
                                   penaltis: j.penaltis[0],

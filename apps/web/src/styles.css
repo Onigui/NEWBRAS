@@ -250,7 +250,7 @@ body {
  * mudar o resto do desenho.
  */
 .letra-maior {
-  --text-xs: 0.85rem;
-  --text-sm: 1rem;
-  font-size: 1.0625rem;
+  --text-xs: 0.9rem;
+  --text-sm: 1.0625rem;
+  font-size: 1.125rem;
 }
