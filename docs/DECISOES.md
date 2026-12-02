@@ -1555,9 +1555,19 @@ Entram na Fase 17, depois da proposta de táticas, nesta ordem: 17d (especialida
 
 Documento para conversar: [NewBras: proposta de táticas](https://claude.ai/artifact/Y2vuBwqFuXeRm6sg3k9xcj). Tática em camadas: 8 estilos prontos, 13 instruções por fase (com a bola, transição, sem a bola), até 2 + 2 instruções especiais, forma sem a bola, bola parada, planos A, B e C com gatilhos, instruções individuais, 4 funções novas e CPU que lê o adversário. Entrega em três lotes (T1 motor, T2 telas e planos, T3 jogadores e CPU), com uma matriz de confrontos para que nenhuma tática vença todas.
 
-- **Respostas do dono até agora:** ficam as 13 instruções; os gritos da beira do campo esperam o vestiário da Fase 17 (saem do lote T3); as táticas vêm antes das especialidades nas telas. Limite das especiais, gatilhos e forma sem a bola ainda em aberto.
+- **Respostas do dono até agora:** ficam as 13 instruções; os gritos da beira do campo esperam o vestiário da Fase 17 (saem do lote T3); as táticas vêm antes das especialidades nas telas. O resto foi aprovado como proposto: 2 + 2 instruções especiais, gatilhos dos planos perguntando antes (o técnico pode mudar para trocar sozinho) e forma sem a bola como opção.
 - **Renumeração da Fase 17:** as táticas viram a 17c (lotes T1, T2 e T3). As seguintes andam uma casa: 17d especialidades nas telas com a animação, 17e cerimônia do melhor do mundo, 17f coletiva, 17g editor completo, 17h notícias com cara de jornal. As referências acima já usam as letras novas; o histórico do ROADMAP guarda as antigas.
 - **Apresentação para jogadores novos (pedido do dono, obrigatório):** o jogo tem cada vez mais recursos, e quem compra pode nunca ter jogado o Brasfoot. Cabe na etapa 16d (tutorial), sem antecipar a etapa, com uma regra que já vale agora:
   - **Todo recurso novo nasce explicado:** o texto do que faz e do que muda, pelo `t()`, junto do recurso. Assim a 16d junta as peças em vez de escrever tudo no fim.
   - **Na 16d:** primeira temporada guiada (escalação, tática, partida, mercado, finanças), guia curto na primeira visita de cada tela, botão ? em cada tela e em cada opção com a explicação e o efeito, uma central de ajuda com busca e dicas depois do jogo quando algo pesou no resultado. Tudo pode ser pulado e revisto, e respeita "menos movimento".
   - **Nas táticas:** linha de "ganha e paga" em cada instrução, botão ? com o mini-campo mostrando o efeito, guia de 4 passos na primeira vez e dica depois do jogo ligada às estatísticas novas.
+
+## Rastro da bola no mini-campo (pedido do dono, 02/12/2026)
+
+Muitas vezes um dos times joga de branco, a mesma cor da bola, e fica difícil acompanhar onde ela está. Como corrige um problema do que já existe, entra agora:
+
+- **Rastro curto atrás da bola:** uma faixa amarelada e clara, que some em 280 ms. Quanto mais rápida a bola, mais longo o rastro; bola parada não deixa rastro. Fica embaixo dos jogadores, para não cobrir os números.
+- **Só visual:** guardado pela tela (`ControleAoVivo.registrarRastro`), sem tocar no motor. O teste confere que o mesmo jogo termina igual com ou sem o rastro.
+- **Sem saltos falsos:** a bola que pula mais de 12 m entre dois quadros (saída de bola depois do gol, troca de lado, tempo morto passando rápido) apaga o rastro.
+- **Bola mais visível:** um pouco maior e com contorno escuro mais grosso.
+- **"Menos movimento":** o rastro some, e a bola fica só com o contorno.

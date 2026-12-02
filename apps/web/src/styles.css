@@ -254,3 +254,8 @@ body {
   --text-sm: 1.0625rem;
   font-size: 1.125rem;
 }
+
+/* Rastro da bola no mini-campo: é animação, some com "menos movimento". */
+.menos-movimento .rastro-bola {
+  display: none;
+}
