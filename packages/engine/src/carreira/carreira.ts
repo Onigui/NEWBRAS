@@ -56,7 +56,6 @@ import { chave, marcar, t } from "@newbras/textos";
 import { FORMACOES, type Formacao, type Vaga } from "../partida/formacoes";
 import {
   CHANCE_HUMOR,
-  TATICA_PADRAO,
   type Cobradores,
   type Escalacao,
   type Humor,
@@ -64,9 +63,9 @@ import {
   type LadoCampo,
   type OpcoesPartida,
   type ResultadoPartida,
-  type Tatica,
   type TimePartida,
 } from "../partida/tipos";
+import { normalizarTatica, TATICA_PADRAO, type Tatica } from "../partida/tatica";
 import { eventosDoDia, inicioDaCarreira } from "./calendario";
 import { dataCurta, somarDias } from "./datas";
 import { diaDosConvocados, foraPelaSelecao, noticiaDaConvocacao } from "./selecao";
@@ -1499,7 +1498,9 @@ export function atualizarCarreira(c: Carreira, mundo: Mundo): Carreira {
     formato: number;
     competicoes?: MundoCompeticoes;
   };
-  if (antiga.formato === FORMATO_CARREIRA && antiga.competicoes) return c;
+  // Tática de antes da 17c (estilo, marcação e concentração): vira a tática em camadas.
+  const tatica = normalizarTatica(antiga.tatica);
+  if (antiga.formato === FORMATO_CARREIRA && antiga.competicoes) return { ...c, tatica };
   // Formato 1: sem competições. Formato 2: sem as continentais. Formatos 3 e 4: continentais num
   // formato anterior; formato 5: CONCACAF, AFC, CAF e OFC no formato anterior. Essas são abertas de
   // novo no formato real. Formato 6: sem as competições mundiais (abertas agora; as supercopas
@@ -1536,6 +1537,7 @@ export function atualizarCarreira(c: Carreira, mundo: Mundo): Carreira {
     competicoes = reabrirCompeticoes(mundo, competicoes, COPAS_DA_ETAPA_9E, c.data, c.semente);
   return {
     ...antiga,
+    tatica,
     formato: FORMATO_CARREIRA,
     competicoes: competicoes
       ? abrirTemporadasFaltando(mundo, competicoes, c.data, c.semente)

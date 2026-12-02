@@ -1,0 +1,373 @@
+/**
+ * Tática em camadas (17c): estilos prontos em cima e as instruções por fase embaixo, cada uma com
+ * três botões e uma linha dizendo o que ganha e o que paga. Serve antes do jogo (escalação da
+ * carreira) e na aba Instruções da partida.
+ */
+import {
+  comInstrucoes,
+  ESTILOS_PRONTOS,
+  taticaDoEstilo,
+  type Estilo,
+  type Instrucoes,
+  type Tatica,
+} from "@newbras/engine";
+import { t } from "@newbras/textos";
+
+export const NOME_DO_ESTILO: Record<Estilo, string> = {
+  equilibrado: t("Equilibrado"),
+  posse: t("Posse de bola"),
+  "contra-ataque": t("Contra-ataque"),
+  "pressao-alta": t("Pressão alta"),
+  "pelas-pontas": t("Jogo pelas pontas"),
+  "ligacao-direta": t("Ligação direta"),
+  retranca: t("Retranca"),
+  "ataque-total": t("Ataque total"),
+  segurar: t("Segurar o resultado"),
+  personalizado: t("Personalizado"),
+};
+
+export const IDEIA_DO_ESTILO: Record<Estilo, string> = {
+  equilibrado: t("O padrão: nada exagerado."),
+  posse: t("Saída curta, ritmo lento, passe curto e pressão logo depois de perder a bola."),
+  "contra-ataque": t("Bloco baixo, recupera e sai rápido em profundidade."),
+  "pressao-alta": t("Marca lá na frente com a linha adiantada; cansa mais."),
+  "pelas-pontas": t("Campo aberto, cruzamentos e laterais apoiando."),
+  "ligacao-direta": t("Bola longa no ataque e na segunda bola."),
+  retranca: t("Bloco baixo, linha recuada, fecha o meio e sai em velocidade."),
+  "ataque-total": t("Todo mundo no ataque, ritmo rápido e pressão; cansa e abre espaço atrás."),
+  segurar: t("Toca a bola sem pressa, recompõe ao perder e se protege atrás."),
+  personalizado: t("Instruções escolhidas uma a uma."),
+};
+
+type Grupo = "com" | "transicao" | "sem";
+
+interface Opcao {
+  valor: Instrucoes[keyof Instrucoes];
+  nome: string;
+  /** O que ganha e o que paga, numa frase. */
+  efeito: string;
+}
+
+interface Instrucao {
+  chave: keyof Instrucoes;
+  grupo: Grupo;
+  rotulo: string;
+  opcoes: readonly Opcao[];
+}
+
+const NORMAL = t("O normal: sem ganho nem custo.");
+
+const INSTRUCOES: readonly Instrucao[] = [
+  {
+    chave: "saida",
+    grupo: "com",
+    rotulo: t("Saída de bola"),
+    opcoes: [
+      {
+        valor: -1,
+        nome: t("Curta"),
+        efeito: t("Mantém a posse; perde a bola perto do gol contra pressão alta."),
+      },
+      { valor: 0, nome: t("Mista"), efeito: NORMAL },
+      {
+        valor: 1,
+        nome: t("Direta"),
+        efeito: t("Foge da pressão com a bola longa; entrega mais a posse."),
+      },
+    ],
+  },
+  {
+    chave: "ritmo",
+    grupo: "com",
+    rotulo: t("Ritmo"),
+    opcoes: [
+      { valor: -1, nome: t("Lento"), efeito: t("Erra menos passes; cria menos chances.") },
+      { valor: 0, nome: t("Normal"), efeito: NORMAL },
+      { valor: 1, nome: t("Rápido"), efeito: t("Mais chances; mais passes errados e cansaço.") },
+    ],
+  },
+  {
+    chave: "passe",
+    grupo: "com",
+    rotulo: t("Passe"),
+    opcoes: [
+      { valor: -1, nome: t("Curto"), efeito: t("Passe seguro; quase não lança nas costas.") },
+      { valor: 0, nome: t("Misto"), efeito: NORMAL },
+      { valor: 1, nome: t("Direto"), efeito: t("Chega rápido no ataque; erra mais.") },
+    ],
+  },
+  {
+    chave: "largura",
+    grupo: "com",
+    rotulo: t("Largura"),
+    opcoes: [
+      { valor: -1, nome: t("Fechado"), efeito: t("Time junto pelo meio; cruza menos.") },
+      { valor: 0, nome: t("Normal"), efeito: NORMAL },
+      {
+        valor: 1,
+        nome: t("Aberto"),
+        efeito: t("Espaça a defesa e cruza mais; meio vazio para o contra-ataque."),
+      },
+    ],
+  },
+  {
+    chave: "atacarPor",
+    grupo: "com",
+    rotulo: t("Por onde atacar"),
+    opcoes: [
+      {
+        valor: "meio",
+        nome: t("Meio"),
+        efeito: t("Tabelas por dentro; esbarra num meio fechado."),
+      },
+      { valor: "equilibrado", nome: t("Equilibrado"), efeito: NORMAL },
+      {
+        valor: "laterais",
+        nome: t("Laterais"),
+        efeito: t("Jogo pelas pontas e cruzamentos; previsível contra zagueiros altos."),
+      },
+    ],
+  },
+  {
+    chave: "ladoPreferido",
+    grupo: "com",
+    rotulo: t("Lado preferido"),
+    opcoes: [
+      {
+        valor: "esquerdo",
+        nome: t("Esquerdo"),
+        efeito: t("Puxa o jogo para a esquerda; o outro lado fica parado."),
+      },
+      { valor: "os-dois", nome: t("Os dois"), efeito: NORMAL },
+      {
+        valor: "direito",
+        nome: t("Direito"),
+        efeito: t("Puxa o jogo para a direita; o outro lado fica parado."),
+      },
+    ],
+  },
+  {
+    chave: "ultimoTerco",
+    grupo: "com",
+    rotulo: t("Último terço"),
+    opcoes: [
+      {
+        valor: -1,
+        nome: t("Trabalhar até a área"),
+        efeito: t("Chances melhores; menos chutes."),
+      },
+      { valor: 0, nome: t("Equilibrado"), efeito: NORMAL },
+      {
+        valor: 1,
+        nome: t("Chutar de fora"),
+        efeito: t("Bom contra retranca; chances de pouca qualidade."),
+      },
+    ],
+  },
+  {
+    chave: "aoRecuperar",
+    grupo: "transicao",
+    rotulo: t("Ao recuperar a bola"),
+    opcoes: [
+      { valor: -1, nome: t("Segurar a bola"), efeito: t("Esfria o jogo; o adversário se arruma.") },
+      { valor: 0, nome: t("Normal"), efeito: NORMAL },
+      {
+        valor: 1,
+        nome: t("Contra-ataque"),
+        efeito: t("Pega a defesa aberta; perde a bola mais vezes."),
+      },
+    ],
+  },
+  {
+    chave: "aoPerder",
+    grupo: "transicao",
+    rotulo: t("Ao perder a bola"),
+    opcoes: [
+      {
+        valor: -1,
+        nome: t("Recompor"),
+        efeito: t("Volta para o lugar e marca encaixado; o adversário respira."),
+      },
+      { valor: 0, nome: t("Normal"), efeito: NORMAL },
+      {
+        valor: 1,
+        nome: t("Pressionar na hora"),
+        efeito: t("Recupera alto; cansa, e se furarem a defesa fica exposta."),
+      },
+    ],
+  },
+  {
+    chave: "bloco",
+    grupo: "sem",
+    rotulo: t("Onde começa a marcar"),
+    opcoes: [
+      {
+        valor: -1,
+        nome: t("Bloco baixo"),
+        efeito: t("Fecha as linhas de chute perto do gol; entrega o campo."),
+      },
+      { valor: 0, nome: t("Bloco médio"), efeito: NORMAL },
+      {
+        valor: 1,
+        nome: t("Pressão alta"),
+        efeito: t("Rouba perto do gol e atrapalha a saída de bola; espaço nas costas e cansaço."),
+      },
+    ],
+  },
+  {
+    chave: "linha",
+    grupo: "sem",
+    rotulo: t("Linha defensiva"),
+    opcoes: [
+      {
+        valor: -1,
+        nome: t("Recuada"),
+        efeito: t("Sem bola nas costas e zaga encaixada; o adversário chega mais perto."),
+      },
+      { valor: 0, nome: t("Normal"), efeito: NORMAL },
+      {
+        valor: 1,
+        nome: t("Adiantada"),
+        efeito: t("Time compacto e mais posse; bola nas costas contra atacante rápido."),
+      },
+    ],
+  },
+  {
+    chave: "pressao",
+    grupo: "sem",
+    rotulo: t("Pressão na bola"),
+    opcoes: [
+      { valor: "leve", nome: t("Leve"), efeito: NORMAL },
+      {
+        valor: "pesada",
+        nome: t("Pesada"),
+        efeito: t("Dois na bola e marcação colada; mais faltas, cartões e cansaço."),
+      },
+      {
+        valor: "muito-pesada",
+        nome: t("Muito pesada"),
+        efeito: t("Sufoca quem tem a bola; muitas faltas, cartões e cansaço."),
+      },
+    ],
+  },
+  {
+    chave: "bote",
+    grupo: "sem",
+    rotulo: t("Bote"),
+    opcoes: [
+      {
+        valor: -1,
+        nome: t("Cuidadoso"),
+        efeito: t("Menos faltas e cartões; ganha menos divididas."),
+      },
+      { valor: 0, nome: t("Normal"), efeito: NORMAL },
+      { valor: 1, nome: t("Duro"), efeito: t("Ganha mais divididas; faltas, cartões e pênaltis.") },
+    ],
+  },
+  {
+    chave: "fechar",
+    grupo: "sem",
+    rotulo: t("Fechar"),
+    opcoes: [
+      {
+        valor: "meio",
+        nome: t("O meio"),
+        efeito: t("Tira o jogo por dentro e trava chutes; abre as pontas para o cruzamento."),
+      },
+      { valor: "equilibrado", nome: t("Equilibrado"), efeito: NORMAL },
+      { valor: "pontas", nome: t("As pontas"), efeito: t("Segura os abertos; abre o meio.") },
+    ],
+  },
+];
+
+const GRUPOS: ReadonlyArray<{ id: Grupo; nome: string }> = [
+  { id: "com", nome: t("Com a bola") },
+  { id: "transicao", nome: t("Transição") },
+  { id: "sem", nome: t("Sem a bola") },
+];
+
+export function PainelDeTatica({
+  tatica,
+  onMudar,
+}: {
+  tatica: Tatica;
+  onMudar: (nova: Tatica) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-3">
+      <fieldset className="flex flex-col gap-2 rounded-md bg-white/5 p-3">
+        <legend className="px-1 text-sm font-bold text-canarinho">{t("Estilo pronto")}</legend>
+        <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t("Estilo pronto")}>
+          {ESTILOS_PRONTOS.map((e) => (
+            <button
+              key={e}
+              type="button"
+              role="radio"
+              aria-checked={tatica.estilo === e}
+              onClick={() => onMudar(taticaDoEstilo(e))}
+              className={`rounded px-2.5 py-1 text-sm font-bold ${
+                tatica.estilo === e
+                  ? "bg-canarinho text-placar"
+                  : "bg-white/10 hover:bg-white/20 focus-visible:bg-white/20"
+              }`}
+            >
+              {NOME_DO_ESTILO[e]}
+            </button>
+          ))}
+          {tatica.estilo === "personalizado" && (
+            <span className="rounded bg-canarinho px-2.5 py-1 text-sm font-bold text-placar">
+              {NOME_DO_ESTILO.personalizado}
+            </span>
+          )}
+        </div>
+        <p className="text-xs text-suave">{IDEIA_DO_ESTILO[tatica.estilo]}</p>
+      </fieldset>
+      <div className="grid gap-3 lg:grid-cols-3">
+        {GRUPOS.map((g) => (
+          <fieldset key={g.id} className="flex flex-col gap-2.5 rounded-md bg-white/5 p-3">
+            <legend className="px-1 text-sm font-bold text-canarinho">{g.nome}</legend>
+            {INSTRUCOES.filter((i) => i.grupo === g.id).map((i) => {
+              const atual = tatica.instrucoes[i.chave];
+              const escolhida = i.opcoes.find((o) => o.valor === atual);
+              return (
+                <div key={i.chave} className="flex flex-col gap-1">
+                  <span className="text-xs font-bold" id={`instrucao-${i.chave}`}>
+                    {i.rotulo}
+                  </span>
+                  <div
+                    className="grid grid-cols-3 gap-1"
+                    role="radiogroup"
+                    aria-labelledby={`instrucao-${i.chave}`}
+                  >
+                    {i.opcoes.map((o) => (
+                      <button
+                        key={String(o.valor)}
+                        type="button"
+                        role="radio"
+                        aria-checked={o.valor === atual}
+                        title={o.efeito}
+                        onClick={() =>
+                          onMudar(
+                            comInstrucoes(tatica, { [i.chave]: o.valor } as Partial<Instrucoes>),
+                          )
+                        }
+                        className={`rounded px-1.5 py-1 text-xs font-bold leading-tight ${
+                          o.valor === atual
+                            ? "bg-canarinho text-placar"
+                            : "bg-white/10 hover:bg-white/20 focus-visible:bg-white/20"
+                        }`}
+                      >
+                        {o.nome}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-[0.7rem] leading-snug text-suave">{escolhida?.efeito}</p>
+                </div>
+              );
+            })}
+          </fieldset>
+        ))}
+      </div>
+    </div>
+  );
+}

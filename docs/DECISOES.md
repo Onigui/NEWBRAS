@@ -1571,3 +1571,26 @@ Muitas vezes um dos times joga de branco, a mesma cor da bola, e fica difícil a
 - **Sem saltos falsos:** a bola que pula mais de 12 m entre dois quadros (saída de bola depois do gol, troca de lado, tempo morto passando rápido) apaga o rastro.
 - **Bola mais visível:** um pouco maior e com contorno escuro mais grosso.
 - **"Menos movimento":** o rastro some, e a bola fica só com o contorno.
+
+## 17c, lote T1 feito: tática em camadas no motor (02/12/2026)
+
+- **Tática nova** (`packages/engine/src/partida/tatica.ts`): estilo pronto + 14 instruções (as 13 da proposta, com o lado preferido separado de "por onde atacar"). Nove estilos prontos: os oito da proposta e o Ataque total, que já existia e a CPU usa no tudo ou nada. Mexeu numa instrução, o estilo vira "Personalizado"; voltando às instruções de um pronto, o nome volta.
+- **Compatibilidade:** a tática antiga (estilo, marcação, concentração) é convertida ao abrir a carreira e ao entrar na partida (`normalizarTatica`): Ataque total e Cadenciado viram Ataque total e Segurar o resultado; marcação vira Pressão na bola; concentração vira Por onde atacar.
+- **Motor lê um perfil numérico** tirado das instruções (`perfilDaTatica`), refeito a cada mudança: avanço com e sem a bola, linha, largura, quantos vão na bola, marcação colada, bote, cansaço, pesos de passe, condução, drible, cruzamento e chute de fora, saída de bola, profundidade e lado preferido.
+- **Novidades no jogo:**
+  - Transições: 6 segundos depois de a posse mudar, vale a ordem do time (contrapressão com até 3 na bola; recompor com 1 e marcação encaixada; contra-ataque sobe e acelera; segurar toca a bola).
+  - Linha adiantada demora a virar na bola nas costas e pega mais impedimentos; linha recuada e bloco baixo marcam encaixado perto do gol e fecham as linhas de chute (o ferrolho).
+  - Pressão alta atrapalha a saída de bola do adversário; saída curta treinada erra menos no próprio terço; passe curto é mais seguro e o ritmo rápido erra mais.
+  - Toque para trás ou de lado para quem está livre quase nunca se perde (vale para todos).
+- **Equilíbrio** (`pnpm equilibrio`, `docs/EQUILIBRIO.md`, 100 jogos por par): nenhum estilo passa de 55% (o mais alto, Ligação direta, faz 51%) e cada um tem um confronto ruim. Os defensivos somam menos pontos num jogo de 0 a 0 de times iguais, como esperado. O teste roda um lote pequeno na CI. Ajustes feitos pela matriz: Segurar o resultado ficou sem o passe curto (com ele, o time perdia a bola perto do gol) e com "recompor"; Posse de bola sem "segurar a bola" ao recuperar; Ligação direta sem o ritmo rápido; cansaço da pressão um pouco menor.
+- **5-0-5:** contra um 4-4-2 da mesma força faz cerca de 44% dos pontos (teste). Apertar mais o meio vazio fica para o ajuste fino da 16f.
+- **Estatísticas novas** na aba Jogo, com explicação ao passar o mouse: altura média da linha, bolas roubadas no ataque e passes do adversário por desarme. Linha adiantada rouba menos bolas no ataque porque ganha a bola pelo impedimento (que não conta como roubada).
+- **Tela:** a aba Instruções da partida e a tática da carreira usam o mesmo painel: estilos prontos em cima e as instruções em três grupos (Com a bola, Transição, Sem a bola), cada uma com três botões e a linha do que ganha e do que paga. O amistoso escolhe entre os nove estilos.
+- **Técnico da CPU com os estilos novos:** adiantar o time agora é Pressão alta; o tudo ou nada é Ataque total; segurar a vitória por 1 gol passa a Segurar o resultado só a partir dos 80 minutos.
+- **Calibração** (`docs/CALIBRACAO.md`, 10.000 jogos): tudo dentro das metas menos o favorito com 10 de força a mais, que vence 72,5% (meta até 72%). Fica para o ajuste fino da 16f.
+- Motor 0.55.0.
+
+## Ideias do dono para depois (02/12/2026)
+
+- **Partida em 3D (opção, não substitui o 2D):** aprovada como ideia para depois da 16c, junto das animações de entrada e intervalo e do clima. Estilo próprio (não realista), câmeras de TV, do alto e atrás do gol, e a altura da bola tirada dos lances só para a tela. Antes da etapa, uma demo curta para o dono aprovar o visual.
+- **Preço:** conversa antes do lançamento (Fase 18), com comparação de jogos de técnico, o que a comunidade acha justo e modelos de preço (único, desconto de lançamento, preço regional). A ideia do dono: preço baixo e justo, que faça o jogador sentir que valeu cada centavo.

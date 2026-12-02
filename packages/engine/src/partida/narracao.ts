@@ -6,10 +6,18 @@ import { chave, t } from "@newbras/textos";
 
 /** Nomes dos estilos na narração da mudança tática (chaves da tradução). */
 const NOME_ESTILO: Record<string, string> = {
-  ataque: chave("ataque total"),
   equilibrado: chave("equilibrado"),
-  cadenciado: chave("cadenciado"),
   "contra-ataque": chave("contra-ataque"),
+  "ataque-total": chave("ataque total"),
+  segurar: chave("segurando o resultado"),
+  posse: chave("posse de bola"),
+  "pressao-alta": chave("pressão alta"),
+  "pelas-pontas": chave("jogo pelas pontas"),
+  "ligacao-direta": chave("ligação direta"),
+  retranca: chave("retranca"),
+  // Nomes de antes da 17c, para eventos guardados.
+  ataque: chave("ataque total"),
+  cadenciado: chave("cadenciado"),
 };
 
 export interface ContextoNarracao {

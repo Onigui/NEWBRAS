@@ -2,7 +2,8 @@
 import { atributosDaPosicao, gerarAtributos, type Lado, type Posicao } from "@newbras/data";
 import { escalacaoAutomatica } from "./escalacao";
 import type { Formacao } from "./formacoes";
-import type { JogadorPartida, Tatica, TimePartida } from "./tipos";
+import type { JogadorPartida, TimePartida } from "./tipos";
+import type { Tatica } from "./tatica";
 
 const ELENCO: ReadonlyArray<[Posicao, Lado]> = [
   ["G", "C"],

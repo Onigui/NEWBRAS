@@ -11,6 +11,7 @@ import type {
   Posicao,
   PosicaoCampo,
 } from "@newbras/data";
+import type { Tatica, TaticaAntiga } from "./tatica";
 import type { Formacao, Vaga } from "./formacoes";
 
 export type LadoCampo = "casa" | "fora";
@@ -70,23 +71,6 @@ export interface JogadorPartida {
   especialidades?: Especialidades;
 }
 
-/** Cadenciado: toque de bola para segurar o resultado e esfriar o jogo. */
-export type Estilo = "equilibrado" | "ataque" | "contra-ataque" | "cadenciado";
-export type Marcacao = "leve" | "pesada" | "muito-pesada";
-export type Concentracao = "equilibrada" | "meio" | "laterais";
-
-export interface Tatica {
-  estilo: Estilo;
-  marcacao: Marcacao;
-  concentracao: Concentracao;
-}
-
-export const TATICA_PADRAO: Tatica = {
-  estilo: "equilibrado",
-  marcacao: "leve",
-  concentracao: "equilibrada",
-};
-
 export interface Escalacao {
   /** Formação pronta, ou "personalizada" com as vagas desenhadas pelo técnico. */
   formacao: Formacao | "personalizada";
@@ -108,7 +92,8 @@ export interface TimePartida {
   nome: string;
   jogadores: readonly JogadorPartida[];
   escalacao: Escalacao;
-  tatica?: Tatica;
+  /** Tática do time (a de antes da 17c também é aceita e convertida). */
+  tatica?: Tatica | TaticaAntiga;
   /**
    * A CPU troca cansados e lesionados sozinha. O time do humano só troca lesionado sozinho quando
    * ninguém decide na hora (simulação ou pular para o fim); ao vivo, quem decide é o técnico.
@@ -232,6 +217,15 @@ export interface EstatisticasTime {
   vermelhos: number;
   defesas: number;
   substituicoes: number;
+  /** Altura média da linha de zagueiros e laterais, em metros a partir do próprio gol. */
+  linhaMedia?: number;
+  /** Bolas roubadas no jogo corrido já no campo do adversário. */
+  recuperacoesNoAtaque?: number;
+  /**
+   * Passes que o adversário troca no campo dele para cada ação defensiva (desarme, interceptação,
+   * falta) feita lá: quanto menor, mais forte a pressão (a medida que os analistas chamam de PPDA).
+   */
+  passesPorDesarme?: number;
 }
 
 export interface EstatisticasJogador {
