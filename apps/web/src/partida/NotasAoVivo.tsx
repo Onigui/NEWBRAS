@@ -20,16 +20,19 @@ export function NotasAoVivo({
   times,
   emCampo,
   destacar,
+  lado: so,
 }: {
   jogadores: readonly EstatisticasJogador[];
   times: Record<LadoCampo, TimePartida>;
   emCampo: Record<LadoCampo, readonly (string | null)[]>;
   /** Lado do técnico humano, que aparece primeiro. */
   destacar: LadoCampo | null;
+  /** Só um dos times (a sub-aba da partida). */
+  lado?: LadoCampo;
 }) {
-  const lados: LadoCampo[] = destacar === "fora" ? ["fora", "casa"] : ["casa", "fora"];
+  const lados: LadoCampo[] = so ? [so] : destacar === "fora" ? ["fora", "casa"] : ["casa", "fora"];
   return (
-    <div className="grid gap-3 md:grid-cols-2">
+    <div className={`grid gap-3 ${so ? "" : "md:grid-cols-2"}`}>
       {lados.map((lado) => {
         const porId = new Map(times[lado].jogadores.map((j) => [j.id, j]));
         const doTime = jogadores.filter((j) => j.time === lado);
@@ -41,7 +44,9 @@ export function NotasAoVivo({
         ];
         return (
           <div key={lado} className="min-w-0">
-            <h3 className="mb-1 truncate font-placar text-lg font-bold">{times[lado].nome}</h3>
+            {!so && (
+              <h3 className="mb-1 truncate font-placar text-lg font-bold">{times[lado].nome}</h3>
+            )}
             <table className="w-full text-xs">
               <thead className="text-left text-suave">
                 <tr>

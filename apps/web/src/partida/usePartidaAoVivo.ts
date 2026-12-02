@@ -2,8 +2,10 @@
  * Partida ao vivo: avança o motor no ritmo escolhido, guarda o instante anterior e o atual para
  * o mini-campo deslizar os jogadores, segura a tela nos lances importantes e para no intervalo.
  *
- * Ritmo (decisão de 25/11/2026): os 90 minutos duram cerca de 3, 4 ou 5 minutos reais. Os lances
- * de perigo andam mais devagar e os gols seguram a tela por alguns segundos.
+ * Partida por lances (decisão de 01/12/2026): a simulação continua inteira, só a exibição muda. Uma
+ * cópia do motor roda 20 segundos de jogo à frente e avisa quando vem um lance; o tempo morto passa
+ * rápido e o lance chega perto do tempo real. Os 3, 5 ou 10 minutos continuam sendo o total: o ritmo
+ * do tempo morto se ajusta sozinho ao que sobra. "Jogo inteiro" é o ritmo antigo, por igual.
  */
 import { preferencias } from "../opcoes/preferencias";
 import { useEffect, useState } from "react";
@@ -13,6 +15,60 @@ import { t } from "@newbras/textos";
 import { DURACAO_DAS_PLACAS, FATOR_DA_PLACA } from "./Placas";
 
 export type Velocidade = "rapida" | "normal" | "lenta";
+export type Exibicao = "principais" | "estendidos" | "inteiro";
+
+export const NOME_EXIBICAO: Record<Exibicao, string> = {
+  principais: t("Lances principais"),
+  estendidos: t("Lances estendidos"),
+  inteiro: t("Jogo inteiro"),
+};
+/** Duração real de referência dos 90 minutos e acréscimos, em segundos. */
+export const DURACAO: Record<Velocidade, number> = { rapida: 180, normal: 300, lenta: 600 };
+/** Ritmo durante um lance: segundos de jogo por segundo real (perto do tempo real). */
+export const RITMO_LANCE: Record<Velocidade, number> = { rapida: 4.5, normal: 2.8, lenta: 1.6 };
+/** Quantos segundos de jogo a previsão roda à frente. */
+const PREVISAO = 20;
+/** Segundos de jogo mostrados antes do lance (a jogada se armando) e depois dele. */
+const ANTES: Record<Exibicao, number> = { principais: 10, estendidos: 7, inteiro: 0 };
+const DEPOIS = 2;
+/** Quanto do jogo costuma ser lance em cada exibição (o ponto de partida da conta do ritmo). */
+const DENSIDADE: Record<Exibicao, number> = { principais: 0.045, estendidos: 0.12, inteiro: 0 };
+/** Tempo real das placas por segundo de jogo, para começar a conta (depois vale o medido). */
+const PLACAS_POR_SEGUNDO = 0.007;
+/** Ritmo do tempo morto: mínimo e máximo. */
+const RITMO_MORTO = { min: 12, max: 220 } as const;
+/** Desaceleração: perto do lance, o ritmo cai em rampa (segundos de jogo por segundo de distância). */
+const RAMPA = 8;
+/** Segundos de jogo do tempo normal com acréscimos, para a conta do tempo que falta. */
+const JOGO_NORMAL = 5760;
+
+/** O lance merece ser mostrado com calma nesta exibição? */
+export function ehLance(ev: Evento, exibicao: Exibicao): boolean {
+  if (exibicao === "inteiro") return false;
+  const estendidos = exibicao === "estendidos";
+  switch (ev.tipo) {
+    case "gol":
+    case "gol-contra":
+    case "penalti":
+    case "penalti-perdido":
+    case "chute-trave":
+    case "cartao-vermelho":
+      return true;
+    case "defesa":
+      return estendidos || (ev.valor ?? 0) >= 0.12;
+    case "chute-fora":
+      return estendidos || (ev.valor ?? 0) >= 0.25;
+    case "bloqueio":
+    case "escanteio":
+    case "cartao-amarelo":
+    case "lesao":
+      return estendidos;
+    case "falta":
+      return estendidos && ev.x !== undefined && (ev.x < 28 || ev.x > 77);
+    default:
+      return false;
+  }
+}
 
 /** Segundos de jogo por segundo real, já contando que os lances de perigo andam devagar. */
 export const RITMO: Record<Velocidade, number> = { rapida: 50, normal: 28, lenta: 13.5 };
@@ -64,6 +120,23 @@ export class ControleAoVivo {
   congelado: Instantaneo | null = null;
   /** Último instante do relógio da animação, para a tela saber onde o voo está. */
   agora = 0;
+  /** Tempo morto passando rápido (a tela mostra que está acelerando). */
+  acelerando = false;
+  /** Segundos de jogo já passados (um por avanço do motor). */
+  private passos = 0;
+  /** Segundos de jogo já mostrados. */
+  get segundosJogados(): number {
+    return this.passos;
+  }
+  /** Cópia do motor rodando `PREVISAO` segundos à frente. */
+  private futuro: Partida | null = null;
+  /** Trechos de lance, em passos: [início, fim]. */
+  private janelas: [number, number][] = [];
+  private exibicaoDasJanelas: Exibicao | null = null;
+  /** Medições para a conta do ritmo do tempo morto. */
+  private passosDeLance = 0;
+  private msReais = 0;
+  private msDePlacas = 0;
   private seguraAte = 0;
   private acumulado = 0;
   /** Times do humano: lesão e expulsão param o jogo para ele decidir. */
@@ -80,6 +153,63 @@ export class ControleAoVivo {
     this.atual = this.partida.instantaneo();
     this.anterior = this.atual;
     this.eventos = [...this.partida.eventos];
+  }
+
+  /**
+   * Refaz a previsão a partir de agora (no começo, ao mudar a exibição e depois de qualquer mudança
+   * do técnico, que muda o futuro). Os trechos que já começaram ficam.
+   */
+  prever(exibicao: Exibicao): void {
+    this.exibicaoDasJanelas = exibicao;
+    this.janelas = this.janelas.filter(([a]) => a <= this.passos);
+    if (exibicao === "inteiro" || this.partida.terminada) {
+      this.futuro = null;
+      return;
+    }
+    this.futuro = this.partida.prever();
+    for (let k = 1; k <= PREVISAO && !this.futuro.terminada; k++)
+      this.marcar(this.futuro.avancar(1), this.passos + k, exibicao);
+  }
+
+  private marcar(novos: readonly Evento[], passo: number, exibicao: Exibicao): void {
+    for (const ev of novos)
+      if (ehLance(ev, exibicao)) this.janelas.push([passo - ANTES[exibicao], passo + DEPOIS]);
+  }
+
+  /** Ritmo de agora (segundos de jogo por segundo real) na exibição por lances. */
+  private ritmoPorLances(velocidade: Velocidade, exibicao: Exibicao): number {
+    const n = this.passos;
+    const lance = RITMO_LANCE[velocidade];
+    let dentro = false;
+    let distancia = Infinity;
+    for (const [a, b] of this.janelas) {
+      if (n >= a && n <= b) dentro = true;
+      else distancia = Math.min(distancia, a > n ? a - n : n - b);
+    }
+    if (dentro) {
+      this.acelerando = false;
+      return lance;
+    }
+    // Tempo morto: o ritmo que cabe no que sobra do tempo real. A prorrogação estica a conta.
+    const prorrogacao = this.partida.relogio.periodo >= 3;
+    const total = JOGO_NORMAL + (prorrogacao ? 1920 : 0);
+    const resta = Math.max(60, total - n);
+    const densidade = (this.passosDeLance + DENSIDADE[exibicao] * 900) / (n + 900);
+    const placas = (this.msDePlacas / 1000 + PLACAS_POR_SEGUNDO * 900) / (n + 900);
+    const deLance = densidade * resta;
+    const sobra =
+      (DURACAO[velocidade] * total) / JOGO_NORMAL -
+      this.msReais / 1000 -
+      placas * resta -
+      deLance / lance;
+    const morto = Math.min(
+      RITMO_MORTO.max,
+      Math.max(RITMO_MORTO.min, (resta - deLance) / Math.max(1, sobra)),
+    );
+    // Rampa: perto de um lance o ritmo cai aos poucos, e depois dele volta aos poucos.
+    const ritmo = Math.min(morto, lance + RAMPA * distancia);
+    this.acelerando = ritmo > lance * 3;
+    return ritmo;
   }
 
   /** O período mudou (intervalo ou prorrogação): avisa e para. */
@@ -99,21 +229,37 @@ export class ControleAoVivo {
    * Avança pelo tempo real que passou (ms), no ritmo pedido. Devolve "pausa" quando a partida
    * para sozinha (intervalo ou fim) e "segue" no resto.
    */
-  passo(agora: number, dt: number, velocidade: Velocidade): "segue" | "pausa" {
+  passo(
+    agora: number,
+    dt: number,
+    velocidade: Velocidade,
+    exibicao: Exibicao = "inteiro",
+  ): "segue" | "pausa" {
     const p = this.partida;
     this.agora = agora;
+    this.msReais += Math.min(250, dt);
     if (this.seguraAte > agora) return "segue";
+    if (this.exibicaoDasJanelas !== exibicao) this.prever(exibicao);
     this.destaque = null;
     this.voo = null;
     this.congelado = null;
     const bola = this.atual.bola[0];
     const perigo = bola < 25 || bola > 80;
-    this.acumulado += (Math.min(250, dt) / 1000) * RITMO[velocidade] * (perigo ? RITMO_PERIGO : 1);
+    const ritmo =
+      exibicao === "inteiro"
+        ? RITMO[velocidade] * (perigo ? RITMO_PERIGO : 1)
+        : this.ritmoPorLances(velocidade, exibicao);
+    if (exibicao === "inteiro") this.acelerando = false;
+    this.acumulado += (Math.min(250, dt) / 1000) * ritmo;
     while (this.acumulado >= 1 && !p.terminada) {
       this.acumulado -= 1;
       this.anterior = this.atual;
       const periodoAntes = p.relogio.periodo;
       const novos = p.avancar(1);
+      this.passos++;
+      if (this.janelas.some(([a, b]) => this.passos >= a && this.passos <= b)) this.passosDeLance++;
+      if (this.futuro && !this.futuro.terminada)
+        this.marcar(this.futuro.avancar(1), this.passos + PREVISAO, exibicao);
       this.atual = p.instantaneo();
       if (novos.length) {
         this.eventos = [...this.eventos, ...novos];
@@ -140,7 +286,11 @@ export class ControleAoVivo {
           this.acumulado = 0;
           return "pausa";
         }
-        const importante = novos.find((ev) => SEGURAR[ev.tipo]);
+        // Por lances, segura a tela no que é lance ou tem placa; o resto passa direto.
+        const segura = (ev: Evento) =>
+          !!SEGURAR[ev.tipo] &&
+          (exibicao === "inteiro" || ev.tipo in DURACAO_DAS_PLACAS || ehLance(ev, exibicao));
+        const importante = novos.find(segura);
         if (importante) {
           this.destaque = importante;
           const chute = novos.find((ev) => ev.destino && ev.x !== undefined && ev.y !== undefined);
@@ -153,13 +303,14 @@ export class ControleAoVivo {
               inicio: agora,
             };
           }
-          this.seguraAte =
-            agora +
+          const espera =
             (this.voo ? VOO : 0) +
             // Vários lances no mesmo segundo (cartão e troca, por exemplo): as placas saem uma
             // depois da outra, e o jogo espera todas.
-            novos.reduce((soma, ev) => soma + (SEGURAR[ev.tipo] ?? 0), 0) *
+            novos.reduce((soma, ev) => soma + (segura(ev) ? (SEGURAR[ev.tipo] ?? 0) : 0), 0) *
               FATOR_DA_PLACA[velocidade];
+          this.seguraAte = agora + espera;
+          this.msDePlacas += espera;
           this.acumulado = 0;
           // O lance importante foi no último segundo do tempo: segura a tela e para no intervalo.
           if (this.pararNoIntervalo(periodoAntes)) return "pausa";
@@ -221,15 +372,17 @@ export class ControleAoVivo {
     this.terminar();
   }
 
-  /** Depois de uma troca ou mudança, a tela passa a mostrar o estado novo. */
+  /** Depois de uma troca ou mudança, a tela passa a mostrar o estado novo (e o futuro mudou). */
   atualizar(): void {
     this.atual = this.partida.instantaneo();
     this.anterior = this.atual;
     this.eventos = [...this.partida.eventos];
+    if (this.exibicaoDasJanelas) this.prever(this.exibicaoDasJanelas);
   }
 
   continuar(): void {
     this.aviso = null;
+    if (this.exibicaoDasJanelas) this.prever(this.exibicaoDasJanelas);
   }
 
   private terminar(): void {
@@ -242,6 +395,8 @@ export class ControleAoVivo {
     this.destaque = null;
     this.voo = null;
     this.congelado = null;
+    this.futuro = null;
+    this.acelerando = false;
   }
 }
 
@@ -252,6 +407,7 @@ export class ControleAoVivo {
 export function usePartidaAoVivo(opcoes: OpcoesPartida, espera = false) {
   const [controle] = useState(() => new ControleAoVivo(opcoes));
   const [velocidade, setVelocidade] = useState<Velocidade>(() => preferencias().velocidadePartida);
+  const [exibicao, setExibicao] = useState<Exibicao>(() => preferencias().exibicaoPartida);
   const [rodando, setRodando] = useState(!espera);
   const [esperava, setEsperava] = useState(espera);
   if (esperava && !espera) {
@@ -269,14 +425,14 @@ export function usePartidaAoVivo(opcoes: OpcoesPartida, espera = false) {
     const passo = (agora: number) => {
       const dt = agora - ultimo;
       ultimo = agora;
-      const situacao = controle.passo(agora, dt, velocidade);
+      const situacao = controle.passo(agora, dt, velocidade, exibicao);
       setVersao((v) => v + 1);
       if (situacao === "pausa") setRodando(false);
       else quadro = requestAnimationFrame(passo);
     };
     quadro = requestAnimationFrame(passo);
     return () => cancelAnimationFrame(quadro);
-  }, [rodando, velocidade, controle]);
+  }, [rodando, velocidade, exibicao, controle]);
 
   return {
     controle,
@@ -284,6 +440,8 @@ export function usePartidaAoVivo(opcoes: OpcoesPartida, espera = false) {
     rodando,
     velocidade,
     setVelocidade,
+    exibicao,
+    setExibicao,
     pausar: () => setRodando(false),
     continuar: () => {
       if (controle.partida.terminada) return;

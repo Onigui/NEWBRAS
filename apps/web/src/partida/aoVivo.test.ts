@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { gerarAtributos, type Lado, type Posicao } from "@newbras/data";
 import { escalacaoAutomatica, type JogadorPartida, type TimePartida } from "@newbras/engine";
-import { ControleAoVivo, type Velocidade } from "./usePartidaAoVivo";
+import {
+  ControleAoVivo,
+  ehLance,
+  RITMO_LANCE,
+  type Exibicao,
+  type Velocidade,
+} from "./usePartidaAoVivo";
 
 const ELENCO: ReadonlyArray<[Posicao, Lado]> = [
   ["G", "C"],
@@ -34,13 +40,13 @@ function time(id: string): TimePartida {
 }
 
 /** Roda a partida ao vivo com quadros de 16 ms, continuando nas pausas, e mede o tempo real. */
-function assistir(velocidade: Velocidade) {
-  const c = new ControleAoVivo({ semente: "ao-vivo", casa: time("A"), fora: time("B") });
+function assistir(velocidade: Velocidade, exibicao: Exibicao = "inteiro", semente = "ao-vivo") {
+  const c = new ControleAoVivo({ semente, casa: time("A"), fora: time("B") });
   let agora = 0;
   let pausas = 0;
   while (!c.resultado && agora < 20 * 60_000) {
     agora += 16;
-    if (c.passo(agora, 16, velocidade) === "pausa" && !c.resultado) {
+    if (c.passo(agora, 16, velocidade, exibicao) === "pausa" && !c.resultado) {
       pausas++;
       c.continuar();
     }
@@ -108,5 +114,61 @@ describe("lesão no time do técnico", () => {
     expect(c.partida.machucadosEmCampo("casa")).toEqual([fragil]);
     c.pular();
     expect(c.partida.terminada).toBe(true);
+  });
+});
+
+describe("partida por lances", () => {
+  it("cabe nos 3, 5 ou 10 minutos, nas duas exibições", { timeout: 60_000 }, () => {
+    for (const exibicao of ["principais", "estendidos"] as const)
+      for (const [velocidade, alvo] of [
+        ["rapida", 3],
+        ["normal", 5],
+        ["lenta", 10],
+      ] as const)
+        for (const semente of ["lances-1", "lances-2"]) {
+          const { minutos } = assistir(velocidade, exibicao, semente);
+          expect(minutos, `${exibicao} ${velocidade} ${semente}`).toBeGreaterThan(alvo * 0.8);
+          expect(minutos, `${exibicao} ${velocidade} ${semente}`).toBeLessThan(alvo * 1.2);
+        }
+  });
+
+  it("o lance chega devagar e o tempo morto passa rápido", { timeout: 60_000 }, () => {
+    const c = new ControleAoVivo({ semente: "devagar", casa: time("A"), fora: time("B") });
+    let agora = 0;
+    // Quadros (de 16 ms) gastos em cada segundo de jogo.
+    const quadrosPorSegundo: number[] = [];
+    while (!c.resultado && agora < 20 * 60_000) {
+      agora += 16;
+      const antes = c.segundosJogados;
+      if (c.passo(agora, 16, "normal", "principais") === "pausa" && !c.resultado) c.continuar();
+      const depois = c.segundosJogados;
+      if (depois === antes) quadrosPorSegundo[antes] = (quadrosPorSegundo[antes] ?? 0) + 1;
+      else
+        for (let k = antes; k < depois; k++)
+          quadrosPorSegundo[k] = (quadrosPorSegundo[k] ?? 0) + 1 / (depois - antes);
+    }
+    const ritmos = quadrosPorSegundo.map((q) => 1 / Math.max(q, 1e-6) / 0.016);
+    const lento = RITMO_LANCE.normal * 1.6;
+    const lentos = ritmos.filter((r) => r <= lento).length;
+    const rapidos = ritmos.filter((r) => r >= RITMO_LANCE.normal * 5).length;
+    // A maior parte do jogo é tempo morto rápido, e uma parte pequena é lance.
+    expect(rapidos).toBeGreaterThan(ritmos.length * 0.6);
+    expect(lentos).toBeGreaterThan(ritmos.length * 0.02);
+    expect(lentos).toBeLessThan(ritmos.length * 0.25);
+  });
+
+  it("gol é sempre lance; chute fraco só nos estendidos", () => {
+    const base = { periodo: 1 as const, segundo: 10, minuto: 1 };
+    expect(ehLance({ ...base, tipo: "gol" }, "principais")).toBe(true);
+    expect(ehLance({ ...base, tipo: "chute-fora", valor: 0.05 }, "principais")).toBe(false);
+    expect(ehLance({ ...base, tipo: "chute-fora", valor: 0.05 }, "estendidos")).toBe(true);
+    expect(ehLance({ ...base, tipo: "gol" }, "inteiro")).toBe(false);
+  });
+
+  it("assistir por lances dá o mesmo jogo que pular", () => {
+    const { c } = assistir("rapida", "principais", "mesmo-jogo");
+    const pulada = new ControleAoVivo({ semente: "mesmo-jogo", casa: time("A"), fora: time("B") });
+    pulada.pular();
+    expect(c.resultado?.placar).toEqual(pulada.resultado?.placar);
   });
 });

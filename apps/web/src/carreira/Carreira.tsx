@@ -51,7 +51,7 @@ import { Calendario } from "./Calendario";
 import { Competicoes } from "./Competicoes";
 import { Premios } from "./Premios";
 import { Jogos } from "./Jogos";
-import { Plantao } from "./Plantao";
+import { abasDoPlantao, Plantao } from "./Plantao";
 import { Plantel } from "./Plantel";
 import { Selecoes } from "./Selecoes";
 import { Base } from "./Base";
@@ -322,9 +322,19 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
           humano={lado}
           rotuloNovo={t("Voltar à carreira")}
           onTerminou={(r) => mudar((x) => registrarJogo(x, mundo, jogo.x.id, r))}
-          plantao={(agora) => (
-            <Plantao c={jogo.antes} mundo={mundo} x={jogo.x} jogos={jogo.plantao} agora={agora} />
-          )}
+          plantao={{
+            abas: abasDoPlantao(jogo.antes, mundo, jogo.x, jogo.plantao),
+            render: (agora, aba) => (
+              <Plantao
+                c={jogo.antes}
+                mundo={mundo}
+                x={jogo.x}
+                jogos={jogo.plantao}
+                agora={agora}
+                aba={aba}
+              />
+            ),
+          }}
           onNovo={() => {
             setJogo(null);
             setDia("hub");

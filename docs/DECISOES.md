@@ -1484,7 +1484,7 @@ Documento: [NewBras — o que as comunidades pedem](https://claude.ai/artifact/K
 
 ## Pedidos do dono de 01/12/2026 (noite): coletiva, prêmio do melhor do mundo e editor completo
 
-Entram na Fase 17, depois da proposta de táticas, nesta ordem: 17c (especialidades nas telas, com a animação na partida), 17d (cerimônia do melhor do mundo), 17e (coletiva com cena própria), 17f (editor completo). O jogo só é lançado com tudo pronto. A única exceção é a liga entre amigos, que vem como atualização depois do lançamento. Uma demo pode abrir em algum momento, já completa, ou ficar fechada para conhecidos; vamos conversar antes.
+Entram na Fase 17, depois da proposta de táticas, nesta ordem: 17c (especialidades nas telas, com a animação na partida), 17d (cerimônia do melhor do mundo, com votação), 17e (coletiva com cena própria), 17f (editor completo), 17g (notícias com cara de jornal). O jogo só é lançado com tudo pronto. A única exceção é a liga entre amigos, que vem como atualização depois do lançamento. Uma demo pode abrir em algum momento, já completa, ou ficar fechada para conhecidos; vamos conversar antes.
 
 **17d: cerimônia do melhor do mundo.** Hoje (15c) o melhor do mundo sai em 1º de janeiro com a lista dos 10, numa notícia. O dono quer o evento completo, como na vida real:
 
@@ -1502,3 +1502,28 @@ Entram na Fase 17, depois da proposta de táticas, nesta ordem: 17c (especialida
 - **Países, seleções e técnicos:** editar e criar.
 - **Pacote para compartilhar:** um arquivo com todas as edições (o patch de hoje com imagens), importado com um clique. A planilha completa (clubes, jogadores e competições) também entra.
 - Nada de logotipo oficial vindo do jogo; o que a comunidade colocar no próprio pacote fica com ela.
+
+### Mais pedidos do dono (01/12/2026, 23h)
+
+- **Regra geral: evento tem cara de evento.** Todo evento do jogo (prêmios, sorteios, convocação, título, coletiva, janela de transferências) ganha tela própria, animação própria e, quando der, cena. Nada de evento resolvido só numa notícia. Sempre com "pular" e respeitando "menos movimento".
+- **17d ganha a votação:** como na vida real, técnicos e capitães votam no melhor do mundo. O técnico humano vota no seu top 3 (e o capitão do time dele também vota). O voto entra na conta com peso pequeno, porque o resultado tem que sair de quem foi melhor de verdade, mas o jogador vê o próprio voto na apuração e, depois da cerimônia, a lista de quem votou em quem.
+- **17f, editor completo de verdade:** além do que já estava na lista, a exportação leva tudo (clubes, jogadores, competições, países, seleções, técnicos, escudos e camisas próprios, fotos se houver) num pacote só, e a importação traz tudo de volta com um clique, avisando o que vai mudar. O objetivo é a comunidade conseguir montar e trocar bancos completos sem depender de nós.
+- **17g, notícias com cara de jornal:** hoje as notícias são uma lista de texto, fria. Passam a ter cara de jornal e de rede social: manchete, foto ou escudo, veículo, horário, e posts curtos de perfis de imprensa ao redor do mundo, cada um com o tom do seu país. Os veículos e perfis são fictícios (nome e visual nossos), nunca marcas reais de jornais ou sites. Entram também as notícias de boato (listas vazadas, sondagens), que podem estar certas ou erradas.
+
+## Lote 2a feito: partida por lances e tela da partida reorganizada (01/12/2026)
+
+- **Partida por lances:**
+  - Uma cópia do motor roda 20 segundos de jogo à frente (`Partida.prever()`, cópia profunda que mantém as classes). Ela vê os mesmos lances que a partida vai ter, enquanto o técnico não mudar nada; depois de cada mudança, a previsão é refeita. Teste confere que a cópia vê os mesmos lances e não mexe na original.
+  - Lance: gol, pênalti, bola na trave, expulsão, defesa difícil e chance clara (xG de 0,25 para cima) nos lances principais; nos estendidos, também todo chute, escanteio, falta perto da área, amarelo e lesão. O trecho mostrado vai de 10 segundos antes do lance (7 nos estendidos) a 2 depois.
+  - No lance, o jogo anda a 2,8 segundos de jogo por segundo real (1,6 na lenta, 4,5 na rápida). No tempo morto, o ritmo é calculado a cada quadro para caber no que sobra dos 3, 5 ou 10 minutos, com rampa para desacelerar antes do lance e acelerar depois. A prorrogação estica a conta.
+  - Por lances, só seguram a tela o que é lance e o que tem placa (gol, cartão, troca, lesão, acréscimo).
+  - Testes: a partida cabe nos 3, 5 e 10 minutos com 20% de folga, nas duas exibições; a maior parte do jogo passa rápido e uma parte pequena anda no ritmo de lance; assistir por lances dá o mesmo placar que pular.
+  - A exibição se escolhe na partida e em Opções (padrão: lances principais). "Jogo inteiro" é o ritmo de antes. Um aviso "acelerando" aparece no placar durante o tempo morto.
+- **Tela da partida** (ajustada com o dono para ficar simétrica e pronta para as táticas novas):
+  - Primeira linha: escudos, placar, relógio e acréscimo à esquerda; pausa, pular, velocidade, exibição e modo clássico à direita.
+  - Meio: duas colunas do mesmo tamanho e da mesma altura (a altura acompanha a largura da tela). À esquerda, a aba "Ao vivo" com o campo do jogo. À direita, abas grandes que nunca crescem para baixo; o conteúdo rola por dentro.
+  - **Time:** a formação e o campo das trocas, que se ajusta à altura do painel, com o banco sempre à vista para arrastar. Saiu o "sai/entra" e o texto de ajuda.
+  - **Instruções:** separadas do campo, em grupos ("Com a bola": estilo e ataques; "Sem a bola": marcação). As táticas novas da Fase 17 entram como mais grupos nessa aba, sem empurrar a tela para baixo.
+  - Plantão (os gols saindo nos outros jogos), Jogos do dia e Tabela ao vivo, na carreira.
+  - Embaixo, na largura toda: Lance a lance, Estatísticas e Notas, com uma sub-aba por time. Depois do jogo, as mesmas abas mostram os números finais.
+- Falta do Lote 2 (vai no 2b): barra de condição embaixo das bolinhas, ícones de estado e o popup do jogador com abas.
