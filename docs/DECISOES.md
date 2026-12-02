@@ -1232,7 +1232,7 @@ O dono pediu mais atributos por baixo dos principais e habilidades no estilo dos
   - Os efeitos e as puxadas no motor, com aceleração de verdade na corrida.
   - Calibragem para que gols, chutes, desarmes e posse da Série A e da Premier League fiquem onde estão hoje.
   - `ENGINE_VERSION` sobe.
-- **17c:** especialidades na ficha, no cartão do campo, no olheiro e no mercado, com filtro; notícia de subida de nível; peso pequeno no valor de mercado e na escolha da CPU.
+- **17d:** especialidades na ficha, no cartão do campo, no olheiro e no mercado, com filtro; notícia de subida de nível; peso pequeno no valor de mercado e na escolha da CPU.
 - **Depois, se o dono quiser:** foco de treino para puxar um grupo de sub-atributos. É o que a comunidade do FC mais pede no modo carreira.
 
 ### Etapa 17a feita (30/11/2026)
@@ -1279,11 +1279,11 @@ O dono pediu mais atributos por baixo dos principais e habilidades no estilo dos
   - Casos fora da regra dos 3%: Explosão tira até 30% do tempo de arranque (alguns centésimos de segundo); Velocista dá +1% de velocidade máxima por nível; Incansável cansa 4% menos e se recupera 4% mais rápido por nível, no jogo e entre os jogos; Bloqueio aumenta a chance de bloquear o chute em 6% por nível; Desarmador e Carrinho preciso fazem menos falta.
 - **Calibração**, média de 4 sementes de 1.500 jogos: 2,53 gols por jogo, mandante 45%, empates 29%, favorito 70%. A variação do dia de cada time subiu um pouco (desvio de 5% para 6%), o que dá mais zebra.
 - Testes: todas as 31 fazem efeito em algum lance; Matador, Interceptação, Drible, Desarmador, Paredão e Incansável mexem na estatística certa; o efeito é pequeno; quem é bom em tudo por igual não ganha nenhuma.
-- Motor 0.53.0. A ficha, o cartão, o olheiro, o mercado e as notícias ficam para a 17c.
+- Motor 0.53.0. A ficha, o cartão, o olheiro, o mercado e as notícias ficam para a 17d.
 
 ### Pedidos do dono para a partida (01/12/2026, para conversar e encaixar)
 
-- **Animação da especialidade:** quando uma especialidade decide o lance, sai um destaque rápido do jogador (ícone e nome, na cor do nível) e depois vem o resultado. Entra na 17c, junto com as especialidades nas telas. O motor marca no evento qual especialidade pesou, sem mudar resultado.
+- **Animação da especialidade:** quando uma especialidade decide o lance, sai um destaque rápido do jogador (ícone e nome, na cor do nível) e depois vem o resultado. Entra na 17d, junto com as especialidades nas telas. O motor marca no evento qual especialidade pesou, sem mudar resultado.
 - **Ritmo da partida:** hoje os 90 minutos inteiros são acelerados para caber em 10, 5 ou 3 minutos, e o campo fica rápido demais para acompanhar. **Aprovado pelo dono em 01/12/2026, entra no Lote 2** (junto com a reorganização da tela da partida):
   - Manter a simulação inteira (é o que dá estatísticas e campeonatos realistas, e não obriga a recalibrar nada) e mudar só a exibição.
   - Exibição por lances, como nos destaques do Football Manager: o tempo morto (bola rodando no meio, lateral, goleiro com a bola) passa rápido, e os lances de perigo (ataque no último terço, chute, bola parada, especialidade, cartão) desaceleram para perto do tempo real.
@@ -1480,22 +1480,22 @@ Documento: [NewBras — o que as comunidades pedem](https://claude.ai/artifact/K
 - Confirma decisões já tomadas: partida por lances (aprovada para o Lote 2), régua das especialidades (a comunidade do FC reclama de PlayStyles que não combinam com o jogador), venda única sem pagar para ganhar.
 - Entra como regra de toda tela: navegação rápida (voltar sempre volta, ordenação que não se perde, poucas telas até a informação). O FM 26 teve o motor elogiado e mesmo assim afundou pela interface.
 - Anotado para as fases em que cabe (sem antecipar): mapa de calor e de passes depois do jogo (Lote 2 e 16); instruções da beira do campo com efeito (proposta de táticas); CPU que explora a fraqueza do adversário (proposta de táticas); contratos coerentes com 12 meses restantes (Fase 12); preços realistas e IA ativa no mercado (Fase 13); torcida que reage a gastos e venda de ídolo (fases 14 e 15); papéis de liderança no elenco (17, junto do vestiário).
-- O dono respondeu às três perguntas do documento: o modo "time fraco de fictícios" fica depois da Fase 16; coletiva sim, com cena própria (17e); liga entre amigos como atualização depois do lançamento, com o desenho do online feito antes, já que no online não há jogadores reais.
+- O dono respondeu às três perguntas do documento: o modo "time fraco de fictícios" fica depois da Fase 16; coletiva sim, com cena própria (17f); liga entre amigos como atualização depois do lançamento, com o desenho do online feito antes, já que no online não há jogadores reais.
 
 ## Pedidos do dono de 01/12/2026 (noite): coletiva, prêmio do melhor do mundo e editor completo
 
-Entram na Fase 17, depois da proposta de táticas, nesta ordem: 17c (especialidades nas telas, com a animação na partida), 17d (cerimônia do melhor do mundo, com votação), 17e (coletiva com cena própria), 17f (editor completo), 17g (notícias com cara de jornal). O jogo só é lançado com tudo pronto. A única exceção é a liga entre amigos, que vem como atualização depois do lançamento. Uma demo pode abrir em algum momento, já completa, ou ficar fechada para conhecidos; vamos conversar antes.
+Entram na Fase 17, depois da proposta de táticas, nesta ordem: 17d (especialidades nas telas, com a animação na partida), 17e (cerimônia do melhor do mundo, com votação), 17f (coletiva com cena própria), 17g (editor completo), 17h (notícias com cara de jornal). O jogo só é lançado com tudo pronto. A única exceção é a liga entre amigos, que vem como atualização depois do lançamento. Uma demo pode abrir em algum momento, já completa, ou ficar fechada para conhecidos; vamos conversar antes.
 
-**17d: cerimônia do melhor do mundo.** Hoje (15c) o melhor do mundo sai em 1º de janeiro com a lista dos 10, numa notícia. O dono quer o evento completo, como na vida real:
+**17e: cerimônia do melhor do mundo.** Hoje (15c) o melhor do mundo sai em 1º de janeiro com a lista dos 10, numa notícia. O dono quer o evento completo, como na vida real:
 
 - **Listas que vão encolhendo**, cada uma liberada numa data do calendário: os 100 indicados, depois os 50, os 30 e os finalistas. Cada lista vira notícia e tem tela própria. Para isso o ranking passa a ordenar os 100 melhores do mundo, não só os premiados das ligas.
 - **Notícias de lista vazada** antes da cerimônia, como acontece todo ano: um top 10 "vazado" que pode estar certo, parcialmente certo (os 10 certos em posições erradas, ou alguns nomes trocados) ou todo errado. O sorteio passa pelo `Rng` da carreira, então o mesmo salvamento sempre vaza a mesma lista.
 - **Dia da premiação:** cena própria com animação, revelando do 10º para o 1º, com os jogadores do técnico em destaque. Também entram o técnico do ano e a revelação. Sempre com botão "pular" e respeitando "menos movimento".
 - Os jogadores do técnico que aparecem nas listas ganham moral em cada etapa, e o premiado ganha reputação.
 
-**17e: coletiva de imprensa com cena própria.** Hoje (15d) a imprensa aparece como pergunta na tela. O dono quer como no FIFA: o técnico entra numa sala de imprensa, os repórteres fazem algumas perguntas em sequência, ele responde e sai. As respostas continuam mexendo na moral e na torcida, e nenhuma opção pode ser ilógica (reclamação forte nas comunidades do FC e do FM). O texto das perguntas varia com o momento do clube.
+**17f: coletiva de imprensa com cena própria.** Hoje (15d) a imprensa aparece como pergunta na tela. O dono quer como no FIFA: o técnico entra numa sala de imprensa, os repórteres fazem algumas perguntas em sequência, ele responde e sai. As respostas continuam mexendo na moral e na torcida, e nenhuma opção pode ser ilógica (reclamação forte nas comunidades do FC e do FM). O texto das perguntas varia com o momento do clube.
 
-**17f: editor completo.** Hoje o Editor de Equipes (Fase 4) edita clubes (nome, abreviação, cores, estádio, liga, clássicos, nível e reputação) e jogadores (todos os campos, sub-atributos inclusive), importa planilhas e salva as edições como patch. O formato do patch já aceita países, estados, competições, seleções e técnicos, mas a tela ainda não. Como o jogo vendido terá jogadores genéricos e a comunidade vai editar por conta própria, o editor precisa cobrir tudo:
+**17g: editor completo.** Hoje o Editor de Equipes (Fase 4) edita clubes (nome, abreviação, cores, estádio, liga, clássicos, nível e reputação) e jogadores (todos os campos, sub-atributos inclusive), importa planilhas e salva as edições como patch. O formato do patch já aceita países, estados, competições, seleções e técnicos, mas a tela ainda não. Como o jogo vendido terá jogadores genéricos e a comunidade vai editar por conta própria, o editor precisa cobrir tudo:
 
 - **Competições:** nome, formato, número de clubes, acesso e rebaixamento, vagas para as continentais, datas e regras de desempate. Criar liga ou copa nova.
 - **Escudo e camisa próprios:** além dos gerados nas cores, poder enviar uma imagem própria (guardada só no aparelho e no pacote de quem fez), e escolher modelos de camisa.
@@ -1506,9 +1506,9 @@ Entram na Fase 17, depois da proposta de táticas, nesta ordem: 17c (especialida
 ### Mais pedidos do dono (01/12/2026, 23h)
 
 - **Regra geral: evento tem cara de evento.** Todo evento do jogo (prêmios, sorteios, convocação, título, coletiva, janela de transferências) ganha tela própria, animação própria e, quando der, cena. Nada de evento resolvido só numa notícia. Sempre com "pular" e respeitando "menos movimento".
-- **17d ganha a votação:** como na vida real, técnicos e capitães votam no melhor do mundo. O técnico humano vota no seu top 3 (e o capitão do time dele também vota). O voto entra na conta com peso pequeno, porque o resultado tem que sair de quem foi melhor de verdade, mas o jogador vê o próprio voto na apuração e, depois da cerimônia, a lista de quem votou em quem.
-- **17f, editor completo de verdade:** além do que já estava na lista, a exportação leva tudo (clubes, jogadores, competições, países, seleções, técnicos, escudos e camisas próprios, fotos se houver) num pacote só, e a importação traz tudo de volta com um clique, avisando o que vai mudar. O objetivo é a comunidade conseguir montar e trocar bancos completos sem depender de nós.
-- **17g, notícias com cara de jornal:** hoje as notícias são uma lista de texto, fria. Passam a ter cara de jornal e de rede social: manchete, foto ou escudo, veículo, horário, e posts curtos de perfis de imprensa ao redor do mundo, cada um com o tom do seu país. Os veículos e perfis são fictícios (nome e visual nossos), nunca marcas reais de jornais ou sites. Entram também as notícias de boato (listas vazadas, sondagens), que podem estar certas ou erradas.
+- **17e ganha a votação:** como na vida real, técnicos e capitães votam no melhor do mundo. O técnico humano vota no seu top 3 (e o capitão do time dele também vota). O voto entra na conta com peso pequeno, porque o resultado tem que sair de quem foi melhor de verdade, mas o jogador vê o próprio voto na apuração e, depois da cerimônia, a lista de quem votou em quem.
+- **17g, editor completo de verdade:** além do que já estava na lista, a exportação leva tudo (clubes, jogadores, competições, países, seleções, técnicos, escudos e camisas próprios, fotos se houver) num pacote só, e a importação traz tudo de volta com um clique, avisando o que vai mudar. O objetivo é a comunidade conseguir montar e trocar bancos completos sem depender de nós.
+- **17h, notícias com cara de jornal:** hoje as notícias são uma lista de texto, fria. Passam a ter cara de jornal e de rede social: manchete, foto ou escudo, veículo, horário, e posts curtos de perfis de imprensa ao redor do mundo, cada um com o tom do seu país. Os veículos e perfis são fictícios (nome e visual nossos), nunca marcas reais de jornais ou sites. Entram também as notícias de boato (listas vazadas, sondagens), que podem estar certas ou erradas.
 
 ## Lote 2a feito: partida por lances e tela da partida reorganizada (01/12/2026)
 
@@ -1555,7 +1555,8 @@ Entram na Fase 17, depois da proposta de táticas, nesta ordem: 17c (especialida
 
 Documento para conversar: [NewBras: proposta de táticas](https://claude.ai/artifact/Y2vuBwqFuXeRm6sg3k9xcj). Tática em camadas: 8 estilos prontos, 13 instruções por fase (com a bola, transição, sem a bola), até 2 + 2 instruções especiais, forma sem a bola, bola parada, planos A, B e C com gatilhos, instruções individuais, 4 funções novas e CPU que lê o adversário. Entrega em três lotes (T1 motor, T2 telas e planos, T3 jogadores e CPU), com uma matriz de confrontos para que nenhuma tática vença todas.
 
-- **Respostas do dono até agora:** ficam as 13 instruções; os gritos da beira do campo esperam o vestiário da Fase 17 (saem do lote T3). Ordem, limite das especiais, gatilhos e forma sem a bola ainda em aberto.
+- **Respostas do dono até agora:** ficam as 13 instruções; os gritos da beira do campo esperam o vestiário da Fase 17 (saem do lote T3); as táticas vêm antes das especialidades nas telas. Limite das especiais, gatilhos e forma sem a bola ainda em aberto.
+- **Renumeração da Fase 17:** as táticas viram a 17c (lotes T1, T2 e T3). As seguintes andam uma casa: 17d especialidades nas telas com a animação, 17e cerimônia do melhor do mundo, 17f coletiva, 17g editor completo, 17h notícias com cara de jornal. As referências acima já usam as letras novas; o histórico do ROADMAP guarda as antigas.
 - **Apresentação para jogadores novos (pedido do dono, obrigatório):** o jogo tem cada vez mais recursos, e quem compra pode nunca ter jogado o Brasfoot. Cabe na etapa 16d (tutorial), sem antecipar a etapa, com uma regra que já vale agora:
   - **Todo recurso novo nasce explicado:** o texto do que faz e do que muda, pelo `t()`, junto do recurso. Assim a 16d junta as peças em vez de escrever tudo no fim.
   - **Na 16d:** primeira temporada guiada (escalação, tática, partida, mercado, finanças), guia curto na primeira visita de cada tela, botão ? em cada tela e em cada opção com a explicação e o efeito, uma central de ajuda com busca e dicas depois do jogo quando algo pesou no resultado. Tudo pode ser pulado e revisto, e respeita "menos movimento".
