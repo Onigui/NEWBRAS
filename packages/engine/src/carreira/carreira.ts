@@ -68,6 +68,7 @@ import {
 import { normalizarTatica, TATICA_PADRAO, type Tatica } from "../partida/tatica";
 import type { Planos } from "../partida/planos";
 import type { InstrucoesIndividuais } from "../partida/individuais";
+import { perfilDoTecnicoDoClube } from "../partida/leitura";
 import { eventosDoDia, inicioDaCarreira } from "./calendario";
 import { dataCurta, somarDias } from "./datas";
 import { diaDosConvocados, foraPelaSelecao, noticiaDaConvocacao } from "./selecao";
@@ -1198,6 +1199,8 @@ export function timeDoCompromisso(
     ...(humano && c.planos ? { planos: c.planos } : {}),
     ...(humano && c.individuais ? { individuais: c.individuais } : {}),
     cpu: !humano,
+    // O técnico da CPU tem perfil (estilo e flexibilidade) e lê o adversário antes do jogo.
+    ...(!humano ? { tecnico: perfilDoTecnicoDoClube(clubeId) } : {}),
     ...(humano && !daSelecao ? { moral: c.moral } : {}),
     ...(humano
       ? cobradoresDoTime(daSelecao ? c.selecao?.cobradores : c.cobradores, jogadores)
