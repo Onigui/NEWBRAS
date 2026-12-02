@@ -279,3 +279,38 @@ function placarAteGol(j: JogoSimulado, gol: JogoSimulado["gols"][number]): [numb
   const ate = j.gols.slice(0, j.gols.indexOf(gol) + 1);
   return [ate.filter((g) => g.lado === "casa").length, ate.filter((g) => g.lado === "fora").length];
 }
+
+/** Uma linha para a faixa embaixo do campo: o último gol já saído nos outros jogos do dia. */
+export function FaixaDoPlantao({
+  mundo,
+  jogos,
+  agora,
+}: {
+  mundo: Mundo;
+  jogos: readonly JogoSimulado[];
+  agora: Agora;
+}) {
+  const nome = (id: string) => mundo.clube(id)?.nomeCurto ?? id;
+  const ultimo = jogos
+    .flatMap((j) =>
+      j.gols
+        .filter((g) => agora.fim || g.minuto <= agora.minuto)
+        .map((g) => ({ j, g, placar: placarAteGol(j, g) })),
+    )
+    .sort((a, b) => b.g.minuto - a.g.minuto)[0];
+  if (!ultimo) return null;
+  const { j, g, placar } = ultimo;
+  return (
+    <>
+      <span className="font-bold text-canarinho">{t("Plantão")}</span>{" "}
+      {t("{minuto}' gol do {nome}: {casa} {placar} x {placar2} {fora}", {
+        minuto: g.minuto,
+        nome: nome(j[g.lado]),
+        casa: nome(j.casa),
+        placar: placar[0],
+        placar2: placar[1],
+        fora: nome(j.fora),
+      })}
+    </>
+  );
+}

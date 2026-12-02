@@ -1025,11 +1025,19 @@ export class Partida {
             }
           }
         }
+        // Pênalti esperando a cobrança: a regra manda todo mundo para fora da área, atrás da marca
+        // e a 9,15 m dela; o goleiro de quem defende fica na linha do gol.
+        if (this.penaltiPendente && a !== this.penaltiPendente) {
+          const alvo = this.lugarNoPenalti(a, { x: tx, y: ty });
+          tx = alvo.x;
+          ty = alvo.y;
+        }
         const dx = tx - a.pos.x;
         const dy = ty - a.pos.y;
         const d = Math.sqrt(dx * dx + dy * dy);
-        // Fora do lance, ajusta a posição trotando e só quando está longe da vaga.
-        if (d < 0.05 || (!correndo && d < 1.5)) {
+        // Fora do lance, ajusta a posição trotando e só quando está longe da vaga (no pênalti, vai
+        // até o lugar certo).
+        if (d < 0.05 || (!correndo && !this.penaltiPendente && d < 1.5)) {
           a.condicao = Math.min(100, a.condicao + 0.004);
           continue;
         }
@@ -1776,6 +1784,35 @@ export class Partida {
     this.darBola(batedor);
     this.penaltiPendente = batedor;
     this.acaoEm = this.t + 30;
+  }
+
+  /**
+   * Onde o jogador espera a cobrança do pênalti (regra 14): o goleiro de quem defende na linha do
+   * gol; os outros fora da área, atrás da linha da marca e a pelo menos 9,15 m dela (fora do arco).
+   * O goleiro de quem cobra fica no lugar dele.
+   */
+  private lugarNoPenalti(a: Atleta, natural: Ponto): Ponto {
+    const batedor = this.penaltiPendente;
+    if (!batedor) return natural;
+    const direita = this.paraDireita(batedor.lado);
+    const defende = a.lado !== batedor.lado;
+    if (a.vaga === 0)
+      return defende ? noQuadro({ x: COMPRIMENTO - 0.5, y: MEIO_Y }, direita) : natural;
+    // No quadro de quem cobra: a marca fica a 11 m da linha do gol, a área vai até 16,5 m.
+    const q = noQuadro(natural, direita);
+    const marca = { x: COMPRIMENTO - 11, y: MEIO_Y };
+    const raio = 9.15 + 0.6;
+    const x = Math.min(q.x, COMPRIMENTO - 16.5 - 1);
+    let y = q.y;
+    // Dentro do arco: abre para o lado em que o jogador já está (sem ficar indo e voltando),
+    // mantendo a distância da linha, até sair dele.
+    const dx = x - marca.x;
+    if (Math.hypot(dx, y - marca.y) < raio) {
+      const meia = Math.sqrt(Math.max(0, raio * raio - dx * dx));
+      const agora = noQuadro(a.pos, direita);
+      y = marca.y + (agora.y >= marca.y ? meia : -meia);
+    }
+    return noQuadro({ x, y: limitar(y, 2, LARGURA - 2) }, direita);
   }
 
   private marcaDoPenalti(lado: LadoCampo): Ponto {

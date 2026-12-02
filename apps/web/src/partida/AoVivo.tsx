@@ -1,7 +1,9 @@
 /**
  * Tela de partida (Fase 7, reorganizada no Lote 2): na primeira linha o placar à esquerda e os
- * controles à direita; no meio o campo e, ao lado, as abas Instruções, Plantão, Jogos do dia e
- * Tabela ao vivo; embaixo, na largura toda, Lance a lance, Estatísticas e Notas.
+ * controles à direita; embaixo, uma área só com abas que ocupam todo o espaço: Ao vivo (o campo,
+ * a que sempre abre), Time (formação e trocas), Instruções, Jogo (lance a lance, estatísticas e
+ * notas) e Rodada (plantão, jogos do dia e tabela ao vivo). Sair do Ao vivo pausa o jogo, e voltar
+ * continua (se ele estava rodando).
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { camisasDoClube, corDeTexto, type Clube } from "@newbras/data";
@@ -9,6 +11,7 @@ import {
   FORMACOES,
   NOMES_FORMACOES,
   rotuloMinuto,
+  textoDoEvento,
   type Concentracao,
   type Estilo,
   type Evento,
@@ -24,7 +27,8 @@ import { Escudo } from "../components/Escudo";
 import { Botao, Campo, estiloCampo } from "../editor/ui";
 import { MiniCampo, type CorTime } from "./MiniCampo";
 import { NotasAoVivo } from "./NotasAoVivo";
-import { Estatisticas, LanceALance, Notas } from "./Resumo";
+import { Estatisticas, LanceALance, Notas, PRINCIPAIS } from "./Resumo";
+
 import { useSonsDaPartida } from "../sons/useSonsDaPartida";
 import { Placas } from "./Placas";
 import {
@@ -63,16 +67,22 @@ const ROTULO_DESTAQUE: Partial<Record<Evento["tipo"], string>> = {
   lesao: t("LESÃO"),
 };
 
-/** Abas do plantão ao lado do campo: gols saindo, placares do dia e a tabela ao vivo. */
+/** Sub-abas da Rodada: gols saindo nos outros jogos, placares do dia e a tabela ao vivo. */
 export type AbaDoPlantao = "plantao" | "jogos" | "tabela";
-type AbaDoLado = "time" | "instrucoes" | AbaDoPlantao;
-const NOME_ABA_DO_LADO: Record<AbaDoLado, string> = {
-  time: t("Time"),
-  instrucoes: t("Instruções"),
+const NOME_ABA_DA_RODADA: Record<AbaDoPlantao, string> = {
   plantao: t("Plantão"),
   jogos: t("Jogos do dia"),
   tabela: t("Tabela ao vivo"),
 };
+type AbaPrincipal = "aovivo" | "time" | "instrucoes" | "jogo" | "rodada";
+const NOME_ABA: Record<AbaPrincipal, string> = {
+  aovivo: t("Ao vivo"),
+  time: t("Time"),
+  instrucoes: t("Instruções"),
+  jogo: t("Jogo"),
+  rodada: t("Rodada"),
+};
+type AbaDoJogo = "lances" | "estatisticas" | "notas";
 
 interface Props {
   opcoes: OpcoesPartida;
@@ -91,6 +101,8 @@ interface Props {
       agora: { minuto: number; placar: [number, number]; fim: boolean },
       aba: AbaDoPlantao,
     ) => ReactNode;
+    /** Uma linha para a faixa embaixo do campo (o último gol dos outros jogos). */
+    faixa?: (agora: { minuto: number; placar: [number, number]; fim: boolean }) => ReactNode;
   };
   /** Parada até virar falso (a entrada do jogo grande está na tela). */
   espera?: boolean;
@@ -134,15 +146,45 @@ export function AoVivo({
   const { controle: estado, partida } = ao;
   const [classico, setClassico] = useState(false);
   const [todos, setTodos] = useState(false);
-  const [aba, setAba] = useState<"lances" | "estatisticas" | "notas">("lances");
+  const [aba, setAba] = useState<AbaPrincipal>("aovivo");
+  const [abaDoJogo, setAbaDoJogo] = useState<AbaDoJogo>("lances");
+  const [abaDaRodada, setAbaDaRodada] = useState<AbaDoPlantao | undefined>(plantao?.abas[0]);
   const [notasDe, setNotasDe] = useState<LadoCampo>(humano ?? "casa");
   const fimDoJogo = !!estado.resultado;
-  const abasDoLado: AbaDoLado[] = [
+  const abas: AbaPrincipal[] = [
+    "aovivo",
     ...(humano && !fimDoJogo ? (["time", "instrucoes"] as const) : []),
-    ...(plantao?.abas ?? []),
+    "jogo",
+    ...(plantao?.abas.length ? (["rodada"] as const) : []),
   ];
-  const [abaDoLado, setAbaDoLado] = useState<AbaDoLado | undefined>(abasDoLado[0]);
-  const ladoAtivo = abaDoLado && abasDoLado.includes(abaDoLado) ? abaDoLado : abasDoLado[0];
+  const ativa: AbaPrincipal = abas.includes(aba) ? aba : "aovivo";
+  // Sair do Ao vivo pausa; voltar continua, se quem pausou foi a troca de aba.
+  const pausadoPelaAba = useRef(false);
+  const irPara = (nova: AbaPrincipal) => {
+    if (nova === ativa) return;
+    if (ativa === "aovivo" && ao.rodando) {
+      ao.pausar();
+      pausadoPelaAba.current = true;
+    }
+    if (nova === "aovivo" && pausadoPelaAba.current && !ao.rodando) ao.continuar();
+    if (nova === "aovivo") pausadoPelaAba.current = false;
+    setAba(nova);
+  };
+  // Lesão ou expulsão no time do técnico abre a aba Time; o fim do jogo abre as estatísticas.
+  const decisao =
+    humano && estado.aviso && estado.destaque?.time === humano
+      ? estado.destaque.tipo === "lesao" || estado.destaque.tipo === "cartao-vermelho"
+      : false;
+  const marco = fimDoJogo ? "fim" : decisao ? `decisao-${estado.eventos.length}` : null;
+  const [marcoVisto, setMarcoVisto] = useState<string | null>(null);
+  if (marco && marco !== marcoVisto) {
+    // Ajuste de estado durante a renderização (sem efeito): acontece uma vez por marco.
+    setMarcoVisto(marco);
+    if (marco === "fim") {
+      setAba("jogo");
+      setAbaDoJogo("estatisticas");
+    } else setAba("time");
+  }
   const times: Record<LadoCampo, TimePartida> = { casa: opcoes.casa, fora: opcoes.fora };
   const porId = useMemo(
     () => new Map([...opcoes.casa.jogadores, ...opcoes.fora.jogadores].map((j) => [j.id, j])),
@@ -169,6 +211,20 @@ export function AoVivo({
         ao.setVelocidade(velocidade);
         return;
       }
+      // 1 a 5 trocam de aba.
+      const numero = Number(e.key);
+      if (
+        numero >= 1 &&
+        numero <= abas.length &&
+        !(e.target as HTMLElement).closest("input, select, textarea")
+      ) {
+        const destino = abas[numero - 1];
+        if (destino) {
+          e.preventDefault();
+          irPara(destino);
+        }
+        return;
+      }
       if (
         (e.code !== "Space" && e.key !== "Enter") ||
         (e.target as HTMLElement).closest("input, select, textarea, button, a")
@@ -180,7 +236,7 @@ export function AoVivo({
     };
     window.addEventListener("keydown", tecla);
     return () => window.removeEventListener("keydown", tecla);
-  }, [ao, ao.rodando]);
+  });
 
   const fim = estado.resultado;
   const avisado = useRef(false);
@@ -191,7 +247,7 @@ export function AoVivo({
     }
   }, [fim, onTerminou]);
   // Números de agora: só calculados quando alguém vai olhar (aba aberta ou painel de trocas).
-  const parcial = !fim && (aba !== "lances" || humano) ? partida.parcial() : null;
+  const parcial = !fim && (ativa === "jogo" || ativa === "time") ? partida.parcial() : null;
   const numerosDoJogo = fim ?? parcial;
   useSonsDaPartida(estado.eventos, partida.placar, ao.rodando, partida.terminada, humano);
   const placas = (noCampo: boolean) => (
@@ -217,11 +273,16 @@ export function AoVivo({
     placar: [partida.placar[0], partida.placar[1]] as [number, number],
     fim: !!fim,
   };
+  const ultimoLance = [...estado.eventos].reverse().find((ev) => PRINCIPAIS.has(ev.tipo));
   const abaBotao = (ativo: boolean) =>
-    `rounded-t-md border-2 border-b-0 px-4 py-2 font-bold ${
+    `rounded-t-md border-2 border-b-0 px-5 py-2 text-lg font-bold ${
       ativo
         ? "border-placar-borda bg-placar text-canarinho"
         : "border-transparent bg-white/5 text-suave hover:text-cal"
+    }`;
+  const subAba = (ativo: boolean) =>
+    `rounded-sm px-3 py-1 text-sm font-bold ${
+      ativo ? "bg-canarinho text-placar" : "bg-white/10 hover:bg-white/20"
     }`;
 
   return (
@@ -323,169 +384,196 @@ export function AoVivo({
         </p>
       )}
 
-      {/* Duas colunas iguais: o campo do jogo dá a altura, e o painel ao lado rola por dentro. */}
-      <div className={`grid gap-3 ${ladoAtivo ? "lg:grid-cols-2" : ""}`}>
-        <div className="flex min-w-0 flex-col">
-          <div className="flex items-end justify-between gap-2">
-            <span className={abaBotao(true)}>{classico ? t("Lance a lance") : t("Ao vivo")}</span>
-            {!classico && (
-              <span className="pb-1.5 text-xs text-suave">
-                {t("{nome} ataca para a {periodo}.", {
-                  nome: opcoes.casa.nome,
-                  periodo:
-                    partida.relogio.periodo === 1 || partida.relogio.periodo === 3
-                      ? "direita"
-                      : "esquerda",
-                })}
-              </span>
-            )}
-          </div>
-          {classico ? (
-            <div className="rounded-b-md rounded-tr-md border-2 border-placar-borda bg-placar p-3 lg:aspect-[1.25]">
-              <LanceALance
-                eventos={estado.eventos}
-                contexto={contexto}
-                todos={todos}
-                onTodos={() => setTodos((x) => !x)}
-                recentesPrimeiro={!fim}
-                altura="max-h-[24rem]"
-                semMoldura
-              />
-            </div>
-          ) : (
-            <div className="relative flex flex-col justify-center rounded-b-md rounded-tr-md border-2 border-placar-borda bg-placar p-2 lg:aspect-[1.25]">
-              {placas(true)}
-              <MiniCampo
-                anterior={exibicao.anterior}
-                atual={exibicao.atual}
-                fracao={exibicao.fracao}
-                cores={cores}
-                numeros={numeros}
-                destaque={exibicao.destaque}
-                {...(exibicao.destaque && ROTULO_DESTAQUE[exibicao.destaque.tipo]
-                  ? { rotuloDestaque: ROTULO_DESTAQUE[exibicao.destaque.tipo] }
-                  : {})}
-              />
-            </div>
-          )}
-        </div>
-
-        {ladoAtivo && (
-          <aside className="flex min-h-[28rem] min-w-0 flex-col">
-            <div className="flex flex-wrap gap-1" role="tablist" aria-label={t("Ao lado do jogo")}>
-              {abasDoLado.map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={ladoAtivo === id}
-                  className={abaBotao(ladoAtivo === id)}
-                  onClick={() => setAbaDoLado(id)}
-                >
-                  {NOME_ABA_DO_LADO[id]}
-                </button>
-              ))}
-            </div>
-            <div className="relative flex-1 rounded-b-md rounded-tr-md border-2 border-placar-borda bg-placar">
-              <div className="overflow-y-auto p-3 lg:absolute lg:inset-0">
-                {(ladoAtivo === "time" || ladoAtivo === "instrucoes") && humano && !fim && (
-                  <Comando
-                    parte={ladoAtivo}
-                    lado={humano}
-                    time={times[humano]}
-                    partida={partida}
-                    porId={porId}
-                    onMudou={ao.atualizar}
-                  />
-                )}
-                {ladoAtivo !== "time" &&
-                  ladoAtivo !== "instrucoes" &&
-                  plantao?.render(agora, ladoAtivo)}
-              </div>
-            </div>
-          </aside>
-        )}
-      </div>
-
       <section className="flex flex-col">
-        <div className="flex flex-wrap gap-1" role="tablist" aria-label={t("O que ver do jogo")}>
-          {(
-            [
-              ["lances", t("Lance a lance")],
-              ["estatisticas", t("Estatísticas")],
-              ["notas", t("Notas")],
-            ] as const
-          ).map(([id, rotulo]) => (
+        <div className="flex flex-wrap gap-1" role="tablist" aria-label={t("Partida")}>
+          {abas.map((id, i) => (
             <button
               key={id}
               type="button"
               role="tab"
-              aria-selected={aba === id}
-              className={abaBotao(aba === id)}
-              onClick={() => setAba(id)}
+              aria-selected={ativa === id}
+              aria-keyshortcuts={String(i + 1)}
+              title={t("Tecla {n}", { n: i + 1 })}
+              className={abaBotao(ativa === id)}
+              onClick={() => irPara(id)}
             >
-              {rotulo}
+              {NOME_ABA[id]}
+              {id === "aovivo" && !ao.rodando && !fim && ativa !== "aovivo" && (
+                <span className="ml-2 text-xs font-normal text-suave">{t("(pausado)")}</span>
+              )}
             </button>
           ))}
         </div>
-        <div className="rounded-b-md rounded-tr-md border-2 border-placar-borda bg-placar p-3">
-          {aba === "lances" &&
-            (classico ? (
-              <p className="text-sm text-suave">
-                {t("No modo clássico, o lance a lance fica no lugar do campo.")}
-              </p>
-            ) : (
-              <LanceALance
-                eventos={estado.eventos}
-                contexto={contexto}
-                todos={todos}
-                onTodos={() => setTodos((x) => !x)}
-                recentesPrimeiro={!fim}
-                altura="max-h-80"
-                semMoldura
-              />
-            ))}
-          {aba === "estatisticas" && numerosDoJogo && (
-            <Estatisticas estatisticas={numerosDoJogo.estatisticas} semMoldura />
+        {/* Uma área só: cada aba ocupa todo o espaço, e o campo fica centralizado. */}
+        <div className="relative h-[min(calc(100vh-15rem),46rem)] min-h-[28rem] rounded-b-md rounded-tr-md border-2 border-placar-borda bg-placar">
+          {ativa === "aovivo" && (
+            <div className="absolute inset-0 flex flex-col">
+              {classico ? (
+                <div className="min-h-0 flex-1 p-3">
+                  <LanceALance
+                    eventos={estado.eventos}
+                    contexto={contexto}
+                    todos={todos}
+                    onTodos={() => setTodos((x) => !x)}
+                    recentesPrimeiro={!fim}
+                    altura="max-h-[calc(100%-2.5rem)]"
+                    semMoldura
+                  />
+                </div>
+              ) : (
+                <div className="relative min-h-0 flex-1 p-2">
+                  {placas(true)}
+                  <MiniCampo
+                    anterior={exibicao.anterior}
+                    atual={exibicao.atual}
+                    fracao={exibicao.fracao}
+                    cores={cores}
+                    numeros={numeros}
+                    destaque={exibicao.destaque}
+                    preencher
+                    {...(exibicao.destaque && ROTULO_DESTAQUE[exibicao.destaque.tipo]
+                      ? { rotuloDestaque: ROTULO_DESTAQUE[exibicao.destaque.tipo] }
+                      : {})}
+                  />
+                </div>
+              )}
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-placar-borda px-3 py-1.5 text-sm">
+                <span className="min-w-0 truncate">
+                  {ultimoLance ? (
+                    <>
+                      <span className="text-suave tabular-nums">{rotuloMinuto(ultimoLance)}</span>{" "}
+                      {textoDoEvento(ultimoLance, contexto)}
+                    </>
+                  ) : (
+                    <span className="text-suave">
+                      {t("{nome} ataca para a {periodo}.", {
+                        nome: opcoes.casa.nome,
+                        periodo:
+                          partida.relogio.periodo === 1 || partida.relogio.periodo === 3
+                            ? "direita"
+                            : "esquerda",
+                      })}
+                    </span>
+                  )}
+                </span>
+                {plantao?.faixa && (
+                  <span className="min-w-0 truncate text-suave">{plantao.faixa(agora)}</span>
+                )}
+              </div>
+            </div>
           )}
-          {aba === "notas" && (
-            <div className="flex flex-col gap-2">
-              <div className="flex gap-1" role="tablist" aria-label={t("Notas de qual time")}>
-                {(["casa", "fora"] as const).map((l) => (
+
+          {(ativa === "time" || ativa === "instrucoes") && humano && !fim && (
+            <div className="absolute inset-0 overflow-y-auto p-3">
+              <Comando
+                parte={ativa}
+                lado={humano}
+                time={times[humano]}
+                partida={partida}
+                porId={porId}
+                onMudou={ao.atualizar}
+              />
+            </div>
+          )}
+
+          {ativa === "jogo" && (
+            <div className="absolute inset-0 flex flex-col gap-2 p-3">
+              <div className="flex flex-wrap gap-1" role="tablist" aria-label={t("Jogo")}>
+                {(
+                  [
+                    ["lances", t("Lance a lance")],
+                    ["estatisticas", t("Estatísticas")],
+                    ["notas", t("Notas")],
+                  ] as const
+                ).map(([id, rotulo]) => (
                   <button
-                    key={l}
+                    key={id}
                     type="button"
                     role="tab"
-                    aria-selected={notasDe === l}
-                    onClick={() => setNotasDe(l)}
-                    className={`rounded-sm px-3 py-1 text-sm font-bold ${
-                      notasDe === l ? "bg-canarinho text-placar" : "bg-white/10 hover:bg-white/20"
-                    }`}
+                    aria-selected={abaDoJogo === id}
+                    className={subAba(abaDoJogo === id)}
+                    onClick={() => setAbaDoJogo(id)}
                   >
-                    {times[l].nome}
+                    {rotulo}
                   </button>
                 ))}
+                {abaDoJogo === "notas" && (
+                  <span className="ml-auto flex gap-1">
+                    {(["casa", "fora"] as const).map((l) => (
+                      <button
+                        key={l}
+                        type="button"
+                        aria-pressed={notasDe === l}
+                        onClick={() => setNotasDe(l)}
+                        className={subAba(notasDe === l)}
+                      >
+                        {times[l].nome}
+                      </button>
+                    ))}
+                  </span>
+                )}
               </div>
-              {fim ? (
-                <Notas resultado={fim} time={times[notasDe]} lado={notasDe} semMoldura />
-              ) : (
-                parcial && (
-                  <>
-                    <NotasAoVivo
-                      jogadores={parcial.jogadores}
-                      times={times}
-                      emCampo={{ casa: partida.emCampo("casa"), fora: partida.emCampo("fora") }}
-                      destacar={humano}
-                      lado={notasDe}
-                    />
-                    <p className="text-xs text-suave">
-                      {t(
-                        "Nota parcial, considerando o placar de agora: verde acima de 7, amarela de 6 a 7, vermelha abaixo de 6. Fôlego em vermelho: abaixo de 60%.",
-                      )}
-                    </p>
-                  </>
-                )
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                {abaDoJogo === "lances" && (
+                  <LanceALance
+                    eventos={estado.eventos}
+                    contexto={contexto}
+                    todos={todos}
+                    onTodos={() => setTodos((x) => !x)}
+                    recentesPrimeiro={!fim}
+                    altura=""
+                    semMoldura
+                  />
+                )}
+                {abaDoJogo === "estatisticas" && numerosDoJogo && (
+                  <Estatisticas estatisticas={numerosDoJogo.estatisticas} semMoldura />
+                )}
+                {abaDoJogo === "notas" &&
+                  (fim ? (
+                    <Notas resultado={fim} time={times[notasDe]} lado={notasDe} semMoldura />
+                  ) : (
+                    parcial && (
+                      <>
+                        <NotasAoVivo
+                          jogadores={parcial.jogadores}
+                          times={times}
+                          emCampo={{ casa: partida.emCampo("casa"), fora: partida.emCampo("fora") }}
+                          destacar={humano}
+                          lado={notasDe}
+                        />
+                        <p className="mt-2 text-xs text-suave">
+                          {t(
+                            "Nota parcial, considerando o placar de agora: verde acima de 7, amarela de 6 a 7, vermelha abaixo de 6. Fôlego em vermelho: abaixo de 60%.",
+                          )}
+                        </p>
+                      </>
+                    )
+                  ))}
+              </div>
+            </div>
+          )}
+
+          {ativa === "rodada" && plantao && (
+            <div className="absolute inset-0 flex flex-col gap-2 p-3">
+              {plantao.abas.length > 1 && (
+                <div className="flex flex-wrap gap-1" role="tablist" aria-label={t("Rodada")}>
+                  {plantao.abas.map((id) => (
+                    <button
+                      key={id}
+                      type="button"
+                      role="tab"
+                      aria-selected={(abaDaRodada ?? plantao.abas[0]) === id}
+                      className={subAba((abaDaRodada ?? plantao.abas[0]) === id)}
+                      onClick={() => setAbaDaRodada(id)}
+                    >
+                      {NOME_ABA_DA_RODADA[id]}
+                    </button>
+                  ))}
+                </div>
               )}
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                {plantao.render(agora, abaDaRodada ?? plantao.abas[0] ?? "plantao")}
+              </div>
             </div>
           )}
         </div>

@@ -1519,11 +1519,15 @@ Entram na Fase 17, depois da proposta de táticas, nesta ordem: 17c (especialida
   - Por lances, só seguram a tela o que é lance e o que tem placa (gol, cartão, troca, lesão, acréscimo).
   - Testes: a partida cabe nos 3, 5 e 10 minutos com 20% de folga, nas duas exibições; a maior parte do jogo passa rápido e uma parte pequena anda no ritmo de lance; assistir por lances dá o mesmo placar que pular.
   - A exibição se escolhe na partida e em Opções (padrão: lances principais). "Jogo inteiro" é o ritmo de antes. Um aviso "acelerando" aparece no placar durante o tempo morto.
-- **Tela da partida** (ajustada com o dono para ficar simétrica e pronta para as táticas novas):
+- **Tela da partida** (desenhada com o dono):
   - Primeira linha: escudos, placar, relógio e acréscimo à esquerda; pausa, pular, velocidade, exibição e modo clássico à direita.
-  - Meio: duas colunas do mesmo tamanho e da mesma altura (a altura acompanha a largura da tela). À esquerda, a aba "Ao vivo" com o campo do jogo. À direita, abas grandes que nunca crescem para baixo; o conteúdo rola por dentro.
-  - **Time:** a formação e o campo das trocas, que se ajusta à altura do painel, com o banco sempre à vista para arrastar. Saiu o "sai/entra" e o texto de ajuda.
-  - **Instruções:** separadas do campo, em grupos ("Com a bola": estilo e ataques; "Sem a bola": marcação). As táticas novas da Fase 17 entram como mais grupos nessa aba, sem empurrar a tela para baixo.
-  - Plantão (os gols saindo nos outros jogos), Jogos do dia e Tabela ao vivo, na carreira.
-  - Embaixo, na largura toda: Lance a lance, Estatísticas e Notas, com uma sub-aba por time. Depois do jogo, as mesmas abas mostram os números finais.
+  - Embaixo, **uma área só** com abas grandes, cada uma ocupando todo o espaço (a altura acompanha a tela):
+    - **Ao vivo** (a que sempre abre): o campo do jogo centralizado, preenchendo a área, e uma faixa embaixo com o último lance e, na carreira, o último gol dos outros jogos.
+    - **Time:** formação e o campo das trocas, grande, com o banco à vista para arrastar. Saiu o "sai/entra".
+    - **Instruções:** separadas do campo, em grupos ("Com a bola" e "Sem a bola"). As táticas novas da Fase 17 entram como mais grupos.
+    - **Jogo:** Lance a lance, Estatísticas e Notas (com um botão por time).
+    - **Rodada** (na carreira): Plantão, Jogos do dia e Tabela ao vivo.
+  - **Sair do Ao vivo pausa o jogo, e voltar continua**, se quem pausou foi a troca de aba (pausado à mão, continua pausado). A aba Ao vivo mostra "(pausado)" enquanto isso.
+  - Teclas 1 a 5 trocam de aba. Lesão ou expulsão no time do técnico abre a aba Time; o fim do jogo abre o Jogo nas estatísticas.
+- **Pênalti com a regra 14:** enquanto a cobrança espera, todo mundo vai para fora da área, atrás da linha da marca e a pelo menos 9,15 m dela (fora do arco); o goleiro de quem defende fica na linha do gol, e o batedor na marca. Antes, vários jogadores esperavam dentro da área. Teste confere em vários pênaltis. Motor 0.54.0.
 - Falta do Lote 2 (vai no 2b): barra de condição embaixo das bolinhas, ícones de estado e o popup do jogador com abas.
