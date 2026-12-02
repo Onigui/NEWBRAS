@@ -5,7 +5,7 @@
  * fora); clicar e soltar abre o cartão do jogador, com a posição e a função quando ele está em campo.
  * O goleiro fica no gol.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   desenhoDaFormacao,
   FAIXA_MEIO_ATAQUE,
@@ -17,7 +17,12 @@ import {
   type Vaga,
 } from "@newbras/engine";
 import {
+  DADOS_ESPECIALIDADE,
   DADOS_FUNCAO,
+  detalhesDosAtributos,
+  especialidadesDaPosicao,
+  especialidadesDosDetalhes,
+  faltaParaProximoNivel,
   NOME_POSICAO,
   NOME_POSICAO_CAMPO,
   notaNoPapel,
@@ -25,9 +30,13 @@ import {
   papelValido,
   posicaoDaVaga,
   posicoesNaturais,
+  type Detalhes,
+  type Especialidade,
+  type NivelEspecialidade,
   type PapelEmCampo,
   type Posicao,
 } from "@newbras/data";
+import { PainelDeAtributos } from "../carreira/Detalhes";
 import { MarcacoesCampo } from "./Pitch";
 import { HUMOR } from "../partida/Resumo";
 import { t } from "@newbras/textos";
@@ -90,8 +99,12 @@ interface Props {
   onTrocarVagas?: (a: number, b: number, vagas: Vaga[]) => void;
   /** Jogadores em campo machucados (cruz vermelha ao lado), na partida ao vivo. */
   machucados?: ReadonlySet<string>;
-  /** Avisos por jogador (lesionado, suspenso, poupar), mostrados no cartão e com um ponto. */
+  /** Avisos por jogador (lesionado, suspenso, poupar), mostrados no cartão. */
   avisos?: ReadonlyMap<string, string> | undefined;
+  /** Ícone de estado de cada jogador (band-aid, cruz, cartão, seleção, poupar), ao lado da bolinha. */
+  icones?: ReadonlyMap<string, IconeEstado> | undefined;
+  /** Aba Histórico do popup (números na carreira); sem ela, a aba avisa que é da carreira. */
+  historicoDe?: ((id: string) => ReactNode) | undefined;
   /** Reservas, na primeira fileira abaixo do campo. */
   banco?: readonly JogadorPartida[];
   /** Quem fica fora da partida (antes do jogo), nas fileiras de baixo. */
@@ -179,6 +192,8 @@ export function EditorFormacao({
   onAlternarBanco,
   bancoBloqueado = null,
   semAjuda = false,
+  icones,
+  historicoDe,
   caber = false,
 }: Props) {
   const svg = useRef<SVGSVGElement>(null);
@@ -542,7 +557,11 @@ export function EditorFormacao({
                     <path d="M-0.9 0H0.9M0 -0.9V0.9" stroke="#e53935" strokeWidth={0.6} />
                   </g>
                 )}
-                {j && !machucados?.has(j.id) && avisos?.has(j.id) && <PontoDeAviso />}
+                {j && !machucados?.has(j.id) && (
+                  <MarcaDeEstado j={j} icones={icones} avisos={avisos} />
+                )}
+                {j && <SetasDeHumor humor={j.humor} x={-4.6} y={0.2} />}
+                {j && <BarraDeCondicao valor={j.condicao} y={3.4} meia={2.8} />}
                 {info && j && (
                   <g transform="translate(3.4 -3.6)">
                     <rect
@@ -566,7 +585,7 @@ export function EditorFormacao({
                   </g>
                 )}
                 <text
-                  y={5.5}
+                  y={6.5}
                   textAnchor="middle"
                   fontSize={2.3}
                   fontWeight={700}
@@ -680,9 +699,11 @@ export function EditorFormacao({
                         {j.forca}
                       </text>
                     </g>
-                    {avisos?.has(j.id) && <PontoDeAviso dx={-2.6} dy={-2.6} />}
+                    <MarcaDeEstado j={j} icones={icones} avisos={avisos} dx={-2.9} dy={-2.9} />
+                    <SetasDeHumor humor={j.humor} x={-4.1} y={0.2} />
+                    <BarraDeCondicao valor={j.condicao} y={3.1} meia={2.5} />
                     <text
-                      y={4.8}
+                      y={5.8}
                       textAnchor="middle"
                       fontSize={1.8}
                       fontWeight={700}
@@ -772,6 +793,7 @@ export function EditorFormacao({
                   : t("Fora do jogo")
             }
             aviso={avisos?.get(jogadorAberto.id)}
+            historico={historicoDe?.(jogadorAberto.id)}
             onPapel={
               vagaAberta !== null && onPapel ? (papel) => onPapel(vagaAberta, papel) : undefined
             }
@@ -805,9 +827,151 @@ function Anel({ r = 4.6 }: { r?: number }) {
   return <circle r={r} fill="none" stroke="#f4c430" strokeWidth={0.6} strokeDasharray="1.2 0.8" />;
 }
 
-function PontoDeAviso({ dx = -3.4, dy = -3.4 }: { dx?: number; dy?: number }) {
+/** Estados que viram ícone ao lado da bolinha do jogador. */
+export type IconeEstado = "lesao-curta" | "lesao-longa" | "suspenso" | "selecao" | "poupar";
+
+const TITULO_DO_ICONE: Record<IconeEstado, string> = {
+  "lesao-curta": t("Lesão curta"),
+  "lesao-longa": t("Lesão longa"),
+  suspenso: t("Suspenso"),
+  selecao: t("Com a seleção"),
+  poupar: t("Poupar"),
+};
+
+/** Ícone do estado (ou um ponto, quando só há o aviso em texto). */
+function MarcaDeEstado({
+  j,
+  icones,
+  avisos,
+  dx = -3.5,
+  dy = -3.5,
+}: {
+  j: JogadorPartida;
+  icones: ReadonlyMap<string, IconeEstado> | undefined;
+  avisos: ReadonlyMap<string, string> | undefined;
+  dx?: number;
+  dy?: number;
+}) {
+  const icone = icones?.get(j.id);
+  if (!icone) {
+    if (!avisos?.has(j.id)) return null;
+    return (
+      <circle
+        cx={dx}
+        cy={dy}
+        r={0.9}
+        fill="#ff8a5c"
+        stroke="var(--color-placar)"
+        strokeWidth={0.3}
+      />
+    );
+  }
   return (
-    <circle cx={dx} cy={dy} r={0.9} fill="#ff8a5c" stroke="var(--color-placar)" strokeWidth={0.3} />
+    <g transform={`translate(${dx} ${dy})`}>
+      <title>{avisos?.get(j.id) ?? TITULO_DO_ICONE[icone]}</title>
+      <IconeDeEstado icone={icone} />
+    </g>
+  );
+}
+
+/** Desenho do ícone, centrado em 0,0 (cerca de 3 unidades de largura). */
+export function IconeDeEstado({ icone }: { icone: IconeEstado }) {
+  switch (icone) {
+    case "lesao-curta":
+      // Band-aid: tira bege inclinada com a almofada no meio.
+      return (
+        <g transform="rotate(-35)">
+          <rect x={-1.7} y={-0.65} width={3.4} height={1.3} rx={0.6} fill="#f2c79b" />
+          <rect x={-0.55} y={-0.65} width={1.1} height={1.3} fill="#d9a06b" />
+          <circle cx={-1.15} cy={0} r={0.12} fill="#b07b4a" />
+          <circle cx={1.15} cy={0} r={0.12} fill="#b07b4a" />
+        </g>
+      );
+    case "lesao-longa":
+      return (
+        <g>
+          <circle r={1.5} fill="#ffffff" />
+          <path d="M-0.9 0H0.9M0 -0.9V0.9" stroke="#e53935" strokeWidth={0.6} />
+        </g>
+      );
+    case "suspenso":
+      return (
+        <rect
+          x={-0.75}
+          y={-1.05}
+          width={1.5}
+          height={2.1}
+          rx={0.2}
+          fill="#e53935"
+          stroke="var(--color-placar)"
+          strokeWidth={0.25}
+        />
+      );
+    case "selecao":
+      return (
+        <g>
+          <circle r={1.4} fill="#2f6fd6" stroke="var(--color-placar)" strokeWidth={0.25} />
+          <path
+            d="M0 -0.85 L0.25 -0.25 L0.85 -0.25 L0.37 0.12 L0.55 0.75 L0 0.38 L-0.55 0.75 L-0.37 0.12 L-0.85 -0.25 L-0.25 -0.25 Z"
+            fill="#ffffff"
+          />
+        </g>
+      );
+    case "poupar":
+      return (
+        <g>
+          <circle r={1.3} fill="#ff8a5c" stroke="var(--color-placar)" strokeWidth={0.25} />
+          <text y={0.55} textAnchor="middle" fontSize={1.6} fontWeight={900} fill="#1b1b1b">
+            !
+          </text>
+        </g>
+      );
+  }
+}
+
+/** Uma ou duas setas verdes (humor bom) ou vermelhas (ruim) ao lado da bolinha. */
+function SetasDeHumor({ humor, x, y }: { humor: JogadorPartida["humor"]; x: number; y: number }) {
+  if (!humor || humor === "normal") return null;
+  const sobe = humor === "otimo" || humor === "bom";
+  const duas = humor === "otimo" || humor === "pessimo";
+  const cor = sobe ? "#4ade80" : "#ff6b5c";
+  const seta = (dy: number) =>
+    sobe
+      ? `M-0.7 ${dy + 0.35} L0 ${dy - 0.35} L0.7 ${dy + 0.35} Z`
+      : `M-0.7 ${dy - 0.35} L0 ${dy + 0.35} L0.7 ${dy - 0.35} Z`;
+  return (
+    <g transform={`translate(${x} ${y}) scale(1.45)`}>
+      <title>{HUMOR[humor].nome}</title>
+      {duas ? (
+        <>
+          <path d={seta(-0.5)} fill={cor} />
+          <path d={seta(0.5)} fill={cor} />
+        </>
+      ) : (
+        <path d={seta(0)} fill={cor} />
+      )}
+    </g>
+  );
+}
+
+/** Barra de condição física embaixo da bolinha: verde, amarela abaixo de 80 e vermelha abaixo de 60. */
+function BarraDeCondicao({
+  valor,
+  y,
+  meia,
+}: {
+  valor: number | undefined;
+  y: number;
+  meia: number;
+}) {
+  const v = Math.max(0, Math.min(100, valor ?? 100));
+  const cor = v >= 80 ? "#4ade80" : v >= 60 ? "#f4c430" : "#ff6b5c";
+  return (
+    <g>
+      <title>{t("Condição {v}%", { v: Math.round(v) })}</title>
+      <rect x={-meia} y={y} width={meia * 2} height={0.75} rx={0.3} fill="#0b1520" />
+      <rect x={-meia} y={y} width={(meia * 2 * v) / 100} height={0.75} rx={0.3} fill={cor} />
+    </g>
   );
 }
 
@@ -823,6 +987,7 @@ function CartaoDoJogador({
   escolhido: pedido,
   onde,
   aviso,
+  historico,
   onPapel,
   onFechar,
 }: {
@@ -833,9 +998,13 @@ function CartaoDoJogador({
   escolhido: PapelEmCampo | null;
   onde: string;
   aviso: string | undefined;
+  historico: ReactNode | undefined;
   onPapel?: ((papel: PapelEmCampo | null) => void) | undefined;
   onFechar: () => void;
 }) {
+  const [aba, setAba] = useState<"resumo" | "atributos" | "especialidades" | "historico">("resumo");
+  const detalhes: Detalhes =
+    j.detalhes ?? detalhesDosAtributos(j.id, j.posicao, j.atributos, undefined, undefined, {});
   const posicao = vaga ? posicaoDaVaga(vaga) : null;
   // Escolha feita para o lugar antigo da vaga não vale mais depois de arrastar.
   const escolhido = pedido && posicao && papelValido(posicao, pedido) ? pedido : null;
@@ -862,7 +1031,7 @@ function CartaoDoJogador({
     <div
       role="dialog"
       aria-label={j.nome}
-      className="absolute z-10 flex max-h-[85%] w-72 flex-col gap-2 overflow-y-auto rounded-md border border-placar-borda bg-[#15212d] p-3 text-sm shadow-lg"
+      className="absolute z-10 flex max-h-[92%] w-80 flex-col gap-2 overflow-y-auto rounded-md border border-placar-borda bg-[#15212d] p-3 text-sm shadow-lg"
       style={{ ...lado, ...vertical }}
       onPointerDown={(e) => e.stopPropagation()}
     >
@@ -898,36 +1067,77 @@ function CartaoDoJogador({
           ×
         </button>
       </div>
-      {vaga && onPapel && (
-        <fieldset className="flex flex-col gap-0.5">
-          <legend className="mb-1 text-xs font-bold text-suave">{t("Posição e função")}</legend>
-          <OpcaoPapel
-            ativo={!escolhido}
-            titulo={t("Automática{automatico}", {
-              automatico: automatico ? `: ${nomeDoPapel(automatico.papel)}` : "",
-            })}
-            nota={automatico?.nota}
-            forca={j.forca}
-            onClick={() => onPapel(null)}
-          />
-          {opcoes.map((p) => (
-            <OpcaoPapel
-              key={`${p.posicao}-${p.funcao}`}
-              ativo={mesmo(escolhido, p)}
-              titulo={nomeDoPapel(p)}
-              descricao={DADOS_FUNCAO[p.funcao].descricao}
-              nota={notaNoPapel(j, p)}
-              forca={j.forca}
-              onClick={() => onPapel(p)}
-            />
-          ))}
-        </fieldset>
+      <div className="flex gap-1 border-b border-white/10 pb-1" role="tablist">
+        {(
+          [
+            ["resumo", t("Resumo")],
+            ["atributos", t("Atributos")],
+            ["especialidades", t("Especialidades")],
+            ["historico", t("Histórico")],
+          ] as const
+        ).map(([id, rotulo]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={aba === id}
+            onClick={() => setAba(id)}
+            className={`rounded-sm px-1.5 py-0.5 text-xs font-bold ${
+              aba === id ? "bg-canarinho text-placar" : "text-suave hover:bg-white/10"
+            }`}
+          >
+            {rotulo}
+          </button>
+        ))}
+      </div>
+      {aba === "resumo" && (
+        <>
+          {vaga && onPapel && (
+            <fieldset className="flex flex-col gap-0.5">
+              <legend className="mb-1 text-xs font-bold text-suave">{t("Posição e função")}</legend>
+              <OpcaoPapel
+                ativo={!escolhido}
+                titulo={t("Automática{automatico}", {
+                  automatico: automatico ? `: ${nomeDoPapel(automatico.papel)}` : "",
+                })}
+                nota={automatico?.nota}
+                forca={j.forca}
+                onClick={() => onPapel(null)}
+              />
+              {opcoes.map((p) => (
+                <OpcaoPapel
+                  key={`${p.posicao}-${p.funcao}`}
+                  ativo={mesmo(escolhido, p)}
+                  titulo={nomeDoPapel(p)}
+                  descricao={DADOS_FUNCAO[p.funcao].descricao}
+                  nota={notaNoPapel(j, p)}
+                  forca={j.forca}
+                  onClick={() => onPapel(p)}
+                />
+              ))}
+            </fieldset>
+          )}
+          {!vaga && (
+            <p className="text-xs text-suave">
+              {t("Arraste o jogador para cima de quem está em campo para fazer a troca.")}
+            </p>
+          )}
+        </>
       )}
-      {!vaga && (
-        <p className="text-xs text-suave">
-          {t("Arraste o jogador para cima de quem está em campo para fazer a troca.")}
-        </p>
+      {aba === "atributos" && (
+        <PainelDeAtributos posicao={j.posicao} detalhes={detalhes} compacto />
       )}
+      {aba === "especialidades" && (
+        <PainelDeEspecialidades
+          posicao={j.posicao}
+          detalhes={detalhes}
+          especialidades={j.especialidades ?? especialidadesDosDetalhes(j.posicao, detalhes)}
+        />
+      )}
+      {aba === "historico" &&
+        (historico ?? (
+          <p className="text-xs text-suave">{t("O histórico do jogador aparece na carreira.")}</p>
+        ))}
     </div>
   );
 }
@@ -963,5 +1173,103 @@ function OpcaoPapel({
       </span>
       <span className="min-w-0 truncate">{titulo}</span>
     </button>
+  );
+}
+
+const COR_DO_NIVEL: Record<NivelEspecialidade, string> = {
+  1: "#cd8a4b",
+  2: "#c9d1d9",
+  3: "#f4c430",
+};
+const NOME_DO_NIVEL: Record<NivelEspecialidade, string> = {
+  1: t("Bronze"),
+  2: t("Prata"),
+  3: t("Ouro"),
+};
+
+/**
+ * Especialidades do jogador com o nível, o que fazem e quanto falta para o próximo; embaixo, as
+ * que estão perto de chegar.
+ */
+export function PainelDeEspecialidades({
+  posicao,
+  detalhes,
+  especialidades,
+}: {
+  posicao: Posicao;
+  detalhes: Detalhes;
+  especialidades: Partial<Record<Especialidade, NivelEspecialidade>>;
+}) {
+  const tem = (Object.entries(especialidades) as [Especialidade, NivelEspecialidade][]).sort(
+    (a, b) => b[1] - a[1],
+  );
+  const quase = especialidadesDaPosicao(posicao)
+    .filter((e) => !especialidades[e])
+    .map((e) => ({ e, f: faltaParaProximoNivel(e, posicao, detalhes, 0) }))
+    .filter((x) => x.f && Math.max(x.f.nota, x.f.principal, x.f.destaque) <= 6)
+    .sort(
+      (a, b) =>
+        Math.max(a.f!.nota, a.f!.principal, a.f!.destaque) -
+        Math.max(b.f!.nota, b.f!.principal, b.f!.destaque),
+    )
+    .slice(0, 3);
+  const falta = (f: NonNullable<ReturnType<typeof faltaParaProximoNivel>>) => {
+    const partes = [
+      f.nota ? t("{n} na nota", { n: f.nota }) : "",
+      f.principal ? t("{n} no principal", { n: f.principal }) : "",
+      f.destaque ? t("{n} de destaque", { n: f.destaque }) : "",
+    ].filter(Boolean);
+    return partes.length ? partes.join(", ") : t("já passou da régua");
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      {tem.length === 0 && (
+        <p className="text-xs text-suave">
+          {t(
+            "Nenhuma especialidade. Elas aparecem quando um ponto forte do jogador passa da régua.",
+          )}
+        </p>
+      )}
+      <ul className="flex flex-col gap-1.5">
+        {tem.map(([e, nivel]) => {
+          const f = faltaParaProximoNivel(e, posicao, detalhes, nivel);
+          return (
+            <li key={e} className="rounded bg-white/5 px-2 py-1">
+              <p className="flex items-center justify-between gap-2">
+                <span className="font-bold">{DADOS_ESPECIALIDADE[e].nome}</span>
+                <span
+                  className="rounded-sm px-1.5 text-xs font-black text-placar"
+                  style={{ background: COR_DO_NIVEL[nivel] }}
+                >
+                  {NOME_DO_NIVEL[nivel]}
+                </span>
+              </p>
+              <p className="text-xs text-suave">{DADOS_ESPECIALIDADE[e].efeito}</p>
+              {f && (
+                <p className="text-xs text-suave">
+                  {t("Para {nivel}: falta {falta}.", {
+                    nivel: NOME_DO_NIVEL[f.nivel].toLowerCase(),
+                    falta: falta(f),
+                  })}
+                </p>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {quase.length > 0 && (
+        <div>
+          <p className="mb-1 text-xs font-bold text-suave">{t("Perto de chegar")}</p>
+          <ul className="flex flex-col gap-1 text-xs">
+            {quase.map(({ e, f }) => (
+              <li key={e} className="flex justify-between gap-2">
+                <span>{DADOS_ESPECIALIDADE[e].nome}</span>
+                <span className="text-suave">{falta(f!)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }

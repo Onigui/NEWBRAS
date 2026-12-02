@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   avisoPoupar,
+  somarDias,
   compromissoDoDia,
   dataCurta,
   dataPorExtenso,
@@ -44,6 +45,8 @@ import {
   type OpcoesPartida,
 } from "@newbras/engine";
 import { EditorEscalacao, type EscalacaoEditavel } from "../components/EditorEscalacao";
+import type { IconeEstado } from "../components/EditorFormacao";
+import { HistoricoDoJogador } from "./Historico";
 import { Escudo } from "../components/Escudo";
 import { Botao, Campo, estiloCampo } from "../editor/ui";
 import { AoVivo } from "../partida/AoVivo";
@@ -180,6 +183,29 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
     }
     return m;
   }, [c, jogadores, suspensos, comASelecao, mundo, proximo?.data]);
+  // O mesmo, como ícone ao lado da bolinha: lesão curta (até 14 dias) ou longa, suspenso,
+  // convocado e poupar.
+  const icones = useMemo(() => {
+    const m = new Map<string, IconeEstado>();
+    const ref = proximo?.data ?? c.data;
+    for (const j of jogadores) {
+      const e = estadoDe(c, j.id);
+      const icone: IconeEstado | null = suspensos.has(j.id)
+        ? "suspenso"
+        : e.lesao && e.lesao.ate > ref
+          ? e.lesao.ate > somarDias(ref, 14)
+            ? "lesao-longa"
+            : "lesao-curta"
+          : comASelecao.get(j.id)
+            ? "selecao"
+            : avisoPoupar(e)
+              ? "poupar"
+              : null;
+      if (icone) m.set(j.id, icone);
+    }
+    return m;
+  }, [c, jogadores, suspensos, comASelecao, proximo?.data]);
+  const historicoDe = useCallback((id: string) => <HistoricoDoJogador c={c} id={id} />, [c]);
 
   // Salvamento de uma versão anterior: ganha as competições ao abrir.
   useEffect(() => {
@@ -238,6 +264,22 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
     }
     return m;
   }, [avisos, jogadoresHoje, c, foraDeHoje]);
+  const iconesHoje = useMemo(() => {
+    if (!compromissoDoDia(c)?.selecao) return icones;
+    const m = new Map<string, IconeEstado>();
+    for (const j of jogadoresHoje) {
+      const e = estadoDe(c, j.id);
+      const icone: IconeEstado | null = foraDeHoje.has(j.id)
+        ? e.lesao && e.lesao.ate > somarDias(c.data, 14)
+          ? "lesao-longa"
+          : "lesao-curta"
+        : avisoPoupar(e)
+          ? "poupar"
+          : null;
+      if (icone) m.set(j.id, icone);
+    }
+    return m;
+  }, [icones, jogadoresHoje, c, foraDeHoje]);
   const liderancaDe = (id: string) => {
     const j = mundo.jogador(id);
     return j ? liderancaNoClube(c, j) : 0;
@@ -321,6 +363,7 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
           }}
           humano={lado}
           rotuloNovo={t("Voltar à carreira")}
+          historicoDe={(id) => <HistoricoDoJogador c={jogo.antes} id={id} />}
           onTerminou={(r) => mudar((x) => registrarJogo(x, mundo, jogo.x.id, r))}
           plantao={{
             abas: abasDoPlantao(jogo.antes, mundo, jogo.x, jogo.plantao),
@@ -511,6 +554,8 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
             tamanhoBanco={bancoDeHoje}
             {...(competicaoDeHoje ? { competicaoDoBanco: competicaoDeHoje.nome } : {})}
             avisos={avisosHoje}
+            icones={iconesHoje}
+            historicoDe={historicoDe}
             indisponiveis={foraDeHoje}
             guardadas={c.formacoesSalvas}
             onGuardar={(f) =>
@@ -609,6 +654,8 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
                   tamanhoBanco={bancoDoProximo}
                   {...(competicaoDoProximo ? { competicaoDoBanco: competicaoDoProximo.nome } : {})}
                   avisos={avisos}
+                  icones={icones}
+                  historicoDe={historicoDe}
                   indisponiveis={foraDeHoje}
                   guardadas={c.formacoesSalvas}
                   onGuardar={(f) =>

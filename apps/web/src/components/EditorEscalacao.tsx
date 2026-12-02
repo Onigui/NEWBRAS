@@ -3,7 +3,7 @@
  * o painel da vaga (posição, função e quem joga ali) e as listas de titulares e reservas, com
  * condição física, humor e o aviso de "melhor poupar".
  */
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   escalacaoAutomatica,
   FORMACOES,
@@ -16,7 +16,13 @@ import {
 import type { PapelEmCampo } from "@newbras/data";
 import { Botao, Campo, estiloCampo } from "../editor/ui";
 import { IconeHumor } from "../partida/Resumo";
-import { corDaNotaNaVaga, EditorFormacao, nomeDoPapel, papelENota } from "./EditorFormacao";
+import {
+  corDaNotaNaVaga,
+  EditorFormacao,
+  nomeDoPapel,
+  papelENota,
+  type IconeEstado,
+} from "./EditorFormacao";
 import { t } from "@newbras/textos";
 import { RESERVAS_PADRAO } from "@newbras/data";
 
@@ -64,6 +70,10 @@ interface Props {
   onMudar: (e: EscalacaoEditavel) => void;
   /** Aviso de "melhor poupar" por jogador (cansado, humor ruim). */
   avisos?: ReadonlyMap<string, string>;
+  /** Ícone de estado ao lado da bolinha (lesão, suspensão, seleção, poupar). */
+  icones?: ReadonlyMap<string, IconeEstado>;
+  /** Aba Histórico do popup do jogador. */
+  historicoDe?: (id: string) => ReactNode;
   /** Quem não pode jogar (lesionados, suspensos, convocados): a escalação automática pula. */
   indisponiveis?: ReadonlySet<string>;
   /** Reservas que o banco comporta no próximo jogo (regra da competição). */
@@ -79,6 +89,8 @@ export function EditorEscalacao({
   valor,
   onMudar,
   avisos,
+  icones,
+  historicoDe,
   indisponiveis,
   tamanhoBanco = TAMANHO_BANCO,
   competicaoDoBanco,
@@ -238,6 +250,8 @@ export function EditorEscalacao({
           onMudar({ ...valor, reservas: valor.reservas.map((r) => (r === reserva ? fora : r)) })
         }
         avisos={avisos}
+        icones={icones}
+        historicoDe={historicoDe}
         onPapel={(vaga, papel) => {
           const papeis = valor.vagas.map((_, i) => valor.papeis[i] ?? null);
           papeis[vaga] = papel;

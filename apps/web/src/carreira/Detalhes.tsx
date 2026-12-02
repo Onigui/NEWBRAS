@@ -10,8 +10,10 @@ import {
   NOTAS_LINHA,
   notasDoCartao,
   type Detalhe,
+  type Detalhes,
   type Jogador,
   type NotaDoCartao,
+  type Posicao,
 } from "@newbras/data";
 import { detalhesDoJogador } from "@newbras/engine";
 import { t } from "@newbras/textos";
@@ -106,12 +108,36 @@ export function corDoAtributo(v: number): string {
 }
 
 export function AtributosDaFicha({ j, data }: { j: Jogador; data: string }) {
-  const detalhes = detalhesDoJogador(j, data);
-  const notas = notasDoCartao(j.posicao, detalhes);
-  const lista = j.posicao === "G" ? NOTAS_GOLEIRO : NOTAS_LINHA;
+  return (
+    <PainelDeAtributos
+      posicao={j.posicao}
+      detalhes={detalhesDoJogador(j, data)}
+      caracteristicas={j.caracteristicas}
+    />
+  );
+}
+
+/**
+ * As 6 notas do cartão e os sub-atributos de cada uma (na ficha e no popup do jogador). Os
+ * sub-atributos das características do jogador aparecem em amarelo.
+ */
+export function PainelDeAtributos({
+  posicao,
+  detalhes,
+  caracteristicas = [],
+  compacto = false,
+}: {
+  posicao: Posicao;
+  detalhes: Detalhes;
+  caracteristicas?: readonly string[];
+  /** Uma coluna só (no popup). */
+  compacto?: boolean;
+}) {
+  const notas = notasDoCartao(posicao, detalhes);
+  const lista = posicao === "G" ? NOTAS_GOLEIRO : NOTAS_LINHA;
   const daCaracteristica = (d: Detalhe) => {
-    const a = atributoDoDetalhe(j.posicao, d);
-    return a !== undefined && j.caracteristicas.includes(a);
+    const a = atributoDoDetalhe(posicao, d);
+    return a !== undefined && caracteristicas.includes(a);
   };
   const linha = (d: Detalhe) => (
     <li key={d} className="flex justify-between py-px" title={DETALHE[d].mede}>
@@ -137,14 +163,16 @@ export function AtributosDaFicha({ j, data }: { j: Jogador; data: string }) {
           </li>
         ))}
       </ul>
-      {j.posicao === "G" ? (
+      {posicao === "G" ? (
         // No goleiro cada nota é quase um sub-atributo só: uma lista basta.
-        <ul className="grid grid-cols-1 gap-x-4 text-sm sm:grid-cols-2">
+        <ul className={`grid grid-cols-1 gap-x-4 text-sm ${compacto ? "" : "sm:grid-cols-2"}`}>
           {lista.flatMap((n) => detalhesDaNota(n)).map((d) => linha(d))}
           {linha("frieza")}
         </ul>
       ) : (
-        <div className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
+        <div
+          className={`grid grid-cols-1 gap-x-4 gap-y-2 text-sm ${compacto ? "" : "sm:grid-cols-2"}`}
+        >
           {lista.map((n) => (
             <div key={n}>
               <p className="flex justify-between border-b border-white/15 text-xs font-bold">
