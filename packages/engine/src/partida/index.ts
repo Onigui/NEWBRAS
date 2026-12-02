@@ -4,6 +4,7 @@ export * from "./tipos";
 export * from "./tatica";
 export * from "./planos";
 export * from "./individuais";
+export * from "./leitura";
 export { casarVagas, previaDaTatica, type PreviaDaTatica } from "./previa";
 export * from "./cobrancas";
 export {

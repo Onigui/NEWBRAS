@@ -45,6 +45,7 @@ import {
 } from "@newbras/engine";
 import { NOME_DO_ESTILO } from "../components/PainelDeTatica";
 import { TelaDeTatica } from "./TelaDeTatica";
+import { RelatorioDoAdversario } from "./RelatorioDoAdversario";
 import { EditorEscalacao, type EscalacaoEditavel } from "../components/EditorEscalacao";
 import type { IconeEstado } from "../components/EditorFormacao";
 import { HistoricoDoJogador } from "./Historico";
@@ -143,6 +144,11 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
   const hoje = compromissoDoDia(c);
   const proximo = proximoCompromisso(c);
   const jogadores = useMemo(() => elencoParaPartida(c, mundo, c.clube), [c, mundo]);
+  // Os dois times do jogo de hoje, para o relatório do adversário.
+  const opcoesHoje = useMemo(
+    () => (hoje && hoje.adversario ? partidaDoCompromisso(c, mundo, hoje) : null),
+    [c, mundo, hoje],
+  );
   // Suspensos e convocados para o próximo jogo entram nos avisos (e ficam fora do jogo).
   const suspensos = useMemo(() => suspensosNaCompeticao(c, proximo?.competicao), [c, proximo]);
   const comASelecao = useMemo(
@@ -531,6 +537,7 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
               </div>
             </div>
           )}
+          {opcoesHoje && <RelatorioDoAdversario opcoes={opcoesHoje} />}
           <Tatica c={c} mudar={mudar} vagas={escalacaoHoje.vagas} />
           <EditorEscalacao
             jogadores={jogadoresHoje}

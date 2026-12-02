@@ -1639,3 +1639,16 @@ Com o jogo pronto ou perto disso (antes da Fase 18), conversar sobre:
 - **Fica para depois:** "marcar individual um adversário escolhido" (estava na proposta). Antes do jogo o adversário não está definido; a especial "Marcar o craque" cobre o caso mais comum. Volta a ser vista com o relatório do adversário (lote T3b).
 - **Funções novas:** lateral invertido (LD e LE: fecha por dentro, vira meio-campista e cruza pouco), zagueiro que sai na marcação (sai da linha, dá mais bote), meia infiltrador (MC: chega na área vindo de trás e é procurado nas costas da zaga) e ponta que volta (PD e PE: ajuda o lateral, defende mais e ataca menos). Com 28 funções, a escalação automática também passa a usar as novas quando são as melhores para o jogador.
 - **Calibração:** todas as medidas dentro das metas. Motor 0.59.0.
+
+## 17c, lote T3b feito: CPU que lê o adversário e relatório do adversário (02/12/2026)
+
+- **Perfil do técnico da CPU:** estilo preferido e flexibilidade (0 a 1). Enquanto o banco não tem os técnicos reais, o perfil sai do id do clube (sempre o mesmo): equilibrado é o mais comum, depois contra-ataque, posse, pressão alta, pelas pontas, ligação direta, retranca e ataque total; retranqueiros são os menos flexíveis. Com os técnicos reais (dados atualizados antes do lançamento), cada um ganha o seu.
+- **Antes do jogo,** a CPU olha os titulares dos dois times:
+  - Fraquezas do adversário: zaga lenta (bola nas costas), zaga fraca no alto (atacar pelas laterais e cruzar cedo), meio fraco no passe (pressão alta), dependência do craque (marcar o craque) e lado da defesa mais fraco (lado preferido).
+  - Ameaças: atacantes rápidos (linha recuada), forte no alto (fechar as pontas e marcação individual na bola parada) e meio forte no passe (fechar o meio).
+  - O técnico aplica as respostas, das mais claras para as menos, até onde a flexibilidade deixa (0 a 4). Bem mais fraco e flexível, o técnico ofensivo passa ao contra-ataque.
+- **Durante o jogo,** a cada 15 minutos, o técnico flexível lê as estatísticas e faz uma mudança: fecha as pontas se sofre muitos cruzamentos, recua o bloco se leva muitos chutes, aperta a marcação com pouca posse e sem estar ganhando. A mudança aparece no lance a lance. A lógica de placar e minuto continua, e ao voltar ao equilíbrio ele volta à tática que montou para o jogo.
+- **Equilíbrio:** contra um time igual sem leitura, a CPU com perfil faz 49,7% dos pontos (300 jogos). A leitura dá variedade, não força.
+- **Relatório do adversário** antes do jogo da carreira: estilo provável (com as especiais que ele deve usar), até dois pontos fracos e dois cuidados, da mesma leitura.
+- **Onde vale:** no adversário do técnico humano. Os outros jogos do dia seguem com a CPU sem perfil, para não pesar na simulação do mundo.
+- Motor 0.60.0. Com isso, a 17c (táticas) está completa.

@@ -23,6 +23,7 @@ import {
   type Posicao,
 } from "@newbras/data";
 import { clonarProfundo } from "./clonar";
+import { lerAdversario, taticaDaCpu } from "./leitura";
 import { limparIndividuais, type InstrucoesIndividuais } from "./individuais";
 import { casarVagas } from "./previa";
 import { gatilhoBate, normalizarPlanos, type LetraDoPlano, type Planos } from "./planos";
@@ -323,6 +324,15 @@ export class Partida {
       casa: this.montarTime("casa", opcoes.casa),
       fora: this.montarTime("fora", opcoes.fora),
     };
+    // O técnico da CPU com perfil lê o adversário e monta a tática do jogo.
+    for (const lado of LADOS_CAMPO) {
+      const time = this.times[lado];
+      const perfil = time.dados.tecnico;
+      if (!time.dados.cpu || !perfil) continue;
+      const tatica = taticaDaCpu(perfil, lerAdversario(time.dados, this.times[outro(lado)].dados));
+      this.aplicarTatica(time, tatica);
+      time.planoA = { ...time.planoA, tatica };
+    }
     this.sortearForma();
     this.registrar("inicio", {});
     this.saidaDeBola("casa");
@@ -3140,6 +3150,11 @@ export class Partida {
         this.tecnicoCpu(time, minuto);
       }
 
+    // O técnico da CPU com perfil também lê as estatísticas a cada 15 minutos.
+    for (const time of Object.values(this.times))
+      if (time.dados.cpu && time.dados.tecnico && minuto >= 15 && minuto % 15 === 0)
+        this.lerOJogo(time);
+
     // A CPU troca os mais cansados no 2º tempo e na prorrogação.
     if (this.periodo < 2) return;
     if (minuto < 58 || minuto % 6 !== 0) return;
@@ -3231,15 +3246,19 @@ export class Partida {
           ? "pressao-alta"
           : postura <= -1
             ? "contra-ataque"
-            : "equilibrado";
+            : (time.dados.tecnico?.estilo ?? "equilibrado");
     const amarelados = this.emCampoDe(time.lado).filter((a) => a.amarelos > 0).length;
     const marcacao = postura >= 2 && amarelados < 2 ? "pesada" : "leve";
     const plano = `${postura}|${estilo}|${marcacao}`;
     if (plano === time.planoCpu) return;
     time.planoCpu = plano;
+    // De volta ao equilíbrio, o técnico com perfil volta à tática que montou para o jogo.
+    const doJogo = postura === 0 && estilo === time.dados.tecnico?.estilo;
     this.aplicarTatica(
       time,
-      comInstrucoes(taticaDoEstilo(estilo, time.tatica), { pressao: marcacao }),
+      comInstrucoes(doJogo ? time.planoA.tatica : taticaDoEstilo(estilo, time.tatica), {
+        pressao: marcacao,
+      }),
     );
 
     const mudouPostura = postura !== time.posturaCpu;
@@ -3265,6 +3284,45 @@ export class Partida {
         estilo,
       },
     });
+  }
+
+  /**
+   * Leitura durante o jogo: uma mudança por vez, se o técnico for flexível. Sofrendo muitos
+   * cruzamentos, fecha as pontas; levando muitos chutes, recua o bloco; com pouca posse e sem estar
+   * ganhando, aperta a marcação. A mudança fica na tática do jogo (vale também quando o placar
+   * fizer o técnico voltar ao equilíbrio).
+   */
+  private lerOJogo(time: Time): void {
+    const perfil = time.dados.tecnico;
+    if (!perfil || perfil.flexibilidade < 0.35) return;
+    const adv = this.times[outro(time.lado)];
+    const i = time.tatica.instrucoes;
+    const e = time.est;
+    const ea = adv.est;
+    const saldo =
+      this.placarAtual[time.lado === "casa" ? 0 : 1] -
+      this.placarAtual[time.lado === "casa" ? 1 : 0];
+    const posse = e.posse / Math.max(1, e.posse + ea.posse);
+    let mudanca: Partial<Instrucoes> | null = null;
+    let motivo = "";
+    if (
+      ea.cruzamentos >= 8 &&
+      ea.cruzamentos > 1.5 * Math.max(1, e.cruzamentos) &&
+      i.fechar !== "pontas"
+    ) {
+      mudanca = { fechar: "pontas" };
+      motivo = chave("fecha as pontas para parar os cruzamentos");
+    } else if (ea.chutes >= 2 * Math.max(3, e.chutes) && i.bloco !== -1) {
+      mudanca = { bloco: -1 };
+      motivo = chave("recua o bloco para segurar a pressão");
+    } else if (posse < 0.38 && saldo <= 0 && i.pressao === "leve") {
+      mudanca = { pressao: "pesada" };
+      motivo = chave("aperta a marcação para recuperar a bola");
+    }
+    if (!mudanca) return;
+    this.aplicarTatica(time, comInstrucoes(time.tatica, mudanca));
+    time.planoA = { ...time.planoA, tatica: comInstrucoes(time.planoA.tatica, mudanca) };
+    this.registrar("mudanca-tatica", { time: time.lado, detalhe: motivo });
   }
 
   /**

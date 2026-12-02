@@ -14,6 +14,7 @@ import type {
 import type { Tatica, TaticaAntiga } from "./tatica";
 import type { Planos } from "./planos";
 import type { InstrucoesIndividuais } from "./individuais";
+import type { PerfilDoTecnico } from "./leitura";
 import type { Formacao, Vaga } from "./formacoes";
 
 export type LadoCampo = "casa" | "fora";
@@ -100,6 +101,8 @@ export interface TimePartida {
   planos?: Planos;
   /** Instruções individuais por id de jogador (até 3 cada). */
   individuais?: Record<string, InstrucoesIndividuais>;
+  /** Perfil do técnico da CPU (estilo preferido e flexibilidade): com ele, a CPU lê o adversário. */
+  tecnico?: PerfilDoTecnico;
   /**
    * A CPU troca cansados e lesionados sozinha. O time do humano só troca lesionado sozinho quando
    * ninguém decide na hora (simulação ou pular para o fim); ao vivo, quem decide é o técnico.
