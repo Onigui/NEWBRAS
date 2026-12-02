@@ -637,7 +637,7 @@ export function PainelDeTatica({
                     onClick={() =>
                       onMudar(comBolaParada(tatica, { [b.chave]: o.valor } as Partial<BolaParada>))
                     }
-                    className={`min-w-10 flex-1 rounded px-1.5 py-1 text-xs font-bold leading-tight ${
+                    className={`min-w-fit flex-1 rounded px-1.5 py-1 text-xs font-bold leading-tight ${
                       o.valor === atual
                         ? "bg-canarinho text-placar"
                         : "bg-white/10 hover:bg-white/20 focus-visible:bg-white/20"

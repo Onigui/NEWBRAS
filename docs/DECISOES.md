@@ -1623,3 +1623,11 @@ Com o jogo pronto ou perto disso (antes da Fase 18), conversar sobre:
 - **Forma sem a bola:** uma segunda formação para quando o time não tem a bola. As vagas são casadas pela distância (cada vaga de ataque vai para a vaga de defesa mais perto). A troca leva tempo: nos 6 segundos depois de recuperar, o time ainda está na forma de defesa (o contra-ataque sai mais lento); nos 4 depois de perder, ainda na de ataque; e cansa 10% mais. Com o custo, um 4-3-3 que defende no 4-5-1 marca menos e sofre menos que o 4-3-3 puro, com aproveitamento parecido.
 - **Painel de tática:** grupo novo "Instruções especiais", com o limite à vista (botões apagados quando já há 2) e o efeito de cada uma ligada, e a escolha da forma sem a bola.
 - Os padrões não mudaram (sem especiais e sem forma sem a bola, o jogo é o mesmo). Motor 0.57.0.
+
+## 17c, lote T2c feito: planos A, B e C, gatilhos e tela de tática (02/12/2026)
+
+- **Planos:** o plano A é a tática e a formação com que o time começa; B e C são alternativas com estilo, instruções, especiais, bola parada, forma sem a bola e formação própria (ou "a que estiver em uso"). Um plano novo começa igual ao A.
+- **Na partida:** a aba Instruções mostra "Plano em uso" com A, B e C (Shift + 1, 2 ou 3). Trocar de plano muda a tática e, se o plano tiver, a formação (quem está em cada vaga continua nela) e aparece no lance a lance ("passa para o plano B").
+- **Gatilhos** (até 6): usar o plano X quando estiver perdendo, empatando ou ganhando a partir de um minuto, com a opção "só com um a menos". Cada gatilho vale uma vez por jogo. O padrão é perguntar: o jogo para, com "Usar o plano B" ou "Seguir no plano A"; marcando "Trocar sozinho", troca direto. Sem ninguém na tela (simulação), troca sozinho. Depois de "Pular para o fim", quem cuida do time é a CPU, como antes.
+- **Tela de tática da carreira:** a aba Escalação ganha "Escalação" e "Tática". Na tática: planos em abas, formação do plano, o painel de instruções e um mini-campo de prévia, com e sem a bola, mostrando a linha defensiva e onde começa a pressão (a conta usa os mesmos números do motor). Antes do jogo, a mesma tela fica recolhida acima da escalação.
+- Motor 0.58.0 (sem planos, o jogo é o mesmo).

@@ -23,6 +23,8 @@ import {
   type Posicao,
 } from "@newbras/data";
 import { clonarProfundo } from "./clonar";
+import { casarVagas } from "./previa";
+import { gatilhoBate, normalizarPlanos, type LetraDoPlano, type Planos } from "./planos";
 import {
   comInstrucoes,
   normalizarTatica,
@@ -177,6 +179,12 @@ interface Time {
   reavaliar: boolean;
   /** Contas por trás das estatísticas da tática (linha média e pressão). */
   somaDaLinha: number;
+  /** Planos de jogo: o A guardado do início, o ativo, os gatilhos já usados e a sugestão. */
+  planos: Planos | null;
+  planoA: { tatica: Tatica; vagas: readonly Vaga[] };
+  planoAtivo: LetraDoPlano;
+  gatilhosUsados: Set<number>;
+  planoSugerido: LetraDoPlano | null;
   /** Segundo da última falta tática (uma a cada 8 minutos, no máximo). */
   ultimaFaltaTatica: number;
   amostrasDaLinha: number;
@@ -293,6 +301,8 @@ export class Partida {
   private acaoEm = 0;
   /** Pênalti marcado esperando a cobrança (os jogadores se arrumam antes do chute). */
   private penaltiPendente: Atleta | null = null;
+  /** Simulação sem ninguém olhando: gatilhos trocam o plano sem perguntar. */
+  private semTecnicoNaTela = false;
   /**
    * Bola parada esperando a cobrança (fora o pênalti): enquanto ela não sai, cada um vai para o
    * lugar que a regra e a jogada pedem (barreira a 9,15 m, área cheia no escanteio, adversário
@@ -404,6 +414,11 @@ export class Partida {
       posturaCpu: 0,
       reavaliar: false,
       somaDaLinha: 0,
+      planos: dados.planos ? normalizarPlanos(dados.planos) : null,
+      planoA: { tatica: normalizarTatica(dados.tatica), vagas: formacao },
+      planoAtivo: "A",
+      gatilhosUsados: new Set(),
+      planoSugerido: null,
       ultimaFaltaTatica: -999,
       amostrasDaLinha: 0,
       passesDoAdversarioNoCampoDele: 0,
@@ -490,8 +505,85 @@ export class Partida {
 
   /** Joga até o fim. */
   simular(): ResultadoPartida {
+    // Sem ninguém para responder, o gatilho que perguntaria troca o plano direto.
+    this.semTecnicoNaTela = true;
     while (!this.encerrada) this.passo();
     return this.resultado();
+  }
+
+  /** Plano em uso. */
+  planoAtivo(lado: LadoCampo): LetraDoPlano {
+    return this.times[lado].planoAtivo;
+  }
+
+  /** Plano que um gatilho sugeriu e espera a resposta do técnico (null = nenhum). */
+  planoSugerido(lado: LadoCampo): LetraDoPlano | null {
+    return this.times[lado].planoSugerido;
+  }
+
+  /** O técnico não quis o plano sugerido: o jogo segue como estava. */
+  recusarPlano(lado: LadoCampo): void {
+    this.times[lado].planoSugerido = null;
+  }
+
+  /**
+   * Troca para o plano A, B ou C: a tática e, se o plano tiver, a formação (quem está em cada
+   * vaga continua lá). Devolve false se o plano não existe.
+   */
+  usarPlano(lado: LadoCampo, letra: LetraDoPlano, motivo?: string): boolean {
+    const time = this.times[lado];
+    const plano =
+      letra === "A"
+        ? { tatica: time.planoA.tatica, formacao: null }
+        : (time.planos?.[letra] ?? null);
+    if (!plano) return false;
+    time.planoSugerido = null;
+    time.planoAtivo = letra;
+    this.aplicarTatica(time, normalizarTatica(plano.tatica));
+    const vagas =
+      letra === "A"
+        ? time.planoA.vagas
+        : plano.formacao
+          ? FORMACOES[plano.formacao as Formacao]
+          : undefined;
+    if (vagas) this.mudarFormacao(lado, vagas);
+    this.registrar("mudanca-tatica", {
+      time: lado,
+      detalhe:
+        motivo ??
+        (letra === "A"
+          ? chave("volta ao plano A")
+          : letra === "B"
+            ? chave("passa para o plano B")
+            : chave("passa para o plano C")),
+      tatica: {
+        ...(plano.formacao ? { formacao: plano.formacao } : {}),
+        estilo: time.tatica.estilo,
+      },
+    });
+    return true;
+  }
+
+  /**
+   * Gatilhos dos planos (time do técnico): o primeiro que bater e ainda não foi usado sugere o
+   * plano (ou troca direto, se o técnico pediu assim, ou se não há ninguém na tela).
+   */
+  private verGatilhos(time: Time, minuto: number): void {
+    if (!time.planos || time.dados.cpu || time.planoSugerido) return;
+    const saldo =
+      this.placarAtual[time.lado === "casa" ? 0 : 1] -
+      this.placarAtual[time.lado === "casa" ? 1 : 0];
+    const umAMenos = this.emCampoDe(time.lado).length < this.emCampoDe(outro(time.lado)).length;
+    time.planos.gatilhos.forEach((g, i) => {
+      if (time.gatilhosUsados.has(i) || time.planoSugerido) return;
+      if (!gatilhoBate(g, saldo, minuto, umAMenos)) return;
+      time.gatilhosUsados.add(i);
+      if (g.plano === time.planoAtivo) return;
+      if (g.plano !== "A" && !time.planos?.[g.plano]) return;
+      if (time.planos?.aoDisparar === "trocar" || this.semTecnicoNaTela)
+        this.usarPlano(time.lado, g.plano);
+      else time.planoSugerido = g.plano;
+    });
   }
 
   /** Substituição pedida pelo técnico. Vale com a bola em jogo ou parada; conta parada e troca. */
@@ -2148,33 +2240,7 @@ export class Partida {
     }
     if (time.semBola && time.semBola.de === time.formacao && time.semBola.nome === nome)
       return time.semBola.vagas;
-    const livres = destino.map((v, i) => ({ v, i }));
-    const casadas: Vaga[] = new Array(time.formacao.length);
-    // Pares por distância, do mais perto para o mais longe (o goleiro sempre com o goleiro).
-    const pares: { a: number; b: number; d: number }[] = [];
-    time.formacao.forEach((va, a) =>
-      livres.forEach(({ v, i }) =>
-        pares.push({
-          a,
-          b: i,
-          d:
-            va.posicao === "G" || v.posicao === "G"
-              ? va.posicao === v.posicao
-                ? -1
-                : 9999
-              : Math.hypot(va.x - v.x, (va.y - v.y) * 1.3),
-        }),
-      ),
-    );
-    pares.sort((p, q) => p.d - q.d);
-    const usadosA = new Set<number>();
-    const usadosB = new Set<number>();
-    for (const p of pares) {
-      if (usadosA.has(p.a) || usadosB.has(p.b)) continue;
-      casadas[p.a] = destino[p.b] as Vaga;
-      usadosA.add(p.a);
-      usadosB.add(p.b);
-    }
+    const casadas = casarVagas(time.formacao, destino);
     time.semBola = { de: time.formacao, nome, vagas: casadas };
     return casadas;
   }
@@ -3018,6 +3084,7 @@ export class Partida {
         this.placarAtual[lado === "casa" ? 0 : 1] - this.placarAtual[lado === "casa" ? 1 : 0];
       this.times[lado].acomodacao = saldo >= 3 ? 0.96 : 1;
     }
+    for (const time of Object.values(this.times)) this.verGatilhos(time, minuto);
     // O técnico da CPU lê o jogo: a cada 5 minutos e logo depois de gol ou expulsão.
     for (const time of Object.values(this.times))
       if (time.dados.cpu && minuto >= 20 && (minuto % 5 === 0 || time.reavaliar)) {

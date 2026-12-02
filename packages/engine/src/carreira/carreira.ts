@@ -66,6 +66,7 @@ import {
   type TimePartida,
 } from "../partida/tipos";
 import { normalizarTatica, TATICA_PADRAO, type Tatica } from "../partida/tatica";
+import type { Planos } from "../partida/planos";
 import { eventosDoDia, inicioDaCarreira } from "./calendario";
 import { dataCurta, somarDias } from "./datas";
 import { diaDosConvocados, foraPelaSelecao, noticiaDaConvocacao } from "./selecao";
@@ -269,6 +270,8 @@ export interface Carreira {
   /** Seleções que ele já comandou. */
   selecoesAnteriores?: PassagemNaSelecao[];
   tatica: Tatica;
+  /** Planos B e C e os gatilhos (o plano A é a tática acima com a escalação). */
+  planos?: Planos;
   formacoesSalvas: FormacaoSalva[];
   /** Amistosos (os jogos oficiais ficam nas competições). */
   agenda: Compromisso[];
@@ -1189,6 +1192,7 @@ export function timeDoCompromisso(
         ? escalacaoDoTecnico(c, jogadores, suspensos, reservas)
         : escalacaoAutomatica(jogadores, "4-4-2", { reservas }),
     tatica: humano ? c.tatica : TATICA_PADRAO,
+    ...(humano && c.planos ? { planos: c.planos } : {}),
     cpu: !humano,
     ...(humano && !daSelecao ? { moral: c.moral } : {}),
     ...(humano
