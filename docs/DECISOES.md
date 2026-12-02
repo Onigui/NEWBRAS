@@ -1531,3 +1531,15 @@ Entram na Fase 17, depois da proposta de táticas, nesta ordem: 17c (especialida
   - Teclas 1 a 5 trocam de aba. Lesão ou expulsão no time do técnico abre a aba Time; o fim do jogo abre o Jogo nas estatísticas.
 - **Pênalti com a regra 14:** enquanto a cobrança espera, todo mundo vai para fora da área, atrás da linha da marca e a pelo menos 9,15 m dela (fora do arco); o goleiro de quem defende fica na linha do gol, e o batedor na marca. Antes, vários jogadores esperavam dentro da área. Teste confere em vários pênaltis. Motor 0.54.0.
 - Falta do Lote 2 (vai no 2b): barra de condição embaixo das bolinhas, ícones de estado e o popup do jogador com abas.
+
+## Lote 2b feito: condição, ícones de estado e popup do jogador com abas (02/12/2026)
+
+- **Barra de condição** embaixo de cada bolinha (campo, banco e fora do jogo), na escalação e na partida, em tempo real: verde, amarela abaixo de 80% e vermelha abaixo de 60%. O nome desceu um pouco para caber.
+- **Ícones de estado** no lugar da bolinha laranja: band-aid (lesão de até 14 dias), cruz vermelha (lesão longa, e machucado em campo na partida), cartão vermelho (suspenso), estrela azul (com a seleção) e "!" laranja (poupar). O texto do aviso aparece ao passar o mouse e no popup.
+- **Humor** em setas ao lado da bolinha: duas verdes (ótimo), uma verde (bom), uma vermelha (ruim), duas vermelhas (péssimo). Os bônus entram aqui depois.
+- **Popup do jogador com abas:**
+  - **Resumo:** o de antes (força, posições, fôlego, humor, aviso e a escolha de posição e função).
+  - **Atributos:** as 6 notas do cartão e os sub-atributos (o mesmo painel da ficha, numa coluna).
+  - **Especialidades:** cada uma com o nível (bronze, prata, ouro), o que faz e quanto falta para o próximo; embaixo, as que estão perto de chegar (até 6 pontos).
+  - **Histórico:** os números do jogador no comando do técnico (jogos, minutos, gols, assistências, nota média, cartões, seleção, moral, lesão). Fora da carreira, a aba avisa que o histórico é da carreira.
+- Lote 2 completo.

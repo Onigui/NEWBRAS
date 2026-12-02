@@ -106,6 +106,8 @@ interface Props {
   };
   /** Parada até virar falso (a entrada do jogo grande está na tela). */
   espera?: boolean;
+  /** Aba Histórico do popup do jogador (na carreira). */
+  historicoDe?: (id: string) => ReactNode;
 }
 
 /** Cores dos times no mini-campo; se as camisas titulares forem parecidas, o visitante usa a reserva. */
@@ -141,6 +143,7 @@ export function AoVivo({
   onTerminou,
   plantao,
   espera = false,
+  historicoDe,
 }: Props) {
   const ao = usePartidaAoVivo(opcoes, espera);
   const { controle: estado, partida } = ao;
@@ -472,6 +475,7 @@ export function AoVivo({
                 partida={partida}
                 porId={porId}
                 onMudou={ao.atualizar}
+                historicoDe={historicoDe}
               />
             </div>
           )}
@@ -593,6 +597,7 @@ function Comando({
   partida,
   porId,
   onMudou,
+  historicoDe,
 }: {
   /** "time": formação e trocas no campo; "instrucoes": como o time joga. */
   parte: "time" | "instrucoes";
@@ -601,6 +606,7 @@ function Comando({
   partida: ReturnType<typeof usePartidaAoVivo>["partida"];
   porId: Map<string, TimePartida["jogadores"][number]>;
   onMudou: () => void;
+  historicoDe: ((id: string) => ReactNode) | undefined;
 }) {
   const emCampo = partida.emCampo(lado);
   const machucados = new Set(partida.machucadosEmCampo(lado));
@@ -741,6 +747,7 @@ function Comando({
               bancoBloqueado={restantes > 0 ? null : t("sem trocas disponíveis")}
               semAjuda
               caber
+              historicoDe={historicoDe}
               onPapel={(vaga, papel) => {
                 partida.mudarPapel(lado, vaga, papel);
                 onMudou();

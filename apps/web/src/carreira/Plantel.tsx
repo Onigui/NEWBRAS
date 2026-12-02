@@ -83,13 +83,13 @@ interface Linha {
   comASelecao?: boolean;
 }
 
-const COR_DA_MORAL = {
+export const COR_DA_MORAL = {
   insatisfeito: "text-[#ff8a7a]",
   abatido: "text-[#ffc38a]",
   normal: "text-suave",
   motivado: "text-[#7ed37a]",
 } as const;
-const NOME_DA_MORAL = {
+export const NOME_DA_MORAL = {
   insatisfeito: t("insatisfeito"),
   abatido: t("abatido"),
   normal: t("normal"),
