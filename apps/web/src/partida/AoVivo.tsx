@@ -12,19 +12,17 @@ import {
   NOMES_FORMACOES,
   rotuloMinuto,
   textoDoEvento,
-  type Concentracao,
-  type Estilo,
   type Evento,
   type Formacao,
   type LadoCampo,
-  type Marcacao,
   type OpcoesPartida,
   type ResultadoPartida,
   type TimePartida,
 } from "@newbras/engine";
 import { EditorFormacao } from "../components/EditorFormacao";
 import { Escudo } from "../components/Escudo";
-import { Botao, Campo, estiloCampo } from "../editor/ui";
+import { Botao, estiloCampo } from "../editor/ui";
+import { PainelDeTatica } from "../components/PainelDeTatica";
 import { MiniCampo, type CorTime } from "./MiniCampo";
 import { NotasAoVivo } from "./NotasAoVivo";
 import { Estatisticas, LanceALance, Notas, PRINCIPAIS } from "./Resumo";
@@ -40,22 +38,6 @@ import {
 } from "./usePartidaAoVivo";
 import { t } from "@newbras/textos";
 
-const NOME_ESTILO: Record<Estilo, string> = {
-  equilibrado: t("Equilibrado"),
-  ataque: t("Ataque total"),
-  "contra-ataque": t("Contra-ataque"),
-  cadenciado: t("Cadenciado (toque de bola)"),
-};
-const NOME_MARCACAO: Record<Marcacao, string> = {
-  leve: t("Leve"),
-  pesada: t("Pesada"),
-  "muito-pesada": t("Muito pesada"),
-};
-const NOME_CONCENTRACAO: Record<Concentracao, string> = {
-  equilibrada: t("Equilibrada"),
-  meio: t("Pelo meio"),
-  laterais: t("Pelas laterais"),
-};
 const ROTULO_DESTAQUE: Partial<Record<Evento["tipo"], string>> = {
   gol: "GOL!",
   "gol-contra": t("GOL CONTRA"),
@@ -637,62 +619,13 @@ function Comando({
   return (
     <>
       {parte === "instrucoes" && (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <fieldset className="flex flex-col gap-2 rounded-md bg-white/5 p-3">
-            <legend className="px-1 text-sm font-bold text-canarinho">{t("Com a bola")}</legend>
-            <Campo rotulo={t("Estilo")}>
-              <select
-                className={estiloCampo}
-                value={tatica.estilo}
-                onChange={(e) => {
-                  partida.mudarTatica(lado, { estilo: e.target.value as Estilo });
-                  onMudou();
-                }}
-              >
-                {(Object.keys(NOME_ESTILO) as Estilo[]).map((v) => (
-                  <option key={v} value={v}>
-                    {NOME_ESTILO[v]}
-                  </option>
-                ))}
-              </select>
-            </Campo>
-            <Campo rotulo={t("Ataques")}>
-              <select
-                className={estiloCampo}
-                value={tatica.concentracao}
-                onChange={(e) => {
-                  partida.mudarTatica(lado, { concentracao: e.target.value as Concentracao });
-                  onMudou();
-                }}
-              >
-                {(Object.keys(NOME_CONCENTRACAO) as Concentracao[]).map((v) => (
-                  <option key={v} value={v}>
-                    {NOME_CONCENTRACAO[v]}
-                  </option>
-                ))}
-              </select>
-            </Campo>
-          </fieldset>
-          <fieldset className="flex flex-col gap-2 rounded-md bg-white/5 p-3">
-            <legend className="px-1 text-sm font-bold text-canarinho">{t("Sem a bola")}</legend>
-            <Campo rotulo={t("Marcação")}>
-              <select
-                className={estiloCampo}
-                value={tatica.marcacao}
-                onChange={(e) => {
-                  partida.mudarTatica(lado, { marcacao: e.target.value as Marcacao });
-                  onMudou();
-                }}
-              >
-                {(Object.keys(NOME_MARCACAO) as Marcacao[]).map((v) => (
-                  <option key={v} value={v}>
-                    {NOME_MARCACAO[v]}
-                  </option>
-                ))}
-              </select>
-            </Campo>
-          </fieldset>
-        </div>
+        <PainelDeTatica
+          tatica={tatica}
+          onMudar={(nova) => {
+            partida.mudarTatica(lado, nova);
+            onMudou();
+          }}
+        />
       )}
       {parte === "time" && (
         <section className="flex h-full min-h-[26rem] flex-col gap-1">

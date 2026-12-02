@@ -107,6 +107,19 @@ export function LanceALance({
 const moldura = (sem: boolean) =>
   sem ? "min-w-0" : "min-w-0 rounded-md border-2 border-placar-borda bg-placar p-4";
 
+/** Explicação das estatísticas da tática, ao passar o mouse. */
+const DICA: Record<string, string> = {
+  [t("Altura média da linha")]: t(
+    "Onde ficaram, em média, zagueiros e laterais, contando do próprio gol. Linha adiantada passa de 35 m.",
+  ),
+  [t("Bolas roubadas no ataque")]: t(
+    "Bolas recuperadas no jogo corrido já no campo do adversário.",
+  ),
+  [t("Passes do adversário por desarme")]: t(
+    "Quantos passes o adversário trocou no campo dele para cada desarme, interceptação ou falta lá. Quanto menor, mais forte a pressão.",
+  ),
+};
+
 export function Estatisticas({
   estatisticas,
   semMoldura = false,
@@ -129,6 +142,21 @@ export function Estatisticas({
     [t("Cartões vermelhos"), c.vermelhos, f.vermelhos],
     [t("Defesas do goleiro"), c.defesas, f.defesas],
   ];
+  // Estatísticas da tática (17c): só aparecem nos jogos que já as têm.
+  if (c.linhaMedia !== undefined && f.linhaMedia !== undefined)
+    linhas.push(
+      [
+        t("Altura média da linha"),
+        t("{m} m", { m: Math.round(c.linhaMedia) }),
+        t("{m} m", { m: Math.round(f.linhaMedia) }),
+      ],
+      [t("Bolas roubadas no ataque"), c.recuperacoesNoAtaque ?? 0, f.recuperacoesNoAtaque ?? 0],
+      [
+        t("Passes do adversário por desarme"),
+        (c.passesPorDesarme ?? 0).toFixed(1),
+        (f.passesPorDesarme ?? 0).toFixed(1),
+      ],
+    );
   return (
     <section className={moldura(semMoldura)}>
       {!semMoldura && <h2 className="mb-2 font-placar text-2xl font-bold">{t("Estatísticas")}</h2>}
@@ -137,7 +165,9 @@ export function Estatisticas({
           {linhas.map(([nome, a, b]) => (
             <tr key={nome} className="border-b border-placar-borda/50">
               <td className="py-1.5 text-left font-bold tabular-nums">{a}</td>
-              <td className="py-1.5 text-center text-suave">{nome}</td>
+              <td className="py-1.5 text-center text-suave" title={DICA[nome]}>
+                {nome}
+              </td>
               <td className="py-1.5 text-right font-bold tabular-nums">{b}</td>
             </tr>
           ))}

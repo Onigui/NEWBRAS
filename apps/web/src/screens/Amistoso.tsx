@@ -5,7 +5,9 @@ import {
   escalacaoAutomatica,
   FORMACOES,
   NOMES_FORMACOES,
-  type Estilo,
+  ESTILOS_PRONTOS,
+  taticaDoEstilo,
+  type EstiloPronto,
   type Formacao,
   type JogadorPartida,
   type LadoCampo,
@@ -19,22 +21,16 @@ import { EditorFormacao } from "../components/EditorFormacao";
 import { Escudo } from "../components/Escudo";
 import { procurar, type Indices } from "../editor/indices";
 import { Botao, Campo, estiloCampo } from "../editor/ui";
+import { NOME_DO_ESTILO } from "../components/PainelDeTatica";
 import { useEditor } from "../editor/useEditor";
 import { t } from "@newbras/textos";
-
-const NOME_ESTILO: Record<Estilo, string> = {
-  equilibrado: t("Equilibrado"),
-  ataque: t("Ataque total"),
-  "contra-ataque": t("Contra-ataque"),
-  cadenciado: t("Cadenciado (toque de bola)"),
-};
 
 interface Escolha {
   clubeId: string;
   formacao: Formacao | "personalizada";
   /** Vagas em uso: as da formação pronta ou as arrastadas pelo técnico. */
   vagas: Vaga[];
-  estilo: Estilo;
+  estilo: EstiloPronto;
   /** Escalação mexida pelo técnico (sem ela, vale a automática). */
   titulares?: string[];
   reservas?: string[];
@@ -115,7 +111,7 @@ function montarTime(indices: Indices, escolha: Escolha): TimePartida | null {
     nome: clube.nomeCurto,
     jogadores,
     escalacao,
-    tatica: { estilo: escolha.estilo, marcacao: "leve", concentracao: "equilibrada" },
+    tatica: taticaDoEstilo(escolha.estilo),
     cpu: true,
   };
 }
@@ -368,11 +364,11 @@ function EscolhaTime({
           <select
             className={estiloCampo}
             value={escolha.estilo}
-            onChange={(e) => onMudar({ ...escolha, estilo: e.target.value as Estilo })}
+            onChange={(e) => onMudar({ ...escolha, estilo: e.target.value as EstiloPronto })}
           >
-            {(Object.keys(NOME_ESTILO) as Estilo[]).map((s) => (
+            {ESTILOS_PRONTOS.map((s) => (
               <option key={s} value={s}>
-                {NOME_ESTILO[s]}
+                {NOME_DO_ESTILO[s]}
               </option>
             ))}
           </select>

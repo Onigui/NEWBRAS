@@ -19,6 +19,7 @@
     "format:check": "prettier --check .",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build",
     "calibrar": "tsx packages/engine/scripts/calibrar.ts",
+    "equilibrio": "tsx packages/engine/scripts/equilibrio.ts",
     "especialidades:cortes": "tsx scripts/cortes-especialidades.ts"
   },
   "devDependencies": {

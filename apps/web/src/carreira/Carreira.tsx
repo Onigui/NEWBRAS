@@ -38,17 +38,16 @@ import {
   mundoNaData,
   type Carreira as CarreiraT,
   type Compromisso,
-  type Concentracao,
-  type Estilo,
   type JogoSimulado,
-  type Marcacao,
   type OpcoesPartida,
+  normalizarTatica,
 } from "@newbras/engine";
+import { NOME_DO_ESTILO, PainelDeTatica } from "../components/PainelDeTatica";
 import { EditorEscalacao, type EscalacaoEditavel } from "../components/EditorEscalacao";
 import type { IconeEstado } from "../components/EditorFormacao";
 import { HistoricoDoJogador } from "./Historico";
 import { Escudo } from "../components/Escudo";
-import { Botao, Campo, estiloCampo } from "../editor/ui";
+import { Botao } from "../editor/ui";
 import { AoVivo } from "../partida/AoVivo";
 import { Calendario } from "./Calendario";
 import { Competicoes } from "./Competicoes";
@@ -103,23 +102,6 @@ const ABAS: { id: Aba; nome: string; tecla: string }[] = [
   { id: "financas", nome: t("Finanças"), tecla: "0" },
   { id: "premios", nome: t("Prêmios"), tecla: "p" },
 ];
-
-const NOME_ESTILO: Record<Estilo, string> = {
-  equilibrado: t("Equilibrado"),
-  ataque: t("Ataque total"),
-  "contra-ataque": t("Contra-ataque"),
-  cadenciado: t("Cadenciado (toque de bola)"),
-};
-const NOME_MARCACAO: Record<Marcacao, string> = {
-  leve: t("Leve"),
-  pesada: t("Pesada"),
-  "muito-pesada": t("Muito pesada"),
-};
-const NOME_CONCENTRACAO: Record<Concentracao, string> = {
-  equilibrada: t("Equilibrada"),
-  meio: t("Pelo meio"),
-  laterais: t("Pelas laterais"),
-};
 
 export function Carreira({ inicial, onSair }: { inicial: CarreiraT; onSair: () => void }) {
   const cr = useCarreira(inicial);
@@ -743,51 +725,20 @@ function Moral({ valor }: { valor: number }) {
 }
 
 function Tatica({ c, mudar }: { c: CarreiraT; mudar: (f: (x: CarreiraT) => CarreiraT) => void }) {
-  const tat = c.tatica;
-  const set = (parte: Partial<CarreiraT["tatica"]>) =>
-    mudar((x) => ({ ...x, tatica: { ...x.tatica, ...parte } }));
+  const tatica = normalizarTatica(c.tatica);
+  // Fechada por padrão, para a escalação ficar à vista; a aba Tática própria vem no lote T2.
   return (
-    <div className="grid gap-2 sm:grid-cols-3">
-      <Campo rotulo={t("Estilo")}>
-        <select
-          className={estiloCampo}
-          value={tat.estilo}
-          onChange={(e) => set({ estilo: e.target.value as Estilo })}
-        >
-          {(Object.keys(NOME_ESTILO) as Estilo[]).map((v) => (
-            <option key={v} value={v}>
-              {NOME_ESTILO[v]}
-            </option>
-          ))}
-        </select>
-      </Campo>
-      <Campo rotulo={t("Marcação")}>
-        <select
-          className={estiloCampo}
-          value={tat.marcacao}
-          onChange={(e) => set({ marcacao: e.target.value as Marcacao })}
-        >
-          {(Object.keys(NOME_MARCACAO) as Marcacao[]).map((v) => (
-            <option key={v} value={v}>
-              {NOME_MARCACAO[v]}
-            </option>
-          ))}
-        </select>
-      </Campo>
-      <Campo rotulo={t("Ataques")}>
-        <select
-          className={estiloCampo}
-          value={tat.concentracao}
-          onChange={(e) => set({ concentracao: e.target.value as Concentracao })}
-        >
-          {(Object.keys(NOME_CONCENTRACAO) as Concentracao[]).map((v) => (
-            <option key={v} value={v}>
-              {NOME_CONCENTRACAO[v]}
-            </option>
-          ))}
-        </select>
-      </Campo>
-    </div>
+    <details className="rounded-md border-2 border-placar-borda bg-placar p-3">
+      <summary className="cursor-pointer text-sm font-bold">
+        {t("Tática:")} <span className="text-canarinho">{NOME_DO_ESTILO[tatica.estilo]}</span>
+      </summary>
+      <div className="mt-3">
+        <PainelDeTatica
+          tatica={tatica}
+          onMudar={(nova) => mudar((x) => ({ ...x, tatica: nova }))}
+        />
+      </div>
+    </details>
   );
 }
 
