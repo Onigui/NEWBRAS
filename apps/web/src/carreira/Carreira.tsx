@@ -41,8 +41,10 @@ import {
   type JogoSimulado,
   type OpcoesPartida,
   normalizarTatica,
+  type Vaga,
 } from "@newbras/engine";
-import { NOME_DO_ESTILO, PainelDeTatica } from "../components/PainelDeTatica";
+import { NOME_DO_ESTILO } from "../components/PainelDeTatica";
+import { TelaDeTatica } from "./TelaDeTatica";
 import { EditorEscalacao, type EscalacaoEditavel } from "../components/EditorEscalacao";
 import type { IconeEstado } from "../components/EditorFormacao";
 import { HistoricoDoJogador } from "./Historico";
@@ -121,6 +123,7 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
   );
   const { mundo } = montado;
   const [aba, setAba] = useState<Aba>("inicio");
+  const [parteDaEscalacao, setParteDaEscalacao] = useState<"escalacao" | "tatica">("escalacao");
   const [dia, setDia] = useState<"hub" | "pre-jogo" | "jogo">("hub");
   const avanco = useAvanco(c, mundo, mudar);
   const comemoracoes = useComemoracoes(c, mundo);
@@ -528,7 +531,7 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
               </div>
             </div>
           )}
-          <Tatica c={c} mudar={mudar} />
+          <Tatica c={c} mudar={mudar} vagas={escalacaoHoje.vagas} />
           <EditorEscalacao
             jogadores={jogadoresHoje}
             valor={escalacaoHoje}
@@ -626,9 +629,15 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
             {aba === "base" && <Base c={c} montado={montado} mudar={mudar} />}
             {aba === "mercado" && <Mercado c={c} montado={montado} mudar={mudar} />}
             {aba === "financas" && <Financas c={c} montado={montado} mudar={mudar} />}
-            {aba === "escalacao" && (
+            {aba === "escalacao" && parteDaEscalacao === "tatica" && (
               <div className="flex flex-col gap-3">
-                <Tatica c={c} mudar={mudar} />
+                <ParteDaEscalacao parte={parteDaEscalacao} onParte={setParteDaEscalacao} />
+                <TelaDeTatica c={c} mudar={mudar} vagas={escalacao.vagas} />
+              </div>
+            )}
+            {aba === "escalacao" && parteDaEscalacao === "escalacao" && (
+              <div className="flex flex-col gap-3">
+                <ParteDaEscalacao parte={parteDaEscalacao} onParte={setParteDaEscalacao} />
                 <EditorEscalacao
                   jogadores={jogadores}
                   valor={escalacao}
@@ -724,19 +733,57 @@ function Moral({ valor }: { valor: number }) {
   );
 }
 
-function Tatica({ c, mudar }: { c: CarreiraT; mudar: (f: (x: CarreiraT) => CarreiraT) => void }) {
+/** Escalação e tática, lado a lado na mesma aba. */
+function ParteDaEscalacao({
+  parte,
+  onParte,
+}: {
+  parte: "escalacao" | "tatica";
+  onParte: (p: "escalacao" | "tatica") => void;
+}) {
+  return (
+    <div className="flex gap-1" role="tablist" aria-label={t("Escalação e tática")}>
+      {(
+        [
+          ["escalacao", t("Escalação")],
+          ["tatica", t("Tática")],
+        ] as const
+      ).map(([id, nome]) => (
+        <button
+          key={id}
+          type="button"
+          role="tab"
+          aria-selected={parte === id}
+          onClick={() => onParte(id)}
+          className={`rounded px-3 py-1.5 text-sm font-bold ${
+            parte === id ? "bg-canarinho text-placar" : "bg-white/10 hover:bg-white/20"
+          }`}
+        >
+          {nome}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Tatica({
+  c,
+  mudar,
+  vagas,
+}: {
+  c: CarreiraT;
+  mudar: (f: (x: CarreiraT) => CarreiraT) => void;
+  vagas: readonly Vaga[];
+}) {
   const tatica = normalizarTatica(c.tatica);
-  // Fechada por padrão, para a escalação ficar à vista; a aba Tática própria vem no lote T2.
+  // Antes do jogo, fechada por padrão, para a escalação ficar à vista.
   return (
     <details className="rounded-md border-2 border-placar-borda bg-placar p-3">
       <summary className="cursor-pointer text-sm font-bold">
         {t("Tática:")} <span className="text-canarinho">{NOME_DO_ESTILO[tatica.estilo]}</span>
       </summary>
       <div className="mt-3">
-        <PainelDeTatica
-          tatica={tatica}
-          onMudar={(nova) => mudar((x) => ({ ...x, tatica: nova }))}
-        />
+        <TelaDeTatica c={c} mudar={mudar} vagas={vagas} />
       </div>
     </details>
   );

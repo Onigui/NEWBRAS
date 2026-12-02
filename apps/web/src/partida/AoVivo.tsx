@@ -196,6 +196,15 @@ export function AoVivo({
         ao.setVelocidade(velocidade);
         return;
       }
+      // Shift + 1, 2 ou 3 trocam para o plano A, B ou C.
+      if (e.shiftKey && /^Digit[123]$/.test(e.code) && humano && !estado.resultado) {
+        const letra = (["A", "B", "C"] as const)[Number(e.code.slice(5)) - 1];
+        if (letra && partida.usarPlano(humano, letra)) {
+          e.preventDefault();
+          ao.atualizar();
+        }
+        return;
+      }
       // 1 a 5 trocam de aba.
       const numero = Number(e.key);
       if (
@@ -366,6 +375,28 @@ export function AoVivo({
           role="status"
         >
           {estado.aviso}
+          {estado.sugestao && (
+            <span className="ml-3 inline-flex flex-wrap gap-2 align-middle">
+              <Botao
+                variante="primario"
+                onClick={() => {
+                  estado.responderPlano(true);
+                  ao.continuar();
+                }}
+              >
+                {t("Usar o plano {plano}", { plano: estado.sugestao.plano })}
+              </Botao>
+              <Botao
+                variante="secundario"
+                onClick={() => {
+                  estado.responderPlano(false);
+                  ao.continuar();
+                }}
+              >
+                {t("Seguir no plano {plano}", { plano: partida.planoAtivo(estado.sugestao.lado) })}
+              </Botao>
+            </span>
+          )}
         </p>
       )}
 
@@ -618,6 +649,37 @@ function Comando({
 
   return (
     <>
+      {parte === "instrucoes" && time.planos && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-md bg-white/5 p-3">
+          <span className="text-sm font-bold text-canarinho">{t("Plano em uso")}</span>
+          {(["A", "B", "C"] as const).map((l, i) => {
+            const existe = l === "A" || !!time.planos?.[l];
+            const ativo = partida.planoAtivo(lado) === l;
+            return (
+              <button
+                key={l}
+                type="button"
+                disabled={!existe}
+                aria-pressed={ativo}
+                aria-keyshortcuts={`Shift+${i + 1}`}
+                onClick={() => {
+                  if (partida.usarPlano(lado, l)) onMudou();
+                }}
+                className={`rounded px-3 py-1 text-sm font-bold ${
+                  ativo
+                    ? "bg-canarinho text-placar"
+                    : existe
+                      ? "bg-white/10 hover:bg-white/20 focus-visible:bg-white/20"
+                      : "cursor-not-allowed bg-white/5 text-suave"
+                }`}
+              >
+                {t("Plano {plano}", { plano: l })}
+              </button>
+            );
+          })}
+          <span className="text-xs text-suave">{t("Atalho: Shift + 1, 2 ou 3.")}</span>
+        </div>
+      )}
       {parte === "instrucoes" && (
         <PainelDeTatica
           tatica={tatica}

@@ -9,7 +9,14 @@
  */
 import { preferencias } from "../opcoes/preferencias";
 import { useEffect, useState } from "react";
-import type { Evento, LadoCampo, OpcoesPartida, Quadro, ResultadoPartida } from "@newbras/engine";
+import type {
+  Evento,
+  LadoCampo,
+  LetraDoPlano,
+  OpcoesPartida,
+  Quadro,
+  ResultadoPartida,
+} from "@newbras/engine";
 import { Partida } from "@newbras/engine";
 import { t } from "@newbras/textos";
 import { DURACAO_DAS_PLACAS, FATOR_DA_PLACA } from "./Placas";
@@ -117,6 +124,8 @@ export class ControleAoVivo {
   eventos: Evento[];
   destaque: Evento | null = null;
   aviso: string | null = null;
+  /** Gatilho do plano esperando a resposta do técnico. */
+  sugestao: { lado: LadoCampo; plano: LetraDoPlano } | null = null;
   resultado: ResultadoPartida | null = null;
   /** Chute em andamento na tela: a bola voa até o destino antes do destaque aparecer. */
   voo: { de: readonly [number, number]; para: readonly [number, number]; inicio: number } | null =
@@ -268,6 +277,16 @@ export class ControleAoVivo {
       if (this.futuro && !this.futuro.terminada)
         this.marcar(this.futuro.avancar(1), this.passos + PREVISAO, exibicao);
       this.atual = p.instantaneo();
+      // Gatilho do plano no time do técnico: o jogo para e pergunta.
+      for (const l of this.humanos) {
+        const plano = p.planoSugerido(l);
+        if (!plano) continue;
+        this.eventos = [...this.eventos, ...novos];
+        this.sugestao = { lado: l, plano };
+        this.aviso = t("O gatilho do plano {plano} bateu. Trocar para o plano {plano}?", { plano });
+        this.acumulado = 0;
+        return "pausa";
+      }
       if (novos.length) {
         this.eventos = [...this.eventos, ...novos];
         // Lesão ou expulsão no time do técnico: o jogo para e ele decide o que fazer.
@@ -412,7 +431,18 @@ export class ControleAoVivo {
     if (this.exibicaoDasJanelas) this.prever(this.exibicaoDasJanelas);
   }
 
+  /** Resposta ao gatilho: usa o plano sugerido ou segue como está. */
+  responderPlano(usar: boolean): void {
+    const s = this.sugestao;
+    if (!s) return;
+    if (usar) this.partida.usarPlano(s.lado, s.plano);
+    else this.partida.recusarPlano(s.lado);
+    this.sugestao = null;
+    this.atualizar();
+  }
+
   continuar(): void {
+    if (this.sugestao) this.responderPlano(false);
     this.aviso = null;
     if (this.exibicaoDasJanelas) this.prever(this.exibicaoDasJanelas);
   }

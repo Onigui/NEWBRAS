@@ -12,6 +12,7 @@ import type {
   PosicaoCampo,
 } from "@newbras/data";
 import type { Tatica, TaticaAntiga } from "./tatica";
+import type { Planos } from "./planos";
 import type { Formacao, Vaga } from "./formacoes";
 
 export type LadoCampo = "casa" | "fora";
@@ -94,6 +95,8 @@ export interface TimePartida {
   escalacao: Escalacao;
   /** Tática do time (a de antes da 17c também é aceita e convertida). */
   tatica?: Tatica | TaticaAntiga;
+  /** Planos B e C e os gatilhos (o plano A é a tática e a formação de início). */
+  planos?: Planos;
   /**
    * A CPU troca cansados e lesionados sozinha. O time do humano só troca lesionado sozinho quando
    * ninguém decide na hora (simulação ou pular para o fim); ao vivo, quem decide é o técnico.
