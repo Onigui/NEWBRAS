@@ -1613,3 +1613,13 @@ Com o jogo pronto ou perto disso (antes da Fase 18), conversar sobre:
 
 - **Página da Steam:** trailer e capturas, seguindo o que os jogos de técnico fazem (é o primeiro contato do jogador com o jogo). Levar exemplos, uma proposta de roteiro do vídeo e a lista de imagens (cápsula, capturas, GIFs).
 - **Nome:** manter NewBras ou trocar por um que soe mais como jogo de futebol. Levar opções e conferir se estão livres (marca, Steam, domínio).
+
+## 17c, lote T2b feito: instruções especiais e forma sem a bola (02/12/2026)
+
+- **Instruções especiais** (até 2 com a bola e 2 sem a bola, como no PES), guardadas na tática e mantidas quando o estilo muda:
+  - Com a bola: toque curto (aproximação e passe curto), bola nas costas (mais passe em profundidade), pivô (bola no atacante alto e forte), laterais por dentro (viram meio-campistas), ultrapassagem (lateral passa por fora do ponta), inversão de jogo (passe para o outro lado vale mais) e cruzar cedo (cruza a partir de 66 m em vez de 78).
+  - Sem a bola: linha de impedimento (a linha sobe junto e pega mais impedimentos, mas demora mais a virar), marcar o craque (o melhor marcador cola no jogador mais forte do adversário), pressionar o goleiro (dois na bola e a saída curta dele erra mais), três na frente (os atacantes não voltam), falta tática (para o contra-ataque com falta, no máximo uma a cada 8 minutos, cartão mais fácil, quem tem amarelo não arrisca) e dobra nas pontas (mais um na bola aberta no próprio campo).
+  - Medidas contra um time igual (200 jogos cada): todas entre 42% e 52% dos pontos, com o custo aparecendo (a linha de impedimento mais que dobra os impedimentos do adversário; a falta tática dobra os amarelos).
+- **Forma sem a bola:** uma segunda formação para quando o time não tem a bola. As vagas são casadas pela distância (cada vaga de ataque vai para a vaga de defesa mais perto). A troca leva tempo: nos 6 segundos depois de recuperar, o time ainda está na forma de defesa (o contra-ataque sai mais lento); nos 4 depois de perder, ainda na de ataque; e cansa 10% mais. Com o custo, um 4-3-3 que defende no 4-5-1 marca menos e sofre menos que o 4-3-3 puro, com aproveitamento parecido.
+- **Painel de tática:** grupo novo "Instruções especiais", com o limite à vista (botões apagados quando já há 2) e o efeito de cada uma ligada, e a escolha da forma sem a bola.
+- Os padrões não mudaram (sem especiais e sem forma sem a bola, o jogo é o mesmo). Motor 0.57.0.
