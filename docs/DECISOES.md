@@ -1480,4 +1480,25 @@ Documento: [NewBras — o que as comunidades pedem](https://claude.ai/artifact/K
 - Confirma decisões já tomadas: partida por lances (aprovada para o Lote 2), régua das especialidades (a comunidade do FC reclama de PlayStyles que não combinam com o jogador), venda única sem pagar para ganhar.
 - Entra como regra de toda tela: navegação rápida (voltar sempre volta, ordenação que não se perde, poucas telas até a informação). O FM 26 teve o motor elogiado e mesmo assim afundou pela interface.
 - Anotado para as fases em que cabe (sem antecipar): mapa de calor e de passes depois do jogo (Lote 2 e 16); instruções da beira do campo com efeito (proposta de táticas); CPU que explora a fraqueza do adversário (proposta de táticas); contratos coerentes com 12 meses restantes (Fase 12); preços realistas e IA ativa no mercado (Fase 13); torcida que reage a gastos e venda de ídolo (fases 14 e 15); papéis de liderança no elenco (17, junto do vestiário).
-- Três perguntas para o dono ficaram como comentários no documento: modo "time fraco de fictícios" antes do lançamento, ter ou não coletiva de imprensa, e liga entre amigos no lançamento.
+- O dono respondeu às três perguntas do documento: o modo "time fraco de fictícios" fica depois da Fase 16; coletiva sim, com cena própria (17e); liga entre amigos como atualização depois do lançamento, com o desenho do online feito antes, já que no online não há jogadores reais.
+
+## Pedidos do dono de 01/12/2026 (noite): coletiva, prêmio do melhor do mundo e editor completo
+
+Entram na Fase 17, depois da proposta de táticas, nesta ordem: 17c (especialidades nas telas, com a animação na partida), 17d (cerimônia do melhor do mundo), 17e (coletiva com cena própria), 17f (editor completo). O jogo só é lançado com tudo pronto. A única exceção é a liga entre amigos, que vem como atualização depois do lançamento. Uma demo pode abrir em algum momento, já completa, ou ficar fechada para conhecidos; vamos conversar antes.
+
+**17d: cerimônia do melhor do mundo.** Hoje (15c) o melhor do mundo sai em 1º de janeiro com a lista dos 10, numa notícia. O dono quer o evento completo, como na vida real:
+
+- **Listas que vão encolhendo**, cada uma liberada numa data do calendário: os 100 indicados, depois os 50, os 30 e os finalistas. Cada lista vira notícia e tem tela própria. Para isso o ranking passa a ordenar os 100 melhores do mundo, não só os premiados das ligas.
+- **Notícias de lista vazada** antes da cerimônia, como acontece todo ano: um top 10 "vazado" que pode estar certo, parcialmente certo (os 10 certos em posições erradas, ou alguns nomes trocados) ou todo errado. O sorteio passa pelo `Rng` da carreira, então o mesmo salvamento sempre vaza a mesma lista.
+- **Dia da premiação:** cena própria com animação, revelando do 10º para o 1º, com os jogadores do técnico em destaque. Também entram o técnico do ano e a revelação. Sempre com botão "pular" e respeitando "menos movimento".
+- Os jogadores do técnico que aparecem nas listas ganham moral em cada etapa, e o premiado ganha reputação.
+
+**17e: coletiva de imprensa com cena própria.** Hoje (15d) a imprensa aparece como pergunta na tela. O dono quer como no FIFA: o técnico entra numa sala de imprensa, os repórteres fazem algumas perguntas em sequência, ele responde e sai. As respostas continuam mexendo na moral e na torcida, e nenhuma opção pode ser ilógica (reclamação forte nas comunidades do FC e do FM). O texto das perguntas varia com o momento do clube.
+
+**17f: editor completo.** Hoje o Editor de Equipes (Fase 4) edita clubes (nome, abreviação, cores, estádio, liga, clássicos, nível e reputação) e jogadores (todos os campos, sub-atributos inclusive), importa planilhas e salva as edições como patch. O formato do patch já aceita países, estados, competições, seleções e técnicos, mas a tela ainda não. Como o jogo vendido terá jogadores genéricos e a comunidade vai editar por conta própria, o editor precisa cobrir tudo:
+
+- **Competições:** nome, formato, número de clubes, acesso e rebaixamento, vagas para as continentais, datas e regras de desempate. Criar liga ou copa nova.
+- **Escudo e camisa próprios:** além dos gerados nas cores, poder enviar uma imagem própria (guardada só no aparelho e no pacote de quem fez), e escolher modelos de camisa.
+- **Países, seleções e técnicos:** editar e criar.
+- **Pacote para compartilhar:** um arquivo com todas as edições (o patch de hoje com imagens), importado com um clique. A planilha completa (clubes, jogadores e competições) também entra.
+- Nada de logotipo oficial vindo do jogo; o que a comunidade colocar no próprio pacote fica com ela.
