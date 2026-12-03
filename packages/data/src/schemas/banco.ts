@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { Clube } from "./clube";
-import { Data, Id, NomeTexto } from "./comum";
+import { CodigoPais, Data, Id, NomeTexto } from "./comum";
 import { Competicao } from "./competicao";
 import { Jogador } from "./jogador";
 import { DataFifa, Estado, Pais } from "./mundo";
@@ -51,6 +51,21 @@ export const Momento = z.object({
         artilheiro: z
           .object({ jogador: Id, clube: Id.optional(), gols: z.int().min(0) })
           .optional(),
+      }),
+    )
+    .default([]),
+  /** Ranking da Fifa das seleções (pontos oficiais), do dia da publicação. */
+  rankingFifa: z
+    .object({ data: Data, pontos: z.record(CodigoPais, z.number().min(0).max(3000)) })
+    .optional(),
+  /** Técnicos de verdade dos clubes e seleções, com a reputação (0 a 5, como os técnicos). */
+  tecnicos: z
+    .array(
+      z.object({
+        nome: NomeTexto,
+        reputacao: z.int().min(0).max(5),
+        clube: Id.optional(),
+        selecao: CodigoPais.optional(),
       }),
     )
     .default([]),

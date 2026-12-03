@@ -35,6 +35,7 @@ import {
   type VotoDoMundo,
 } from "./premios";
 import { mexerNaReputacao } from "./tecnico";
+import { tecnicoRealDaSelecao } from "./tecnicosReais";
 
 /** As listas que vão encolhendo, com o dia (mês-dia) e a moral que dão aos jogadores do técnico. */
 export const LISTAS_DO_MUNDO: readonly { tamanho: number; dia: string; moral: number }[] = [
@@ -204,7 +205,9 @@ function apurar(c: Carreira, mundo: Mundo, edicao: EdicaoDoMundo, data: string):
   const votos: VotoDoMundo[] = [];
   for (const pais of paises) {
     const grupo = mundo.pais(pais)?.grupoNomes ?? "en";
-    const tecnico = gerarNome(new Rng(`${c.semente}:tecnico-selecao:${pais}`), grupo).nomeCompleto;
+    const tecnico =
+      tecnicoRealDaSelecao(mundo, pais)?.nome ??
+      gerarNome(new Rng(`${c.semente}:tecnico-selecao:${pais}`), grupo).nomeCompleto;
     const compatriota = (id: string) => nacionalidade(id) === pais;
     votos.push({ nome: tecnico, papel: "tecnico", pais, votos: escolher(compatriota) });
     const capitao = dosCapitaes.get(pais);

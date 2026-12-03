@@ -491,6 +491,7 @@ function momentoDoBanco(
       ranking: x.ranking.filter((id) => temJogador.has(id)),
       ...(x.revelacao && !temJogador.has(x.revelacao) ? { revelacao: undefined } : {}),
     })),
+    tecnicos: (m.tecnicos ?? []).filter((t) => !t.clube || temClube.has(t.clube)),
     temporadas: (m.temporadas ?? []).map((t) => {
       const { artilheiro, ...resto } = t;
       return {

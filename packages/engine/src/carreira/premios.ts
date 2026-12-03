@@ -13,6 +13,7 @@
  * Rankings: clubes pelos pontos das últimas 5 temporadas (liga, copas, continentais e mundiais, com
  * peso pela força da liga) e técnicos pela reputação; os da CPU têm nome gerado pelo país do clube.
  */
+import { PONTOS_DA_REPUTACAO, tecnicoRealDoClube } from "./tecnicosReais";
 import type { Clube, Competicao, Jogador, Posicao } from "@newbras/data";
 import { marcar } from "@newbras/textos";
 import type { EstadoCompeticao } from "../competicoes/competicao";
@@ -152,7 +153,13 @@ function golsDosClubes(
 }
 
 /** Nome do técnico da CPU de um clube: gerado pelo país, o mesmo durante toda a carreira. */
-export function tecnicoDaCpu(mundo: Pick<Mundo, "pais">, clube: Clube, semente: string): string {
+export function tecnicoDaCpu(
+  mundo: Pick<Mundo, "pais" | "momento">,
+  clube: Clube,
+  semente: string,
+): string {
+  const real = tecnicoRealDoClube(mundo, clube.id);
+  if (real) return real.nome;
   if (clube.tecnico) return clube.tecnico;
   const grupo = mundo.pais(clube.pais)?.grupoNomes ?? "en";
   return gerarNome(new Rng(`${semente}:tecnico:${clube.id}`), grupo).nomeCompleto;
@@ -566,16 +573,21 @@ export function rankingDeTecnicos(
   const perfil = perfilDe(c, mundo);
   const lista: TecnicoNoRanking[] = clubes
     .filter((cl) => cl.id !== c.clube)
-    .map((cl) => ({
-      clube: cl.id,
-      nome: "",
-      humano: false,
-      reputacao: Math.min(
-        99,
-        Math.round((Math.max(10, Math.min(82, cl.nivel - 15)) + (bonus.get(cl.id) ?? 0)) * 10) / 10,
-      ),
-      titulos: titulos.get(cl.id) ?? 0,
-    }));
+    .map((cl) => {
+      // Pelo tamanho do clube; com o técnico de verdade na fotografia, pesa a carreira dele.
+      const doClube = Math.max(10, Math.min(82, cl.nivel - 15));
+      const real = tecnicoRealDoClube(mundo, cl.id);
+      const base = real
+        ? 0.7 * (PONTOS_DA_REPUTACAO[real.reputacao] ?? doClube) + 0.3 * doClube
+        : doClube;
+      return {
+        clube: cl.id,
+        nome: "",
+        humano: false,
+        reputacao: Math.min(99, Math.round((base + (bonus.get(cl.id) ?? 0)) * 10) / 10),
+        titulos: titulos.get(cl.id) ?? 0,
+      };
+    });
   lista.push({
     clube: c.clube,
     nome: c.tecnico,

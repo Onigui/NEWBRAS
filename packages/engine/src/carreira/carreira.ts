@@ -113,6 +113,7 @@ import {
 } from "./tecnico";
 import { premiarTemporadas, premiosDoMomento, rankingsDoAno, type Premios } from "./premios";
 import { diaDoMelhorDoMundo } from "./melhorDoMundo";
+import { atualizarRankingFifa, rankingFifaInicial, type RankingFifa } from "./rankingFifa";
 import { freioDoCapitao, moralDaTorcida } from "./vestiario";
 import {
   conversasDepoisDoJogo,
@@ -341,6 +342,8 @@ export interface Carreira {
   /** Garotos que a CPU já tinha subido no clube quando o técnico chegou (ficam no elenco). */
   herdados?: string[];
   /** Prêmios das ligas e o melhor do mundo de cada ano (etapa 15c). */
+  /** Ranking da Fifa das seleções, andando com os jogos (17e). */
+  rankingFifa?: RankingFifa;
   premios?: Premios;
   /** Última data em que o técnico abriu cada aba (o que chegou depois vira aviso na aba). */
   vistas?: Record<string, string>;
@@ -530,6 +533,10 @@ export function novaCarreira(mundo: Mundo, o: OpcoesNovaCarreira): Carreira {
     competicoes: iniciarMundo(mundo, inicio, o.semente),
     // O que aconteceu de verdade antes da carreira (temporadas e melhores do mundo do banco).
     ...(premiosDoMomento(mundo, inicio) ? { premios: premiosDoMomento(mundo, inicio)! } : {}),
+    rankingFifa: rankingFifaInicial(
+      mundo,
+      (mundo.paises ?? []).map((p) => p.codigo),
+    ),
     noticias: [
       {
         data: inicio,
@@ -746,6 +753,17 @@ export function avancarDia(c: Carreira, mundoDoBanco: Mundo): Avanco {
   const data = somarDias(c.data, 1);
   // As temporadas que acabam hoje ainda inteiras (para os prêmios).
   const jogadas = competicoes;
+  // O ranking da Fifa anda com os jogos de seleções de hoje (salvamentos antigos começam agora).
+  const rankingFifa = atualizarRankingFifa(
+    c.rankingFifa ??
+      rankingFifaInicial(
+        mundo,
+        (mundo.paises ?? []).map((p) => p.codigo),
+      ),
+    mundo,
+    jogadas,
+    c.data,
+  );
   const virada = virarTemporadas(mundo, competicoes, data, c.semente);
   competicoes = virada.estado;
   const clube = mundo.clube(c.clube);
@@ -944,7 +962,13 @@ export function avancarDia(c: Carreira, mundoDoBanco: Mundo): Avanco {
       : convitesSel.carreira;
   // Prêmios das ligas que acabaram (Bola de Ouro, Bola de Prata, revelação, técnico) e, no 1º de
   // janeiro, os rankings (etapa 15c).
-  const daLiga = premiarTemporadas(comSelecao, mundo, jogadas, virada.encerradas, data);
+  const daLiga = premiarTemporadas(
+    rankingFifa === c.rankingFifa ? comSelecao : { ...comSelecao, rankingFifa },
+    mundo,
+    jogadas,
+    virada.encerradas,
+    data,
+  );
   const rankings = rankingsDoAno(daLiga.carreira, mundo, data);
   // O melhor do mundo (17e): listas, votação, lista vazada e cerimônia, cada um no seu dia.
   const doMundo = diaDoMelhorDoMundo(rankings.carreira, mundo, data);
