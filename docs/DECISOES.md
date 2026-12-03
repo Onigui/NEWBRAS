@@ -1826,3 +1826,29 @@ Anotado para a revisão do visual (16c), sem antecipar: o jornal da 17h fica com
 - **Opções:** "Moeda" com Automática (português em real; inglês americano em dólar; britânico em libra; os outros em euro), Real, Euro, Dólar e Libra. A mudança vale na hora e não mexe no salvamento.
 - **Editor:** o salário do jogador continua em euros, e o campo agora diz isso.
 - Nada muda no motor: os números são os mesmos, só a leitura ficou certa.
+
+## Revisão de pendências (pedido do dono, 03/12/2026)
+
+O dono pediu para passar o cronograma, o DECISOES, o IDEIAS e o PARIDADE atrás do que ficou prometido e não foi feito. O que já está planejado para frente (16c a 16f, 17i, 18 e o que vem depois do lançamento) não entra aqui.
+
+**Prometidos em fases já fechadas e não feitos:**
+
+| Item                                                                                                                                                         | De onde veio                                  | Situação                                                                       |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- | ------------------------------------------------------------------------------ |
+| Treino semanal com foco (físico, tático, finalização), mexendo na condição, no humor e na evolução; e o foco de treino por grupo de sub-atributos            | IDEIAS (Fase 12) e 17b                        | Não existe                                                                     |
+| Entrosamento: time que joga junto rende um pouco mais, contratado novo leva semanas para render tudo                                                         | IDEIAS (fases 12 e 13)                        | Não existe                                                                     |
+| Recordes: maiores goleadas, artilheiros e recordes do clube e do técnico ao longo da carreira                                                                | IDEIAS (fases 9 e 15)                         | Parcial: campeões e artilheiros por temporada estão na aba Prêmios             |
+| Torcida que reage a gastos grandes e à venda de ídolo                                                                                                        | Pesquisa nas comunidades (fases 14 e 15)      | Não existe: a torcida só reage a resultados e entrevistas                      |
+| Perda de pontos dos clubes da CPU em dívida grave                                                                                                            | Fase 14 ("fica para depois")                  | Não existe: só o técnico é punido                                              |
+| Período sem clube esperando convites melhores                                                                                                                | Fase 15 ("fica para depois")                  | Não existe                                                                     |
+| Investimento na estrutura da base e campeonatos de base                                                                                                      | Fase 12 ("fica para depois, com as finanças") | Não existe                                                                     |
+| Evento com cara de evento (regra de 01/12): sorteios, convocação, janela de transferências (abertura e último dia) e disputa de pênaltis cobrança a cobrança | Pedidos de 01/12 e 17e                        | Feitos só prêmios, título, acesso, rebaixamento, jogo grande, troca e coletiva |
+| Jogo do 3º lugar (Nations League e Copa do Mundo) e os jogos do centenário em 2030                                                                           | Fase 11 ("ainda fora")                        | Não existe                                                                     |
+| Mapa de calor e de passes depois do jogo                                                                                                                     | Pesquisa nas comunidades (Lote 2 e Fase 16)   | Não existe                                                                     |
+| Desafios (cenários prontos com conquistas) e cartão da temporada para compartilhar                                                                           | IDEIAS (Fase 17)                              | Não existe                                                                     |
+
+**Anotados com condição (fazer quando a condição chegar):** o ranking da Fifa nos potes dos sorteios e nos convites (quando os sorteios forem revistos); boatos com o nome do técnico e entre clubes da CPU (quando o mercado aquecido for revisto); marcar individual um adversário escolhido (com o relatório do adversário); a OFC Professional League (quando os clubes dela estiverem no banco).
+
+**Decisões que esperam o dono:** vários técnicos humanos no mesmo jogo, em "hot seat", proposto para depois do lançamento (v1.1); mundo real ou fictício na versão vendida, e a fonte dos elencos, para decidir antes da Fase 18.
+
+**Proposta de ordem:** as pendências de jogo (treino, entrosamento, recordes, torcida, punições da CPU, sem clube, base, 3º lugar) e os eventos com cena entram antes da 16c, porque a revisão do visual precisa já desenhar as telas delas. Viram a **17j** (pendências de jogo) e a **17k** (eventos com cena). O mapa de calor e de passes entra na 16c, com a tela pós-jogo nova. Desafios e cartão da temporada entram com a 17i, que já mexe com conquistas.
