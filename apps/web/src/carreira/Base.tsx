@@ -23,6 +23,10 @@ import {
   nivelDaBase,
   reduzirBase,
   vagasNaBase,
+  nomeDaCompeticaoDaBase,
+  tabelaDaBase,
+  type CompeticaoDaBase,
+  type FaseDaBase,
   type JogadorDaBase,
   contratarOlheiro,
   contratarProspecto,
@@ -307,6 +311,8 @@ export function Base({
         )}
       </section>
 
+      <CompeticoesDaBase c={c} montado={montado} />
+
       <section>
         <h2 className="mb-1 font-placar text-2xl font-bold">
           {t("Relatórios ({n})", { n: base.relatorios.length })}
@@ -494,5 +500,151 @@ export function Base({
         </div>
       </section>
     </div>
+  );
+}
+
+const NOME_DA_FASE: Record<FaseDaBase, string> = {
+  liga: t("Fase de liga"),
+  "32": t("Primeira fase"),
+  oitavas: t("Oitavas"),
+  quartas: t("Quartas"),
+  semifinal: t("Semifinal"),
+  final: t("Final"),
+};
+
+/** As competições de base da temporada: tabela, jogos do time do técnico e artilharia. */
+function CompeticoesDaBase({ c, montado }: { c: Carreira; montado: MundoMontado }) {
+  const { mundo } = montado;
+  const todas = baseDe(c, mundo).competicoes ?? [];
+  // A mais recente de cada tipo.
+  const atuais = (["liga-sub20", "liga-sub17", "copinha"] as const)
+    .map((tipo) => todas.filter((x) => x.tipo === tipo).at(-1))
+    .filter((x): x is CompeticaoDaBase => !!x);
+  const [escolhida, setEscolhida] = useState(0);
+  const comp = atuais[Math.min(escolhida, atuais.length - 1)];
+  const nome = (id: string) => mundo.clube(id)?.nomeCurto ?? id;
+  return (
+    <section>
+      <h2 className="mb-1 font-placar text-2xl font-bold">{t("Competições de base")}</h2>
+      <p className="mb-2 max-w-3xl text-xs text-suave">
+        {t(
+          "A liga nacional sub-20 e a sub-17 (turno único, semifinal e final) e, no Brasil, a Copinha em janeiro. A base joga com os garotos da categoria (os do sub-17 também jogam no sub-20) e completa o time com garotos sem ficha. Gol conta para a evolução.",
+        )}
+      </p>
+      {!comp ? (
+        <p className="text-sm text-suave">
+          {t("As competições começam com a temporada. A Copinha sai a partir de 20 de dezembro.")}
+        </p>
+      ) : (
+        <>
+          <div className="mb-2 flex flex-wrap gap-1" role="tablist">
+            {atuais.map((x, i) => (
+              <button
+                key={x.id}
+                type="button"
+                role="tab"
+                aria-selected={x === comp}
+                className={`${botao} ${x === comp ? "border-canarinho text-canarinho" : ""}`}
+                onClick={() => setEscolhida(i)}
+              >
+                {t(nomeDaCompeticaoDaBase(mundo, c, x.tipo))} {x.temporada}
+              </button>
+            ))}
+          </div>
+          {comp.campeao && (
+            <p className="mb-2 text-sm">
+              {comp.campeao === c.clube
+                ? t("Campeão: a sua base!")
+                : t("Campeão: {clube}", { clube: nome(comp.campeao) })}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-6">
+            {comp.tipo !== "copinha" && (
+              <table className="text-sm">
+                <thead className="text-left text-xs text-suave">
+                  <tr>
+                    <th className="py-1 pr-2 text-right">#</th>
+                    <th className="py-1 pr-2">{t("Clube")}</th>
+                    <th className="py-1 pr-2 text-right">{t("P")}</th>
+                    <th className="py-1 pr-2 text-right">{t("J")}</th>
+                    <th className="py-1 pr-2 text-right">{t("V")}</th>
+                    <th className="py-1 pr-2 text-right">{t("E")}</th>
+                    <th className="py-1 pr-2 text-right">{t("D")}</th>
+                    <th className="py-1 pr-2 text-right">{t("SG")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {tabelaDaBase(comp).map((l, i) => (
+                    <tr
+                      key={l.clube}
+                      className={`border-b border-white/5 ${l.clube === c.clube ? "font-bold text-canarinho" : ""} ${i === 3 ? "border-b-white/30" : ""}`}
+                    >
+                      <td className="py-0.5 pr-2 text-right">{i + 1}</td>
+                      <td className="py-0.5 pr-2">{nome(l.clube)}</td>
+                      <td className="py-0.5 pr-2 text-right font-bold">{l.pontos}</td>
+                      <td className="py-0.5 pr-2 text-right">{l.jogos}</td>
+                      <td className="py-0.5 pr-2 text-right">{l.vitorias}</td>
+                      <td className="py-0.5 pr-2 text-right">{l.empates}</td>
+                      <td className="py-0.5 pr-2 text-right">{l.derrotas}</td>
+                      <td className="py-0.5 pr-2 text-right">{l.golsPro - l.golsContra}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            <div className="min-w-72">
+              <h3 className="mb-1 font-placar text-lg font-bold">{t("Jogos da base")}</h3>
+              <ul className="text-sm">
+                {comp.jogos
+                  .filter((j) => j.casa === c.clube || j.fora === c.clube || j.fase === "final")
+                  .map((j, i) => {
+                    const meu = j.casa === c.clube || j.fora === c.clube;
+                    return (
+                      <li key={i} className={`py-0.5 ${meu ? "" : "text-suave"}`}>
+                        <span className="text-xs text-suave">
+                          {dataCurta(j.data)} · {NOME_DA_FASE[j.fase]}
+                        </span>{" "}
+                        {nome(j.casa)} <b>{j.placar ? `${j.placar[0]} x ${j.placar[1]}` : "x"}</b>{" "}
+                        {nome(j.fora)}
+                        {j.penaltis && (
+                          <span className="text-xs text-suave">
+                            {" "}
+                            {t("({a} x {b} nos pênaltis)", { a: j.penaltis[0], b: j.penaltis[1] })}
+                          </span>
+                        )}
+                        {j.gols?.length ? (
+                          <span className="text-xs text-suave"> ⚽ {j.gols.join(", ")}</span>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+              </ul>
+              {Object.keys(comp.artilheiros).length > 0 && (
+                <>
+                  <h3 className="mb-1 mt-3 font-placar text-lg font-bold">
+                    {t("Artilheiros da base")}
+                  </h3>
+                  <ul className="text-sm">
+                    {Object.entries(comp.artilheiros)
+                      .sort((a, b) => b[1] - a[1])
+                      .slice(0, 5)
+                      .map(([id, n]) => {
+                        const b = baseDe(c, mundo).jogadores.find((x) => x.j.id === id);
+                        const nomeDoGaroto =
+                          b?.j.nome ?? mundo.jogador(id)?.nome ?? t("garoto que já saiu");
+                        return (
+                          <li key={id}>
+                            {nomeDoGaroto} <b>{n}</b>
+                          </li>
+                        );
+                      })}
+                  </ul>
+                </>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+    </section>
   );
 }

@@ -15,7 +15,7 @@ export {
 export { convocar, TAMANHO_DA_CONVOCACAO, VAGAS_DA_CONVOCACAO } from "./selecoes/convocacao";
 
 /** Versão do motor. Muda quando o resultado de uma mesma semente pode mudar. */
-export const ENGINE_VERSION = "0.72.0";
+export const ENGINE_VERSION = "0.73.0";
 export {
   CHANCE_DE_AMISTOSO,
   diasDosAmistosos,
@@ -145,6 +145,14 @@ export {
   type ResultadoTroca,
 } from "./mercado/negocios";
 export { melhorarBase } from "./financas/estruturaDaBase";
+export {
+  nomeDaCompeticaoDaBase,
+  tabelaDaBase,
+  type CompeticaoDaBase,
+  type FaseDaBase,
+  type JogoDaBase,
+  type TipoDeCompeticaoDaBase,
+} from "./elenco/competicoesDaBase";
 export { cacheDoAmistoso, responderConvite, type ConviteDeAmistoso } from "./financas/amistosos";
 export {
   aceitarConvite,
