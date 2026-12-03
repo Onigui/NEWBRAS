@@ -3,6 +3,7 @@
  * contrato. Clicar num jogador abre a ficha, com as 6 notas do cartão, os sub-atributos e a nota
  * dele em cada posição.
  */
+import { entrosamentoDe } from "@newbras/engine";
 import { useMemo, useState } from "react";
 import {
   melhorPapel,
@@ -69,6 +70,7 @@ type Coluna =
   | "assistencias"
   | "media"
   | "moral"
+  | "entrosamento"
   | "contrato";
 const ORDEM_POSICAO = { G: 0, L: 1, Z: 2, M: 3, A: 4 } as const;
 
@@ -160,6 +162,8 @@ export function Plantel({
         return l.media ?? -1;
       case "moral":
         return moralDe(l.e);
+      case "entrosamento":
+        return entrosamentoDe(l.e);
       case "contrato":
         return l.contrato?.fim ?? "9999";
     }
@@ -214,6 +218,7 @@ export function Plantel({
               {cab("assistencias", "A", t("Assistências"))}
               {cab("media", t("Média"), t("Média das notas"))}
               {cab("moral", t("Moral"), t("Moral do jogador"))}
+              {cab("entrosamento", t("Entr."), t("Entrosamento com o time (de 0 a 100)"))}
               {cab("contrato", t("Contrato"), t("Fim do contrato"))}
             </tr>
           </thead>
@@ -302,6 +307,11 @@ export function Plantel({
                   </td>
                   <td className={`py-1 pr-2 text-xs ${COR_DA_MORAL[faixaDaMoral(moralDe(l.e))]}`}>
                     {NOME_DA_MORAL[faixaDaMoral(moralDe(l.e))]}
+                  </td>
+                  <td
+                    className={`py-1 pr-2 text-right tabular-nums ${entrosamentoDe(l.e) < 60 ? "text-[#ffc38a]" : ""}`}
+                  >
+                    {Math.round(entrosamentoDe(l.e))}
                   </td>
                   <td
                     className={`py-1 pr-2 text-right ${l.contrato && diasEntre(c.data, l.contrato.fim) <= 180 ? "text-[#ffc38a]" : "text-suave"}`}

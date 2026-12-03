@@ -67,6 +67,7 @@ import { Financas } from "./Financas";
 import { Sondagens } from "./Sondagens";
 import { Conversas, QuadroDaDiretoria } from "./Conversas";
 import { Jornal } from "./Jornal";
+import { BarraDeEntrosamento, PlanoDeTreino } from "./Treino";
 import { PainelDeEmprego, QuadroDoTecnico } from "./Tecnico";
 import { MinhaSelecao } from "./MinhaSelecao";
 import { reservasDaCompeticao } from "@newbras/data";
@@ -666,7 +667,12 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
                 onEscalacao={() => setAba("escalacao")}
               />
             )}
-            {aba === "plantel" && <Plantel c={c} montado={montado} mudar={mudar} />}
+            {aba === "plantel" && (
+              <div className="flex flex-col gap-3">
+                <PlanoDeTreino c={c} mudar={mudar} />
+                <Plantel c={c} montado={montado} mudar={mudar} />
+              </div>
+            )}
             {aba === "selecoes" && (
               <div className="flex flex-col gap-5">
                 <MinhaSelecao c={c} montado={montado} mudar={mudar} />
@@ -685,6 +691,11 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
             {aba === "escalacao" && parteDaEscalacao === "escalacao" && (
               <div className="flex flex-col gap-3">
                 <ParteDaEscalacao parte={parteDaEscalacao} onParte={setParteDaEscalacao} />
+                <BarraDeEntrosamento
+                  c={c}
+                  titulares={escalacao.titulares}
+                  formacao={escalacao.formacao}
+                />
                 <EditorEscalacao
                   jogadores={jogadores}
                   valor={escalacao}

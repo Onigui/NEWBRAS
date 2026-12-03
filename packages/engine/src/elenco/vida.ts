@@ -10,6 +10,13 @@ import { diasEntre } from "../carreira/datas";
 import { idadeEm } from "../evolucao";
 import { salarioBase } from "../gerador/jogador";
 import type { LadoCampo, ResultadoPartida } from "../partida/tipos";
+import {
+  entrosamentoDe,
+  entrosamentoDoTreino,
+  evolucaoDoTreino,
+  fatorDeLesaoNoTreino,
+  treinoDoDia,
+} from "../carreira/treino";
 import { Rng } from "../rng";
 import {
   CHANCE_LESAO_TREINO,
@@ -256,6 +263,8 @@ export function diaDoElenco(
   const ferias = emFerias(mundo.pais(mundo.clube(c.clube)?.pais ?? ""), data);
   const noticias: Noticia[] = [];
   const saidas: string[] = [];
+  // O treino do dia (17j): risco de lesão, entrosamento e evolução dos jovens.
+  const treino = treinoDoDia(c, data);
   for (const j of mundo.elenco(c.clube)) {
     let e = novos[j.id] ?? estadoDe(c, j.id);
     // Volta de lesão (a lesão fica guardada: logo depois da volta, o risco de recaída é maior).
@@ -271,7 +280,8 @@ export function diaDoElenco(
     const chance =
       CHANCE_LESAO_TREINO *
       (1 + (100 - e.condicao) / 50) *
-      riscoDeLesao(j, data, c.semente, e.lesao);
+      riscoDeLesao(j, data, c.semente, e.lesao) *
+      fatorDeLesaoNoTreino(treino);
     if (!ferias && !lesionado(e, data) && rng.chance(chance)) {
       const lesao = sortearLesao(rng, data, "treino", idadeEm(j.nascimento, data));
       e = { ...e, lesao };
@@ -284,6 +294,16 @@ export function diaDoElenco(
           dias: lesao.dias,
         }),
       });
+    }
+    // Quem treinou ganha entrosamento e, se for jovem, um pouco de força (entra na virada).
+    if (!ferias && !lesionado(e, data)) {
+      const entrosamento = Math.min(100, entrosamentoDe(e) + entrosamentoDoTreino(treino));
+      const ganho = evolucaoDoTreino(treino, j, data);
+      e = {
+        ...e,
+        entrosamento: Math.round(entrosamento * 100) / 100,
+        ...(ganho ? { treino: Math.round(((e.treino ?? 0) + ganho) * 10000) / 10000 } : {}),
+      };
     }
     // A moral volta aos poucos ao normal; contrato perto do fim sem renovação incomoda.
     const contrato = contratoDe(c, mundo, j.id);
@@ -352,8 +372,20 @@ export function minutosNaVirada(
     if (idade <= 23 && parte >= 0.6) delta = 1;
     else if (idade <= 23 && parte < 0.1) delta = -1;
     if (idade <= 23 && parte >= 0.4 && moralDe(e) >= 75) delta += 1;
-    const ajuste = Math.max(-AJUSTE_MAXIMO, Math.min(AJUSTE_MAXIMO, (e.ajuste ?? 0) + delta));
-    novos[j.id] = { ...e, ajuste, minutosNaVirada: e.minutos };
+    // O treino da temporada entra aqui: o inteiro vira força, a sobra fica para a próxima.
+    const doTreino = Math.floor(e.treino ?? 0);
+    const ajuste = Math.max(
+      -AJUSTE_MAXIMO,
+      Math.min(AJUSTE_MAXIMO + 2, (e.ajuste ?? 0) + delta + doTreino),
+    );
+    const sobra = Math.round(((e.treino ?? 0) - doTreino) * 10000) / 10000;
+    const { treino: _t, ...semTreino } = e;
+    novos[j.id] = {
+      ...semTreino,
+      ...(sobra ? { treino: sobra } : {}),
+      ajuste,
+      minutosNaVirada: e.minutos,
+    };
   }
   return novos;
 }
