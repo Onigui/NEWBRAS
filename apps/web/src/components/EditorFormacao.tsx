@@ -1138,7 +1138,7 @@ function CartaoDoJogador({
           ×
         </button>
       </div>
-      {/* As abas numa fileira só (rola de lado se faltar espaço): duas fileiras comiam a aba. */}
+      {/* As cinco abas numa fileira só: em duas fileiras, comiam o espaço do conteúdo. */}
       <div
         className="flex shrink-0 gap-0.5 overflow-x-auto border-b border-white/10 pb-1"
         role="tablist"
