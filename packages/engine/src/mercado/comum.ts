@@ -5,6 +5,7 @@
 import type { Clube, Contrato, Jogador } from "@newbras/data";
 import type { marcar } from "@newbras/textos";
 import type { Carreira, Mundo, Noticia } from "../carreira/carreira";
+import { ENTROSAMENTO_NOVO } from "../carreira/treino";
 import { estadoDe } from "../carreira/carreira";
 import { contratoDe, somarMeses } from "../elenco/vida";
 import { idadeEm } from "../evolucao";
@@ -213,7 +214,8 @@ export function presosEmNegocio(
 export function chegouAoClube(c: Carreira, id: string, contrato: Contrato): Carreira {
   return {
     ...c,
-    jogadores: { ...c.jogadores, [id]: estadoDe(c, id) },
+    // Quem chega ainda não conhece o time (17j): entrosamento baixo, sobe jogando e treinando.
+    jogadores: { ...c.jogadores, [id]: { ...estadoDe(c, id), entrosamento: ENTROSAMENTO_NOVO } },
     contratos: { ...c.contratos, [id]: contrato },
   };
 }

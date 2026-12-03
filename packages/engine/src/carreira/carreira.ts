@@ -74,6 +74,14 @@ import type { InstrucoesIndividuais } from "../partida/individuais";
 import { perfilDoTecnicoDoClube } from "../partida/leitura";
 import { eventosDoDia, inicioDaCarreira } from "./calendario";
 import { dataCurta, somarDias } from "./datas";
+import {
+  entrosamentoDepoisDoJogo,
+  entrosamentoDoTime,
+  fatorDeEntrosamento,
+  fatorDeRecuperacao,
+  treinoDoDia,
+  type PlanoDeTreino,
+} from "./treino";
 import { diaDosConvocados, foraPelaSelecao, noticiaDaConvocacao } from "./selecao";
 import {
   clubeOuSelecao,
@@ -85,7 +93,7 @@ import {
   type SelecaoDoTecnico,
 } from "./selecaoDoTecnico";
 import { evolucaoDe, mundoNaData } from "../elenco/mundo";
-import { elencoSemLesionados, riscoDeLesao } from "../elenco/lesoes";
+import { elencoSemLesionados, emFerias, riscoDeLesao } from "../elenco/lesoes";
 import { diaDaBase, receberRenascido, type EstadoDaBase, type JogadorDaBase } from "../elenco/base";
 import { compactarTransferencias, mercadoDaCpu } from "../mercado/cpu";
 import {
@@ -191,6 +199,10 @@ export interface EstadoJogador {
   ajuste?: number;
   /** Minutos totais na última virada de temporada (para contar os da temporada). */
   minutosNaVirada?: number;
+  /** Entrosamento com o time, de 0 a 100 (sem o campo, 75: já estava no elenco). */
+  entrosamento?: number;
+  /** Força ganha no treino ainda não aplicada (o inteiro entra na virada da temporada). */
+  treino?: number;
 }
 
 export interface GolDoJogo {
@@ -304,6 +316,10 @@ export interface Carreira {
   aVenda?: string[];
   /** Propostas da CPU por jogadores do técnico. */
   propostas?: PropostaRecebida[];
+  /** Plano de treino (17j); sem ele, o automático. */
+  treino?: PlanoDeTreino;
+  /** Familiaridade do time com cada formação usada, de 40 a 100 (17j). */
+  formacoes?: Record<string, number>;
   /** Boatos de mercado em andamento sobre os craques do técnico (17h). */
   boatos?: Boato[];
   /** Jogadores do técnico oferecidos por empréstimo. */
@@ -706,6 +722,9 @@ function pesosHumor(e: EstadoJogador, moralDoTime: number): (h: Humor) => number
 /** Um dia de descanso e de humor para quem a carreira acompanha. */
 function viverDia(c: Carreira, mundo: Mundo, data: string): Record<string, EstadoJogador> {
   const rng = new Rng(`${c.semente}:dia:${data}`);
+  // O treino do dia acelera ou segura a recuperação (nas férias, recupera normal).
+  const ferias = emFerias(mundo.pais(mundo.clube(c.clube)?.pais ?? ""), data);
+  const recuperar = ferias ? 1 : fatorDeRecuperacao(treinoDoDia(c, data));
   const novos: Record<string, EstadoJogador> = {};
   for (const id of Object.keys(c.jogadores).sort()) {
     const e = c.jogadores[id] as EstadoJogador;
@@ -718,7 +737,9 @@ function viverDia(c: Carreira, mundo: Mundo, data: string): Record<string, Estad
       if (destino > atual) humor = sobe(humor);
       else if (destino < atual) humor = desce(humor);
     }
-    const condicao = j ? Math.min(100, e.condicao + recuperacaoDiaria(j, data, e.carga)) : 100;
+    const condicao = j
+      ? Math.min(100, e.condicao + recuperacaoDiaria(j, data, e.carga) * recuperar)
+      : 100;
     const carga = Math.max(0, (e.carga ?? 0) - CARGA_QUE_CAI_POR_DIA);
     novos[id] = {
       ...e,
@@ -1226,21 +1247,28 @@ export function timeDoCompromisso(
     : humano
       ? indisponiveisNoJogo(c, mundo, competicao, data ?? c.data)
       : new Set<string>();
+  const escalacao = daSelecao
+    ? escalacaoDoTecnico(
+        { escalacao: c.selecao?.escalacao ?? null },
+        jogadores,
+        suspensos,
+        reservas,
+      )
+    : humano
+      ? escalacaoDoTecnico(c, jogadores, suspensos, reservas)
+      : escalacaoAutomatica(jogadores, "4-4-2", { reservas });
+  // O entrosamento do time do técnico (só no clube) rende até 4% a mais ou a menos.
+  const entrosamento =
+    humano && !daSelecao
+      ? fatorDeEntrosamento(entrosamentoDoTime(c, escalacao.titulares, escalacao.formacao))
+      : 1;
   return {
     id: clubeId,
     nome: clube?.nomeCurto ?? clubeId,
     jogadores,
     // A CPU escala pela nota na vaga, já descontando cansaço e humor: é o rodízio.
-    escalacao: daSelecao
-      ? escalacaoDoTecnico(
-          { escalacao: c.selecao?.escalacao ?? null },
-          jogadores,
-          suspensos,
-          reservas,
-        )
-      : humano
-        ? escalacaoDoTecnico(c, jogadores, suspensos, reservas)
-        : escalacaoAutomatica(jogadores, "4-4-2", { reservas }),
+    escalacao,
+    ...(entrosamento !== 1 ? { ajuste: entrosamento } : {}),
     tatica: humano ? c.tatica : TATICA_PADRAO,
     ...(humano && c.planos ? { planos: c.planos } : {}),
     ...(humano && c.individuais ? { individuais: c.individuais } : {}),
@@ -1341,7 +1369,17 @@ export function registrarJogo(
   // Depois do placar e dos cartões: lesões e a moral de cada jogador; em casa, a bilheteria; e as
   // conversas (promessas, diretoria e o vestiário).
   const renda = bilheteriaDoJogo(
-    cacheDoJogo(depoisDoJogo(c, lancarJogo(c, mundo, x, r), mundo, x, r), mundo, x),
+    cacheDoJogo(
+      depoisDoJogo(
+        c,
+        entrosamentoDepoisDoJogo(lancarJogo(c, mundo, x, r), mundo, x, r),
+        mundo,
+        x,
+        r,
+      ),
+      mundo,
+      x,
+    ),
     mundo,
     x,
   );

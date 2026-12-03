@@ -1,0 +1,144 @@
+/**
+ * Treino da semana e entrosamento (17j): o plano (automático ou do técnico) com o que cada escolha
+ * faz, e a barra de entrosamento do time na escalação.
+ */
+import {
+  entrosamentoDoTime,
+  fatorDeEntrosamento,
+  mudarTreino,
+  planoDe,
+  treinoDoDia,
+  type Carreira,
+  type FocoDoTreino,
+  type IntensidadeDoTreino,
+} from "@newbras/engine";
+import { t } from "@newbras/textos";
+import { estiloCampo } from "../editor/ui";
+
+const FOCO: Record<FocoDoTreino, { nome: string; dica: string }> = {
+  fisico: { nome: t("Físico"), dica: t("Recupera um pouco melhor e prepara o fôlego.") },
+  tatico: { nome: t("Tático"), dica: t("O entrosamento sobe três vezes mais rápido.") },
+  finalizacao: { nome: t("Finalização"), dica: t("Atacantes e meias jovens evoluem mais.") },
+  defesa: { nome: t("Defesa"), dica: t("Zagueiros, laterais e goleiros jovens evoluem mais.") },
+  recuperacao: { nome: t("Recuperação"), dica: t("Condição volta mais rápido; ninguém evolui.") },
+};
+
+const INTENSIDADE: Record<IntensidadeDoTreino, { nome: string; dica: string }> = {
+  leve: { nome: t("Leve"), dica: t("Recupera mais e quase não machuca, mas ninguém evolui.") },
+  normal: { nome: t("Normal"), dica: t("Equilíbrio entre evolução, cansaço e risco.") },
+  forte: {
+    nome: t("Forte"),
+    dica: t("Os jovens evoluem quase o triplo, mas cansa e o risco de lesão sobe 50%."),
+  },
+};
+
+/** O plano de treino, no Plantel. */
+export function PlanoDeTreino({
+  c,
+  mudar,
+}: {
+  c: Carreira;
+  mudar: (f: (c: Carreira) => Carreira) => void;
+}) {
+  const plano = planoDe(c);
+  const hoje = treinoDoDia(c, c.data);
+  return (
+    <section className="flex flex-col gap-2 rounded border border-placar-borda p-3 text-sm">
+      <div className="flex flex-wrap items-center gap-3">
+        <h3 className="font-bold">{t("Treino da semana")}</h3>
+        <label className="flex items-center gap-1.5 text-xs">
+          <input
+            type="checkbox"
+            checked={plano.automatico}
+            onChange={(e) => mudar((x) => mudarTreino(x, { automatico: e.target.checked }))}
+          />
+          {t("O auxiliar monta (automático)")}
+        </label>
+        <span className="text-xs text-suave">
+          {t("Hoje: {foco}, {intensidade}.", {
+            foco: FOCO[hoje.foco].nome,
+            intensidade: INTENSIDADE[hoje.intensidade].nome.toLowerCase(),
+          })}
+        </span>
+      </div>
+      {plano.automatico ? (
+        <p className="text-xs text-suave">
+          {t(
+            "Recuperação na véspera e no dia seguinte ao jogo, físico forte sem jogo por perto e, no resto, tático e finalização alternando.",
+          )}
+        </p>
+      ) : (
+        <div className="grid gap-2 sm:grid-cols-2">
+          <label className="flex flex-col gap-1 text-xs">
+            <span className="font-bold text-suave">{t("Foco")}</span>
+            <select
+              className={estiloCampo}
+              value={plano.foco}
+              onChange={(e) =>
+                mudar((x) => mudarTreino(x, { foco: e.target.value as FocoDoTreino }))
+              }
+            >
+              {(Object.keys(FOCO) as FocoDoTreino[]).map((f) => (
+                <option key={f} value={f}>
+                  {FOCO[f].nome}
+                </option>
+              ))}
+            </select>
+            <span className="text-suave">{FOCO[plano.foco].dica}</span>
+          </label>
+          <label className="flex flex-col gap-1 text-xs">
+            <span className="font-bold text-suave">{t("Intensidade")}</span>
+            <select
+              className={estiloCampo}
+              value={plano.intensidade}
+              onChange={(e) =>
+                mudar((x) => mudarTreino(x, { intensidade: e.target.value as IntensidadeDoTreino }))
+              }
+            >
+              {(Object.keys(INTENSIDADE) as IntensidadeDoTreino[]).map((f) => (
+                <option key={f} value={f}>
+                  {INTENSIDADE[f].nome}
+                </option>
+              ))}
+            </select>
+            <span className="text-suave">{INTENSIDADE[plano.intensidade].dica}</span>
+          </label>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** A barra de entrosamento do time, na escalação. */
+export function BarraDeEntrosamento({
+  c,
+  titulares,
+  formacao,
+}: {
+  c: Carreira;
+  titulares: readonly string[];
+  formacao: string;
+}) {
+  const valor = entrosamentoDoTime(c, titulares, formacao);
+  const efeito = Math.round((fatorDeEntrosamento(valor) - 1) * 1000) / 10;
+  const cor = valor >= 85 ? "#7ed37a" : valor >= 65 ? "#f4c430" : "#ff8a7a";
+  return (
+    <div
+      className="flex flex-wrap items-center gap-2 text-sm"
+      title={t(
+        "Sai do tempo jogando e treinando junto. A formação nova e os contratados recentes baixam; o treino tático sobe.",
+      )}
+    >
+      <span className="text-xs font-bold text-suave">{t("Entrosamento")}</span>
+      <span className="h-2 w-40 rounded bg-white/10">
+        <span className="block h-2 rounded" style={{ width: `${valor}%`, background: cor }} />
+      </span>
+      <b>{valor}%</b>
+      <span className="text-xs text-suave">
+        {efeito === 0
+          ? t("rendimento normal")
+          : t("rendimento {efeito}%", { efeito: efeito > 0 ? `+${efeito}` : `${efeito}` })}
+      </span>
+    </div>
+  );
+}

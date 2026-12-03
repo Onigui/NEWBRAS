@@ -1878,3 +1878,16 @@ O dono pediu para passar o cronograma, o DECISOES, o IDEIAS e o PARIDADE atrás 
 - Vale no modo normal e no modo história (o Teozinho começa na base).
 
 **17j, terceira parte:** torcida que reage a gastos e à venda de ídolo, perda de pontos da CPU em dívida grave, período sem clube esperando convites, recordes do clube e do técnico, jogo do 3º lugar e jogos do centenário em 2030. Depois vem a 17k (eventos com cena: sorteios, convocação, janela de transferências e disputa de pênaltis cobrança a cobrança).
+
+## 17j, primeira parte: treino e entrosamento (03/12/2026)
+
+- **Plano de treino** (aba Plantel, "Treino da semana"): automático por padrão ou escolhido pelo técnico.
+  - Foco: físico (recupera 10% melhor), tático (o entrosamento sobe três vezes mais rápido), finalização (atacantes e meias jovens evoluem mais), defesa (zagueiros, laterais e goleiros jovens evoluem mais) ou recuperação (a condição volta 30% mais rápido, metade do risco de lesão, ninguém evolui). O foco "bola parada" do desenho virou "defesa": bola parada pede mexer no motor da cobrança e fica para quando os coletivos chegarem.
+  - Intensidade: leve (recupera 20% mais, 60% do risco de lesão, sem evolução), normal ou forte (recupera 15% menos, 50% mais risco, evolução quase o triplo).
+  - Automático: recuperação leve na véspera e no dia seguinte ao jogo; físico forte com 10 dias ou mais sem jogo (a pré-temporada); no resto, tático e finalização alternando por semana, em normal.
+  - A evolução do treino só vale para os jovens (até 21 anos rende 1,5 vez; 22 a 24, 1 vez; 25 a 27, metade; depois, nada) e entra na virada da temporada, junto com os minutos: forte rende uns 1,2 ponto por temporada aos 20 anos; normal, uns 0,45. O limite do ajuste pelos minutos e pelo treino passa de 4 para 6.
+  - Nas férias não tem treino.
+- **Entrosamento** de cada jogador (coluna "Entr." no Plantel), de 0 a 100: quem já estava no elenco começa em 75; quem chega por compra, empréstimo ou livre começa em 45. Sobe com os minutos jogados (3 pontos por 90 minutos, 40% mais rápido com 2 ou mais compatriotas no elenco) e com o treino.
+- **Entrosamento do time** (barra na escalação): 80% a média dos titulares e 20% a familiaridade com a formação. Cada jogo numa formação soma 5 a ela e tira 1 das outras (de 40 a 100); a formação que o time já usava começa em 80, uma nova em 65. Rende até 4% a mais (100) ou a menos (50 ou menos); 75 é neutro. Só no clube; a seleção fica de fora.
+- **Coletivos** (rachão 5 contra 5, 10 contra 10 e 11 contra 11 jogados pelo motor e assistíveis) e as linhas de entrosamento entre vizinhos no campo: na segunda leva da 17j, junto com a tela nova da 16c para as linhas.
+- Motor 0.70.0.
