@@ -78,14 +78,14 @@ function rodar(votar?: string[]) {
     c = r.carreira;
     return r;
   };
-  const cem = dia("2026-12-15");
-  dia("2026-12-22");
-  const trinta = dia("2026-12-29");
+  const cem = dia("2026-08-10");
+  dia("2026-08-24");
+  const trinta = dia("2026-09-07");
   const pendenteAntes = votoPendente(c);
   if (votar) c = votarNoMelhorDoMundo(c, votar);
-  dia("2027-01-10");
-  dia("2027-01-12");
-  const cerimonia = dia("2027-01-15");
+  dia("2026-10-05");
+  dia("2026-10-19");
+  const cerimonia = dia("2026-10-26");
   return { c, cem, trinta, cerimonia, pendenteAntes };
 }
 
@@ -133,8 +133,36 @@ describe("melhor do mundo com listas, votação e cerimônia (17e)", () => {
     expect(sem.premios!.mundo[0]!.votos!.some((v) => v.humano)).toBe(false);
   });
 
-  it("carreira que começou no meio do ano fica sem prêmio", () => {
-    const c = { ...carreira(), inicio: "2026-03-01" };
-    expect(diaDoMelhorDoMundo(c, mundo, "2026-12-15").carreira).toBe(c);
+  it("sem premiados na temporada do prêmio (agosto a julho), não sai lista", () => {
+    const c = carreira();
+    // A liga terminou em maio de 2026: vale para o prêmio de 2026, não para o de 2027.
+    expect(diaDoMelhorDoMundo(c, mundo, "2027-08-10").carreira).toBe(c);
+  });
+
+  it("com a edição real na fotografia do momento, o resultado é o de verdade", () => {
+    const real = ["j30", "j31", "j32", "j33"];
+    const comMomento = {
+      ...mundo,
+      momento: {
+        data: "2026-07-01",
+        melhoresDoMundo: [
+          {
+            ano: 2026,
+            data: "2026-10-26",
+            ranking: real,
+            revelacao: "j31",
+            tecnico: { nome: "Real" },
+          },
+        ],
+        temporadas: [],
+      },
+    } as unknown as Mundo;
+    let c = carreira();
+    for (const d of ["2026-08-10", "2026-08-24", "2026-09-07", "2026-10-05", "2026-10-26"])
+      c = diaDoMelhorDoMundo(c, comMomento, d).carreira;
+    const ano = c.premios!.mundo[0]!;
+    expect(ano.ranking.slice(0, 4).map((x) => x.jogador)).toEqual(real);
+    expect(ano.tecnico?.nome).toBe("Real");
+    expect(ano.revelacao?.jogador).toBe("j31");
   });
 });

@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   dataCurta,
+  datasDoMelhorDoMundo,
   type Carreira,
   type EdicaoDoMundo,
   type MelhorDoMundo,
@@ -638,13 +639,18 @@ export function AnuncioDoMundo({
       : lista.tamanho === 100
         ? t("Os {n} indicados", { n: lista.jogadores.length })
         : t("A lista caiu para {n}", { n: lista.jogadores.length });
+  const datas = datasDoMelhorDoMundo(edicao.ano);
   const proximo = vazada
-    ? t("A cerimônia é em 15 de janeiro.")
+    ? t("A cerimônia é em {data}.", { data: dataCurta(datas.cerimonia) })
     : finalistas
-      ? t("A votação fechou. A ordem sai na cerimônia, em 15 de janeiro.")
+      ? t("A votação fechou. A ordem sai na cerimônia, em {data}.", {
+          data: dataCurta(datas.cerimonia),
+        })
       : lista.tamanho === 30
-        ? t("A votação está aberta até 10 de janeiro: seu voto fica em Prêmios.")
-        : t("A próxima lista sai em uma semana.");
+        ? t("A votação está aberta até {data}: seu voto fica em Prêmios.", {
+            data: dataCurta(datas.fecha),
+          })
+        : t("A próxima lista sai em duas semanas.");
   return (
     <div
       className="comemoracao fixed inset-0 z-50 flex items-center justify-center overflow-hidden p-6"

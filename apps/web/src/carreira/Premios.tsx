@@ -308,6 +308,25 @@ function PremiosDeUmaLiga({
   return (
     <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
       <dl className="flex flex-col gap-2 rounded border border-placar-borda p-3 text-sm">
+        {montado.mundo.clube(p.tabela[0] ?? "") && (
+          <div>
+            <dt className="text-xs text-canarinho">{t("Campeão")}</dt>
+            <dd className="flex items-center gap-1.5">
+              <Escudo clube={montado.mundo.clube(p.tabela[0]!)!} tamanho={16} />
+              <span className="font-bold">{montado.mundo.clube(p.tabela[0]!)!.nome}</span>
+              {p.tabela.length > 1 && (
+                <span className="text-xs text-suave">
+                  {t("à frente de {clubes}", {
+                    clubes: p.tabela
+                      .slice(1, 4)
+                      .map((id) => montado.mundo.clube(id)?.nomeCurto ?? id)
+                      .join(", "),
+                  })}
+                </span>
+              )}
+            </dd>
+          </div>
+        )}
         {p.craque && (
           <div>
             <dt className="text-xs text-canarinho">{t("Bola de Ouro")}</dt>
@@ -348,6 +367,11 @@ function PremiosDeUmaLiga({
       </dl>
       <div className="rounded border border-placar-borda p-3 text-sm">
         <p className="mb-2 text-xs text-suave">{t("Bola de Prata: a seleção da temporada")}</p>
+        {!p.selecao.length && (
+          <p className="text-xs text-suave">
+            {t("Temporada antes da carreira: ficam o campeão, a tabela e o artilheiro de verdade.")}
+          </p>
+        )}
         <div className="flex flex-col gap-2">
           {linhas.map((pos) => {
             const daLinha = p.selecao.filter((x) => x.posicao === pos);
@@ -396,7 +420,7 @@ function MelhoresDoMundo({ c, montado }: { c: Carreira; montado: MundoMontado })
       {!ano ? (
         <p className="text-sm text-suave">
           {t(
-            "O melhor do mundo sai entre os premiados das ligas no ano, pela força da liga e pelos títulos do clube e da seleção: os 100 indicados em 15 de dezembro, os 50 em 22, os 30 em 29 (com a votação de técnicos e capitães, e o seu voto), os finalistas em 10 de janeiro e a cerimônia em 15 de janeiro.",
+            "O melhor do mundo vale pela temporada de agosto a julho, entre os premiados das ligas, pela força da liga e pelos títulos e finais do clube e da seleção (Champions e Copa do Mundo pesam mais): os 100 indicados em 10 de agosto, os 50 em 24, os 30 em 7 de setembro (com a votação de técnicos e capitães, e o seu voto), os finalistas em 5 de outubro e a cerimônia em 26 de outubro.",
           )}
         </p>
       ) : (

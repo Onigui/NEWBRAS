@@ -1,13 +1,18 @@
 /**
- * Melhor do mundo com calendário próprio (17e), como na vida real:
+ * Melhor do mundo com calendário próprio (17e), como na vida real: a temporada do prêmio vai de
+ * agosto a julho (agosto de 2025 a julho de 2026 é o de 2026), com o calendário do prêmio de
+ * verdade:
  *
- * - 15 de dezembro: os 100 indicados (entre os premiados das ligas no ano, pela nota do ano).
- * - 22 de dezembro: os 50. 29 de dezembro: os 30, e abre a votação.
+ * - 10 de agosto: os 100 indicados (pela nota da temporada). 24 de agosto: os 50.
+ * - 7 de setembro: os 30, e abre a votação.
  * - Técnicos e capitães das seleções votam no seu top 3 (5, 3 e 1 ponto), sem votar em
  *   compatriota; o técnico humano e o capitão do time dele também votam. O voto pesa pouco: o
  *   resultado sai de quem foi melhor de verdade (no máximo 1,5 ponto a mais para o mais votado).
- * - 10 de janeiro: fecha a votação e saem os 3 finalistas. 12 de janeiro: vaza uma lista dos 10
- *   (certa, meio certa ou errada). 15 de janeiro: a cerimônia, com o técnico e a revelação do ano.
+ * - 5 de outubro: fecha a votação e saem os 3 finalistas. 19 de outubro: vaza uma lista dos 10
+ *   (certa, meio certa ou errada). 26 de outubro: a cerimônia, com o técnico e a revelação do ano.
+ *
+ * Com a edição de verdade na fotografia do momento (a temporada que acabou antes da carreira),
+ * o resultado é o real; as listas, a votação e a cerimônia acontecem do mesmo jeito.
  *
  * Os jogadores do técnico que aparecem nas listas ganham moral em cada etapa. Todo sorteio passa
  * pelo `Rng` da carreira: o mesmo salvamento sempre dá os mesmos votos e a mesma lista vazada.
@@ -18,6 +23,9 @@ import { gerarNome } from "../gerador/nomes";
 import { Rng } from "../rng";
 import type { Carreira, Mundo, Noticia } from "./carreira";
 import {
+  anoDoPremio,
+  edicaoReal,
+  historicoComAnteriores,
   notasDoAno,
   titulosDoAno,
   type EdicaoDoMundo,
@@ -30,13 +38,28 @@ import { mexerNaReputacao } from "./tecnico";
 
 /** As listas que vão encolhendo, com o dia (mês-dia) e a moral que dão aos jogadores do técnico. */
 export const LISTAS_DO_MUNDO: readonly { tamanho: number; dia: string; moral: number }[] = [
-  { tamanho: 100, dia: "12-15", moral: 2 },
-  { tamanho: 50, dia: "12-22", moral: 2 },
-  { tamanho: 30, dia: "12-29", moral: 3 },
+  { tamanho: 100, dia: "08-10", moral: 2 },
+  { tamanho: 50, dia: "08-24", moral: 2 },
+  { tamanho: 30, dia: "09-07", moral: 3 },
 ];
-export const FECHA_A_VOTACAO = "01-10";
-export const VAZA_A_LISTA = "01-12";
-export const DIA_DA_CERIMONIA = "01-15";
+export const FECHA_A_VOTACAO = "10-05";
+export const VAZA_A_LISTA = "10-19";
+export const DIA_DA_CERIMONIA = "10-26";
+
+/** As datas de cada etapa de uma edição (para as telas). */
+export function datasDoMelhorDoMundo(ano: number): {
+  listas: string[];
+  fecha: string;
+  vaza: string;
+  cerimonia: string;
+} {
+  return {
+    listas: LISTAS_DO_MUNDO.map((l) => `${ano}-${l.dia}`),
+    fecha: `${ano}-${FECHA_A_VOTACAO}`,
+    vaza: `${ano}-${VAZA_A_LISTA}`,
+    cerimonia: `${ano}-${DIA_DA_CERIMONIA}`,
+  };
+}
 /** Finalistas anunciados no fechamento da votação. */
 const FINALISTAS = 3;
 /** Seleções que votam (técnico e capitão de cada). */
@@ -56,12 +79,6 @@ const VEICULOS = [
   "Jornal da Marca do Pênalti",
   "Revista Bola Rolando",
 ];
-
-/** A edição do ano a que a data pertence: dezembro é do ano corrente; janeiro, do anterior. */
-function anoDaEdicao(data: string): number {
-  const ano = Number(data.slice(0, 4));
-  return data.slice(5, 7) === "01" ? ano - 1 : ano;
-}
 
 const nomeDoClube = (mundo: Mundo, id: string) => mundo.clube(id)?.nomeCurto ?? id;
 
@@ -223,8 +240,8 @@ function apurar(c: Carreira, mundo: Mundo, edicao: EdicaoDoMundo, data: string):
     .sort((a, b) => b.nota - a.nota || a.jogador.localeCompare(b.jogador));
   // Técnico do ano: entre os técnicos da temporada das ligas, pela força da liga, o título e as
   // conquistas continentais e mundiais do clube. Revelação do ano: entre as revelações das ligas.
-  const doAno = (c.premios?.ligas ?? []).filter((p) => Number(p.data.slice(0, 4)) === edicao.ano);
-  const titulos = titulosDoAno(c.competicoes.historico, mundo, edicao.ano);
+  const doAno = (c.premios?.ligas ?? []).filter((p) => anoDoPremio(p.data) === edicao.ano);
+  const titulos = titulosDoAno(historicoComAnteriores(c, mundo), mundo, edicao.ano);
   let tecnico: MelhorDoMundo["tecnico"];
   let melhorTecnico = -Infinity;
   let revelacao: Premiado | undefined;
@@ -248,6 +265,19 @@ function apurar(c: Carreira, mundo: Mundo, edicao: EdicaoDoMundo, data: string):
       }
     }
   }
+  // Na edição real, o técnico e a revelação são os de verdade.
+  const real = edicaoReal(mundo, edicao.ano);
+  if (real?.tecnico)
+    tecnico = { clube: real.tecnico.clube ?? "", nome: real.tecnico.nome, humano: false };
+  const revelacaoReal = real?.revelacao ? mundo.jogador(real.revelacao) : undefined;
+  if (revelacaoReal)
+    revelacao = {
+      jogador: revelacaoReal.id,
+      nome: revelacaoReal.nome,
+      clube: revelacaoReal.clube ?? "",
+      posicao: revelacaoReal.posicao,
+      nota: 0,
+    };
   return {
     ano: edicao.ano,
     data,
@@ -314,9 +344,10 @@ export function diaDoMelhorDoMundo(
   const vaza = dia === VAZA_A_LISTA;
   const cerimonia = dia === DIA_DA_CERIMONIA;
   if (etapa < 0 && !fecha && !vaza && !cerimonia) return nada;
-  const ano = anoDaEdicao(data);
-  // O ano em que a carreira começou no meio não tem a temporada inteira das ligas: fica sem prêmio.
-  if (c.inicio > `${ano}-01-15`) return nada;
+  // Todas as etapas caem de agosto a outubro do ano da edição. Sem premiados na temporada (a
+  // carreira começou no meio dela e o banco não traz a edição real), as listas saem vazias e nada
+  // acontece.
+  const ano = Number(data.slice(0, 4));
   if (c.premios?.mundo.some((x) => x.ano === ano)) return nada;
   const noticias: Noticia[] = [];
   const nomes = (lista: readonly Premiado[]) => lista.map((x) => x.nome).join(", ");
@@ -361,7 +392,7 @@ export function diaDoMelhorDoMundo(
         tipo: "carreira",
         ...marcar(
           "Votação aberta: como técnico, você vota no seu top 3 do melhor do mundo até {data} (Prêmios).",
-          { data: `10/01/${ano + 1}` },
+          { data: `05/10/${ano}` },
         ),
       });
     const comLista = comMoral(

@@ -66,5 +66,7 @@ export function aplicarPatch(banco: Banco, patch: Patch): Banco {
       const { clube: _clube, ...semClube } = t;
       return semClube;
     }),
+    // A fotografia do momento real vem inteira do patch, quando ele traz uma.
+    ...(patch.momento ? { momento: patch.momento } : {}),
   };
 }
