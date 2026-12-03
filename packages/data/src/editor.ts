@@ -4,6 +4,7 @@
  */
 import type { Banco, Momento, Patch } from "./schemas/banco";
 import type { Clube } from "./schemas/clube";
+import { Competicao } from "./schemas/competicao";
 import type { Jogador } from "./schemas/jogador";
 import type { Pais } from "./schemas/mundo";
 import type { Selecao } from "./schemas/pessoas";
@@ -245,4 +246,87 @@ export function moverDeLiga(
     p = salvarCompeticao(p, { ...liga, participantes: { ...liga.participantes, fixos } });
   }
   return p;
+}
+
+/** Tira uma competição: do banco oficial, o patch passa a removê-la; criada no patch, some dele. */
+export function removerCompeticao(patch: Patch, id: string, existeNaBase: boolean): Patch {
+  return {
+    ...patch,
+    competicoes: patch.competicoes.filter((c) => c.id !== id),
+    remover: {
+      ...patch.remover,
+      competicoes: existeNaBase
+        ? [...semId(patch.remover.competicoes, id), id]
+        : semId(patch.remover.competicoes, id),
+    },
+  };
+}
+
+/** Liga nova de pontos corridos (turno e returno), na divisão informada. */
+export function novaLiga(o: {
+  id: string;
+  nome: string;
+  pais: string;
+  divisao: number;
+  calendario: { inicio: string; fim: string };
+}): Competicao {
+  return Competicao.parse({
+    id: o.id,
+    nome: o.nome,
+    tipo: "liga",
+    categoria: "clubes",
+    escopo: { tipo: "pais", pais: o.pais },
+    divisao: o.divisao,
+    calendario: o.calendario,
+    participantes: { fixos: [], quantidade: 2 },
+    fases: [
+      { id: "pontos-corridos", nome: "Pontos corridos", tipo: "grupos", grupos: 1, turnos: 2 },
+    ],
+  });
+}
+
+/** Copa nova em mata-mata de ida e volta, com final em jogo único. */
+export function novaCopa(o: {
+  id: string;
+  nome: string;
+  pais: string;
+  calendario: { inicio: string; fim: string };
+}): Competicao {
+  return Competicao.parse({
+    id: o.id,
+    nome: o.nome,
+    tipo: "copa",
+    categoria: "clubes",
+    escopo: { tipo: "pais", pais: o.pais },
+    calendario: o.calendario,
+    participantes: { fixos: [], quantidade: 2 },
+    fases: [
+      { id: "mata-mata", nome: "Mata-mata", tipo: "mata-mata", jogos: 2, finalJogoUnico: true },
+    ],
+  });
+}
+
+/**
+ * Vagas que uma competição dá em outras (quem pega os clubes dela pela tabela ou pelo título): as da
+ * entrada (`fase` vazia) e as que entram direto numa fase (a fase de grupos da Libertadores).
+ */
+export function vagasQueDa(
+  competicoes: readonly Competicao[],
+  id: string,
+): {
+  competicao: Competicao;
+  fase?: string;
+  indice: number;
+  vaga: Competicao["participantes"]["vagas"][number];
+}[] {
+  return competicoes.flatMap((competicao) => [
+    ...competicao.participantes.vagas.flatMap((vaga, indice) =>
+      vaga.de === id ? [{ competicao, indice, vaga }] : [],
+    ),
+    ...competicao.fases.flatMap((f) =>
+      f.entramAqui.flatMap((vaga, indice) =>
+        vaga.de === id ? [{ competicao, fase: f.id, indice, vaga }] : [],
+      ),
+    ),
+  ]);
 }

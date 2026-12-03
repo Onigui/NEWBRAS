@@ -1741,3 +1741,16 @@ O Editor de Equipes ganha três partes no topo: "Times e jogadores" (a de sempre
 - **Patch:** países, seleções e a fotografia do momento entram no patch, contam como mudanças salvas e viajam no patch exportado. O patch de terceiros agora traz também países, seleções, competições, estados, datas Fifa, técnicos e a fotografia (antes, só times e jogadores). Como antes, a carreira guarda as edições que valiam quando começou.
 - **Técnico do ano da CPU:** o prêmio do melhor do mundo agora também sobe a reputação do técnico da CPU no ranking de técnicos (6 pontos, perdendo 15% por ano, como os títulos). O humano segue ganhando 5 de reputação na hora.
 - Motor 0.68.0.
+
+## 17g, segunda parte: competições no editor (03/12/2026)
+
+O editor ganha a parte "Competições": escolhe o país (ou "Continentais e mundiais") e edita cada liga, copa, estadual, supercopa e continental.
+
+- **Dados:** nome, nome curto, divisão (nas ligas), começo e fim no ano, pontos por vitória e empate, e os critérios de desempate na ordem (subir, tirar e acrescentar). Pontos e desempate só aparecem quando há fase com tabela.
+- **Participantes:** os fixos, com escudo, para tirar e acrescentar pela busca (times do país; nas continentais, de qualquer país; nas de seleções, os países). Sem vagas, a quantidade acompanha os fixos; com vagas, ela fica editável. Numa liga, quem entra sai da liga em que estava, com aviso antes de salvar (cada clube joga uma divisão só).
+- **Formato:** cada fase com o que dá para mexer sem quebrar o regulamento: grupos, turnos e quantos avançam; jogos por time e quantos avançam direto na fase de liga; jogo único ou ida e volta, final em jogo único, prorrogação, pênaltis e gol fora no mata-mata. Dá para pôr um mata-mata no fim e tirar a última fase.
+- **Acesso e rebaixamento** (ligas): tipo, para qual liga e as posições ("17-20" ou "1, 2, 5").
+- **Vagas que dá em outras competições:** as vagas por posição, campeão ou vice, na entrada ou direto numa fase (o 1º ao 4º da Série A na fase de grupos da Libertadores). Mudar, tirar e criar. A vaga que já existia muda no mesmo lugar, porque a ordem pesa nos potes. A quantidade esperada da competição de destino acompanha os clubes que a vaga traz.
+- **Liga e copa novas:** "Nova liga" (pontos corridos, turno e returno, na próxima divisão) e "Nova copa" (mata-mata de ida e volta, com final em jogo único). Elas entram no calendário da carreira como as outras, e um teste confere. Só as criadas no editor podem ser deletadas; as do banco oficial ficam, para nenhuma vaga apontar para o nada.
+- **Só grava o que mudou:** salvar sem mexer não cria mudança no patch.
+- **Carregamento:** o editor, a carreira e o amistoso vêm em arquivos à parte, carregados quando abertos. O arquivo principal tinha passado de 2 MB (o limite do modo offline) e caiu para 262 KB.

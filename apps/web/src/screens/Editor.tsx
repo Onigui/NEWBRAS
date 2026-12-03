@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { gerarAtributos, novoId, type Clube, type Jogador } from "@newbras/data";
 import { Arquivos } from "../editor/Arquivos";
+import { EditorCompeticoes } from "../editor/EditorCompeticoes";
 import { EditorPaises } from "../editor/EditorPaises";
 import { EditorTecnicos } from "../editor/EditorTecnicos";
 import { FichaClube } from "../editor/FichaClube";
@@ -27,7 +28,7 @@ export function Editor({ onBack }: { onBack: () => void }) {
   const [selecionado, setSelecionado] = useState<string>();
   const [busca, setBusca] = useState("");
   const [janela, setJanela] = useState<Janela>();
-  const [secao, setSecao] = useState<"times" | "paises" | "tecnicos">("times");
+  const [secao, setSecao] = useState<"times" | "competicoes" | "paises" | "tecnicos">("times");
 
   useEffect(() => {
     if (janela) return;
@@ -135,6 +136,7 @@ export function Editor({ onBack }: { onBack: () => void }) {
           {(
             [
               ["times", t("Times e jogadores")],
+              ["competicoes", t("Competições")],
               ["paises", t("Países e seleções")],
               ["tecnicos", t("Técnicos")],
             ] as const
@@ -168,6 +170,15 @@ export function Editor({ onBack }: { onBack: () => void }) {
           onSalvarPais={acoes.salvarPais}
           onSalvarSelecao={acoes.salvarSelecao}
           onMomento={acoes.mudarMomento}
+        />
+      )}
+      {secao === "competicoes" && (
+        <EditorCompeticoes
+          banco={banco}
+          indices={indices}
+          criadaAqui={(id) => !ed.existeNaBase("competicoes", id)}
+          onSalvar={acoes.salvarCompeticoes}
+          onDeletar={acoes.removerCompeticao}
         />
       )}
       {secao === "tecnicos" && (

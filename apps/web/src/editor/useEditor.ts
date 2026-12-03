@@ -7,8 +7,10 @@ import {
   moverDeLiga,
   patchVazio,
   removerClube,
+  removerCompeticao,
   removerJogador,
   salvarClube,
+  salvarCompeticao,
   salvarJogador,
   salvarMomento,
   salvarPais,
@@ -17,6 +19,7 @@ import {
   transferirJogador,
   type Banco,
   type Clube,
+  type Competicao,
   type Jogador,
   type Momento,
   type Pais,
@@ -75,6 +78,7 @@ export function useEditor() {
         ? {
             clubes: new Set(base.clubes.map((c) => c.id)),
             jogadores: new Set(base.jogadores.map((j) => j.id)),
+            competicoes: new Set(base.competicoes.map((c) => c.id)),
           }
         : undefined,
     [base],
@@ -122,6 +126,10 @@ export function useEditor() {
         mudar((p) =>
           transferirJogador(p, j, destino, destino ? indices?.numerosOcupados(destino) : undefined),
         ),
+      salvarCompeticoes: (lista: readonly Competicao[]) =>
+        mudar((p) => lista.reduce(salvarCompeticao, p)),
+      removerCompeticao: (id: string) =>
+        mudar((p) => removerCompeticao(p, id, idsBase?.competicoes.has(id) ?? false)),
       salvarPais: (pais: Pais) => mudar((p) => salvarPais(p, pais)),
       salvarSelecao: (selecao: Selecao) => mudar((p) => salvarSelecao(p, selecao)),
       /** Muda a fotografia do momento real (técnicos de verdade, ranking da Fifa). */
@@ -158,7 +166,8 @@ export function useEditor() {
     patch,
     dataReferencia: carga.status === "pronto" ? carga.dataReferencia : "2026-07-01",
     edicoes: patch ? totalDeEdicoes(patch) : 0,
-    existeNaBase: (tipo: "clubes" | "jogadores", id: string) => idsBase?.[tipo].has(id) ?? false,
+    existeNaBase: (tipo: "clubes" | "jogadores" | "competicoes", id: string) =>
+      idsBase?.[tipo].has(id) ?? false,
     acoes,
   };
 }
