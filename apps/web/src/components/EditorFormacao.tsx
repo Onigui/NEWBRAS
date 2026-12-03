@@ -1094,7 +1094,7 @@ function CartaoDoJogador({
     <div
       role="dialog"
       aria-label={j.nome}
-      className="absolute z-10 flex h-[min(92%,27rem)] w-80 flex-col gap-2 rounded-md border border-placar-borda bg-[#15212d] p-3 text-sm shadow-lg"
+      className="absolute z-10 flex h-[min(92%,27rem)] min-h-[17rem] w-[24rem] max-w-[calc(100%-1rem)] flex-col gap-2 rounded-md border border-placar-borda bg-[#15212d] p-3 text-sm shadow-lg"
       style={{ ...lado, ...vertical }}
       onPointerDown={(e) => e.stopPropagation()}
     >
@@ -1138,7 +1138,11 @@ function CartaoDoJogador({
           ×
         </button>
       </div>
-      <div className="flex shrink-0 flex-wrap gap-1 border-b border-white/10 pb-1" role="tablist">
+      {/* As abas numa fileira só (rola de lado se faltar espaço): duas fileiras comiam a aba. */}
+      <div
+        className="flex shrink-0 gap-0.5 overflow-x-auto border-b border-white/10 pb-1"
+        role="tablist"
+      >
         {(
           [
             ["resumo", t("Resumo")],
@@ -1154,7 +1158,7 @@ function CartaoDoJogador({
             role="tab"
             aria-selected={aba === id}
             onClick={() => setAba(id)}
-            className={`rounded-sm px-1.5 py-0.5 text-xs font-bold ${
+            className={`shrink-0 whitespace-nowrap rounded-sm px-1 py-0.5 text-xs font-bold ${
               aba === id ? "bg-canarinho text-placar" : "text-suave hover:bg-white/10"
             }`}
           >
@@ -1170,7 +1174,7 @@ function CartaoDoJogador({
               {porPosicao.map(({ p, nota }) => (
                 <li
                   key={p}
-                  className={`flex flex-col items-center rounded py-1 ${reais.has(p) ? "bg-white/10 ring-1 ring-canarinho/60" : "bg-white/5"}`}
+                  className={`flex flex-col items-center rounded py-1 ${reais.has(p) ? "bg-white/10 ring-1 ring-inset ring-canarinho/60" : "bg-white/5"}`}
                   title={NOME_POSICAO_CAMPO[p]}
                 >
                   <span
@@ -1264,7 +1268,7 @@ function OpcaoPapel({
       aria-pressed={ativo}
       onClick={onClick}
       title={descricao}
-      className={`flex items-center gap-2 rounded-sm px-2 py-0.5 text-left ${ativo ? "bg-canarinho/20 ring-1 ring-canarinho" : "hover:bg-white/5"}`}
+      className={`flex items-center gap-2 rounded-sm px-2 py-0.5 text-left ${ativo ? "bg-canarinho/20 ring-1 ring-inset ring-canarinho" : "hover:bg-white/5"}`}
     >
       <span
         className="w-6 shrink-0 text-right font-bold"
