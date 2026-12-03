@@ -2,9 +2,11 @@
  * Edições do Editor de Equipes. Toda mudança vira um patch sobre o banco oficial:
  * o banco não muda, o patch guarda só o que o usuário alterou e pode ser exportado e compartilhado.
  */
-import type { Banco, Patch } from "./schemas/banco";
+import type { Banco, Momento, Patch } from "./schemas/banco";
 import type { Clube } from "./schemas/clube";
 import type { Jogador } from "./schemas/jogador";
+import type { Pais } from "./schemas/mundo";
+import type { Selecao } from "./schemas/pessoas";
 
 export const ID_PATCH_USUARIO = "usuario/minhas-edicoes";
 
@@ -126,21 +128,75 @@ export function importarNoPatch(
   return p;
 }
 
+/** Grava um país novo ou editado. */
+export function salvarPais(patch: Patch, pais: Pais): Patch {
+  const i = patch.paises.findIndex((x) => x.codigo === pais.codigo);
+  const paises = [...patch.paises];
+  if (i < 0) paises.push(pais);
+  else paises[i] = pais;
+  return { ...patch, paises };
+}
+
+/** Grava a seleção de um país (reputação e ranking inicial). */
+export function salvarSelecao(patch: Patch, selecao: Selecao): Patch {
+  const i = patch.selecoes.findIndex((x) => x.pais === selecao.pais);
+  const selecoes = [...patch.selecoes];
+  if (i < 0) selecoes.push(selecao);
+  else selecoes[i] = selecao;
+  return { ...patch, selecoes };
+}
+
+/**
+ * Grava a fotografia do momento real (técnicos de verdade, ranking da Fifa, temporadas): o patch
+ * leva a fotografia inteira, já com a mudança.
+ */
+export function salvarMomento(patch: Patch, momento: Momento): Patch {
+  return { ...patch, momento };
+}
+
 /** Aplica um patch de terceiros por cima das edições atuais (o que vem depois vale). */
 export function juntarPatches(atual: Patch, novo: Patch): Patch {
   let p = importarNoPatch(atual, { clubes: novo.clubes, jogadores: novo.jogadores });
   for (const id of novo.remover.clubes) p = removerClube(p, id, true);
   for (const id of novo.remover.jogadores) p = removerJogador(p, id, true);
-  return p;
+  for (const x of novo.paises) p = salvarPais(p, x);
+  for (const x of novo.selecoes) p = salvarSelecao(p, x);
+  for (const x of novo.competicoes) p = salvarCompeticao(p, x);
+  const porChave = <T>(a: readonly T[], b: readonly T[], k: (x: T) => string): T[] => [
+    ...a.filter((x) => !b.some((y) => k(y) === k(x))),
+    ...b,
+  ];
+  return {
+    ...p,
+    estados: porChave(p.estados, novo.estados, (e) => `${e.pais}/${e.sigla}`),
+    datasFifa: porChave(p.datasFifa, novo.datasFifa, (d) => d.nome),
+    tecnicos: porChave(p.tecnicos, novo.tecnicos, (t) => t.id),
+    remover: {
+      ...p.remover,
+      competicoes: [...new Set([...p.remover.competicoes, ...novo.remover.competicoes])],
+      tecnicos: [...new Set([...p.remover.tecnicos, ...novo.remover.tecnicos])],
+    },
+    ...(novo.momento ? { momento: novo.momento } : {}),
+  };
 }
 
 /** Quantas mudanças o patch guarda. */
 export function totalDeEdicoes(patch: Patch): number {
+  const r = patch.remover;
   return (
     patch.clubes.length +
     patch.jogadores.length +
-    patch.remover.clubes.length +
-    patch.remover.jogadores.length
+    patch.paises.length +
+    patch.estados.length +
+    patch.datasFifa.length +
+    patch.competicoes.length +
+    patch.selecoes.length +
+    patch.tecnicos.length +
+    r.clubes.length +
+    r.jogadores.length +
+    r.competicoes.length +
+    r.tecnicos.length +
+    (patch.momento ? 1 : 0)
   );
 }
 
@@ -164,7 +220,7 @@ export function novoId(prefixo: string, nome: string, existe: (id: string) => bo
 }
 
 /** Grava uma competição editada no patch. */
-function salvarCompeticao(patch: Patch, competicao: Patch["competicoes"][number]): Patch {
+export function salvarCompeticao(patch: Patch, competicao: Patch["competicoes"][number]): Patch {
   return { ...patch, competicoes: trocar(patch.competicoes, competicao) };
 }
 

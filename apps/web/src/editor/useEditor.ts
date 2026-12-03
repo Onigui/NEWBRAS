@@ -10,12 +10,18 @@ import {
   removerJogador,
   salvarClube,
   salvarJogador,
+  salvarMomento,
+  salvarPais,
+  salvarSelecao,
   totalDeEdicoes,
   transferirJogador,
   type Banco,
   type Clube,
   type Jogador,
+  type Momento,
+  type Pais,
   type Patch,
+  type Selecao,
 } from "@newbras/data";
 import { carregarBase } from "../dados/base";
 import { apagarPatch, lerPatchSalvo, salvarPatch } from "./armazenamento";
@@ -115,6 +121,24 @@ export function useEditor() {
       transferir: (j: Jogador, destino: string | undefined) =>
         mudar((p) =>
           transferirJogador(p, j, destino, destino ? indices?.numerosOcupados(destino) : undefined),
+        ),
+      salvarPais: (pais: Pais) => mudar((p) => salvarPais(p, pais)),
+      salvarSelecao: (selecao: Selecao) => mudar((p) => salvarSelecao(p, selecao)),
+      /** Muda a fotografia do momento real (técnicos de verdade, ranking da Fifa). */
+      mudarMomento: (f: (m: Momento) => Momento) =>
+        mudar((p) =>
+          salvarMomento(
+            p,
+            f(
+              p.momento ??
+                base?.momento ?? {
+                  data: hoje(),
+                  melhoresDoMundo: [],
+                  temporadas: [],
+                  tecnicos: [],
+                },
+            ),
+          ),
         ),
       importar: (itens: { clubes?: Clube[]; jogadores?: Jogador[] }) =>
         mudar((p) => importarNoPatch(p, itens)),
