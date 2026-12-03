@@ -63,7 +63,7 @@ describe("treino e entrosamento (17j)", () => {
     expect(evolucaoDoTreino(finalizacao, jovem, "2027-03-10") * 300).toBeGreaterThan(1);
   });
 
-  it("o entrosamento do time vem dos titulares e da formação, e rende até 4%", () => {
+  it("o entrosamento do time vem dos titulares e da formação, e só desconta abaixo de 70", () => {
     const c = {
       jogadores: { a: { entrosamento: 100 }, b: { entrosamento: 100 }, c: {} },
       formacoes: { "4-4-2": 100 },
@@ -72,8 +72,10 @@ describe("treino e entrosamento (17j)", () => {
     expect(entrosamentoDoTime(c, ["c"], "4-3-3")).toBe(
       Math.round(0.8 * ENTROSAMENTO_INICIAL + 0.2 * 65),
     );
-    expect(fatorDeEntrosamento(100)).toBeCloseTo(1.04);
-    expect(fatorDeEntrosamento(75)).toBe(1);
-    expect(fatorDeEntrosamento(20)).toBeCloseTo(0.96);
+    // Alto não dá bônus; abaixo de 70, desconto até 5%.
+    expect(fatorDeEntrosamento(100)).toBe(1);
+    expect(fatorDeEntrosamento(70)).toBe(1);
+    expect(fatorDeEntrosamento(50)).toBeCloseTo(1 - (20 / 35) * 0.05);
+    expect(fatorDeEntrosamento(20)).toBeCloseTo(0.95);
   });
 });

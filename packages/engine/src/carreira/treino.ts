@@ -8,7 +8,7 @@
  *
  * **Entrosamento:** sai do tempo jogando e treinando junto, não de clube, liga ou país. Cada
  * jogador tem o seu (o contratado chega mais baixo; compatriotas no elenco aceleram), e o do time
- * é a média dos titulares com a familiaridade da formação. Rende até 4% a mais ou a menos.
+ * é a média dos titulares com a familiaridade da formação. Abaixo de 70, o time rende até 5% menos.
  */
 import type { Jogador, Posicao } from "@newbras/data";
 import { idadeEm } from "../evolucao";
@@ -139,9 +139,19 @@ export function entrosamentoDoTime(
   return Math.round(0.8 * media + 0.2 * familiaridadeDa(c, formacao));
 }
 
-/** O rendimento pelo entrosamento: 75 é neutro; 100 rende 4% a mais; 50 ou menos, 4% a menos. */
+/** A partir daqui o time rende normal; abaixo, perde até 5% (em 35 ou menos). */
+export const ENTROSAMENTO_SEM_DESCONTO = 70;
+const ENTROSAMENTO_DESCONTO_MAXIMO = 35;
+const DESCONTO_MAXIMO = 0.05;
+
+/**
+ * O rendimento pelo entrosamento (pedido do dono): entrosamento alto não dá bônus, só o baixo
+ * cobra. De 70 para cima, normal; abaixo, o desconto cresce até 5% em 35 ou menos (60: −1,4%;
+ * 50: −2,9%; 40: −4,3%). Vale para todas as ações do time (passe, drible, chute, desarme).
+ */
 export function fatorDeEntrosamento(entrosamento: number): number {
-  return 1 + Math.max(-1, Math.min(1, (entrosamento - 75) / 25)) * 0.04;
+  const falta = Math.max(0, ENTROSAMENTO_SEM_DESCONTO - entrosamento);
+  return 1 - Math.min(1, falta / ENTROSAMENTO_DESCONTO_MAXIMO) * DESCONTO_MAXIMO;
 }
 
 /**
