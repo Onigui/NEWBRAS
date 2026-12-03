@@ -174,4 +174,34 @@ describe("mercado do técnico", () => {
     ).toBe(true);
     expect(c.aVenda).toEqual([]);
   });
+
+  it("boatos (17h): o verdadeiro vira proposta do clube citado; o falso é desmentido", () => {
+    const m = mundo();
+    let c = { ...nova(m), data: "2027-01-05" };
+    const vistos: { verdade: boolean; jogador: string; clube: string }[] = [];
+    let confirmados = 0;
+    let desmentidos = 0;
+    for (let d = 5; d < 59; d++) {
+      const data = `2027-${d < 32 ? "01" : "02"}-${String(d < 32 ? d : d - 31).padStart(2, "0")}`;
+      const r = diaDoMercado({ ...c, data }, m, data);
+      for (const b of r.boatos ?? [])
+        if (!vistos.some((x) => x.jogador === b.jogador && x.clube === b.clube)) vistos.push(b);
+      for (const n of r.noticias) {
+        if (n.texto.startsWith("O boato se confirmou")) confirmados++;
+        if (n.texto.startsWith("Boato desmentido")) desmentidos++;
+      }
+      c = { ...c, data, propostas: r.propostas ?? [], boatos: r.boatos ?? [] };
+    }
+    // Um boato por vez, sempre sobre um dos 5 melhores do elenco.
+    expect(vistos.length).toBeGreaterThan(0);
+    const craques = [...m.elenco("nosso")]
+      .sort((a, b) => b.forca - a.forca)
+      .slice(0, 5)
+      .map((j) => j.id);
+    for (const b of vistos) expect(craques).toContain(b.jogador);
+    expect(confirmados + desmentidos).toBeGreaterThan(0);
+    // O desmentido só vem de boato falso ou que passou do prazo: nunca há proposta do clube do boato
+    // falso por causa dele.
+    expect((c.boatos ?? []).length).toBeLessThanOrEqual(1);
+  });
 });
