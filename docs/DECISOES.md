@@ -1659,3 +1659,14 @@ Com o jogo pronto ou perto disso (antes da Fase 18), conversar sobre:
 - **Na partida:** antes de a bola sair, o jogador ganha um destaque rápido (0,9 s): anel na cor do nível (bronze, prata, ouro) e uma placa com a estrela, o nome da especialidade e o nome dele. Depois a bola voa e vem o resultado. Com "menos movimento", a placa aparece parada, sem crescer.
 - **Opções:** "Destaque das especialidades na partida" (ligado de fábrica). Desligado, o lance sai sem a pausa.
 - Motor 0.61.0. A segunda parte da 17d põe as especialidades nas telas (ficha, cartão, olheiro, mercado), a notícia de subida de nível e o peso pequeno no valor de mercado e na escolha da CPU.
+
+## 17d, segunda parte: especialidades nas telas, notícia de subida e peso no mercado (03/12/2026)
+
+- **Ficha:** a aba "Especialidades" do jogador (feita na 17b) segue como a ficha completa: nível, o que faz e quanto falta para o próximo.
+- **Cartão do campo:** na escalação, cada jogador ganha uma estrela na cor da melhor especialidade (bronze, prata, ouro), com o número de especialidades ao lado quando tem mais de uma. A dica lista todas.
+- **Mercado:** coluna "Especialidades" com as duas melhores em plaquinhas da cor do nível (as outras na dica, com "+n") e filtro por especialidade. Com posição escolhida, o filtro mostra só as que servem (de goleiro ou de linha); com o filtro ligado, a especialidade buscada aparece primeiro na coluna.
+- **Olheiro e base:** os relatórios do olheiro e a lista dos garotos da base mostram as especialidades do mesmo jeito.
+- **Notícia de subida:** depois de cada jogo, quem do elenco ganhou uma especialidade ou subiu de nível vira notícia ("ganhou a especialidade X (bronze)", "subiu para prata em X", "chegou ao ouro em X"). Na primeira conta não há com o que comparar, então nada é anunciado; a histerese da 17b evita notícia de sobe e desce.
+- **Peso no valor de mercado:** 2% por nível de especialidade (bronze 1, prata 2, ouro 3), até 12%. Calculado sem a data, para não depender de quando foi feito.
+- **Peso na escolha da CPU:** entre os candidatos que cabem no orçamento, a CPU compara força mais 1,5 por nível de especialidade. A força continua mandando; a especialidade desempata.
+- Motor 0.62.0. Com isso, a 17d está completa. A próxima é a 17e (cerimônia do melhor do mundo).

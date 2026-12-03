@@ -4,7 +4,14 @@
  * oferecidos por empréstimo, emprestados, pré-contratos e transferências do clube.
  */
 import { useState } from "react";
-import { NOME_POSICAO, type Jogador, type Posicao } from "@newbras/data";
+import {
+  DADOS_ESPECIALIDADE,
+  ESPECIALIDADES,
+  NOME_POSICAO,
+  type Especialidade,
+  type Jogador,
+  type Posicao,
+} from "@newbras/data";
 import {
   aceitarProposta,
   avaliarTroca,
@@ -12,6 +19,7 @@ import {
   condicoesDoEmprestimo,
   contratarLivre,
   darLance,
+  especialidadesDoJogador,
   dataCurta,
   fimParaPreContrato,
   idadeEm,
@@ -42,6 +50,7 @@ import {
 } from "@newbras/engine";
 import { locale, t } from "@newbras/textos";
 import { Campo, estiloCampo } from "../editor/ui";
+import { SeloDeEspecialidades } from "../components/SeloDeEspecialidades";
 import type { MundoMontado } from "./useCarreira";
 
 const botao =
@@ -242,6 +251,7 @@ export function Mercado({
     valorMax: 0,
     livres: false,
     fimDeContrato: false,
+    especialidade: "" as Especialidade | "",
   });
   const [lista, setLista] = useState<Jogador[] | null>(null);
   const [aberto, setAberto] = useState<{ id: string; modo: Modo } | null>(null);
@@ -277,7 +287,8 @@ export function Mercado({
         (!filtro.posicao || j.posicao === filtro.posicao) &&
         (!busca || j.nome.toLowerCase().includes(busca)) &&
         (!filtro.valorMax || valorDeMercado(j, c.data) <= filtro.valorMax) &&
-        (!filtro.fimDeContrato || (!!j.clube && !!fimParaPreContrato(j, c.data))),
+        (!filtro.fimDeContrato || (!!j.clube && !!fimParaPreContrato(j, c.data))) &&
+        (!filtro.especialidade || !!especialidadesDoJogador(j, c.data)[filtro.especialidade]),
     );
     achados.sort((a, b) => b.forca - a.forca);
     setLista(achados.slice(0, LIMITE));
@@ -629,12 +640,39 @@ export function Mercado({
             <select
               className={estiloCampo}
               value={filtro.posicao}
-              onChange={(e) => setFiltro({ ...filtro, posicao: e.target.value as Posicao | "" })}
+              onChange={(e) => {
+                const posicao = e.target.value as Posicao | "";
+                // Especialidade de goleiro não serve para jogador de linha (e o contrário).
+                const serve =
+                  !filtro.especialidade ||
+                  !posicao ||
+                  DADOS_ESPECIALIDADE[filtro.especialidade].goleiro === (posicao === "G");
+                setFiltro({ ...filtro, posicao, ...(serve ? {} : { especialidade: "" }) });
+              }}
             >
               <option value="">{t("Todas")}</option>
               {(["G", "Z", "L", "M", "A"] as const).map((p) => (
                 <option key={p} value={p}>
                   {NOME_POSICAO[p]}
+                </option>
+              ))}
+            </select>
+          </Campo>
+          <Campo rotulo={t("Especialidade")}>
+            <select
+              className={estiloCampo}
+              value={filtro.especialidade}
+              onChange={(e) =>
+                setFiltro({ ...filtro, especialidade: e.target.value as Especialidade | "" })
+              }
+            >
+              <option value="">{t("Qualquer")}</option>
+              {ESPECIALIDADES.filter(
+                (e) =>
+                  !filtro.posicao || DADOS_ESPECIALIDADE[e].goleiro === (filtro.posicao === "G"),
+              ).map((e) => (
+                <option key={e} value={e}>
+                  {DADOS_ESPECIALIDADE[e].nome}
                 </option>
               ))}
             </select>
@@ -693,6 +731,7 @@ export function Mercado({
                 <th className="py-1 pr-2 text-right">{t("Idade")}</th>
                 <th className="py-1 pr-2 text-right">{t("Força")}</th>
                 <th className="py-1 pr-2 text-right">{t("Pot.")}</th>
+                <th className="py-1 pr-2">{t("Especialidades")}</th>
                 <th className="py-1 pr-2">{t("Clube")}</th>
                 <th className="py-1 pr-2 text-right">{t("Valor")}</th>
                 <th className="py-1 pr-2" />
@@ -732,6 +771,12 @@ export function Mercado({
                     <td className="py-1 pr-2 text-right">{idadeEm(j.nascimento, c.data)}</td>
                     <td className="py-1 pr-2 text-right font-bold">{j.forca}</td>
                     <td className="py-1 pr-2 text-right text-suave">{j.potencial}</td>
+                    <td className="py-1 pr-2">
+                      <SeloDeEspecialidades
+                        especialidades={especialidadesDoJogador(j, c.data)}
+                        primeiro={filtro.especialidade || undefined}
+                      />
+                    </td>
                     <td className="py-1 pr-2 text-suave">
                       {j.clube ? nomeClube(j.clube) : t("livre")}
                     </td>

@@ -5,6 +5,7 @@
  * Tudo é determinístico: o mesmo salvamento, avançado do mesmo jeito, dá o mesmo resultado.
  */
 import type {
+  Especialidade,
   Especialidades,
   Banco,
   Clube,
@@ -17,6 +18,7 @@ import type {
   Patch,
 } from "@newbras/data";
 import {
+  DADOS_ESPECIALIDADE,
   detalhesDosAtributos,
   especialidadesDosDetalhes,
   RESERVAS_PADRAO,
@@ -1313,6 +1315,13 @@ export function registrarJogo(
     : resultadoNaCarreira(comConversas, mundo, gf, gc);
 }
 
+/** Junta as notícias de subida de nível às da carreira. */
+function comSubidas(c: Carreira, subidas: readonly Noticia[]): Carreira {
+  return subidas.length
+    ? { ...c, noticias: [...subidas, ...c.noticias].slice(0, MAX_NOTICIAS) }
+    : c;
+}
+
 function lancarJogo(c: Carreira, mundo: Mundo, x: Compromisso, r: ResultadoPartida): Carreira {
   const nosso: LadoCampo = x.mando === "casa" ? "casa" : "fora";
   const [gc, gf] = r.placar;
@@ -1322,6 +1331,7 @@ function lancarJogo(c: Carreira, mundo: Mundo, x: Compromisso, r: ResultadoParti
   const jogadores = { ...c.jogadores };
 
   const usados = new Set<string>();
+  const subidas: Noticia[] = [];
   for (const e of r.jogadores) {
     if (e.minutos <= 0) continue;
     usados.add(e.id);
@@ -1339,6 +1349,27 @@ function lancarJogo(c: Carreira, mundo: Mundo, x: Compromisso, r: ResultadoParti
     const especialidades = jogador
       ? especialidadesDoJogador(jogador, x.data, antes.especialidades)
       : antes.especialidades;
+    // Subiu de nível (ou ganhou uma nova)? Vira notícia. Na primeira conta não há com o que
+    // comparar, então não anuncia nada.
+    if (jogador && antes.especialidades && especialidades)
+      for (const [nome, nivel] of Object.entries(especialidades) as [Especialidade, number][]) {
+        if (nivel <= (antes.especialidades[nome] ?? 0)) continue;
+        subidas.push({
+          data: x.data,
+          tipo: "elenco",
+          ...marcar(
+            nivel >= 3
+              ? "{jogador} chegou ao ouro em {especialidade}."
+              : nivel === 2
+                ? "{jogador} subiu para prata em {especialidade}."
+                : "{jogador} ganhou a especialidade {especialidade} (bronze).",
+            {
+              jogador: jogador.nome,
+              especialidade: DADOS_ESPECIALIDADE[nome].nome,
+            },
+          ),
+        });
+      }
     jogadores[e.id] = {
       ...antes,
       ...(especialidades && Object.keys(especialidades).length ? { especialidades } : {}),
@@ -1403,22 +1434,25 @@ function lancarJogo(c: Carreira, mundo: Mundo, x: Compromisso, r: ResultadoParti
   };
 
   if (x.tipo !== "oficial" || !x.competicao || x.indice === undefined) {
-    return {
-      ...c,
-      jogadores,
-      moral,
-      agenda: c.agenda.map((y) => (y.id === x.id ? { ...y, resultado } : y)),
-      noticias: noticia(c, {
-        data: c.data,
-        tipo: "jogo",
-        ...marcar(
-          r.penaltis
-            ? "Amistoso: {casa} {gc} x {gf} {fora} (pênaltis {pc} x {pf})."
-            : "Amistoso: {casa} {gc} x {gf} {fora}.",
-          placar,
-        ),
-      }),
-    };
+    return comSubidas(
+      {
+        ...c,
+        jogadores,
+        moral,
+        agenda: c.agenda.map((y) => (y.id === x.id ? { ...y, resultado } : y)),
+        noticias: noticia(c, {
+          data: c.data,
+          tipo: "jogo",
+          ...marcar(
+            r.penaltis
+              ? "Amistoso: {casa} {gc} x {gf} {fora} (pênaltis {pc} x {pf})."
+              : "Amistoso: {casa} {gc} x {gf} {fora}.",
+            placar,
+          ),
+        }),
+      },
+      subidas,
+    );
   }
 
   // Jogo oficial: cartões e suspensões do elenco do técnico nesta competição.
@@ -1500,7 +1534,7 @@ function lancarJogo(c: Carreira, mundo: Mundo, x: Compromisso, r: ResultadoParti
       },
       ...noticias,
     ].slice(0, MAX_NOTICIAS);
-  return { ...c, jogadores, moral, competicoes, noticias };
+  return comSubidas({ ...c, jogadores, moral, competicoes, noticias }, subidas);
 }
 
 /** Carreira salva numa versão anterior: completa o que falta (as competições, no formato 2). */

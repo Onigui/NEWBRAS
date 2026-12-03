@@ -5,6 +5,7 @@
  * cabe no bolso. O vendedor decide pela mesma regra do técnico (situação e peso do jogador). Quem
  * passa de 30 no elenco dispensa o mais fraco, que vira livre.
  */
+import { niveisDeEspecialidade } from "../elenco/detalhes";
 import type { Jogador, Posicao } from "@newbras/data";
 import { marcar } from "@newbras/textos";
 import type { Carreira, Mundo, Noticia } from "../carreira/carreira";
@@ -160,14 +161,16 @@ export function mercadoDaCpu(
       if (j && j.clube && j.clube !== comprador.id && j.clube !== c.clube && cabe(j))
         if (!olhados.some((x) => x.id === j.id)) olhados.push(j);
     }
-    let escolha: { j: Jogador; valor: number } | undefined;
+    let escolha: { j: Jogador; valor: number; nota: number } | undefined;
     for (const j of olhados) {
       const vendedor = mundo.clube(j.clube ?? "");
       if (!vendedor || !aberta(comprador.pais)) continue;
       const r = respostaDeVenda(mundo, situacao(vendedor.id), j, Number.MAX_SAFE_INTEGER, data);
       if (r.tipo !== "aceita" || r.pedido > orcamento) continue;
       if (tamanhoDe(vendedor.id) <= 18) continue;
-      if (!escolha || j.forca > escolha.j.forca) escolha = { j, valor: r.pedido };
+      // A força manda; as especialidades desempatam com um peso pequeno (1,5 por nível).
+      const nota = j.forca + 1.5 * niveisDeEspecialidade(j);
+      if (!escolha || nota > escolha.nota) escolha = { j, valor: r.pedido, nota };
     }
     if (!escolha) continue;
     const { j, valor } = escolha;
