@@ -1900,3 +1900,18 @@ O dono pediu para passar o cronograma, o DECISOES, o IDEIAS e o PARIDADE atrás 
   - Efeito de cada um: os pequenos (3 contra 3, 4 contra 4) repetem ações de alta intensidade e treinam técnica, tática e físico ao mesmo tempo, com mais chutes, dribles e passes certos; os grandes (8 contra 8 a 11 contra 11) têm menos ações intensas e mais corrida em alta velocidade e sprints. Campo maior para o mesmo número de jogadores cansa mais e dá menos toques na bola; deixa o time mais largo e espalhado.
   - A semana de treino (microciclo) nos clubes: dois dias de recuperação depois do jogo (quem não jogou faz um treino de compensação); no 4º dia antes do jogo, a sessão de força, com jogos reduzidos em espaço pequeno e muita aceleração e freada; no 3º, a de resistência, com jogos médios e grandes e transições; nos dois últimos, carga menor, velocidade e, na véspera, ativação com rondos, jogos pequenos e preparação tática.
   - **No jogo:** o automático segue essa semana de verdade (recuperação, força com jogos pequenos, resistência com jogos grandes, velocidade e ativação na véspera), ajustando quando os jogos ficam a menos de 4 dias um do outro. O técnico pode trocar a atividade do dia entre rondo, jogo reduzido pequeno, médio, grande e coletivo 11 contra 11, cada um com o seu efeito (técnica, intensidade, velocidade, entrosamento no esquema) e a sua carga. Os jogos reduzidos e o coletivo são jogados pelo motor, em campo do tamanho certo, e dá para assistir.
+
+## 17j, segunda parte (primeira leva): estrutura da base, sub-17 e sub-20, joias em foco (03/12/2026)
+
+- **Estrutura da base** em níveis de 1 a 5, no topo da aba Base. Começa pela reputação do clube.
+  - Custa 15 mil euros × nível² por mês (linha "Categoria de base" nas finanças): 15 mil no nível 1, 375 mil no 5.
+  - Subir um nível é uma obra paga na hora (400 mil × o nível novo², lançada em "Obras") que fica pronta em 4 meses. Descer é na hora, sem devolução, e corta o custo.
+  - Vagas: 12 no nível 1, 3 a mais por nível (24 no 5).
+  - Peneira: 2 a 4 garotos, mais 1 no nível 4 e mais 2 no 5; a qualidade sobe 2 pontos por nível acima do 3 (e cai abaixo); a chance de vir uma joia (10 pontos acima) é de 8% por nível.
+  - Evolução além da curva: +0,0012 ponto por dia por nível acima do 3 (uns 0,9 ponto por ano no nível 5); os níveis 1 e 2 atrasam do mesmo jeito, até −3. O ganho fica no garoto (`extra`) e vai com ele quando sobe, sem passar do potencial.
+  - O técnico da base vê a faixa de potencial de cada garoto como um olheiro do nível da estrutura (5: erra por 1; 1: por até 7).
+- **Sub-17 e sub-20:** a lista da base se divide pela idade (até 17 e de 18 a 19), já pensando nas competições de base.
+- **Joias:** o garoto cuja faixa vista tem o meio em 75 ou no nível do clube + 5 ganha o selo "joia".
+- **Joias em foco (treino focado):** até 3 garotos treinam com atenção especial e ganham uns 1,5 ponto a mais por ano. Por padrão o técnico da base escolhe (os 3 de maior potencial visto) e manda um relatório no primeiro dia de cada mês, com quem está pronto para subir (16 anos ou mais e força perto da média do elenco). O técnico pode escolher ele mesmo e devolver a escolha quando quiser.
+- Motor 0.72.0.
+- **Próxima leva:** competições de base de verdade (Brasileirão sub-20 e sub-17, Copinha em janeiro e as de cada país), simuladas nos dias sem jogo do profissional, com resultado, notícia e jogo assistível; o elenco de cada categoria se completa com garotos sem ficha para fechar o time.

@@ -10,12 +10,20 @@ import {
   diaDaBase,
   enviarOlheiro,
   faixaDoOlheiro,
+  focoDaBase,
+  mudarFocoDaBase,
+  nivelDaBase,
+  reduzirBase,
+  vagasNaBase,
   jogadorDaBaseNaData,
   olheirosDisponiveis,
   podePromover,
   promover,
 } from "./base";
 import { mundoNaData } from "./mundo";
+import { melhorarBase } from "../financas/estruturaDaBase";
+import { caixaDe } from "../mercado/comum";
+import { somarDias } from "../carreira/datas";
 
 const BRASIL = {
   codigo: "BRA",
@@ -145,5 +153,42 @@ describe("categoria de base", () => {
     const novos = peneira.base!.jogadores.filter((b) => b.origem === "peneira");
     expect(novos.length).toBeGreaterThanOrEqual(2);
     expect(novos.length).toBeLessThanOrEqual(Math.min(4, BASE_MAXIMA));
+  });
+});
+
+describe("estrutura da base (17j)", () => {
+  it("a obra cobra na hora, fica pronta em 4 meses e abre mais vagas; reduzir desce na hora", () => {
+    const m = mundo();
+    let c = nova(m);
+    expect(nivelDaBase(c, m)).toBe(2);
+    c = { ...c, caixa: 50_000_000 };
+    const r = melhorarBase(c, m);
+    expect(r.resultado).toBe("ok");
+    expect(caixaDe(r.carreira, m)).toBe(50_000_000 - 3_600_000);
+    expect(melhorarBase(r.carreira, m).resultado).toBe("em-obra");
+    const pronta = diaDaBase(r.carreira, m, somarDias(c.data, 125), false);
+    expect(pronta.base?.estrutura).toBe(3);
+    expect(pronta.base?.obra).toBeUndefined();
+    expect(vagasNaBase(3)).toBe(18);
+    expect(nivelDaBase(reduzirBase({ ...c, base: pronta.base! }, m), m)).toBe(2);
+  });
+
+  it("as joias em foco evoluem além da curva; o técnico pode trocar o foco", () => {
+    const m = mundo();
+    let c = nova(m);
+    expect(focoDaBase(c, m).length).toBe(2);
+    c = mudarFocoDaBase(c, m, "quase20");
+    expect(focoDaBase(c, m)).toEqual(["garoto"]);
+    // Um ano com o garoto em foco: ganha força além da curva.
+    let atual = c;
+    for (let d = 0; d < 365; d += 1) {
+      const data = somarDias(c.data, d + 1);
+      atual = { ...atual, base: diaDaBase(atual, m, data, false).base! };
+    }
+    const garoto = baseDe(atual, m).jogadores.find((b) => b.j.id === "garoto")!;
+    expect(garoto.extra ?? 0).toBeGreaterThan(1);
+    expect(jogadorDaBaseNaData(garoto, somarDias(c.data, 366)).forca).toBeGreaterThan(
+      jogadorDaBaseNaData({ ...garoto, extra: 0 }, somarDias(c.data, 366)).forca,
+    );
   });
 });

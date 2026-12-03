@@ -15,7 +15,7 @@ export {
 export { convocar, TAMANHO_DA_CONVOCACAO, VAGAS_DA_CONVOCACAO } from "./selecoes/convocacao";
 
 /** Versão do motor. Muda quando o resultado de uma mesma semente pode mudar. */
-export const ENGINE_VERSION = "0.71.0";
+export const ENGINE_VERSION = "0.72.0";
 export {
   CHANCE_DE_AMISTOSO,
   diasDosAmistosos,
@@ -61,6 +61,21 @@ export {
 export {
   BASE_MAXIMA,
   baseDe,
+  categoriaDaBase,
+  custoDaObraNaBase,
+  custoMensalDaBase,
+  ehJoia,
+  faixaNaBase,
+  FOCO_DA_BASE_MAXIMO,
+  focoAutomatico,
+  focoDaBase,
+  IDADE_SUB_17,
+  MESES_DE_OBRA_NA_BASE,
+  mudarFocoDaBase,
+  NIVEL_MAXIMO_DA_BASE,
+  nivelDaBase,
+  reduzirBase,
+  vagasNaBase,
   contratarOlheiro,
   contratarProspecto,
   demitirOlheiro,
@@ -129,6 +144,7 @@ export {
   type ResultadoPreContrato,
   type ResultadoTroca,
 } from "./mercado/negocios";
+export { melhorarBase } from "./financas/estruturaDaBase";
 export { cacheDoAmistoso, responderConvite, type ConviteDeAmistoso } from "./financas/amistosos";
 export {
   aceitarConvite,
