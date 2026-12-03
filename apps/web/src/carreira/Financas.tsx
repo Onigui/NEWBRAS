@@ -41,6 +41,7 @@ const NOME: Record<CategoriaFinanceira, string> = {
   estrutura: t("Estrutura e funcionários"),
   manutencao: t("Manutenção do estádio"),
   olheiros: t("Olheiros"),
+  base: t("Categoria de base"),
   emprestimo: t("Parcelas do banco"),
   credito: t("Crédito bancário"),
   socios: t("Sócios"),
@@ -66,6 +67,7 @@ const DESPESAS: CategoriaFinanceira[] = [
   "estrutura",
   "manutencao",
   "olheiros",
+  "base",
   "obras",
   "emprestimo",
 ];

@@ -10,7 +10,8 @@
  *
  * Do clube do técnico:
  * - todo dia 1, entram TV (30% da receita anual, dividida por 12), patrocínio (22%) e comercial
- *   (6%) e saem salários, estrutura e funcionários (20%), manutenção do estádio e olheiros;
+ *   (6%) e saem salários, estrutura e funcionários (20%), manutenção do estádio, olheiros e a
+ *   estrutura da base (17j);
  * - em cada jogo em casa entra a bilheteria (público pela reputação e pela moral do time, vezes o
  *   preço do ingresso);
  * - título e vice dão premiação.
@@ -22,6 +23,7 @@ import type { Clube } from "@newbras/data";
 import { marcar } from "@newbras/textos";
 import type { Carreira, Compromisso, Mundo, Noticia } from "../carreira/carreira";
 import { contratoDe } from "../elenco/vida";
+import { custoMensalDaBase, nivelDaBase } from "../elenco/base";
 import { salarioBase } from "../gerador/jogador";
 import { tabelaDoGrupo } from "../competicoes/competicao";
 import { caixaDe } from "../mercado/comum";
@@ -55,6 +57,7 @@ export type CategoriaFinanceira =
   | "estrutura"
   | "manutencao"
   | "olheiros"
+  | "base"
   | "emprestimo"
   | "credito"
   | "socios"
@@ -169,6 +172,7 @@ export function orcamentoMensal(
     estrutura: -arredondar(r * 0.2),
     manutencao: -manutencaoMensal(mundo, c.clube, c.estadio?.capacidade),
     ...(olheiros ? { olheiros: -olheiros } : {}),
+    base: -custoMensalDaBase(nivelDaBase(c, mundo)),
   };
 }
 

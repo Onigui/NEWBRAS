@@ -6,8 +6,17 @@
  * Cada jogador da base tem o potencial de verdade escondido; o técnico só vê a faixa do relatório
  * (mais estreita com olheiro melhor) e a força de hoje. Na base e depois de promovido, ele evolui
  * pela mesma curva do resto do mundo.
+ *
+ * 17j: estrutura da base em níveis de 1 a 5 (peneira maior e melhor, mais joias, evolução mais
+ * rápida e mais vagas, com custo mensal), sub-17 e sub-20, faixa de potencial vista pelo técnico
+ * da base, joias em foco (treino focado) e o relatório do mês.
  */
-import { FORCA_TETO, type Jogador, type Posicao } from "@newbras/data";
+import {
+  BASE_MAXIMA as BASE_DO_BANCO,
+  FORCA_TETO,
+  type Jogador,
+  type Posicao,
+} from "@newbras/data";
 import { marcar } from "@newbras/textos";
 import type { Carreira, Mundo, Noticia } from "../carreira/carreira";
 import { estadoDe } from "../carreira/carreira";
@@ -18,8 +27,16 @@ import { gerarNome } from "../gerador/nomes";
 import { Rng } from "../rng";
 import { completar, forcaNaIdade, type Geracao } from "./evolucao";
 
-/** Até tantos jogadores na base (fora dos 30 do profissional). */
-export const BASE_MAXIMA = 15;
+/** Até tantos jogadores na base na estrutura padrão (nível 2); cada nível soma ou tira 3 vagas. */
+export const BASE_MAXIMA = BASE_DO_BANCO;
+/** Níveis da estrutura da base. */
+export const NIVEL_MAXIMO_DA_BASE = 5;
+/** Até tantas joias em foco (treino focado). */
+export const FOCO_DA_BASE_MAXIMO = 3;
+/** A obra de um nível da estrutura leva esses meses. */
+export const MESES_DE_OBRA_NA_BASE = 4;
+/** A base tem duas categorias: até 17 anos, sub-17; de 18 a 19, sub-20. */
+export const IDADE_SUB_17 = 17;
 /** Promoção ao profissional a partir dessa idade. */
 export const IDADE_MINIMA_PROMOCAO = 16;
 /** Quem chega a essa idade na base sem subir é dispensado. */
@@ -41,6 +58,8 @@ export interface JogadorDaBase {
   /** Quando entrou na base (ou foi promovido, para os promovidos). */
   entrada: string;
   origem: "banco" | "olheiro" | "peneira" | "renascido";
+  /** Pontos de força ganhos (ou perdidos) além da curva: estrutura e treino focado (17j). */
+  extra?: number;
 }
 
 export interface Olheiro {
@@ -70,7 +89,40 @@ export interface EstadoDaBase {
   relatorios: Relatorio[];
   /** Jogadores da base do banco que já saíram da base (promovidos ou dispensados). */
   saidosDoBanco?: string[];
+  /** Nível da estrutura, de 1 a 5 (sem ele, pela reputação do clube). */
+  estrutura?: number;
+  /** Obra para subir um nível, paga na hora. */
+  obra?: { nivel: number; fim: string };
+  /** As joias em foco escolhidas pelo técnico (sem `focoDoTecnico`, o técnico da base escolhe). */
+  foco?: string[];
+  focoDoTecnico?: boolean;
 }
+
+// ----------------------------------------------------------------------------- Estrutura
+
+/** Nível da estrutura da base: o guardado ou, na primeira vez, a reputação do clube. */
+export function nivelDaBase(c: Carreira, mundo: Mundo): number {
+  return (
+    c.base?.estrutura ??
+    Math.max(1, Math.min(NIVEL_MAXIMO_DA_BASE, mundo.clube(c.clube)?.reputacao ?? 2))
+  );
+}
+
+/** Vagas na base: 12 no nível 1, 3 a mais por nível (24 no 5). */
+export const vagasNaBase = (nivel: number) => 12 + 3 * (nivel - 1);
+
+/** Custo mensal da estrutura (funcionários, campos, alojamento): 15 mil × nível² euros. */
+export const custoMensalDaBase = (nivel: number) => 15000 * nivel * nivel;
+
+/** Custo da obra para chegar ao nível: 400 mil × nível² euros. */
+export const custoDaObraNaBase = (nivel: number) => 400000 * nivel * nivel;
+
+/** Pontos de força por dia além da curva: +0,0012 por nível acima de 3 (−0,0012 abaixo). */
+const EXTRA_DA_ESTRUTURA = 0.0012;
+/** Pontos por dia para as joias em foco (uns 1,5 por ano). */
+const EXTRA_DO_FOCO = 0.004;
+/** Abaixo disso a estrutura ruim não tira mais. */
+const EXTRA_MINIMO = -3;
 
 /** A base do clube: a guardada na carreira ou, na primeira vez, a do banco. */
 export function baseDe(c: Carreira, mundo: Mundo): EstadoDaBase {
@@ -100,7 +152,11 @@ const geracaoDe = (b: JogadorDaBase): Geracao => ({
 /** O jogador da base (ou promovido) na data: a força pela curva, desde a chegada. */
 export function jogadorDaBaseNaData(b: JogadorDaBase, data: string): Jogador {
   const g = geracaoDe(b);
-  const forca = data <= b.entrada ? b.j.forca : forcaNaIdade(g, idadeEm(b.j.nascimento, data));
+  const curva = data <= b.entrada ? b.j.forca : forcaNaIdade(g, idadeEm(b.j.nascimento, data));
+  const forca = Math.max(
+    1,
+    Math.min(Math.max(curva, b.potencialReal), curva + Math.round(b.extra ?? 0)),
+  );
   if (forca === b.j.forca) return b.j;
   const fator = forca / Math.max(1, b.j.forca);
   return {
@@ -114,6 +170,79 @@ export function jogadorDaBaseNaData(b: JogadorDaBase, data: string): Jogador {
       ]),
     ) as Jogador["atributos"],
   };
+}
+
+/** Sub-17 (até 17 anos) ou sub-20 (18 e 19). */
+export const categoriaDaBase = (idade: number): "sub-17" | "sub-20" =>
+  idade <= IDADE_SUB_17 ? "sub-17" : "sub-20";
+
+/**
+ * A faixa de potencial que o técnico da base vê: como a de um olheiro do nível da estrutura
+ * (5: erra por 1; 1: por até 7). A lenda renascida ele reconhece na hora.
+ */
+export function faixaNaBase(
+  c: Carreira,
+  mundo: Mundo,
+  b: JogadorDaBase,
+): readonly [number, number] {
+  if (b.origem === "renascido") return [b.potencialReal, b.potencialReal];
+  const nivel = nivelDaBase(c, mundo);
+  return faixaDoOlheiro(
+    new Rng(`${c.semente}:faixa-base:${b.j.id}:${nivel}`),
+    b.potencialReal,
+    nivel,
+  );
+}
+
+/** Joia: o meio da faixa vista chega a 75 ou ao nível do clube + 5. */
+export function ehJoia(c: Carreira, mundo: Mundo, b: JogadorDaBase): boolean {
+  const [a, z] = faixaNaBase(c, mundo, b);
+  return (a + z) / 2 >= Math.max(75, (mundo.clube(c.clube)?.nivel ?? 60) + 5);
+}
+
+/**
+ * As joias em foco: as escolhidas pelo técnico ou, por padrão, as 3 de maior potencial visto
+ * (o mais novo desempata).
+ */
+export function focoDaBase(c: Carreira, mundo: Mundo): string[] {
+  const base = baseDe(c, mundo);
+  const ids = new Set(base.jogadores.map((b) => b.j.id));
+  if (base.focoDoTecnico) return (base.foco ?? []).filter((id) => ids.has(id));
+  return [...base.jogadores]
+    .map((b) => ({ b, f: faixaNaBase(c, mundo, b) }))
+    .sort(
+      (x, y) =>
+        y.f[0] + y.f[1] - (x.f[0] + x.f[1]) || y.b.j.nascimento.localeCompare(x.b.j.nascimento),
+    )
+    .slice(0, FOCO_DA_BASE_MAXIMO)
+    .map((x) => x.b.j.id);
+}
+
+/** Põe ou tira o garoto do foco; a partir daí quem escolhe é o técnico. */
+export function mudarFocoDaBase(c: Carreira, mundo: Mundo, id: string): Carreira {
+  const base = baseDe(c, mundo);
+  const atual = focoDaBase(c, mundo);
+  const foco = atual.includes(id)
+    ? atual.filter((x) => x !== id)
+    : atual.length < FOCO_DA_BASE_MAXIMO
+      ? [...atual, id]
+      : atual;
+  return { ...c, base: { ...base, foco, focoDoTecnico: true } };
+}
+
+/** Devolve a escolha das joias ao técnico da base. */
+export function focoAutomatico(c: Carreira, mundo: Mundo): Carreira {
+  const base = baseDe(c, mundo);
+  const { foco: _, focoDoTecnico: __, ...resto } = base;
+  return { ...c, base: resto };
+}
+
+/** Desce um nível da estrutura na hora (sem devolução); cancela a obra em andamento. */
+export function reduzirBase(c: Carreira, mundo: Mundo): Carreira {
+  const nivel = nivelDaBase(c, mundo);
+  if (nivel <= 1) return c;
+  const { obra: _, ...base } = baseDe(c, mundo);
+  return { ...c, base: { ...base, estrutura: nivel - 1 } };
 }
 
 // ------------------------------------------------------------------------------ Olheiros
@@ -223,7 +352,7 @@ function prospecto(
 export function contratarProspecto(c: Carreira, mundo: Mundo, relatorio: string): Carreira {
   const base = baseDe(c, mundo);
   const r = base.relatorios.find((x) => x.id === relatorio);
-  if (!r || base.jogadores.length >= BASE_MAXIMA) return c;
+  if (!r || base.jogadores.length >= vagasNaBase(nivelDaBase(c, mundo))) return c;
   return {
     ...c,
     base: {
@@ -310,12 +439,18 @@ export function dispensarDaBase(c: Carreira, mundo: Mundo, id: string): Carreira
 
 // --------------------------------------------------------------------------------- O dia
 
-/** Garotos da peneira de cada temporada: 2 a 4 do país do clube, pelo nível do clube. */
+/**
+ * Garotos da peneira de cada temporada, do país do clube: 2 a 4 (mais 1 no nível 4 e mais 2 no 5),
+ * com qualidade pelo nível do clube e da estrutura (2 pontos por nível acima ou abaixo do 3). A
+ * chance de vir uma joia (10 pontos acima) é de 8% por nível.
+ */
 function peneira(c: Carreira, mundo: Mundo, data: string): JogadorDaBase[] {
   const clube = mundo.clube(c.clube);
   const pais = mundo.pais(clube?.pais ?? "");
+  const estrutura = nivelDaBase(c, mundo);
   const rng = new Rng(`${c.semente}:peneira:${data}`);
-  const n = rng.int(2, 4);
+  const n = rng.int(2, 4) + Math.max(0, estrutura - 3);
+  const joia = rng.chance(0.08 * estrutura) ? rng.int(0, n - 1) : -1;
   return Array.from({ length: n }, (_, i) => {
     const id = `peneira-${c.clube}-${data}-${i}`;
     const j = completar(
@@ -326,7 +461,7 @@ function peneira(c: Carreira, mundo: Mundo, data: string): JogadorDaBase[] {
         posicao: rng.weighted<Posicao>(["G", "Z", "L", "M", "A"], (x) =>
           x === "G" ? 1 : x === "M" ? 3 : 2,
         ),
-        nivel: Math.max(35, (clube?.nivel ?? 60) - 6),
+        nivel: Math.max(35, (clube?.nivel ?? 60) - 6 + 2 * (estrutura - 3) + (i === joia ? 10 : 0)),
         hoje: data,
         idade: rng.int(15, 16),
       }),
@@ -388,7 +523,60 @@ export function diaDaBase(
     }
     return o;
   });
-  let jogadores = base.jogadores;
+  // A obra da estrutura termina.
+  let estrutura = nivelDaBase({ ...c, base }, mundo);
+  let obra = base.obra;
+  if (obra && obra.fim <= data) {
+    estrutura = obra.nivel;
+    obra = undefined;
+    noticias.push({
+      data,
+      tipo: "elenco",
+      ...marcar("A obra da base terminou: a estrutura chegou ao nível {nivel}.", {
+        nivel: estrutura,
+      }),
+    });
+  }
+  // Evolução além da curva: a estrutura e o treino das joias em foco.
+  const foco = new Set(focoDaBase({ ...c, base }, mundo));
+  let jogadores = base.jogadores.map((b) => {
+    const ritmo = EXTRA_DA_ESTRUTURA * (estrutura - 3) + (foco.has(b.j.id) ? EXTRA_DO_FOCO : 0);
+    if (!ritmo) return b;
+    const curva = jogadorDaBaseNaData({ ...b, extra: 0 }, data).forca;
+    const extra = Math.max(
+      EXTRA_MINIMO,
+      Math.min(Math.max(0, b.potencialReal - curva), (b.extra ?? 0) + ritmo),
+    );
+    return extra === b.extra ? b : { ...b, extra };
+  });
+  // O relatório do técnico da base, no primeiro dia do mês.
+  if (data.endsWith("-01") && jogadores.length) {
+    const nomes = (ids: string[]) =>
+      ids
+        .map((id) => jogadores.find((b) => b.j.id === id)?.j.nome)
+        .filter(Boolean)
+        .join(", ");
+    const elenco = mundo.elenco(c.clube);
+    const media = elenco.length ? elenco.reduce((s, j) => s + j.forca, 0) / elenco.length : 99;
+    const prontos = jogadores.filter(
+      (b) =>
+        idadeEm(b.j.nascimento, data) >= IDADE_MINIMA_PROMOCAO &&
+        jogadorDaBaseNaData(b, data).forca >= media - 3,
+    );
+    if (foco.size)
+      noticias.push({
+        data,
+        tipo: "elenco",
+        ...(prontos.length
+          ? marcar(
+              "Relatório do técnico da base: joias em foco, {foco}. Prontos para subir: {prontos}.",
+              { foco: nomes([...foco]), prontos: nomes(prontos.map((b) => b.j.id)) },
+            )
+          : marcar("Relatório do técnico da base: joias em foco, {foco}.", {
+              foco: nomes([...foco]),
+            })),
+      });
+  }
   // Quem chegou aos 20 sem subir é dispensado.
   const velhos = jogadores.filter((b) => idadeEm(b.j.nascimento, data) >= IDADE_DISPENSA);
   if (velhos.length) {
@@ -403,7 +591,7 @@ export function diaDaBase(
   }
   // A peneira da temporada nova.
   if (virouTemporada) {
-    const vagas = BASE_MAXIMA - jogadores.length;
+    const vagas = vagasNaBase(estrutura) - jogadores.length;
     const novos = peneira(c, mundo, data).slice(0, Math.max(0, vagas));
     if (novos.length) {
       jogadores = [...jogadores, ...novos];
@@ -416,8 +604,11 @@ export function diaDaBase(
       });
     }
   }
+  const { obra: _obra, ...semObra } = base;
   base = {
-    ...base,
+    ...semObra,
+    ...(obra ? { obra } : {}),
+    estrutura,
     jogadores,
     olheiros,
     relatorios,
