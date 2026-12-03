@@ -156,7 +156,7 @@ export function Editor({ onBack }: { onBack: () => void }) {
           {secao === "times" && (
             <Botao onClick={() => setJanela({ tipo: "novo-clube" })}>{t("Adicionar time")}</Botao>
           )}
-          <Botao onClick={() => setJanela({ tipo: "arquivos" })}>{t("Planilhas e patches")}</Botao>
+          <Botao onClick={() => setJanela({ tipo: "arquivos" })}>{t("Pacotes e planilhas")}</Botao>
           <Botao variante="primario" onClick={onBack}>
             {t("Voltar ao menu")}
           </Botao>

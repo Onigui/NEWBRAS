@@ -330,3 +330,114 @@ export function vagasQueDa(
     ),
   ]);
 }
+
+/** O que um patch muda num banco, por tipo: quantos entram, mudam e saem, com alguns nomes. */
+export interface ResumoDoPatch {
+  tipo: "clubes" | "jogadores" | "competicoes" | "paises" | "selecoes" | "tecnicos";
+  novos: number;
+  alterados: number;
+  removidos: number;
+  exemplos: string[];
+}
+
+/** Resumo para a tela de importação do pacote: o que vai mudar antes de aplicar. */
+export function resumoDoPatch(
+  banco: Banco,
+  patch: Patch,
+): { tipos: ResumoDoPatch[]; momento: boolean; imagens: number } {
+  const contar = <T>(
+    tipo: ResumoDoPatch["tipo"],
+    atuais: readonly T[],
+    novos: readonly T[],
+    chave: (x: T) => string,
+    nome: (x: T) => string,
+    remover: readonly string[] = [],
+  ): ResumoDoPatch => {
+    const porChave = new Map(atuais.map((x) => [chave(x), x]));
+    let n = 0;
+    let a = 0;
+    const exemplos: string[] = [];
+    for (const x of novos) {
+      const antes = porChave.get(chave(x));
+      if (!antes) n++;
+      else if (JSON.stringify(antes) !== JSON.stringify(x)) a++;
+      else continue;
+      if (exemplos.length < 4) exemplos.push(nome(x));
+    }
+    const removidos = remover.filter((id) => porChave.has(id)).length;
+    return { tipo, novos: n, alterados: a, removidos, exemplos };
+  };
+  const tipos = [
+    contar(
+      "clubes",
+      banco.clubes,
+      patch.clubes,
+      (c) => c.id,
+      (c) => c.nome,
+      patch.remover.clubes,
+    ),
+    contar(
+      "jogadores",
+      banco.jogadores,
+      patch.jogadores,
+      (j) => j.id,
+      (j) => j.nome,
+      patch.remover.jogadores,
+    ),
+    contar(
+      "competicoes",
+      banco.competicoes,
+      patch.competicoes,
+      (c) => c.id,
+      (c) => c.nome,
+      patch.remover.competicoes,
+    ),
+    contar(
+      "paises",
+      banco.paises,
+      patch.paises,
+      (p) => p.codigo,
+      (p) => p.nome,
+    ),
+    contar(
+      "selecoes",
+      banco.selecoes,
+      patch.selecoes,
+      (s) => s.pais,
+      (s) => s.pais,
+    ),
+    contar(
+      "tecnicos",
+      banco.tecnicos,
+      patch.tecnicos,
+      (t) => t.id,
+      (t) => t.nome,
+      patch.remover.tecnicos,
+    ),
+  ].filter((r) => r.novos + r.alterados + r.removidos > 0);
+  const imagens =
+    patch.clubes.filter((c) => c.escudo?.imagem).length +
+    patch.clubes.reduce((s, c) => s + (c.camisas ?? []).filter((x) => x.imagem).length, 0);
+  const momento =
+    !!patch.momento && JSON.stringify(patch.momento) !== JSON.stringify(banco.momento);
+  return { tipos, momento, imagens };
+}
+
+/** O pacote para compartilhar: as edições com nome, versão e descrição de quem fez. */
+export function comoPacote(
+  patch: Patch,
+  o: { nome: string; autor: string; descricao?: string; hoje: string },
+): Patch {
+  const autor = slugId(o.autor || "comunidade");
+  const nome = slugId(o.nome || "pacote");
+  return {
+    ...patch,
+    meta: {
+      ...patch.meta,
+      id: `${autor}/${nome}`,
+      nome: o.nome.trim() || "Pacote",
+      atualizadoEm: o.hoje,
+      ...(o.descricao?.trim() ? { descricao: o.descricao.trim().slice(0, 500) } : {}),
+    },
+  };
+}

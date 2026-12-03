@@ -4,7 +4,9 @@ import {
   exportarJogadoresCsv,
   importarClubesCsv,
   importarJogadoresCsv,
+  comoPacote,
   lerPatch,
+  resumoDoPatch,
   totalDeEdicoes,
   type Banco,
   type Clube,
@@ -14,7 +16,7 @@ import {
 } from "@newbras/data";
 import { baixarArquivo, lerArquivo } from "./arquivos";
 import type { Indices } from "./indices";
-import { Botao, Dialogo, ListaProblemas } from "./ui";
+import { Botao, Dialogo, ListaProblemas, estiloCampo } from "./ui";
 import { t, locale } from "@newbras/textos";
 
 interface Props {
@@ -29,7 +31,16 @@ interface Props {
   onFechar: () => void;
 }
 
-/** Planilhas (CSV) e patches: levar e trazer times e jogadores sem digitar um a um. */
+const NOME_TIPO = {
+  clubes: t("Times"),
+  jogadores: t("Jogadores"),
+  competicoes: t("Competições"),
+  paises: t("Países"),
+  selecoes: t("Seleções"),
+  tecnicos: t("Técnicos"),
+} as const;
+
+/** Pacotes (17g) e planilhas (CSV): levar e trazer o banco inteiro ou times e jogadores. */
 export function Arquivos({
   banco,
   indices,
@@ -45,6 +56,15 @@ export function Arquivos({
   const [aviso, setAviso] = useState<string>();
   const [problemas, setProblemas] = useState<Problema[]>([]);
   const [confirmar, setConfirmar] = useState(false);
+  const [previa, setPrevia] = useState<{
+    patch: Patch;
+    resumo: ReturnType<typeof resumoDoPatch>;
+  }>();
+  const [pacote, setPacote] = useState({
+    nome: patch.meta.nome === "Minhas edições" ? "" : patch.meta.nome,
+    autor: patch.meta.id.split("/")[0] === "usuario" ? "" : (patch.meta.id.split("/")[0] ?? ""),
+    descricao: patch.meta.descricao ?? "",
+  });
   const nomePais = indices.paises.find((p) => p.codigo === pais)?.nome ?? pais;
   const clubesPais = indices.clubesDoPais.get(pais) ?? [];
   const edicoes = totalDeEdicoes(patch);
@@ -67,13 +87,8 @@ export function Arquivos({
         setAviso(t("O patch tem erros e não foi aplicado."));
         return;
       }
-      onPatch(r.valor);
-      setAviso(
-        t('Patch "{nome}" aplicado: {totalDeEdicoes} mudanças.', {
-          nome: r.valor.meta.nome,
-          totalDeEdicoes: totalDeEdicoes(r.valor),
-        }),
-      );
+      // Antes de aplicar, mostra o que vai mudar.
+      setPrevia({ patch: r.valor, resumo: resumoDoPatch(banco, r.valor) });
       return;
     }
     const cabecalho = texto.split(/\r?\n/, 1)[0]?.toLowerCase() ?? "";
@@ -130,8 +145,57 @@ export function Arquivos({
       .replace(/[^a-z0-9]+/g, "-");
 
   return (
-    <Dialogo titulo={t("Planilhas e patches")} onFechar={onFechar} largura="max-w-2xl">
+    <Dialogo titulo={t("Pacotes e planilhas")} onFechar={onFechar} largura="max-w-2xl">
       <section>
+        <h3 className="font-placar text-xl font-bold text-canarinho">{t("Pacote completo")}</h3>
+        <p className="mt-1 text-sm text-suave">
+          {t(
+            "Um arquivo só com tudo o que você mudou ({edicoes} {edicoes2}): times, jogadores, competições, países, seleções, técnicos e os escudos e camisas com imagem própria. Quem receber importa com um clique.",
+            { edicoes, edicoes2: edicoes === 1 ? t("mudança") : t("mudanças") },
+          )}
+        </p>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <input
+            className={estiloCampo}
+            placeholder={t("Nome do pacote (ex.: Brasil 2027)")}
+            aria-label={t("Nome do pacote")}
+            value={pacote.nome}
+            onChange={(e) => setPacote({ ...pacote, nome: e.target.value })}
+          />
+          <input
+            className={estiloCampo}
+            placeholder={t("Seu nome ou apelido")}
+            aria-label={t("Autor do pacote")}
+            value={pacote.autor}
+            onChange={(e) => setPacote({ ...pacote, autor: e.target.value })}
+          />
+          <input
+            className={`${estiloCampo} sm:col-span-2`}
+            placeholder={t("Descrição (opcional)")}
+            aria-label={t("Descrição do pacote")}
+            maxLength={500}
+            value={pacote.descricao}
+            onChange={(e) => setPacote({ ...pacote, descricao: e.target.value })}
+          />
+        </div>
+        <Botao
+          variante="primario"
+          className="mt-3"
+          disabled={!edicoes}
+          onClick={() => {
+            const p = comoPacote(patch, { ...pacote, hoje: new Date().toISOString().slice(0, 10) });
+            baixarArquivo(
+              `${p.meta.id.replace("/", "-")}.newbras.json`,
+              JSON.stringify(p),
+              "application/json",
+            );
+          }}
+        >
+          {t("Exportar pacote")}
+        </Botao>
+      </section>
+
+      <section className="mt-6">
         <h3 className="font-placar text-xl font-bold text-canarinho">{t("Exportar planilha")}</h3>
         <p className="mt-1 text-sm text-suave">
           {t(
@@ -181,26 +245,8 @@ export function Arquivos({
       </section>
 
       <section className="mt-6">
-        <h3 className="font-placar text-xl font-bold text-canarinho">{t("Patch")}</h3>
-        <p className="mt-1 text-sm text-suave">
-          {t(
-            "O patch guarda só o que você mudou ({edicoes} {edicoes2}). Exporte para guardar ou compartilhar; importe o patch de outra pessoa para aplicar as mudanças dela por cima das suas.",
-            { edicoes, edicoes2: edicoes === 1 ? t("mudança") : t("mudanças") },
-          )}
-        </p>
+        <h3 className="font-placar text-xl font-bold text-canarinho">{t("Recomeçar")}</h3>
         <div className="mt-3 flex flex-wrap gap-2">
-          <Botao
-            disabled={!edicoes}
-            onClick={() =>
-              baixarArquivo(
-                "newbras-patch.json",
-                JSON.stringify(patch, null, 1),
-                "application/json",
-              )
-            }
-          >
-            {t("Exportar minhas edições")}
-          </Botao>
           {!confirmar ? (
             <Botao variante="perigo" disabled={!edicoes} onClick={() => setConfirmar(true)}>
               {t("Descartar todas as edições")}
@@ -228,7 +274,7 @@ export function Arquivos({
         <h3 className="font-placar text-xl font-bold text-canarinho">{t("Importar")}</h3>
         <p className="mt-1 text-sm text-suave">
           {t(
-            "Planilha de times ou de jogadores (.csv) ou patch (.json). Jogador com id que já existe muda só nas colunas preenchidas; time com id que já existe é substituído; ids novos entram no banco.",
+            "Pacote (.json), ou planilha de times ou de jogadores (.csv). O pacote mostra o que vai mudar antes de aplicar, por cima das suas edições. Na planilha, jogador com id que já existe muda só nas colunas preenchidas; time com id que já existe é substituído; ids novos entram no banco.",
           )}
         </p>
         <input
@@ -256,6 +302,69 @@ export function Arquivos({
           </p>
         )}
         <ListaProblemas problemas={problemas} />
+        {previa && (
+          <div className="mt-4 rounded-sm border border-canarinho/60 bg-[#15212d] p-3 text-sm">
+            <p className="font-bold">
+              {t("Pacote “{nome}”", { nome: previa.patch.meta.nome })}
+              <span className="ml-2 font-normal text-suave">
+                {t("versão {versao}, de {autor}", {
+                  versao: previa.patch.meta.versao,
+                  autor: previa.patch.meta.id.split("/")[0] ?? "",
+                })}
+              </span>
+            </p>
+            {previa.patch.meta.descricao && (
+              <p className="mt-1 text-suave">{previa.patch.meta.descricao}</p>
+            )}
+            <p className="mt-2 text-xs font-bold text-suave">{t("O que vai mudar")}</p>
+            <ul className="mt-1 flex flex-col gap-1">
+              {previa.resumo.tipos.map((r) => (
+                <li key={r.tipo}>
+                  <b>{NOME_TIPO[r.tipo]}:</b>{" "}
+                  {[
+                    r.novos ? t("{n} novos", { n: r.novos }) : "",
+                    r.alterados ? t("{n} alterados", { n: r.alterados }) : "",
+                    r.removidos ? t("{n} removidos", { n: r.removidos }) : "",
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
+                  {r.exemplos.length > 0 && (
+                    <span className="text-suave"> ({r.exemplos.join(", ")}…)</span>
+                  )}
+                </li>
+              ))}
+              {previa.resumo.momento && (
+                <li>{t("Técnicos de verdade e ranking da Fifa atualizados")}</li>
+              )}
+              {previa.resumo.imagens > 0 && (
+                <li>
+                  {t("Imagens próprias de escudo e camisa: {n}", { n: previa.resumo.imagens })}
+                </li>
+              )}
+              {!previa.resumo.tipos.length && !previa.resumo.momento && (
+                <li className="text-suave">{t("Nada muda: o pacote é igual ao seu banco.")}</li>
+              )}
+            </ul>
+            <div className="mt-3 flex gap-2">
+              <Botao
+                variante="primario"
+                onClick={() => {
+                  onPatch(previa.patch);
+                  setAviso(
+                    t('Pacote "{nome}" aplicado: {totalDeEdicoes} mudanças.', {
+                      nome: previa.patch.meta.nome,
+                      totalDeEdicoes: totalDeEdicoes(previa.patch),
+                    }),
+                  );
+                  setPrevia(undefined);
+                }}
+              >
+                {t("Aplicar pacote")}
+              </Botao>
+              <Botao onClick={() => setPrevia(undefined)}>{t("Cancelar")}</Botao>
+            </div>
+          </div>
+        )}
         <p className="mt-3 text-xs text-suave">
           {t("{clubes} times e {jogadores} jogadores no banco atual.", {
             clubes: banco.clubes.length.toLocaleString(locale()),

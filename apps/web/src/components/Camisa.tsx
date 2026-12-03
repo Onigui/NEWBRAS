@@ -33,19 +33,33 @@ export function Camisa({
       </defs>
       <g clipPath={`url(#c${id})`}>
         <rect width="100" height="100" fill={cor1} />
-        {padrao === "listras-verticais" &&
+        {camisa.imagem && (
+          <image
+            href={camisa.imagem}
+            x="0"
+            y="0"
+            width="100"
+            height="100"
+            preserveAspectRatio="xMidYMid slice"
+          />
+        )}
+        {!camisa.imagem &&
+          padrao === "listras-verticais" &&
           [30, 46, 62].map((x) => <rect key={x} x={x} width="8" height="100" fill={cor2} />)}
-        {padrao === "listras-horizontais" &&
+        {!camisa.imagem &&
+          padrao === "listras-horizontais" &&
           [30, 50, 70].map((y) => <rect key={y} y={y} width="100" height="9" fill={cor2} />)}
-        {padrao === "faixa-diagonal" && (
+        {!camisa.imagem && padrao === "faixa-diagonal" && (
           <path
             d="M0 30 L30 0 H48 L0 48 Z M26 100 L100 26 V44 L44 100 Z"
             fill={cor2}
             transform="translate(0 0)"
           />
         )}
-        {padrao === "metades" && <rect x="50" width="50" height="100" fill={cor2} />}
-        {padrao === "gola-contraste" && (
+        {!camisa.imagem && padrao === "metades" && (
+          <rect x="50" width="50" height="100" fill={cor2} />
+        )}
+        {!camisa.imagem && padrao === "gola-contraste" && (
           <>
             <rect y="0" width="100" height="16" fill={cor2} />
             <rect x="6" y="20" width="12" height="20" fill={cor2} />
