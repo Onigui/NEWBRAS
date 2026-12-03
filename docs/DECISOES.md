@@ -1852,3 +1852,29 @@ O dono pediu para passar o cronograma, o DECISOES, o IDEIAS e o PARIDADE atrás 
 **Decisões que esperam o dono:** vários técnicos humanos no mesmo jogo, em "hot seat", proposto para depois do lançamento (v1.1); mundo real ou fictício na versão vendida, e a fonte dos elencos, para decidir antes da Fase 18.
 
 **Proposta de ordem:** as pendências de jogo (treino, entrosamento, recordes, torcida, punições da CPU, sem clube, base, 3º lugar) e os eventos com cena entram antes da 16c, porque a revisão do visual precisa já desenhar as telas delas. Viram a **17j** (pendências de jogo) e a **17k** (eventos com cena). O mapa de calor e de passes entra na 16c, com a tela pós-jogo nova. Desafios e cartão da temporada entram com a 17i, que já mexe com conquistas.
+
+## Visual da 16c combinado e desenho da 17j (pedido do dono, 03/12/2026)
+
+**Visual da 16c (decidido entre as duas direções do canvas):** a base é a primeira direção, com o topo, as abas na vertical à esquerda e as notícias em grade com miniatura. Da segunda direção entram o próximo jogo como arte de transmissão (nomes grandes e corte diagonal nas cores dos clubes) e o plantel em cartas, com mais acabamento e elementos 3D (profundidade, luz e material), no mesmo clima da partida em 3D. Ficam de fora a faixa de placares do topo e as notícias da segunda direção. Na abertura da 16c sai um modelo juntando tudo, para o dono aprovar antes de aplicar.
+
+**17j, primeira parte: treino e entrosamento.**
+
+- **Treino:** automático por padrão (o auxiliar monta a semana) e controlável:
+  - Plano da semana com foco do time (físico, tático, finalização, bola parada ou recuperação) e intensidade (leve, normal ou forte). O forte evolui mais, cansa e arrisca lesão; o leve recupera.
+  - Coletivos do elenco, jogados pelo motor e assistíveis: rachão 5 contra 5 em campo pequeno (técnica, passe curto, drible), 10 contra 10 em meio campo (pressão e transição) e 11 contra 11 tático, titulares contra reservas (entrosamento no esquema). Quem se destaca ganha moral.
+  - Foco individual: um grupo de sub-atributos ou uma posição ou função nova.
+- **Entrosamento:** visível, com número e barra. Sai do tempo jogando e treinando junto, não de clube, liga ou país como no Ultimate Team.
+  - Do time: barra na escalação; cai um pouco com troca de formação ou muitas mudanças.
+  - De cada jogador: o contratado chega mais baixo e sobe com jogos, minutos e coletivos; mesma língua ou compatriotas no elenco aceleram.
+  - No campo: linhas entre vizinhos (verde, amarela, vermelha).
+  - Efeito pequeno, até uns 4% em passe, posicionamento e pressão.
+
+**17j, segunda parte: categorias de base.**
+
+- Tela própria, separada do profissional e completa: elencos sub-17 e sub-20, joias, treino focado para acelerar a evolução e promoção.
+- Opcional: um técnico da base cuida por padrão (relatório e notícias das joias); o técnico pode assumir.
+- Simultânea, com competições de base de verdade (Brasileirão sub-20 e sub-17, Copinha em janeiro e as de cada país), em dias sem jogo do profissional, com resultado e notícia; assistir é opcional.
+- Estrutura da base em níveis de 1 a 5: peneira melhor, mais joias e evolução mais rápida, com custo mensal.
+- Vale no modo normal e no modo história (o Teozinho começa na base).
+
+**17j, terceira parte:** torcida que reage a gastos e à venda de ídolo, perda de pontos da CPU em dívida grave, período sem clube esperando convites, recordes do clube e do técnico, jogo do 3º lugar e jogos do centenário em 2030. Depois vem a 17k (eventos com cena: sorteios, convocação, janela de transferências e disputa de pênaltis cobrança a cobrança).
