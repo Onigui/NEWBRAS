@@ -1,3 +1,5 @@
+import type { MomentoEntrada } from "@newbras/data";
+import { MOMENTO } from "./mundo/momento";
 import { CONTINENTAIS } from "./mundo/continentais";
 import { MUNDIAIS, SUPERCOPAS_CONTINENTAIS } from "./mundo/mundiais";
 import { COPAS } from "./mundo/copas";
@@ -467,7 +469,37 @@ export function montarBanco(opcoes: OpcoesBanco = {}): BancoT {
     jogadores: elencos,
     competicoes,
     selecoes: SELECOES,
+    momento: momentoDoBanco(MOMENTO, elencos, clubes),
   });
+}
+
+/**
+ * A fotografia do momento real só com o que existe no banco (quem não está no banco sai; um
+ * jogador do ranking que falta não muda a ordem dos outros).
+ */
+function momentoDoBanco(
+  m: MomentoEntrada,
+  jogadores: readonly { id: string }[],
+  clubes: readonly { id: string }[],
+): MomentoEntrada {
+  const temJogador = new Set(jogadores.map((j) => j.id));
+  const temClube = new Set(clubes.map((c) => c.id));
+  return {
+    ...m,
+    melhoresDoMundo: (m.melhoresDoMundo ?? []).map((x) => ({
+      ...x,
+      ranking: x.ranking.filter((id) => temJogador.has(id)),
+      ...(x.revelacao && !temJogador.has(x.revelacao) ? { revelacao: undefined } : {}),
+    })),
+    temporadas: (m.temporadas ?? []).map((t) => {
+      const { artilheiro, ...resto } = t;
+      return {
+        ...resto,
+        tabela: t.tabela.filter((id) => temClube.has(id)),
+        ...(artilheiro && temJogador.has(artilheiro.jogador) ? { artilheiro } : {}),
+      };
+    }),
+  };
 }
 
 /** Países com clubes já cadastrados, para acompanhar o progresso da Fase 3. */

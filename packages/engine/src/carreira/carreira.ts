@@ -13,6 +13,7 @@ import type {
   Contrato,
   DataFifa,
   Jogador,
+  Momento,
   PapelEmCampo,
   Pais,
   Patch,
@@ -110,7 +111,7 @@ import {
   titulosNaCarreira,
   type PerfilDoTecnico,
 } from "./tecnico";
-import { premiarTemporadas, rankingsDoAno, type Premios } from "./premios";
+import { premiarTemporadas, premiosDoMomento, rankingsDoAno, type Premios } from "./premios";
 import { diaDoMelhorDoMundo } from "./melhorDoMundo";
 import { freioDoCapitao, moralDaTorcida } from "./vestiario";
 import {
@@ -374,6 +375,8 @@ export interface Mundo {
   clubes?: readonly Clube[];
   /** Categoria de base do clube no banco. */
   base?(clube: string): readonly Jogador[];
+  /** Fotografia do momento real (17e): prêmios e temporadas de verdade antes da carreira. */
+  momento?: Momento;
 }
 
 export function mundoDoBanco(banco: Banco): Mundo {
@@ -428,6 +431,7 @@ export function mundoDoBanco(banco: Banco): Mundo {
     datasFifa: banco.datasFifa,
     clubes: banco.clubes,
     base: (id) => bases.get(id) ?? [],
+    ...(banco.momento ? { momento: banco.momento } : {}),
   };
 }
 
@@ -524,6 +528,8 @@ export function novaCarreira(mundo: Mundo, o: OpcoesNovaCarreira): Carreira {
     formacoesSalvas: [],
     agenda,
     competicoes: iniciarMundo(mundo, inicio, o.semente),
+    // O que aconteceu de verdade antes da carreira (temporadas e melhores do mundo do banco).
+    ...(premiosDoMomento(mundo, inicio) ? { premios: premiosDoMomento(mundo, inicio)! } : {}),
     noticias: [
       {
         data: inicio,

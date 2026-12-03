@@ -17,6 +17,47 @@ export const MetaBanco = z.object({
   atualizadoEm: Data,
 });
 
+/**
+ * Fotografia do momento real (17e): o que aconteceu antes da carreira, para o jogo começar como o
+ * futebol está de verdade. Atualizada antes do lançamento por quem mantém o banco.
+ */
+export const Momento = z.object({
+  /** Dia da fotografia. */
+  data: Data,
+  /** Edições reais do melhor do mundo (temporada de agosto a julho), com o ranking em ordem. */
+  melhoresDoMundo: z
+    .array(
+      z.object({
+        ano: z.int(),
+        /** Dia da cerimônia de verdade. */
+        data: Data,
+        /** Jogadores do 1º lugar em diante (ids do banco). */
+        ranking: z.array(Id),
+        revelacao: Id.optional(),
+        tecnico: z.object({ nome: NomeTexto, clube: Id.optional() }).optional(),
+      }),
+    )
+    .default([]),
+  /** Temporadas antes da carreira: os primeiros da tabela final e o artilheiro de cada liga. */
+  temporadas: z
+    .array(
+      z.object({
+        competicao: Id,
+        temporada: z.string(),
+        /** Dia em que a temporada terminou. */
+        data: Data,
+        /** Do campeão em diante (ids dos clubes). */
+        tabela: z.array(Id),
+        artilheiro: z
+          .object({ jogador: Id, clube: Id.optional(), gols: z.int().min(0) })
+          .optional(),
+      }),
+    )
+    .default([]),
+});
+export type Momento = z.infer<typeof Momento>;
+export type MomentoEntrada = z.input<typeof Momento>;
+
 /** Banco de dados completo: tudo que o jogo precisa para começar uma carreira. */
 export const Banco = z.object({
   formato: z.literal(FORMATO_BANCO),
@@ -29,6 +70,7 @@ export const Banco = z.object({
   competicoes: z.array(Competicao).default([]),
   selecoes: z.array(Selecao).default([]),
   tecnicos: z.array(Tecnico).default([]),
+  momento: Momento.optional(),
 });
 export type Banco = z.infer<typeof Banco>;
 export type BancoEntrada = z.input<typeof Banco>;
@@ -56,6 +98,8 @@ export const Patch = z.object({
   competicoes: z.array(Competicao).default([]),
   selecoes: z.array(Selecao).default([]),
   tecnicos: z.array(Tecnico).default([]),
+  /** Substitui a fotografia do momento real inteira. */
+  momento: Momento.optional(),
 });
 export type Patch = z.infer<typeof Patch>;
 export type PatchEntrada = z.input<typeof Patch>;

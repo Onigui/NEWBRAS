@@ -1692,3 +1692,17 @@ Com o jogo pronto ou perto disso (antes da Fase 18), conversar sobre:
 - **Moral:** os jogadores do técnico ganham moral em cada etapa (100 e 50: +2; 30: +3; finalistas: +4; entre os 10 na cerimônia: +8).
 - No 1º de janeiro ficam só as posições nos rankings mundiais (técnicos e clubes).
 - Motor 0.64.0. Com isso, a 17e está completa. A próxima é a 17f (coletiva com cena própria).
+
+## 17e, segunda parte: o melhor do mundo e os rankings com o momento real (03/12/2026)
+
+Pedido do dono: o primeiro ano não pode sair só dos campeonatos que acabaram dentro da carreira, e Champions, ligas europeias e seleções precisam valer bem mais que os campeonatos daqui. "Nem que para isso precisemos trazer dados reais de como estão as coisas no momento do lançamento", e o mesmo para a reputação de técnicos e clubes e o ranking da Fifa.
+
+- **Temporada do prêmio de agosto a julho, como o prêmio de verdade:** agosto de 2025 a julho de 2026 é o melhor do mundo de 2026. Calendário novo: 100 indicados em 10 de agosto, 50 em 24, 30 e votação em 7 de setembro, finalistas em 5 de outubro, boato em 19 de outubro e cerimônia em 26 de outubro. Entram as ligas que terminaram na janela (as europeias de maio e o Brasileirão de dezembro anterior) e os títulos e finais que terminaram nela (Champions de maio, Libertadores de novembro, Copa do Mundo de julho).
+- **Pesos novos:** cada ponto de força da liga acima de 70 vale 0,9 (antes 0,6). Títulos e finais: Copa do Mundo 8 e 3, Champions da UEFA 6 e 2,5, Euro e Copa América 4 e 1,5, Libertadores 3 e 1, outras copas de seleções 2,5 e 0,8, Mundial de Clubes 2 e 0,8, Champions da Ásia, África e Concacaf e as outras continentais 1,5 e 0,5. O vice agora também conta.
+- **Fotografia do momento real no banco** (`momento`, ver DADOS.md), com fontes e data da consulta:
+  - O Ballon d'Or 2026 de verdade (Harry Kane, Mbappé, Lamine Yamal, Rodri, Messi... os 30), com a revelação (Lamine Yamal) e o técnico do ano (Luis de la Fuente). A temporada dele terminou antes da carreira, então o primeiro melhor do mundo do jogo tem o resultado real: as listas, a votação (com o voto do técnico), o boato e a cerimônia acontecem do mesmo jeito, com folga para a votação não mudar a ordem. Os 100 e os 50 se completam com os jogadores mais fortes do mundo.
+  - O Ballon d'Or 2025 (Dembélé, os 10 primeiros) já aparece no histórico.
+  - As tabelas finais de 2025/26 (Premier League, LaLiga, Serie A, Bundesliga, Ligue 1, Liga Portugal, Eredivisie) e do Brasileirão 2025, com os artilheiros. Aparecem na aba Prêmios (campeão, tabela e artilheiro; sem a Bola de Prata, que é do jogo) e entram no ranking de clubes no lugar do estimado pelo nível.
+- **Ranking de clubes:** passa a contar também os campeões e vices de antes da carreira que o banco já tinha (Champions 2025/26 do PSG, Libertadores 2025 do Flamengo...). As continentais pesam pela confederação: Champions da UEFA e Libertadores 20 e 10; as da Ásia, África e Concacaf 9 e 4; Liga Europa e Sul-Americana 12 e 6; as outras 5 e 2. O PSG, bicampeão europeu, abre o ranking.
+- **Próximo lote (dados reais de técnicos e seleções):** o ranking da Fifa das seleções, com os pontos reais e andando com os jogos (hoje as seleções só têm reputação de 1 a 5), e os técnicos reais dos clubes grandes e das seleções com reputação (hoje os nomes são gerados pelo país). A mesma fotografia leva esses dados, atualizável antes do lançamento.
+- Motor 0.65.0.

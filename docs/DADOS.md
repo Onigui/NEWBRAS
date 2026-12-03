@@ -22,7 +22,8 @@ O banco oficial é montado pelo pacote `packages/banco`; o progresso e as fontes
   "jogadores": [],
   "competicoes": [],
   "selecoes": [],
-  "tecnicos": []
+  "tecnicos": [],
+  "momento": { "data": "2026-12-03", "melhoresDoMundo": [], "temporadas": [] }
 }
 ```
 
@@ -36,6 +37,15 @@ O banco oficial é montado pelo pacote `packages/banco`; o progresso e as fontes
 | Competição | id, nome, tipo, categoria (clubes ou seleções), escopo (país, estado, confederação, mundial), divisão, periodicidade, calendário, participantes (fixos e vagas), fases, pontos, desempate, acesso e rebaixamento, vagas que distribui                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | Seleção    | país, reputação, ranking, técnico                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Técnico    | id, nome, nacionalidade, reputação (0 a 5), clube, seleção, humano                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+
+### Momento real (17e)
+
+`momento` é uma fotografia do que aconteceu de verdade antes da carreira, para o jogo começar como o futebol está (opcional; um patch pode trocá-la inteira):
+
+- `melhoresDoMundo`: as edições reais do melhor do mundo (temporada de agosto a julho), com `ano`, `data` da cerimônia, `ranking` (ids dos jogadores, do 1º em diante), `revelacao` e `tecnico` (nome e, se for de clube, o id). A edição cuja cerimônia é antes do início da carreira entra no histórico; a que cai dentro da carreira acontece no jogo (listas, votação, boato e cerimônia) com o resultado real.
+- `temporadas`: temporadas que acabaram antes da carreira, por liga: `competicao`, `temporada`, `data` do fim, `tabela` (ids dos clubes, do campeão em diante) e `artilheiro` (jogador, clube na época e gols). Entram na aba Prêmios e no ranking de clubes no lugar do estimado pelo nível.
+
+Na montagem do banco, quem não existe no banco (jogador ou clube) sai da fotografia sem mudar a ordem dos outros. A fonte fica em `packages/banco/src/mundo/momento.ts`, com as fontes e a data da consulta; antes do lançamento, ela é atualizada com a temporada mais recente.
 
 ### Fases de competição
 

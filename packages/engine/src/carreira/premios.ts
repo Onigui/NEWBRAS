@@ -424,7 +424,10 @@ function pontosDoTitulo(comp: Competicao): [number, number] {
   if (comp.escopo.tipo === "mundial") return comp.id.includes("mundial") ? [15, 7] : [8, 4];
   if (comp.escopo.tipo === "confederacao") {
     if (comp.tipo === "supercopa") return [4, 2];
-    return /champions|libertadores/.test(comp.id) ? [20, 10] : [12, 6];
+    // A confederação pesa: a Champions da UEFA vale mais que a da Ásia ou da África.
+    const forte = comp.escopo.confederacao === "UEFA" || comp.escopo.confederacao === "CONMEBOL";
+    if (/champions|libertadores/.test(comp.id)) return forte ? [20, 10] : [9, 4];
+    return forte ? [12, 6] : [5, 2];
   }
   if (comp.escopo.tipo === "estado") return [5, 0];
   if (comp.tipo === "supercopa") return [3, 1];
@@ -473,7 +476,7 @@ export function rankingDeClubes(
   };
   const pontos = new Map<string, number>();
   const somar = (id: string, v: number) => pontos.set(id, (pontos.get(id) ?? 0) + v);
-  for (const h of c.competicoes.historico) {
+  for (const h of historicoComAnteriores(c, mundo)) {
     const comp = mundo.competicao(h.competicao);
     if (!comp || comp.categoria !== "clubes") continue;
     const w = peso(anoDaTemporada(h.temporada));
@@ -597,7 +600,71 @@ export function nomearTecnicos(
   });
 }
 
-/** Títulos de clubes e seleções que terminaram no ano (para o melhor do mundo). */
+/**
+ * Ano do melhor do mundo a que uma data pertence: a temporada vai de agosto a julho, como no
+ * prêmio de verdade (agosto de 2025 a julho de 2026 é o melhor do mundo de 2026).
+ */
+export function anoDoPremio(data: string): number {
+  const ano = Number(data.slice(0, 4));
+  return Number(data.slice(5, 7)) >= 8 ? ano + 1 : ano;
+}
+
+/** Dia (aproximado) em que uma edição terminou: o fim do calendário da competição. */
+function fimDaTemporada(comp: Competicao, temporada: string): string {
+  const ano = temporada.includes("/") ? temporada.slice(-2) : temporada.slice(0, 4);
+  const cheio = ano.length === 2 ? `20${ano}` : ano;
+  return `${cheio}-${comp.calendario?.fim ?? "06-30"}`;
+}
+
+/**
+ * O histórico das competições com os campeões de antes da carreira (os que vêm no banco), para o
+ * melhor do mundo e o ranking de clubes contarem o que aconteceu de verdade.
+ */
+export function historicoComAnteriores(c: Carreira, mundo: Mundo): RegistroHistorico[] {
+  const r = [...c.competicoes.historico];
+  const visto = new Set(r.map((h) => `${h.competicao}|${h.temporada}`));
+  for (const comp of mundo.competicoes)
+    for (const a of [
+      ...(comp.campeaoAnterior ? [comp.campeaoAnterior] : []),
+      ...(comp.campeoesAnteriores ?? []),
+    ]) {
+      const chave = `${comp.id}|${a.temporada}`;
+      if (visto.has(chave)) continue;
+      visto.add(chave);
+      r.push({
+        competicao: comp.id,
+        temporada: a.temporada,
+        campeao: a.campeao,
+        ...(a.vice ? { vice: a.vice } : {}),
+      });
+    }
+  return r;
+}
+
+/** Peso de um título (campeão, vice) no melhor do mundo: Champions e Copa do Mundo acima de tudo. */
+function pesoNoMelhorDoMundo(comp: Competicao): [number, number] | null {
+  if (comp.tipo === "eliminatorias") return null;
+  if (comp.categoria === "selecoes") {
+    if (comp.escopo.tipo === "mundial") return [8, 3];
+    if (comp.escopo.tipo !== "confederacao" || comp.tipo !== "selecoes") return null;
+    // Euro e Copa América valem mais que as outras copas de seleções.
+    return comp.escopo.confederacao === "UEFA" || comp.escopo.confederacao === "CONMEBOL"
+      ? [4, 1.5]
+      : [2.5, 0.8];
+  }
+  if (comp.escopo.tipo === "pais" || comp.escopo.tipo === "estado") return null;
+  if (/champions/.test(comp.id) && comp.escopo.tipo === "confederacao") {
+    return comp.escopo.confederacao === "UEFA" ? [6, 2.5] : [1.5, 0.5];
+  }
+  if (/libertadores/.test(comp.id)) return [3, 1];
+  if (/mundial|intercontinental/.test(comp.id)) return [2, 0.8];
+  return [1.5, 0.5];
+}
+
+/**
+ * Títulos e finais de clubes e seleções que terminaram na temporada do prêmio (agosto a julho),
+ * contando os de antes da carreira que vêm no banco.
+ */
 export function titulosDoAno(
   historico: readonly RegistroHistorico[],
   mundo: Mundo,
@@ -606,32 +673,74 @@ export function titulosDoAno(
   const clubes = new Map<string, number>();
   const selecoes = new Map<string, number>();
   for (const h of historico) {
-    if (!h.campeao || anoDaTemporada(h.temporada) !== ano) continue;
     const comp = mundo.competicao(h.competicao);
-    if (!comp || comp.tipo === "eliminatorias") continue;
+    if (!comp || anoDoPremio(fimDaTemporada(comp, h.temporada)) !== ano) continue;
+    const peso = pesoNoMelhorDoMundo(comp);
+    if (!peso) continue;
+    const [campeao, vice] = peso;
     if (comp.categoria === "selecoes") {
-      if (comp.escopo.tipo === "confederacao" && comp.tipo !== "selecoes") continue;
-      const v = comp.escopo.tipo === "mundial" ? 6 : 3;
-      selecoes.set(h.campeao, Math.max(selecoes.get(h.campeao) ?? 0, v));
-    } else if (comp.escopo.tipo !== "pais" && comp.escopo.tipo !== "estado") {
-      const v = /champions|libertadores|mundial/.test(comp.id) ? 4 : 1.5;
-      clubes.set(h.campeao, (clubes.get(h.campeao) ?? 0) + v);
+      if (h.campeao) selecoes.set(h.campeao, Math.max(selecoes.get(h.campeao) ?? 0, campeao));
+      if (h.vice) selecoes.set(h.vice, Math.max(selecoes.get(h.vice) ?? 0, vice));
+    } else {
+      if (h.campeao) clubes.set(h.campeao, (clubes.get(h.campeao) ?? 0) + campeao);
+      if (h.vice) clubes.set(h.vice, (clubes.get(h.vice) ?? 0) + vice);
     }
   }
   return { clubes, selecoes };
 }
 
+/** Quanto cada ponto de força da liga acima de 70 soma no melhor do mundo. */
+const PESO_DA_FORCA_DA_LIGA = 0.9;
+
 /**
- * A nota de cada jogador no melhor do mundo do ano (17e): entre os premiados das ligas no ano, pela
- * nota da temporada, a força da liga (cada ponto acima de 70 vale 0,6), a Bola de Ouro (+2) e os
- * títulos continentais, mundiais e da seleção que terminaram no ano. Da maior para a menor.
+ * Edição real do melhor do mundo (da fotografia do momento): o ranking de verdade manda (com
+ * folga para a votação não mudar a ordem) e os mais fortes do mundo completam os 100 indicados.
+ */
+function notasDaEdicaoReal(
+  mundo: Mundo,
+  real: NonNullable<Mundo["momento"]>["melhoresDoMundo"][number],
+): Premiado[] {
+  const premiado = (j: Jogador, nota: number): Premiado => ({
+    jogador: j.id,
+    nome: j.nome,
+    clube: j.clube ?? "",
+    posicao: j.posicao,
+    nota,
+  });
+  const r: Premiado[] = [];
+  for (const id of real.ranking) {
+    const j = mundo.jogador(id);
+    if (j?.clube) r.push(premiado(j, 200 - 3 * r.length));
+  }
+  const ja = new Set(r.map((x) => x.jogador));
+  const outros: Jogador[] = [];
+  for (const clube of mundo.clubes ?? [])
+    for (const j of mundo.elenco(clube.id)) if (!ja.has(j.id) && j.forca >= 80) outros.push(j);
+  outros.sort((a, b) => b.forca - a.forca || a.id.localeCompare(b.id));
+  for (const j of outros.slice(0, Math.max(0, 100 - r.length))) r.push(premiado(j, j.forca));
+  return r;
+}
+
+/** A edição real do ano, se a fotografia do momento tiver. */
+export function edicaoReal(mundo: Mundo, ano: number) {
+  return mundo.momento?.melhoresDoMundo.find((x) => x.ano === ano);
+}
+
+/**
+ * A nota de cada jogador no melhor do mundo do ano (17e): entre os premiados das ligas na
+ * temporada do prêmio (agosto a julho), pela nota da temporada, a força da liga (cada ponto acima
+ * de 70 vale 0,9), a Bola de Ouro (+2) e os títulos e finais continentais, mundiais e da seleção
+ * (Champions 6 e 2,5, Copa do Mundo 8 e 3, Euro e Copa América 4 e 1,5, Libertadores 3 e 1). Com
+ * a edição real na fotografia do momento, vale o ranking de verdade. Da maior para a menor.
  */
 export function notasDoAno(c: Carreira, mundo: Mundo, ano: number): Premiado[] {
-  const doAno = (c.premios?.ligas ?? []).filter((p) => Number(p.data.slice(0, 4)) === ano);
-  const titulos = titulosDoAno(c.competicoes.historico, mundo, ano);
+  const real = edicaoReal(mundo, ano);
+  if (real) return notasDaEdicaoReal(mundo, real);
+  const doAno = (c.premios?.ligas ?? []).filter((p) => anoDoPremio(p.data) === ano);
+  const titulos = titulosDoAno(historicoComAnteriores(c, mundo), mundo, ano);
   const votos = new Map<string, Premiado>();
   for (const p of doAno) {
-    const extra = (p.forcaDaLiga - 70) * 0.6;
+    const extra = (p.forcaDaLiga - 70) * PESO_DA_FORCA_DA_LIGA;
     for (const x of p.selecao) {
       const nac = mundo.jogador(x.jogador)?.nacionalidade;
       const nota =
@@ -686,4 +795,66 @@ export function rankingsDoAno(
   }
   r = { ...r, premios: novos };
   return { carreira: r, noticias };
+}
+
+/**
+ * Os prêmios de antes da carreira, da fotografia do momento real: as temporadas que já acabaram
+ * (os primeiros da tabela e o artilheiro de cada liga, para o ranking de clubes e a aba Prêmios) e
+ * os melhores do mundo de verdade cuja cerimônia foi antes do início.
+ */
+export function premiosDoMomento(mundo: Mundo, inicio: string): Premios | undefined {
+  const m = mundo.momento;
+  if (!m) return undefined;
+  const ligas: PremiosDaLiga[] = [];
+  for (const t of m.temporadas) {
+    if (t.data >= inicio || !mundo.competicao(t.competicao)) continue;
+    const tabela = t.tabela.filter((id) => mundo.clube(id));
+    if (!tabela.length) continue;
+    const forcas = tabela.map((id) => forcaDoElenco(mundo.elenco(id))).filter((f) => f > 0);
+    const forcaDaLiga = forcas.length ? forcas.reduce((a, b) => a + b, 0) / forcas.length - 4 : 70;
+    const j = t.artilheiro ? mundo.jogador(t.artilheiro.jogador) : undefined;
+    ligas.push({
+      competicao: t.competicao,
+      temporada: t.temporada,
+      data: t.data,
+      forcaDaLiga: Math.round(forcaDaLiga * 10) / 10,
+      tabela,
+      selecao: [],
+      ...(j && t.artilheiro
+        ? {
+            artilheiro: {
+              jogador: j.id,
+              nome: j.nome,
+              clube: t.artilheiro.clube ?? j.clube ?? "",
+              posicao: j.posicao,
+              nota: 0,
+              gols: t.artilheiro.gols,
+            },
+          }
+        : {}),
+    });
+  }
+  const premiado = (id: string): Premiado | undefined => {
+    const j = mundo.jogador(id);
+    return j?.clube
+      ? { jogador: j.id, nome: j.nome, clube: j.clube, posicao: j.posicao, nota: 0 }
+      : undefined;
+  };
+  const anos: MelhorDoMundo[] = m.melhoresDoMundo
+    .filter((x) => x.data < inicio)
+    .sort((a, b) => b.ano - a.ano)
+    .map((x) => {
+      const revelacao = x.revelacao ? premiado(x.revelacao) : undefined;
+      return {
+        ano: x.ano,
+        data: x.data,
+        ranking: x.ranking.map(premiado).filter((p): p is Premiado => !!p),
+        ...(x.tecnico
+          ? { tecnico: { clube: x.tecnico.clube ?? "", nome: x.tecnico.nome, humano: false } }
+          : {}),
+        ...(revelacao ? { revelacao } : {}),
+      };
+    });
+  if (!ligas.length && !anos.length) return undefined;
+  return { ligas, mundo: anos };
 }

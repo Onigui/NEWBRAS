@@ -102,7 +102,7 @@ describe("prêmios e rankings", () => {
     },
   );
 
-  it("o melhor do mundo (17e) só vale para o ano inteiro na carreira e pesa a força da liga", () => {
+  it("o melhor do mundo (17e) vale de agosto a julho e pesa a força da liga", () => {
     const c = nova("eng-arsenal");
     const premiado = (jogador: string, clube: string, nota: number) => ({
       jogador,
@@ -136,17 +136,36 @@ describe("prêmios e rankings", () => {
       },
     };
     const m = mundoNaData(base, c, c.data);
-    // 2026: a carreira começou em julho, sem a temporada inteira (17e: nem a lista dos 100 sai).
-    expect(diaDoMelhorDoMundo(comPremios, m, "2026-12-15").carreira).toBe(comPremios);
-    // A liga mais forte pesa: o da Premier League passa o do Brasileirão com nota maior.
-    expect(notasDoAno(comPremios, m, 2027).map((x) => x.jogador)).toEqual(["a", "b", "c"]);
-    const r = diaDoMelhorDoMundo(comPremios, m, "2027-12-15");
+    // A liga mais forte pesa: o da Premier League passa o do Brasileirão com nota maior. A
+    // temporada do prêmio vai de agosto a julho: a Premier de maio de 2027 e o Brasileirão de
+    // dezembro de 2027 caem em prêmios diferentes (2027 e 2028).
+    expect(notasDoAno(comPremios, m, 2027).map((x) => x.jogador)).toEqual(["a", "b"]);
+    expect(notasDoAno(comPremios, m, 2028).map((x) => x.jogador)).toEqual(["c"]);
+    const r = diaDoMelhorDoMundo(comPremios, m, "2027-08-10");
     expect(r.carreira.premios?.edicao?.listas[0]?.jogadores.map((x) => x.jogador)).toEqual([
       "a",
       "b",
-      "c",
     ]);
     expect(r.noticias.some((n) => n.texto.startsWith("Melhor do mundo"))).toBe(true);
     expect(r.evento).toBe(true);
+  });
+
+  it("a carreira começa com o momento real: temporadas, ranking e melhores do mundo de verdade", () => {
+    const c = nova("eng-arsenal");
+    // A temporada 2025/26 da Premier League, com o Arsenal campeão e o Haaland artilheiro.
+    const pl = c.premios?.ligas.find((p) => p.competicao === "eng-premier-league");
+    expect(pl?.tabela[0]).toBe("eng-arsenal");
+    expect(pl?.artilheiro?.nome).toBe("Erling Haaland");
+    // O melhor do mundo de 2025 (antes da carreira) já está no histórico.
+    expect(c.premios?.mundo.find((x) => x.ano === 2025)?.ranking[0]?.nome).toBe("Ousmane Dembélé");
+    // O de 2026 sai na carreira, com o ranking real.
+    const m = mundoNaData(base, c, c.data);
+    expect(
+      notasDoAno(c, m, 2026)
+        .slice(0, 3)
+        .map((x) => x.nome),
+    ).toEqual(["Harry Kane", "Kylian Mbappé", "Lamine Yamal"]);
+    // Ranking de clubes: o bicampeão europeu na frente.
+    expect(rankingDeClubes(c, m, m.clubes ?? [], c.data)[0]?.id).toBe("fra-psg");
   });
 });
