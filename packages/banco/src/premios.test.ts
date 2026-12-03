@@ -175,5 +175,26 @@ describe("prêmios e rankings", () => {
     expect(tecnicoDaCpu(m, m.clube("esp-real-madrid")!, c.semente)).toBe("José Mourinho");
     const tecnicos = rankingDeTecnicos(c, m, m.clubes ?? [], c.data);
     expect(tecnicos.slice(0, 15).some((x) => x.clube === "esp-real-madrid")).toBe(true);
+    // O técnico do ano da CPU sobe no ranking de técnicos.
+    const antes = tecnicos.find((x) => x.clube === "ita-como")!.reputacao;
+    const premiado: Carreira = {
+      ...c,
+      premios: {
+        ...c.premios!,
+        mundo: [
+          ...(c.premios?.mundo ?? []),
+          {
+            ano: 2026,
+            data: "2026-10-26",
+            ranking: [],
+            tecnico: { clube: "ita-como", nome: "X", humano: false },
+          },
+        ],
+      },
+    };
+    const depois = rankingDeTecnicos(premiado, m, m.clubes ?? [], c.data).find(
+      (x) => x.clube === "ita-como",
+    )!.reputacao;
+    expect(depois).toBeGreaterThan(antes + 5);
   });
 });

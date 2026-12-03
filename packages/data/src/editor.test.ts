@@ -9,6 +9,9 @@ import {
   removerJogador,
   salvarClube,
   salvarJogador,
+  salvarMomento,
+  salvarPais,
+  salvarSelecao,
   slugId,
   totalDeEdicoes,
   transferirJogador,
@@ -100,6 +103,45 @@ describe("editor: patch sobre o banco", () => {
     const b = aplicarPatch(base, p);
     expect(b.clubes.find((c) => c.id === clubeB.id)!.nome).toBe("Terceiro");
     expect(b.clubes.some((c) => c.id === clubeA.id)).toBe(false);
+  });
+});
+
+describe("editor: países, seleções e técnicos (17g)", () => {
+  it("país, seleção e fotografia do momento entram no patch e contam como edições", () => {
+    const pais = base.paises[0]!;
+    let p = salvarPais(vazio(), { ...pais, nome: "Terra Nova" });
+    p = salvarPais(p, { ...pais, codigo: "XYZ", nome: "País Novo", nivel: 0 });
+    p = salvarSelecao(p, { pais: pais.codigo, reputacao: 5 });
+    p = salvarMomento(p, {
+      data: "2026-11-25",
+      melhoresDoMundo: [],
+      temporadas: [],
+      tecnicos: [{ nome: "Fulano", reputacao: 4, selecao: pais.codigo }],
+    });
+    const b = aplicarPatch(base, p);
+    expect(b.paises.find((x) => x.codigo === pais.codigo)!.nome).toBe("Terra Nova");
+    expect(b.paises.some((x) => x.codigo === "XYZ")).toBe(true);
+    expect(b.selecoes.find((s) => s.pais === pais.codigo)!.reputacao).toBe(5);
+    expect(b.momento?.tecnicos[0]?.nome).toBe("Fulano");
+    expect(totalDeEdicoes(p)).toBe(4);
+    // Salvar o mesmo país de novo troca, não duplica.
+    expect(salvarPais(p, { ...pais, nome: "Outra" }).paises).toHaveLength(2);
+  });
+
+  it("o patch de terceiros traz países, seleções e a fotografia também", () => {
+    const pais = base.paises[0]!;
+    const terceiro = salvarMomento(
+      salvarSelecao(salvarPais(vazio(), { ...pais, nome: "De Fora" }), {
+        pais: pais.codigo,
+        reputacao: 1,
+      }),
+      { data: "2026-11-25", melhoresDoMundo: [], temporadas: [], tecnicos: [] },
+    );
+    const p = juntarPatches(salvarPais(vazio(), { ...pais, nome: "Meu" }), terceiro);
+    expect(p.paises).toHaveLength(1);
+    expect(p.paises[0]!.nome).toBe("De Fora");
+    expect(p.selecoes[0]!.reputacao).toBe(1);
+    expect(p.momento).toBeDefined();
   });
 });
 

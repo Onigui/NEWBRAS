@@ -150,7 +150,7 @@ export function FormClube({
           onChange={(e) => mudar({ cidade: e.target.value })}
         />
       </Campo>
-      <Campo rotulo={t("Técnico")}>
+      <Campo rotulo={t("Técnico")} dica={t("Com reputação, na parte Técnicos do editor.")}>
         <input
           className={estiloCampo}
           value={c.tecnico ?? ""}

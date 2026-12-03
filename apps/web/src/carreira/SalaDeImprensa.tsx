@@ -165,7 +165,10 @@ export function SalaDeImprensa({
 }) {
   const { mundo } = montado;
   const parado = usePreferencias().menosMovimento;
-  const perguntas: readonly PerguntaDaColetiva[] = conversa.perguntas ?? [];
+  const perguntas: readonly PerguntaDaColetiva[] = useMemo(
+    () => conversa.perguntas ?? [],
+    [conversa.perguntas],
+  );
   const [respostas, setRespostas] = useState<RespostaDaColetiva[]>([]);
   const [respondida, setRespondida] = useState(false);
   const k = Math.min(respostas.length - (respondida ? 1 : 0), perguntas.length);

@@ -570,6 +570,12 @@ export function rankingDeTecnicos(
       const idade = Math.max(0, ano - anoDaTemporada(p.temporada));
       bonus.set(p.tecnico.clube, (bonus.get(p.tecnico.clube) ?? 0) + 3 * 0.85 ** idade);
     }
+  // O técnico do ano no melhor do mundo também sobe na reputação (o humano ganha 5 na hora).
+  for (const m of c.premios?.mundo ?? [])
+    if (m.tecnico && !m.tecnico.humano && m.tecnico.clube) {
+      const idade = Math.max(0, ano - m.ano);
+      bonus.set(m.tecnico.clube, (bonus.get(m.tecnico.clube) ?? 0) + 6 * 0.85 ** idade);
+    }
   const perfil = perfilDe(c, mundo);
   const lista: TecnicoNoRanking[] = clubes
     .filter((cl) => cl.id !== c.clube)

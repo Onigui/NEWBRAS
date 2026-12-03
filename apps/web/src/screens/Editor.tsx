@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { gerarAtributos, novoId, type Clube, type Jogador } from "@newbras/data";
 import { Arquivos } from "../editor/Arquivos";
+import { EditorPaises } from "../editor/EditorPaises";
+import { EditorTecnicos } from "../editor/EditorTecnicos";
 import { FichaClube } from "../editor/FichaClube";
 import { FormClube } from "../editor/FormClube";
 import { FormJogador } from "../editor/FormJogador";
@@ -25,6 +27,7 @@ export function Editor({ onBack }: { onBack: () => void }) {
   const [selecionado, setSelecionado] = useState<string>();
   const [busca, setBusca] = useState("");
   const [janela, setJanela] = useState<Janela>();
+  const [secao, setSecao] = useState<"times" | "paises" | "tecnicos">("times");
 
   useEffect(() => {
     if (janela) return;
@@ -128,8 +131,29 @@ export function Editor({ onBack }: { onBack: () => void }) {
               })
             : t("Banco oficial, sem mudanças")}
         </span>
+        <nav className="flex gap-1" aria-label={t("Partes do editor")}>
+          {(
+            [
+              ["times", t("Times e jogadores")],
+              ["paises", t("Países e seleções")],
+              ["tecnicos", t("Técnicos")],
+            ] as const
+          ).map(([id, rotulo]) => (
+            <button
+              key={id}
+              type="button"
+              aria-current={secao === id ? "page" : undefined}
+              onClick={() => setSecao(id)}
+              className={`rounded-sm px-2.5 py-1 text-sm font-bold ${secao === id ? "bg-canarinho text-placar" : "text-suave hover:text-canarinho"}`}
+            >
+              {rotulo}
+            </button>
+          ))}
+        </nav>
         <div className="ml-auto flex flex-wrap gap-2">
-          <Botao onClick={() => setJanela({ tipo: "novo-clube" })}>{t("Adicionar time")}</Botao>
+          {secao === "times" && (
+            <Botao onClick={() => setJanela({ tipo: "novo-clube" })}>{t("Adicionar time")}</Botao>
+          )}
           <Botao onClick={() => setJanela({ tipo: "arquivos" })}>{t("Planilhas e patches")}</Botao>
           <Botao variante="primario" onClick={onBack}>
             {t("Voltar ao menu")}
@@ -137,56 +161,70 @@ export function Editor({ onBack }: { onBack: () => void }) {
         </div>
       </header>
 
-      <div className="grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-[21rem_1fr]">
-        <ListaClubes
+      {secao === "paises" && (
+        <EditorPaises
           banco={banco}
           indices={indices}
-          pais={pais}
-          onPais={(p) => {
-            setPais(p);
-            setSelecionado(undefined);
-          }}
-          busca={busca}
-          onBusca={setBusca}
-          selecionado={clube?.id}
-          onClube={(id) => {
-            setSelecionado(id);
-            // No celular a ficha fica abaixo da lista: leva até ela.
-            if (window.innerWidth < 1024)
-              requestAnimationFrame(() =>
-                document.getElementById("ficha-clube")?.scrollIntoView({ behavior: "smooth" }),
-              );
-          }}
-          onJogador={(j) => {
-            if (j.clube) setSelecionado(j.clube);
-            setJanela({ tipo: "jogador", jogador: j, novo: false });
-          }}
+          onSalvarPais={acoes.salvarPais}
+          onSalvarSelecao={acoes.salvarSelecao}
+          onMomento={acoes.mudarMomento}
         />
-        {clube ? (
-          <FichaClube
-            key={clube.id}
-            clube={clube}
+      )}
+      {secao === "tecnicos" && (
+        <EditorTecnicos banco={banco} indices={indices} onMomento={acoes.mudarMomento} />
+      )}
+      {secao === "times" && (
+        <div className="grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-[21rem_1fr]">
+          <ListaClubes
             banco={banco}
             indices={indices}
-            dataReferencia={dataReferencia}
-            onSalvarClube={(c, liga) => acoes.salvarClube(c, liga)}
-            onRemoverClube={() => {
-              acoes.removerClube(clube.id);
+            pais={pais}
+            onPais={(p) => {
+              setPais(p);
               setSelecionado(undefined);
             }}
-            onNovoJogador={() =>
-              setJanela({ tipo: "jogador", jogador: novoJogador(clube), novo: true })
-            }
-            onEditarJogador={(j) => setJanela({ tipo: "jogador", jogador: j, novo: false })}
-            onTransferir={(j) => setJanela({ tipo: "transferir", jogador: j })}
-            onRemoverJogador={(j) => setJanela({ tipo: "deletar-jogador", jogador: j })}
+            busca={busca}
+            onBusca={setBusca}
+            selecionado={clube?.id}
+            onClube={(id) => {
+              setSelecionado(id);
+              // No celular a ficha fica abaixo da lista: leva até ela.
+              if (window.innerWidth < 1024)
+                requestAnimationFrame(() =>
+                  document.getElementById("ficha-clube")?.scrollIntoView({ behavior: "smooth" }),
+                );
+            }}
+            onJogador={(j) => {
+              if (j.clube) setSelecionado(j.clube);
+              setJanela({ tipo: "jogador", jogador: j, novo: false });
+            }}
           />
-        ) : (
-          <section className="flex items-center justify-center rounded-md border-2 border-placar-borda bg-placar p-8 text-suave">
-            {t("Este país não tem times. Adicione um.")}
-          </section>
-        )}
-      </div>
+          {clube ? (
+            <FichaClube
+              key={clube.id}
+              clube={clube}
+              banco={banco}
+              indices={indices}
+              dataReferencia={dataReferencia}
+              onSalvarClube={(c, liga) => acoes.salvarClube(c, liga)}
+              onRemoverClube={() => {
+                acoes.removerClube(clube.id);
+                setSelecionado(undefined);
+              }}
+              onNovoJogador={() =>
+                setJanela({ tipo: "jogador", jogador: novoJogador(clube), novo: true })
+              }
+              onEditarJogador={(j) => setJanela({ tipo: "jogador", jogador: j, novo: false })}
+              onTransferir={(j) => setJanela({ tipo: "transferir", jogador: j })}
+              onRemoverJogador={(j) => setJanela({ tipo: "deletar-jogador", jogador: j })}
+            />
+          ) : (
+            <section className="flex items-center justify-center rounded-md border-2 border-placar-borda bg-placar p-8 text-suave">
+              {t("Este país não tem times. Adicione um.")}
+            </section>
+          )}
+        </div>
+      )}
 
       {janela?.tipo === "jogador" && (
         <FormJogador
