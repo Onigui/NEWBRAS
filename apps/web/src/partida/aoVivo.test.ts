@@ -3,6 +3,7 @@ import { gerarAtributos, type Lado, type Posicao } from "@newbras/data";
 import { escalacaoAutomatica, type JogadorPartida, type TimePartida } from "@newbras/engine";
 import {
   ControleAoVivo,
+  mergulhoDoGoleiro,
   ehLance,
   RITMO_LANCE,
   type Exibicao,
@@ -226,5 +227,25 @@ describe("rastro da bola", () => {
     const sem = new ControleAoVivo({ semente: "rastro", casa: time("A"), fora: time("B") });
     sem.pular();
     expect(c.resultado?.placar).toEqual(sem.resultado?.placar);
+  });
+});
+
+describe("goleiro no pênalti", () => {
+  const quadro = {
+    t: 0,
+    bola: [94, 34] as const,
+    posicoes: Array.from({ length: 44 }, (_, i) => (i === 22 ? 104.5 : i === 23 ? 34 : 50)),
+    dono: null,
+  };
+  const chute = (y: number) =>
+    ({ tipo: "gol", minuto: 10, time: "casa", penalti: true, destino: { x: 106, y } }) as never;
+  it("na defesa vai no canto da bola; no gol, quase sempre no outro", () => {
+    const defesa = mergulhoDoGoleiro(quadro, chute(36.5), "defesa");
+    expect(defesa.goleiro).toBe(11);
+    expect(defesa.para[1]).toBeCloseTo(36.5);
+    const gol = mergulhoDoGoleiro(quadro, chute(36.5), "gol");
+    expect(gol.para[1]).toBeLessThan(34);
+    // Nunca sai da largura do gol.
+    expect(mergulhoDoGoleiro(quadro, chute(40), "defesa").para[1]).toBeLessThanOrEqual(37.4);
   });
 });

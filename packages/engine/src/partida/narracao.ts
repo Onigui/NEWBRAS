@@ -50,6 +50,7 @@ export function textoDoEvento(e: Evento, c: ContextoNarracao): string {
     case "fim":
       return t("Fim de jogo.{placar}", { placar });
     case "gol":
+      if (e.penalti) return t("GOL do {time}! {quem}, de pênalti.{placar}", { time, quem, placar });
       return t("GOL do {time}! {quem}{outro}.{placar}", {
         time,
         quem,
@@ -63,6 +64,12 @@ export function textoDoEvento(e: Evento, c: ContextoNarracao): string {
     case "chute-trave":
       return t("Na trave! {quem} ({time}) quase marca.", { quem, time });
     case "defesa":
+      if (e.penalti)
+        return t("{outro} defende o pênalti de {quem} ({time})!", {
+          quem,
+          time,
+          outro: e.outro ? nome(e.outro) : t("o goleiro"),
+        });
       return t("{quem} ({time}) chuta e {outro} defende.", {
         quem,
         time,
