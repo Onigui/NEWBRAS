@@ -62,7 +62,8 @@ describe("partida ao vivo", () => {
     expect(rapida.minutos).toBeGreaterThan(2.5);
     expect(rapida.minutos).toBeLessThan(3.8);
     expect(normal.minutos).toBeGreaterThan(4.2);
-    expect(normal.minutos).toBeLessThan(6);
+    // Até 6,2: o cruzamento antes da cabeçada passou a aparecer na tela (alguns segundos a mais).
+    expect(normal.minutos).toBeLessThan(6.2);
     expect(lenta.minutos).toBeGreaterThan(8.5);
     expect(lenta.minutos).toBeLessThan(12);
     expect(normal.pausas).toBe(1);
@@ -81,6 +82,28 @@ describe("partida ao vivo", () => {
       }
     }
     expect(viuVoo).toBe(true);
+    // A tela nunca volta no tempo: com cruzamento antes do chute, a bola sai de onde estava, vai
+    // até quem chuta e depois ao destino; terminado o voo, segue de onde ela parou.
+    const d = new ControleAoVivo({ semente: "cruzamento", casa: time("A"), fora: time("B") });
+    let t0 = 0;
+    let comVia = 0;
+    let ultimoVoo: NonNullable<typeof d.voo> | null = null;
+    while (!d.resultado && t0 < 40 * 60_000) {
+      t0 += 16;
+      if (d.passo(t0, 16, "rapida") === "pausa") d.continuar();
+      if (d.voo) {
+        if (d.voo !== ultimoVoo && d.voo.via) {
+          comVia++;
+          expect(d.voo.de).toEqual(d.anterior.bola);
+          expect(d.voo.duracao).toBeGreaterThan(600);
+        }
+        ultimoVoo = d.voo;
+      } else if (ultimoVoo) {
+        expect(d.anterior.bola).toEqual(ultimoVoo.para);
+        ultimoVoo = null;
+      }
+    }
+    expect(comVia).toBeGreaterThan(0);
     // Assistir ou pular dá o mesmo jogo.
     const pulada = new ControleAoVivo({ semente: "ao-vivo", casa: time("A"), fora: time("B") });
     pulada.pular();

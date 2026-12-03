@@ -86,6 +86,8 @@ export const NOME_VELOCIDADE: Record<Velocidade, string> = {
 };
 /** Quanto tempo real a bola leva voando até o gol, a trave ou o goleiro (milissegundos). */
 const VOO = 550;
+/** Bola longe do pé de quem chuta (metros) no quadro anterior: houve passe ou cruzamento antes. */
+const DISTANCIA_DO_PASSE_NO_VOO = 4;
 /**
  * Especialidade que decide o lance: antes da bola sair, o jogador ganha um destaque rápido (ícone e
  * nome na cor do nível); só depois vem o voo e o resultado.
@@ -135,8 +137,15 @@ export class ControleAoVivo {
   /** Mostrar a especialidade antes do lance (Opções). */
   mostrarEspecialidades = true;
   /** Chute em andamento na tela: a bola voa até o destino antes do destaque aparecer. */
-  voo: { de: readonly [number, number]; para: readonly [number, number]; inicio: number } | null =
-    null;
+  voo: {
+    de: readonly [number, number];
+    /** Onde a bola passa antes do chute (o cruzamento do escanteio até a cabeçada, por exemplo). */
+    via?: readonly [number, number];
+    para: readonly [number, number];
+    inicio: number;
+    /** Quanto o voo dura na tela (ms reais): um pouco mais quando tem a perna do cruzamento. */
+    duracao: number;
+  } | null = null;
   /** Posições congeladas no instante do chute (a partida já seguiu, a tela ainda mostra o lance). */
   congelado: Instantaneo | null = null;
   /** Último instante do relógio da animação, para a tela saber onde o voo está. */
@@ -264,6 +273,8 @@ export class ControleAoVivo {
     if (this.seguraAte > agora) return "segue";
     if (this.exibicaoDasJanelas !== exibicao) this.prever(exibicao);
     this.destaque = null;
+    // Acabou o voo: a tela continua de onde a bola parou, sem repassar o que veio antes do chute.
+    if (this.voo) this.anterior = { ...this.anterior, bola: this.voo.para, dono: null };
     this.voo = null;
     this.congelado = null;
     const bola = this.atual.bola[0];
@@ -333,14 +344,28 @@ export class ControleAoVivo {
             // Com especialidade no lance, a bola espera o anúncio antes de sair.
             const anuncio =
               this.mostrarEspecialidades && importante.especialidade ? ANUNCIO_DA_ESPECIALIDADE : 0;
+            // No mesmo segundo pode ter vindo o passe ou o cruzamento antes do chute (escanteio e
+            // cabeçada): a bola primeiro vai de onde estava até o pé de quem chuta.
+            // Quem chuta conduzindo a bola não conta: só quando ela estava com outro (ou solta).
+            const [bx, by] = this.anterior.bola;
+            const d = this.anterior.dono;
+            const comQuem =
+              d === null
+                ? null
+                : [this.anterior.posicoes[d * 2] ?? NaN, this.anterior.posicoes[d * 2 + 1] ?? NaN];
+            const cruzou =
+              Math.hypot(chute.x - bx, chute.y - by) > DISTANCIA_DO_PASSE_NO_VOO &&
+              (!comQuem || !(Math.hypot(chute.x - comQuem[0]!, chute.y - comQuem[1]!) <= 9));
             this.voo = {
-              de: [chute.x, chute.y],
+              de: cruzou ? [bx, by] : [chute.x, chute.y],
+              ...(cruzou ? { via: [chute.x, chute.y] as const } : {}),
               para: [chute.destino.x, chute.destino.y],
               inicio: agora + anuncio,
+              duracao: cruzou ? VOO * 1.6 : VOO,
             };
           }
           const espera =
-            (this.voo ? VOO + Math.max(0, this.voo.inicio - agora) : 0) +
+            (this.voo ? this.voo.duracao + Math.max(0, this.voo.inicio - agora) : 0) +
             // Vários lances no mesmo segundo (cartão e troca, por exemplo): as placas saem uma
             // depois da outra, e o jogo espera todas.
             novos.reduce((soma, ev) => soma + (segura(ev) ? (SEGURAR[ev.tipo] ?? 0) : 0), 0) *
@@ -379,7 +404,7 @@ export class ControleAoVivo {
     especial: { evento: Evento; ponto: readonly [number, number]; progresso: number } | null;
   } {
     if (this.voo && this.congelado) {
-      const f = Math.max(0, Math.min(1, (this.agora - this.voo.inicio) / VOO));
+      const f = Math.max(0, Math.min(1, (this.agora - this.voo.inicio) / this.voo.duracao));
       const desde = this.agora - (this.voo.inicio - ANUNCIO_DA_ESPECIALIDADE);
       const ev = this.destaque;
       const defende =
@@ -388,14 +413,21 @@ export class ControleAoVivo {
         this.mostrarEspecialidades && ev?.especialidade && f < 1
           ? {
               evento: ev,
-              ponto: defende ? this.voo.para : this.voo.de,
+              ponto: defende ? this.voo.para : (this.voo.via ?? this.voo.de),
               progresso: Math.max(0, Math.min(1, desde / ANUNCIO_DA_ESPECIALIDADE)),
             }
           : null;
-      const suave = 1 - (1 - f) * (1 - f);
+      // Com cruzamento, a primeira metade leva a bola até quem chuta e a segunda, ao destino.
+      const { via } = this.voo;
+      const [de, para, g] = via
+        ? f < 0.5
+          ? [this.voo.de, via, f * 2]
+          : [via, this.voo.para, f * 2 - 1]
+        : [this.voo.de, this.voo.para, f];
+      const suave = 1 - (1 - g) * (1 - g);
       const bola: [number, number] = [
-        this.voo.de[0] + (this.voo.para[0] - this.voo.de[0]) * suave,
-        this.voo.de[1] + (this.voo.para[1] - this.voo.de[1]) * suave,
+        de[0] + (para[0] - de[0]) * suave,
+        de[1] + (para[1] - de[1]) * suave,
       ];
       const quadro = { ...this.congelado, bola, dono: null };
       return {
