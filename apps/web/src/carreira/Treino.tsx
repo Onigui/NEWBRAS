@@ -3,6 +3,7 @@
  * faz, e a barra de entrosamento do time na escalação.
  */
 import {
+  ENTROSAMENTO_SEM_DESCONTO,
   entrosamentoDoTime,
   fatorDeEntrosamento,
   mudarTreino,
@@ -121,23 +122,34 @@ export function BarraDeEntrosamento({
 }) {
   const valor = entrosamentoDoTime(c, titulares, formacao);
   const efeito = Math.round((fatorDeEntrosamento(valor) - 1) * 1000) / 10;
-  const cor = valor >= 85 ? "#7ed37a" : valor >= 65 ? "#f4c430" : "#ff8a7a";
+  const cor = valor >= ENTROSAMENTO_SEM_DESCONTO ? "#7ed37a" : valor >= 55 ? "#f4c430" : "#ff8a7a";
   return (
     <div
       className="flex flex-wrap items-center gap-2 text-sm"
       title={t(
-        "Sai do tempo jogando e treinando junto. A formação nova e os contratados recentes baixam; o treino tático sobe.",
+        "Sai do tempo jogando e treinando junto. A formação nova e os contratados recentes baixam; o treino tático sobe. Abaixo de 70%, todas as ações do time (passe, drible, chute, desarme) saem um pouco piores, até 5% em 35% ou menos.",
       )}
     >
       <span className="text-xs font-bold text-suave">{t("Entrosamento")}</span>
-      <span className="h-2 w-40 rounded bg-white/10">
+      <span className="relative h-2 w-40 rounded bg-white/10">
         <span className="block h-2 rounded" style={{ width: `${valor}%`, background: cor }} />
+        {/* A marca dos 70%: abaixo dela, o time rende menos. */}
+        <span
+          aria-hidden="true"
+          className="absolute -top-1 h-4 w-0.5 bg-white/60"
+          style={{ left: `${ENTROSAMENTO_SEM_DESCONTO}%` }}
+        />
       </span>
       <b>{valor}%</b>
-      <span className="text-xs text-suave">
-        {efeito === 0
-          ? t("rendimento normal")
-          : t("rendimento {efeito}%", { efeito: efeito > 0 ? `+${efeito}` : `${efeito}` })}
+      <span className={`text-xs ${efeito < 0 ? "text-[#ffab9f]" : "text-suave"}`}>
+        {efeito < 0
+          ? t("o time rende {efeito}% (abaixo de {limite}% tem desconto)", {
+              efeito: `${efeito}`,
+              limite: ENTROSAMENTO_SEM_DESCONTO,
+            })
+          : t("sem desconto (abaixo de {limite}% o time rende menos)", {
+              limite: ENTROSAMENTO_SEM_DESCONTO,
+            })}
       </span>
     </div>
   );
