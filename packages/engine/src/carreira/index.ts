@@ -5,4 +5,6 @@ export * from "./selecao";
 export * from "./selecaoDoTecnico";
 export * from "./premios";
 export * from "./melhorDoMundo";
+export * from "./rankingFifa";
+export * from "./tecnicosReais";
 export * from "./vestiario";

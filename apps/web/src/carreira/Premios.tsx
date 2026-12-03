@@ -69,6 +69,7 @@ export function Premios({
         />
       )}
       <Rankings c={c} montado={montado} />
+      <RankingDaFifa c={c} montado={montado} />
       <PremiosDasLigas c={c} montado={montado} />
       <MelhoresDoMundo c={c} montado={montado} />
     </div>
@@ -452,6 +453,77 @@ function MelhoresDoMundo({ c, montado }: { c: Carreira; montado: MundoMontado })
           <VotosDoMundo ano={ano} montado={montado} />
         </>
       )}
+    </section>
+  );
+}
+
+/** Ranking da Fifa das seleções (17e): pontos oficiais no começo e a fórmula da Fifa a cada jogo. */
+function RankingDaFifa({ c, montado }: { c: Carreira; montado: MundoMontado }) {
+  const { mundo } = montado;
+  const [todas, setTodas] = useState(false);
+  const r = c.rankingFifa;
+  const lista = useMemo(
+    () =>
+      Object.entries(r?.pontos ?? {})
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+        .map(([pais, pontos], i) => ({ pais, pontos, pos: i + 1 })),
+    [r],
+  );
+  if (!lista.length) return null;
+  const minhas = new Set(
+    [c.selecao?.pais, mundo.clube(c.clube)?.pais].filter((x): x is string => !!x),
+  );
+  const visiveis = todas
+    ? lista
+    : [...lista.slice(0, MOSTRAR), ...lista.slice(MOSTRAR).filter((x) => minhas.has(x.pais))];
+  return (
+    <section className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="mr-2 font-bold">{t("Ranking da Fifa")}</h2>
+        <button type="button" className={aba(todas)} onClick={() => setTodas((x) => !x)}>
+          {todas ? t("Só as primeiras") : t("Todas as seleções")}
+        </button>
+      </div>
+      <p className="text-xs text-suave">
+        {t(
+          "Começa com os pontos oficiais e anda a cada jogo de seleção, pela fórmula da Fifa: amistoso pesa pouco, Copa do Mundo pesa muito, e ganhar de quem está acima vale mais. A seta compara com o começo do mês.",
+        )}
+      </p>
+      <table className="w-full max-w-xl text-sm">
+        <thead className="text-left text-xs text-suave">
+          <tr>
+            <th className="w-10">#</th>
+            <th className="w-12" />
+            <th>{t("Seleção")}</th>
+            <th className="text-right">{t("Pontos")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {visiveis.map((x) => {
+            const antes = r?.posicoesDoMes?.[x.pais];
+            const mudou = antes ? antes - x.pos : 0;
+            return (
+              <tr
+                key={x.pais}
+                className={minhas.has(x.pais) ? "bg-canarinho/10 font-bold text-canarinho" : ""}
+              >
+                <td>{x.pos}º</td>
+                <td className="text-xs tabular-nums">
+                  {mudou > 0 ? (
+                    <span className="text-[#5fd38a]">▲{mudou}</span>
+                  ) : mudou < 0 ? (
+                    <span className="text-[#ff7b7b]">▼{-mudou}</span>
+                  ) : (
+                    <span className="text-suave">=</span>
+                  )}
+                </td>
+                <td>{mundo.pais(x.pais)?.nome ?? x.pais}</td>
+                <td className="text-right tabular-nums">{x.pontos.toFixed(2)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </section>
   );
 }

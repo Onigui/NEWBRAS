@@ -15,6 +15,7 @@ import {
   rankingDeTecnicos,
   registrarJogo,
   simularPartida,
+  tecnicoDaCpu,
   type Carreira,
 } from "@newbras/engine";
 import { montarBanco } from "./index";
@@ -167,5 +168,12 @@ describe("prêmios e rankings", () => {
     ).toEqual(["Harry Kane", "Kylian Mbappé", "Lamine Yamal"]);
     // Ranking de clubes: o bicampeão europeu na frente.
     expect(rankingDeClubes(c, m, m.clubes ?? [], c.data)[0]?.id).toBe("fra-psg");
+    // Ranking da Fifa oficial (a Espanha, campeã do mundo, em primeiro) e técnicos de verdade.
+    const fifa = Object.entries(c.rankingFifa?.pontos ?? {}).sort((a, b) => b[1] - a[1]);
+    expect(fifa[0]?.[0]).toBe("ESP");
+    expect(fifa.length).toBeGreaterThanOrEqual(211);
+    expect(tecnicoDaCpu(m, m.clube("esp-real-madrid")!, c.semente)).toBe("José Mourinho");
+    const tecnicos = rankingDeTecnicos(c, m, m.clubes ?? [], c.data);
+    expect(tecnicos.slice(0, 15).some((x) => x.clube === "esp-real-madrid")).toBe(true);
   });
 });

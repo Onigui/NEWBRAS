@@ -1706,3 +1706,14 @@ Pedido do dono: o primeiro ano não pode sair só dos campeonatos que acabaram d
 - **Ranking de clubes:** passa a contar também os campeões e vices de antes da carreira que o banco já tinha (Champions 2025/26 do PSG, Libertadores 2025 do Flamengo...). As continentais pesam pela confederação: Champions da UEFA e Libertadores 20 e 10; as da Ásia, África e Concacaf 9 e 4; Liga Europa e Sul-Americana 12 e 6; as outras 5 e 2. O PSG, bicampeão europeu, abre o ranking.
 - **Próximo lote (dados reais de técnicos e seleções):** o ranking da Fifa das seleções, com os pontos reais e andando com os jogos (hoje as seleções só têm reputação de 1 a 5), e os técnicos reais dos clubes grandes e das seleções com reputação (hoje os nomes são gerados pelo país). A mesma fotografia leva esses dados, atualizável antes do lançamento.
 - Motor 0.65.0.
+
+## 17e, terceira parte: ranking da Fifa e técnicos de verdade (03/12/2026)
+
+Continuação do pedido do dono de começar a carreira com o futebol como ele está de verdade.
+
+- **Ranking da Fifa das seleções:** começa com os pontos oficiais (o ranking de 07/10/2026, as 211 seleções, na fotografia do momento) e anda a cada jogo de seleção com a fórmula da Fifa (P = P antes + I × (W − We), We = 1 / (10^(−dif/600) + 1)). Importância: amistoso 10; Liga das Nações 15 na fase de liga e 25 nas finais; eliminatórias 25; copas continentais 35 (40 das quartas em diante); Copa do Mundo 50 (60 das quartas em diante). Pênaltis: 0,75 para quem ganha e 0,5 para quem perde. No mata-mata das copas, quem perde não perde pontos. Quem não está no ranking oficial começa pelo nível do país.
+- **Na tela:** a aba Prêmios ganha o "Ranking da Fifa", com as 30 primeiras (ou todas), a seleção do técnico e a do país do clube em destaque e a seta de quem subiu ou caiu desde o começo do mês.
+- **Técnicos de verdade:** a fotografia traz os técnicos dos clubes grandes de 2026/27 (Premier League, LaLiga, Serie A, Bundesliga, PSG e Palmeiras) e das seleções depois da Copa (Espanha, Argentina, Brasil, França, Alemanha, Holanda, Bélgica, Croácia, Senegal), com a reputação de 0 a 5. Eles dão o nome do técnico da CPU e, no ranking de técnicos, a reputação pesa 70% (o tamanho do clube, 30%); os técnicos das seleções votam com o nome de verdade no melhor do mundo. Quem não está na fotografia segue com um nome gerado pelo país.
+- **Atualização:** os técnicos mudam muito; antes do lançamento, a fotografia é atualizada (técnicos, ranking da Fifa e a temporada mais recente). O editor da 17g poderá trocar tudo isso também.
+- **Ainda não:** o ranking da Fifa não decide os potes dos sorteios nem os convites das seleções (que seguem pela reputação). Fica para quando os sorteios forem revistos.
+- Motor 0.66.0.

@@ -45,6 +45,9 @@ O banco oficial é montado pelo pacote `packages/banco`; o progresso e as fontes
 - `melhoresDoMundo`: as edições reais do melhor do mundo (temporada de agosto a julho), com `ano`, `data` da cerimônia, `ranking` (ids dos jogadores, do 1º em diante), `revelacao` e `tecnico` (nome e, se for de clube, o id). A edição cuja cerimônia é antes do início da carreira entra no histórico; a que cai dentro da carreira acontece no jogo (listas, votação, boato e cerimônia) com o resultado real.
 - `temporadas`: temporadas que acabaram antes da carreira, por liga: `competicao`, `temporada`, `data` do fim, `tabela` (ids dos clubes, do campeão em diante) e `artilheiro` (jogador, clube na época e gols). Entram na aba Prêmios e no ranking de clubes no lugar do estimado pelo nível.
 
+- `rankingFifa`: o ranking oficial da Fifa (dia da publicação e os pontos de cada seleção, pelo código do país). É o ponto de partida do ranking que anda com os jogos na carreira.
+- `tecnicos`: os técnicos de verdade de clubes e seleções (nome, reputação de 0 a 5 e o clube ou a seleção). Dão o nome do técnico da CPU e pesam no ranking de técnicos; quem não está aqui ganha um nome gerado pelo país.
+
 Na montagem do banco, quem não existe no banco (jogador ou clube) sai da fotografia sem mudar a ordem dos outros. A fonte fica em `packages/banco/src/mundo/momento.ts`, com as fontes e a data da consulta; antes do lançamento, ela é atualizada com a temporada mais recente.
 
 ### Fases de competição
