@@ -262,6 +262,14 @@ const ESPERA_DA_PARADA: Readonly<Record<TipoDeParada, number>> = {
   lateral: 3,
   "tiro-de-meta": 6,
 };
+/** Lances em que a tela mostra a especialidade que pesou. */
+const ESP_DECISIVOS: ReadonlySet<TipoEvento> = new Set([
+  "gol",
+  "defesa",
+  "bloqueio",
+  "chute-trave",
+  "penalti-perdido",
+]);
 /** Quantos segundos depois da troca de posse vale a ordem de transição (recuperar ou perder). */
 const SEGUNDOS_DE_TRANSICAO = 6;
 
@@ -789,6 +797,18 @@ export class Partida {
       ...(relogio.acrescimo ? { acrescimo: relogio.acrescimo } : {}),
       ...dados,
     };
+    // Lance decidido por uma especialidade: na defesa e no bloqueio, a de quem defendeu; no gol
+    // e na trave, a de quem chutou.
+    if (ESP_DECISIVOS.has(tipo) && this.espDoLance.size) {
+      const defende = tipo === "defesa" || tipo === "bloqueio" || tipo === "penalti-perdido";
+      for (const id of defende ? [dados.outro, dados.jogador] : [dados.jogador]) {
+        const esp = id ? this.espDoLance.get(id) : undefined;
+        if (esp && id) {
+          evento.especialidade = { jogador: id, ...esp };
+          break;
+        }
+      }
+    }
     this.eventosRegistrados.push(evento);
     return evento;
   }
@@ -800,8 +820,13 @@ export class Partida {
   }
 
   private passo(): void {
+    this.espDoLance.clear();
     this.movimentar();
-    if (this.t >= this.acaoEm) this.agir();
+    if (this.t >= this.acaoEm) {
+      this.emAcao = true;
+      this.agir();
+      this.emAcao = false;
+    }
     this.times[this.posse].est.posse++;
     if (this.s % 60 === 59) this.aCadaMinuto();
     if (this.opcoes.gravarQuadros) this.gravarQuadro();
@@ -989,14 +1014,26 @@ export class Partida {
    * Nível da especialidade no lance (0 a 3): o do jogador menos o da melhor especialidade do
    * adversário direto que anula esta.
    */
-  private nivelEsp(a: Atleta, e: Especialidade, contra?: Atleta | null): number {
+  private nivelEsp(
+    a: Atleta,
+    e: Especialidade,
+    contra?: Atleta | null,
+    /** Guardar para a tela (só quando o valor entra no lance, não na escolha da jogada). */
+    noLance = false,
+  ): number {
     const n = a.esp[e] ?? 0;
     if (!n) return 0;
     this.lidosEsp?.add(e);
     let tira = 0;
     if (contra)
       for (const x of DADOS_ESPECIALIDADE[e].anuladaPor) tira = Math.max(tira, contra.esp[x] ?? 0);
-    return Math.max(0, n - tira);
+    const nivel = Math.max(0, n - tira);
+    // Guarda a especialidade mais forte de cada um no lance (só nas ações, não na corrida).
+    if (noLance && this.emAcao && nivel > 0) {
+      const atual = this.espDoLance.get(a.j.id);
+      if (!atual || nivel >= atual.nivel) this.espDoLance.set(a.j.id, { nome: e, nivel });
+    }
+    return nivel;
   }
 
   /**
@@ -1010,7 +1047,7 @@ export class Partida {
   ): number {
     let n = 0;
     for (const e of typeof es === "string" ? [es] : es)
-      n = Math.max(n, this.nivelEsp(a, e, contra));
+      n = Math.max(n, this.nivelEsp(a, e, contra, true));
     return 1 + ESP_POR_NIVEL * n;
   }
 
@@ -1033,6 +1070,10 @@ export class Partida {
     }
     return melhor;
   }
+
+  /** Especialidades que pesaram nas ações deste segundo, por id de jogador. */
+  private espDoLance = new Map<string, { nome: Especialidade; nivel: number }>();
+  private emAcao = false;
 
   /** Especialidades que fizeram efeito na partida (para o teste que garante que todas pesam). */
   private lidosEsp: Set<Especialidade> | null = null;

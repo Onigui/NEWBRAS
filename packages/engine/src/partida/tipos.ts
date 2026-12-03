@@ -4,6 +4,7 @@
  */
 import type {
   Detalhes,
+  Especialidade,
   Especialidades,
   Atributos,
   Lado,
@@ -200,6 +201,12 @@ export interface Evento {
    */
   detalhe?: string;
   tatica?: { umAMenos?: boolean; formacao?: string; estilo?: string };
+  /**
+   * Especialidade que pesou no lance (gol, defesa, bloqueio, bola na trave): quem a tem, qual e o
+   * nível que valeu (já descontada a especialidade de quem respondeu). A tela anima antes do
+   * resultado.
+   */
+  especialidade?: { jogador: string; nome: Especialidade; nivel: number };
   /** Onde a bola terminou (chutes e gols): no gol, na trave, fora ou nas mãos do goleiro. */
   destino?: { x: number; y: number };
   /** Placar logo depois do evento. */

@@ -9,7 +9,7 @@ import {
   type Especialidade,
   type Especialidades,
 } from "@newbras/data";
-import { Partida } from "./motor";
+import { Partida, simularPartida } from "./motor";
 import { timeDeTeste } from "./teste-utils";
 import type { ResultadoPartida, TimePartida } from "./tipos";
 
@@ -114,5 +114,26 @@ describe("especialidades na partida", () => {
       (r) => r.placar[0],
     );
     expect(golsCom / golsSem).toBeLessThan(1.35);
+  });
+});
+
+describe("especialidade que decide o lance (17d)", () => {
+  it("o evento diz qual especialidade pesou, de quem chutou ou de quem defendeu", () => {
+    let marcados = 0;
+    for (let i = 0; i < 25; i++) {
+      const r = simularPartida({
+        semente: `esp-lance-${i}`,
+        casa: timeDeTeste("A", 82),
+        fora: timeDeTeste("B", 82),
+      });
+      for (const e of r.eventos) {
+        if (!e.especialidade) continue;
+        marcados++;
+        expect(["gol", "defesa", "bloqueio", "chute-trave", "penalti-perdido"]).toContain(e.tipo);
+        expect([e.jogador, e.outro]).toContain(e.especialidade.jogador);
+        expect(e.especialidade.nivel).toBeGreaterThan(0);
+      }
+    }
+    expect(marcados).toBeGreaterThan(10);
   });
 });

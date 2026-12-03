@@ -6,7 +6,7 @@
  * continua (se ele estava rodando).
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { camisasDoClube, corDeTexto, type Clube } from "@newbras/data";
+import { camisasDoClube, corDeTexto, DADOS_ESPECIALIDADE, type Clube } from "@newbras/data";
 import {
   FORMACOES,
   NOMES_FORMACOES,
@@ -19,7 +19,8 @@ import {
   type ResultadoPartida,
   type TimePartida,
 } from "@newbras/engine";
-import { EditorFormacao } from "../components/EditorFormacao";
+import { COR_DO_NIVEL, EditorFormacao } from "../components/EditorFormacao";
+import { usePreferencias } from "../opcoes/preferencias";
 import { Escudo } from "../components/Escudo";
 import { Botao, estiloCampo } from "../editor/ui";
 import { PainelDeTatica } from "../components/PainelDeTatica";
@@ -175,6 +176,7 @@ export function AoVivo({
     () => new Map([...opcoes.casa.jogadores, ...opcoes.fora.jogadores].map((j) => [j.id, j])),
     [opcoes],
   );
+  const prefs = usePreferencias();
   const contexto = {
     nomes: new Map([...porId].map(([id, j]) => [id, j.nome])),
     times: { casa: opcoes.casa.nome, fora: opcoes.fora.nome },
@@ -447,6 +449,25 @@ export function AoVivo({
                     numeros={numeros}
                     destaque={exibicao.destaque}
                     rastro={estado.rastro()}
+                    especial={
+                      exibicao.especial?.evento.especialidade
+                        ? {
+                            x: exibicao.especial.ponto[0],
+                            y: exibicao.especial.ponto[1],
+                            titulo: t(
+                              DADOS_ESPECIALIDADE[exibicao.especial.evento.especialidade.nome].nome,
+                            ),
+                            jogador:
+                              contexto.nomes.get(exibicao.especial.evento.especialidade.jogador) ??
+                              "",
+                            cor: COR_DO_NIVEL[
+                              Math.min(3, exibicao.especial.evento.especialidade.nivel) as 1 | 2 | 3
+                            ],
+                            progresso: exibicao.especial.progresso,
+                            parado: prefs.menosMovimento,
+                          }
+                        : null
+                    }
                     preencher
                     {...(exibicao.destaque && ROTULO_DESTAQUE[exibicao.destaque.tipo]
                       ? { rotuloDestaque: ROTULO_DESTAQUE[exibicao.destaque.tipo] }

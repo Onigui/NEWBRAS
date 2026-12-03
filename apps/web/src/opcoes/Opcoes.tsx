@@ -148,6 +148,14 @@ export function Opcoes() {
             "Título, acesso, rebaixamento, a entrada dos jogos grandes e a troca entre o clube e a seleção.",
           )}
         />
+        <Marcar
+          valor={p.especialidadesNaPartida}
+          onMudar={(especialidadesNaPartida) => mudarPreferencias({ especialidadesNaPartida })}
+          rotulo={t("Destaque das especialidades na partida")}
+          dica={t(
+            "Quando uma especialidade decide o lance, o jogador ganha um destaque rápido antes de a bola sair.",
+          )}
+        />
       </section>
       <section className="grid gap-6 md:grid-cols-2">
         <ListaDeAtalhos titulo={t("Atalhos na carreira")} atalhos={ATALHOS_DA_CARREIRA} />

@@ -86,6 +86,11 @@ export const NOME_VELOCIDADE: Record<Velocidade, string> = {
 };
 /** Quanto tempo real a bola leva voando até o gol, a trave ou o goleiro (milissegundos). */
 const VOO = 550;
+/**
+ * Especialidade que decide o lance: antes da bola sair, o jogador ganha um destaque rápido (ícone e
+ * nome na cor do nível); só depois vem o voo e o resultado.
+ */
+export const ANUNCIO_DA_ESPECIALIDADE = 900;
 /** Quanto o ritmo cai com a bola perto de um dos gols. */
 const RITMO_PERIGO = 0.55;
 /** Quanto tempo real a tela segura em cada lance (milissegundos). */
@@ -127,6 +132,8 @@ export class ControleAoVivo {
   /** Gatilho do plano esperando a resposta do técnico. */
   sugestao: { lado: LadoCampo; plano: LetraDoPlano } | null = null;
   resultado: ResultadoPartida | null = null;
+  /** Mostrar a especialidade antes do lance (Opções). */
+  mostrarEspecialidades = true;
   /** Chute em andamento na tela: a bola voa até o destino antes do destaque aparecer. */
   voo: { de: readonly [number, number]; para: readonly [number, number]; inicio: number } | null =
     null;
@@ -323,14 +330,17 @@ export class ControleAoVivo {
           if (chute?.destino && chute.x !== undefined && chute.y !== undefined) {
             // Mostra o lance como ele foi: a bola sai do pé e só depois vem o "GOL!".
             this.congelado = this.anterior;
+            // Com especialidade no lance, a bola espera o anúncio antes de sair.
+            const anuncio =
+              this.mostrarEspecialidades && importante.especialidade ? ANUNCIO_DA_ESPECIALIDADE : 0;
             this.voo = {
               de: [chute.x, chute.y],
               para: [chute.destino.x, chute.destino.y],
-              inicio: agora,
+              inicio: agora + anuncio,
             };
           }
           const espera =
-            (this.voo ? VOO : 0) +
+            (this.voo ? VOO + Math.max(0, this.voo.inicio - agora) : 0) +
             // Vários lances no mesmo segundo (cartão e troca, por exemplo): as placas saem uma
             // depois da outra, e o jogo espera todas.
             novos.reduce((soma, ev) => soma + (segura(ev) ? (SEGURAR[ev.tipo] ?? 0) : 0), 0) *
@@ -365,9 +375,23 @@ export class ControleAoVivo {
     atual: Instantaneo;
     fracao: number;
     destaque: Evento | null;
+    /** Especialidade do lance, enquanto o anúncio e o voo acontecem (com o progresso de 0 a 1). */
+    especial: { evento: Evento; ponto: readonly [number, number]; progresso: number } | null;
   } {
     if (this.voo && this.congelado) {
-      const f = Math.min(1, (this.agora - this.voo.inicio) / VOO);
+      const f = Math.max(0, Math.min(1, (this.agora - this.voo.inicio) / VOO));
+      const desde = this.agora - (this.voo.inicio - ANUNCIO_DA_ESPECIALIDADE);
+      const ev = this.destaque;
+      const defende =
+        ev?.tipo === "defesa" || ev?.tipo === "bloqueio" || ev?.tipo === "penalti-perdido";
+      const especial =
+        this.mostrarEspecialidades && ev?.especialidade && f < 1
+          ? {
+              evento: ev,
+              ponto: defende ? this.voo.para : this.voo.de,
+              progresso: Math.max(0, Math.min(1, desde / ANUNCIO_DA_ESPECIALIDADE)),
+            }
+          : null;
       const suave = 1 - (1 - f) * (1 - f);
       const bola: [number, number] = [
         this.voo.de[0] + (this.voo.para[0] - this.voo.de[0]) * suave,
@@ -379,6 +403,7 @@ export class ControleAoVivo {
         atual: quadro,
         fracao: 1,
         destaque: f >= 1 ? this.destaque : null,
+        especial,
       };
     }
     return {
@@ -386,6 +411,7 @@ export class ControleAoVivo {
       atual: this.atual,
       fracao: this.fracao,
       destaque: this.destaque,
+      especial: null,
     };
   }
 
@@ -487,6 +513,7 @@ export function usePartidaAoVivo(opcoes: OpcoesPartida, espera = false) {
     const passo = (agora: number) => {
       const dt = agora - ultimo;
       ultimo = agora;
+      controle.mostrarEspecialidades = preferencias().especialidadesNaPartida;
       const situacao = controle.passo(agora, dt, velocidade, exibicao);
       controle.registrarRastro(agora);
       setVersao((v) => v + 1);
