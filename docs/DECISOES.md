@@ -1652,3 +1652,10 @@ Com o jogo pronto ou perto disso (antes da Fase 18), conversar sobre:
 - **Relatório do adversário** antes do jogo da carreira: estilo provável (com as especiais que ele deve usar), até dois pontos fracos e dois cuidados, da mesma leitura.
 - **Onde vale:** no adversário do técnico humano. Os outros jogos do dia seguem com a CPU sem perfil, para não pesar na simulação do mundo.
 - Motor 0.60.0. Com isso, a 17c (táticas) está completa.
+
+## 17d, primeira parte: a especialidade que decide o lance aparece na partida (03/12/2026)
+
+- **No motor:** o evento de gol, defesa, bloqueio, bola na trave e pênalti perdido diz qual especialidade pesou no lance (`especialidade`: de quem, qual, nível que valeu já descontada a resposta do adversário). Na defesa e no bloqueio vale a de quem defendeu; no gol e na trave, a de quem chutou. Conta só a especialidade que entrou no valor do lance, não a que só puxou a escolha da jogada, nem as de corrida. Não muda resultado (nenhum sorteio novo). Com times de força 82, sai cerca de 2 por jogo; com times reais, menos.
+- **Na partida:** antes de a bola sair, o jogador ganha um destaque rápido (0,9 s): anel na cor do nível (bronze, prata, ouro) e uma placa com a estrela, o nome da especialidade e o nome dele. Depois a bola voa e vem o resultado. Com "menos movimento", a placa aparece parada, sem crescer.
+- **Opções:** "Destaque das especialidades na partida" (ligado de fábrica). Desligado, o lance sai sem a pausa.
+- Motor 0.61.0. A segunda parte da 17d põe as especialidades nas telas (ficha, cartão, olheiro, mercado), a notícia de subida de nível e o peso pequeno no valor de mercado e na escolha da CPU.

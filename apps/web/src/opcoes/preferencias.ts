@@ -25,6 +25,8 @@ export interface Preferencias {
   torcida: boolean;
   /** Telas de comemoração (título, acesso, jogo grande, troca entre clube e seleção). */
   comemoracoes: boolean;
+  /** Destaque da especialidade antes do lance que ela decide. */
+  especialidadesNaPartida: boolean;
 }
 
 export const PADRAO: Preferencias = {
@@ -36,6 +38,7 @@ export const PADRAO: Preferencias = {
   volume: 70,
   torcida: true,
   comemoracoes: true,
+  especialidadesNaPartida: true,
 };
 
 const CHAVE = "newbras:preferencias";

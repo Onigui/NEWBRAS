@@ -28,6 +28,19 @@ interface Props {
   preencher?: boolean;
   /** Onde a bola acabou de passar (do mais antigo ao mais novo), para o rastro atrás dela. */
   rastro?: readonly { x: number; y: number; idade: number }[];
+  /**
+   * Especialidade que decide o lance: destaque rápido em cima do jogador (nome da especialidade
+   * na cor do nível e o nome dele), antes da bola sair. `progresso` vai de 0 a 1.
+   */
+  especial?: {
+    x: number;
+    y: number;
+    titulo: string;
+    jogador: string;
+    cor: string;
+    progresso: number;
+    parado: boolean;
+  } | null;
 }
 
 const tela = (y: number) => 68 - y;
@@ -44,6 +57,7 @@ export function MiniCampo({
   rotuloDestaque,
   preencher = false,
   rastro = [],
+  especial = null,
 }: Props) {
   const bx = entre(anterior.bola[0], atual.bola[0], fracao);
   const by = entre(anterior.bola[1], atual.bola[1], fracao);
@@ -112,6 +126,58 @@ export function MiniCampo({
         );
       })}
       <circle cx={bx} cy={tela(by)} r={0.9} fill="#ffffff" stroke="#111b26" strokeWidth={0.35} />
+      {especial &&
+        (() => {
+          // Entra crescendo no primeiro quarto do anúncio (parado com "menos movimento").
+          const escala = especial.parado ? 1 : Math.min(1, 0.4 + especial.progresso * 2.4);
+          const cy = tela(especial.y);
+          const largura = 34;
+          const bxEsp = Math.min(Math.max(especial.x, largura / 2 + 1), 105 - largura / 2 - 1);
+          const byEsp = cy > 14 ? cy - 9 : cy + 9;
+          return (
+            <g
+              pointerEvents="none"
+              role="status"
+              aria-label={`${especial.titulo}: ${especial.jogador}`}
+            >
+              <circle
+                cx={especial.x}
+                cy={cy}
+                r={3.2}
+                fill="none"
+                stroke={especial.cor}
+                strokeWidth={0.6}
+                opacity={0.9}
+              />
+              <g transform={`translate(${bxEsp} ${byEsp}) scale(${escala})`}>
+                <rect
+                  x={-largura / 2}
+                  y={-4.6}
+                  width={largura}
+                  height={9.2}
+                  rx={1.6}
+                  fill="var(--color-placar)"
+                  stroke={especial.cor}
+                  strokeWidth={0.5}
+                  opacity={0.95}
+                />
+                <text
+                  y={-0.6}
+                  textAnchor="middle"
+                  fontSize={3.1}
+                  fontWeight={900}
+                  fill={especial.cor}
+                >
+                  {"★ "}
+                  {especial.titulo}
+                </text>
+                <text y={3.2} textAnchor="middle" fontSize={2.4} fontWeight={700} fill="#ffffff">
+                  {especial.jogador}
+                </text>
+              </g>
+            </g>
+          );
+        })()}
       {destaque && rotuloDestaque && (
         <g>
           <rect

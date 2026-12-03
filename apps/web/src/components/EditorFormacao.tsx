@@ -1235,12 +1235,12 @@ function OpcaoPapel({
   );
 }
 
-const COR_DO_NIVEL: Record<NivelEspecialidade, string> = {
+export const COR_DO_NIVEL: Record<NivelEspecialidade, string> = {
   1: "#cd8a4b",
   2: "#c9d1d9",
   3: "#f4c430",
 };
-const NOME_DO_NIVEL: Record<NivelEspecialidade, string> = {
+export const NOME_DO_NIVEL: Record<NivelEspecialidade, string> = {
   1: t("Bronze"),
   2: t("Prata"),
   3: t("Ouro"),
