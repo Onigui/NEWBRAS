@@ -1915,3 +1915,14 @@ O dono pediu para passar o cronograma, o DECISOES, o IDEIAS e o PARIDADE atrás 
 - **Joias em foco (treino focado):** até 3 garotos treinam com atenção especial e ganham uns 1,5 ponto a mais por ano. Por padrão o técnico da base escolhe (os 3 de maior potencial visto) e manda um relatório no primeiro dia de cada mês, com quem está pronto para subir (16 anos ou mais e força perto da média do elenco). O técnico pode escolher ele mesmo e devolver a escolha quando quiser.
 - Motor 0.72.0.
 - **Próxima leva:** competições de base de verdade (Brasileirão sub-20 e sub-17, Copinha em janeiro e as de cada país), simuladas nos dias sem jogo do profissional, com resultado, notícia e jogo assistível; o elenco de cada categoria se completa com garotos sem ficha para fechar o time.
+
+## 17j, segunda parte (segunda leva): competições de base (03/12/2026)
+
+- **Liga nacional sub-20 e sub-17** do país do clube do técnico (no Brasil, Brasileirão Sub-20 e Sub-17): os 16 clubes mais fortes do país (o do técnico sempre entra), turno único com uma rodada por semana a partir de 3 semanas depois do início da temporada (a sub-17, 3 dias depois da sub-20), e então semifinal (1º x 4º, 2º x 3º) e final em jogo único, na casa do mais bem colocado. Se a temporada já está andando (carreira nova ou salvamento antigo), a liga começa em poucos dias e aperta o intervalo (de 3 a 7 dias) para caber antes do fim. O jogo do time do técnico sai do dia de jogo do profissional.
+- **Copinha** (só no Brasil): 32 clubes, mata-mata em jogo único em campo neutro, empate direto nos pênaltis, de 5 a 25 de janeiro (a final no aniversário de São Paulo). A fase de grupos da Copinha de verdade (128 clubes) fica de fora para não encher o calendário.
+- **Os jogos** saem da simulação rápida. O time do técnico usa os garotos da base (os do sub-17 também jogam no sub-20) e fecha 1 goleiro e 13 de linha com garotos sem ficha, um pouco mais fracos que um time médio de base do clube (melhores com estrutura melhor). A CPU joga com a força do nível do clube, com variação de safra de ± 3 por temporada.
+- **Gols e evolução:** gol de garoto da base conta na artilharia da competição e soma 0,1 ponto na evolução dele.
+- **Notícias:** só o que importa: os jogos de mata-mata do time do técnico, a posição dele no fim da fase de liga e o campeão de cada competição.
+- **Na aba Base:** as competições da temporada com a tabela, os jogos da base (e a final), os pênaltis, os autores dos gols e a artilharia.
+- **Fica para depois:** assistir ao jogo de base no motor (com a tela de partida nova da 16c) e competições de base dos outros países além da liga nacional.
+- Motor 0.73.0. Com isso, a segunda parte da 17j está completa.

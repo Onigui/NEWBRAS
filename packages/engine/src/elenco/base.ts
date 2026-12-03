@@ -26,6 +26,7 @@ import { gerarJogador, salarioBase } from "../gerador/jogador";
 import { gerarNome } from "../gerador/nomes";
 import { Rng } from "../rng";
 import { completar, forcaNaIdade, type Geracao } from "./evolucao";
+import { diaDasCompeticoesDaBase, type CompeticaoDaBase } from "./competicoesDaBase";
 
 /** Até tantos jogadores na base na estrutura padrão (nível 2); cada nível soma ou tira 3 vagas. */
 export const BASE_MAXIMA = BASE_DO_BANCO;
@@ -96,6 +97,8 @@ export interface EstadoDaBase {
   /** As joias em foco escolhidas pelo técnico (sem `focoDoTecnico`, o técnico da base escolhe). */
   foco?: string[];
   focoDoTecnico?: boolean;
+  /** Competições de base das últimas temporadas (17j). */
+  competicoes?: CompeticaoDaBase[];
 }
 
 // ----------------------------------------------------------------------------- Estrutura
@@ -621,7 +624,9 @@ export function diaDaBase(
         }
       : {}),
   };
-  return { base, noticias };
+  // As competições de base (17j).
+  const jogos = diaDasCompeticoesDaBase(c, mundo, base, data);
+  return { base: jogos.base, noticias: [...noticias, ...jogos.noticias] };
 }
 
 /**

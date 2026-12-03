@@ -1,0 +1,96 @@
+import { describe, expect, it } from "vitest";
+import { gerarAtributos, type Clube, type Jogador, type Pais } from "@newbras/data";
+import { novaCarreira, type Mundo } from "../carreira/carreira";
+import { somarDias } from "../carreira/datas";
+import { baseDe } from "./base";
+import { diaDasCompeticoesDaBase, tabelaDaBase, timeDaBase } from "./competicoesDaBase";
+
+const BRASIL = {
+  codigo: "BRA",
+  nome: "Brasil",
+  confederacao: "CONMEBOL",
+  nivel: 1,
+  grupoNomes: "pt-br",
+  temporada: { inicio: "01-20", fim: "12-10" },
+  janelas: [],
+  cores: { primaria: "#ffdf00", secundaria: "#009c3b" },
+} as unknown as Pais;
+
+function jogador(id: string, nascimento: string, forca: number, posicao = "A"): Jogador {
+  return {
+    id,
+    nome: id,
+    nascimento,
+    nacionalidade: "BRA",
+    posicao,
+    lado: "C",
+    forca,
+    potencial: forca + 15,
+    caracteristicas: [],
+    atributos: gerarAtributos({ semente: id, posicao: posicao as "A", forca }),
+    estrela: false,
+    base: true,
+    clube: "c0",
+    aConferir: [],
+  } as unknown as Jogador;
+}
+
+function mundo(): Mundo {
+  const clubes = Array.from(
+    { length: 40 },
+    (_, i) =>
+      ({ id: `c${i}`, nomeCurto: `Clube ${i}`, pais: "BRA", nivel: 80 - i }) as unknown as Clube,
+  );
+  const base = [jogador("craque", "2008-05-01", 70), jogador("menino", "2011-02-01", 55, "M")];
+  return {
+    competicoes: [],
+    competicao: () => undefined,
+    clube: (id) => clubes.find((x) => x.id === id),
+    jogador: (id) => base.find((j) => j.id === id),
+    elenco: () => [],
+    base: (id) => (id === "c0" ? base : []),
+    pais: (c) => (c === "BRA" ? BRASIL : undefined),
+    clubesDoPais: () => clubes,
+    datasFifa: [],
+  };
+}
+
+describe("competições de base (17j)", () => {
+  it("liga sub-20 e sub-17 com semifinal e final; Copinha em janeiro; gols dos garotos contam", () => {
+    const m = mundo();
+    const c = novaCarreira(m, {
+      id: "c",
+      semente: "s",
+      tecnico: "T",
+      clube: "c0",
+      referencia: "2026-12-01",
+      versaoBanco: "0",
+    });
+    let base = baseDe(c, m);
+    // O time completa com garotos sem ficha: 1 goleiro e 13 de linha.
+    const time = timeDaBase(c, m, base, "liga-sub20", c.data);
+    expect(time.filter((j) => j.posicao === "G").length).toBe(1);
+    expect(time.filter((j) => j.posicao !== "G").length).toBe(13);
+    expect(timeDaBase(c, m, base, "liga-sub17", c.data).some((j) => j.id === "craque")).toBe(false);
+    const noticias: string[] = [];
+    for (let d = 0; d < 330; d++) {
+      const data = somarDias(c.data, d);
+      const r = diaDasCompeticoesDaBase(c, m, base, data);
+      base = r.base;
+      noticias.push(...r.noticias.map((n) => n.texto));
+    }
+    const comps = base.competicoes ?? [];
+    const copinha = comps.find((x) => x.tipo === "copinha")!;
+    expect(copinha.campeao).toBeDefined();
+    expect(copinha.jogos.length).toBe(31);
+    const sub20 = comps.find((x) => x.tipo === "liga-sub20")!;
+    expect(sub20.clubes.length).toBe(16);
+    expect(sub20.jogos.filter((j) => j.fase === "liga").length).toBe(120);
+    expect(sub20.campeao).toBeDefined();
+    expect(tabelaDaBase(sub20)[0]!.jogos).toBe(15);
+    expect(comps.find((x) => x.tipo === "liga-sub17")?.campeao).toBeDefined();
+    expect(sub20.artilheiros.craque ?? 0).toBeGreaterThan(0);
+    expect(noticias.some((t) => t.includes("fase de liga"))).toBe(true);
+    expect(base.jogadores.find((b) => b.j.id === "craque")!.extra ?? 0).toBeGreaterThan(0);
+  });
+});
