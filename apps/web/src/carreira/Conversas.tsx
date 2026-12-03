@@ -19,7 +19,9 @@ import {
   type Conversa,
   type OpcaoConversa,
 } from "@newbras/engine";
+import { useState } from "react";
 import { locale, t } from "@newbras/textos";
+import { SalaDeImprensa } from "./SalaDeImprensa";
 import type { MundoMontado } from "./useCarreira";
 
 const botao =
@@ -99,6 +101,15 @@ function rotulo(mundo: MundoMontado["mundo"], conv: Conversa, o: OpcaoConversa):
 function texto(c: Carreira, mundo: MundoMontado["mundo"], conv: Conversa): string {
   const jogador = conv.jogador ? (mundo.jogador(conv.jogador)?.nome ?? conv.jogador) : "";
   const p = conv.params ?? {};
+  if (conv.perguntas?.length)
+    return conv.tipo === "imprensa-antes"
+      ? t("Coletiva antes do jogo contra o {adversario}: os repórteres esperam você.", {
+          adversario: clube(mundo, conv.adversario),
+        })
+      : t(
+          "Coletiva depois do {pro} a {contra} contra o {adversario}: os repórteres esperam você.",
+          { pro: p.pro ?? 0, contra: p.contra ?? 0, adversario: clube(mundo, conv.adversario) },
+        );
   switch (conv.tipo) {
     case "quer-sair":
       return t("{jogador}: “Não estou feliz aqui. Quero ser negociado.”", { jogador });
@@ -178,7 +189,9 @@ export function Conversas({
   mudar: (f: (c: Carreira) => Carreira) => void;
 }) {
   const { mundo } = montado;
+  const [sala, setSala] = useState<string | null>(null);
   const conversas = c.conversas ?? [];
+  const naSala = conversas.find((x) => x.id === sala && x.perguntas?.length);
   if (!conversas.length) return null;
   return (
     <section className="flex flex-col gap-2 rounded-md border border-[#7cc4f5]/40 bg-[#7cc4f5]/10 px-3 py-2 text-sm">
@@ -193,21 +206,45 @@ export function Conversas({
               {t("(responda até {data})", { data: dataCurta(conv.prazo) })}
             </span>
           </p>
-          <div className="flex flex-wrap items-center gap-1">
-            {OPCOES_DA_CONVERSA[conv.tipo].map((o) => (
+          {conv.perguntas?.length ? (
+            <div className="flex flex-wrap items-center gap-2">
               <button
-                key={o}
                 type="button"
-                className={botao}
-                title={DICA[o]}
-                onClick={() => mudar((x) => responderConversa(x, mundo, conv.id, o))}
+                className="rounded bg-canarinho px-2 py-0.5 text-xs font-bold text-black hover:brightness-110"
+                onClick={() => setSala(conv.id)}
               >
-                {rotulo(mundo, conv, o)}
+                {t("Entrar na sala de imprensa")}
               </button>
-            ))}
-          </div>
+              <span className="text-xs text-suave">
+                {t("{n} perguntas dos repórteres", { n: conv.perguntas.length })}
+              </span>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-1">
+              {OPCOES_DA_CONVERSA[conv.tipo].map((o) => (
+                <button
+                  key={o}
+                  type="button"
+                  className={botao}
+                  title={DICA[o]}
+                  onClick={() => mudar((x) => responderConversa(x, mundo, conv.id, o))}
+                >
+                  {rotulo(mundo, conv, o)}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       ))}
+      {naSala && (
+        <SalaDeImprensa
+          c={c}
+          montado={montado}
+          conversa={naSala}
+          mudar={mudar}
+          onFechar={() => setSala(null)}
+        />
+      )}
     </section>
   );
 }
