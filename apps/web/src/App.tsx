@@ -1,15 +1,18 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Pitch } from "./components/Pitch";
 import type { ScreenId } from "./menu";
 import { MainMenu } from "./screens/MainMenu";
 import { ComingSoon } from "./screens/ComingSoon";
 import { TelaOpcoes } from "./screens/TelaOpcoes";
-import { Editor } from "./screens/Editor";
-import { Amistoso } from "./screens/Amistoso";
 import type { Carreira as CarreiraT } from "@newbras/engine";
-import { Carreira } from "./carreira/Carreira";
 import { CarregarJogo } from "./carreira/CarregarJogo";
 import { NovoJogo } from "./carreira/NovoJogo";
+
+// O editor é grande e só abre quando pedido: vem num arquivo à parte.
+const Editor = lazy(() => import("./screens/Editor").then((m) => ({ default: m.Editor })));
+// A carreira e o amistoso também: o menu abre mais rápido.
+const Carreira = lazy(() => import("./carreira/Carreira").then((m) => ({ default: m.Carreira })));
+const Amistoso = lazy(() => import("./screens/Amistoso").then((m) => ({ default: m.Amistoso })));
 
 export function App() {
   const [screen, setScreen] = useState<ScreenId | null>(null);
@@ -23,21 +26,33 @@ export function App() {
 
   if (carreira)
     return (
-      <Carreira
-        key={carreira.id}
-        inicial={carreira}
-        onSair={() => {
-          setCarreira(null);
-          setScreen(null);
-        }}
-      />
+      <Suspense fallback={null}>
+        <Carreira
+          key={carreira.id}
+          inicial={carreira}
+          onSair={() => {
+            setCarreira(null);
+            setScreen(null);
+          }}
+        />
+      </Suspense>
     );
   if (screen === "novo-jogo")
     return <NovoJogo onBack={() => setScreen(null)} onComecar={setCarreira} />;
   if (screen === "carregar")
     return <CarregarJogo onBack={() => setScreen(null)} onCarregar={setCarreira} />;
-  if (screen === "editor") return <Editor onBack={() => setScreen(null)} />;
-  if (screen === "amistoso") return <Amistoso onBack={() => setScreen(null)} />;
+  if (screen === "editor")
+    return (
+      <Suspense fallback={null}>
+        <Editor onBack={() => setScreen(null)} />
+      </Suspense>
+    );
+  if (screen === "amistoso")
+    return (
+      <Suspense fallback={null}>
+        <Amistoso onBack={() => setScreen(null)} />
+      </Suspense>
+    );
   if (screen === "opcoes") return <TelaOpcoes onBack={() => setScreen(null)} />;
 
   return (
