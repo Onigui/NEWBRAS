@@ -1798,3 +1798,11 @@ A lista de notícias da aba Início vira um jornal, com duas abas: "Jornal" e "N
 - **Na rede:** perfis de imprensa fictícios de seis países comentam as matérias do clube do técnico (vitórias, derrotas, mercado, prêmios e boatos), cada um no seu tom: o brasileiro exaltado, o tabloide inglês, o espanhol tático, o italiano dramático, o alemão seco e o argentino de garra. A foto do perfil leva as cores do país. Nem toda matéria vira post, e as falas variam.
 - **Nada novo no salvamento:** o jornal sai das notícias e da semente, então a mesma carreira mostra sempre o mesmo jornal.
 - **Próxima parte:** os boatos de verdade, com sondagens e interesse de clubes que podem estar certos ou errados, ligados ao mercado.
+
+## 17h, segunda parte: boatos de mercado (03/12/2026)
+
+- **Boato sobre os craques do técnico:** com a janela do país aberta, cada dia tem 5% de chance de surgir um boato: um clube "estaria de olho" num dos 5 melhores do elenco (o mesmo tipo de clube que faria proposta de verdade). Só um boato por vez, e ele dura 14 dias.
+- **Certo ou errado:** metade dos boatos é verdade. O verdadeiro vira proposta do clube citado (9% por dia, então a maioria confirma dentro do prazo), com a notícia "O boato se confirmou". O falso, ou o verdadeiro que não virou proposta, termina em "Boato desmentido". Ninguém sabe de antemão qual é qual.
+- **No jornal:** os boatos entram na editoria Boatos, e a rede comenta no tom de cada perfil.
+- O sorteio dos boatos tem semente própria, então as propostas que já existiam continuam iguais; a proposta que vem do boato é nova, por isso o motor sobe para 0.69.0.
+- Com isso, a 17h está completa. Os boatos de técnico (o seu nome ligado a outro clube) e de transferências entre clubes da CPU ficam para quando o mercado aquecido for revisto.

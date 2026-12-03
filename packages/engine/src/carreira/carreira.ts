@@ -94,6 +94,7 @@ import {
   type Emprestimo,
   type Leilao,
   type PreContrato,
+  type Boato,
   type PropostaRecebida,
   type Sondagem,
   type Transferencia,
@@ -303,6 +304,8 @@ export interface Carreira {
   aVenda?: string[];
   /** Propostas da CPU por jogadores do técnico. */
   propostas?: PropostaRecebida[];
+  /** Boatos de mercado em andamento sobre os craques do técnico (17h). */
+  boatos?: Boato[];
   /** Jogadores do técnico oferecidos por empréstimo. */
   aEmprestimo?: string[];
   /** Empréstimos em andamento no mundo (do técnico e entre clubes da CPU). */
@@ -919,6 +922,7 @@ export function avancarDia(c: Carreira, mundoDoBanco: Mundo): Avanco {
     jogadores: dia.jogadores,
     ...(base.base ? { base: base.base } : {}),
     ...(mercado.propostas !== c.propostas ? { propostas: mercado.propostas ?? [] } : {}),
+    ...(mercado.boatos !== c.boatos ? { boatos: mercado.boatos ?? [] } : {}),
     ...(cpu.transferencias.length || data.endsWith("-07-01")
       ? {
           transferencias: compactarSeFor(

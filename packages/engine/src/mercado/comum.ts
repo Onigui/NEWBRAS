@@ -46,6 +46,20 @@ export interface PropostaRecebida {
   emprestimo?: { fim: string; parteDoSalario: number; opcao?: number };
 }
 
+/**
+ * Boato de mercado (17h): um clube estaria de olho num craque do técnico. Pode ser verdade (o clube
+ * manda proposta nos próximos dias) ou não (some e vira desmentido).
+ */
+export interface Boato {
+  id: string;
+  jogador: string;
+  clube: string;
+  data: string;
+  /** Até quando o boato vive. */
+  ate: string;
+  verdade: boolean;
+}
+
 /** Empréstimo em andamento (do técnico, para o técnico ou entre clubes da CPU). */
 export interface Emprestimo {
   jogador: string;

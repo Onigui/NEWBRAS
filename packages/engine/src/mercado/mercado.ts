@@ -27,6 +27,7 @@ import {
   noticia,
   saiuDoClube,
   transferir,
+  type Boato,
   type PropostaRecebida,
 } from "./comum";
 import { aceitarEmprestimoProposto, propostaDeEmprestimo } from "./negocios";
@@ -40,6 +41,13 @@ export * from "./comum";
 const CHANCE_PROPOSTA_A_VENDA = 0.12;
 /** Chance, por dia de janela, de um dos 5 melhores do clube receber proposta sem estar à venda. */
 const CHANCE_PROPOSTA_CRAQUE = 0.006;
+/** Chance, por dia de janela, de surgir um boato sobre um craque do técnico (17h). */
+const CHANCE_DE_BOATO = 0.05;
+/** Metade dos boatos é verdade. */
+const BOATO_VERDADEIRO = 0.5;
+/** Quanto tempo o boato vive e a chance, por dia, de o boato verdadeiro virar proposta. */
+const DIAS_DO_BOATO = 14;
+const CHANCE_BOATO_VIRA_PROPOSTA = 0.09;
 
 // ------------------------------------------------------------------------------ Compra
 
@@ -260,13 +268,99 @@ export function diaDoMercado(
   c: Carreira,
   mundo: Mundo,
   data: string,
-): { propostas: PropostaRecebida[] | undefined; noticias: Noticia[] } {
+): {
+  propostas: PropostaRecebida[] | undefined;
+  boatos: Boato[] | undefined;
+  noticias: Noticia[];
+} {
   const atuais = (c.propostas ?? []).filter((p) => p.ate >= data);
   const rng = new Rng(`${c.semente}:propostas:${data}`);
   const noticias: Noticia[] = [];
   const elenco = [...mundo.elenco(c.clube)].sort((a, b) => b.forca - a.forca);
   const craques = new Set(elenco.slice(0, 5).map((j) => j.id));
   const aVenda = new Set(c.aVenda ?? []);
+  // Boatos (17h): o verdadeiro vira proposta do clube citado; o que passa do prazo é desmentido.
+  const rngBoato = new Rng(`${c.semente}:boatos:${data}`);
+  const antes = c.boatos ?? [];
+  let boatos = antes;
+  for (const b of boatos) {
+    const j = elenco.find((x) => x.id === b.jogador);
+    const clube = mundo.clube(b.clube);
+    if (b.ate < data || !j || !clube) {
+      if (j && clube)
+        noticias.push(
+          noticia(
+            data,
+            marcar("Boato desmentido: o {clube} nega interesse em {jogador}.", {
+              clube: clube.nomeCurto,
+              jogador: j.nome,
+            }),
+          ),
+        );
+      boatos = boatos.filter((x) => x !== b);
+      continue;
+    }
+    if (!b.verdade || atuais.some((p) => p.jogador === j.id)) continue;
+    if (!rngBoato.chance(CHANCE_BOATO_VIRA_PROPOSTA)) continue;
+    const base = valorDeMercado(j, data, contratoDe(c, mundo, j.id));
+    const valor = Math.round((base * rngBoato.float(1.1, 1.5)) / 100_000) * 100_000;
+    if (!valor) continue;
+    atuais.push({
+      id: `${j.id}:${data}`,
+      jogador: j.id,
+      clube: clube.id,
+      valor,
+      ate: somarDias(data, DIAS_DA_PROPOSTA),
+    });
+    boatos = boatos.filter((x) => x !== b);
+    noticias.push(
+      noticia(
+        data,
+        marcar(
+          "O boato se confirmou: proposta do {clube} por {jogador}, {valor}. Responda na aba Mercado.",
+          { clube: clube.nomeCurto, jogador: j.nome, valor },
+        ),
+      ),
+    );
+  }
+  const nosso = mundo.clube(c.clube);
+  if (
+    !boatos.length &&
+    nosso &&
+    janelaAberta(mundo.pais(nosso.pais), data) &&
+    rngBoato.chance(CHANCE_DE_BOATO)
+  ) {
+    const alvos = elenco.filter((j) => craques.has(j.id) && !emprestadoAoClube(c, j.id));
+    const j = alvos.length ? rngBoato.weighted(alvos, (x) => x.forca) : undefined;
+    const clube = j ? compradorPara(mundo, j, data, rngBoato) : undefined;
+    if (j && clube) {
+      boatos = [
+        ...boatos,
+        {
+          id: `${j.id}:${data}`,
+          jogador: j.id,
+          clube: clube.id,
+          data,
+          ate: somarDias(data, DIAS_DO_BOATO),
+          verdade: rngBoato.chance(BOATO_VERDADEIRO),
+        },
+      ];
+      noticias.push(
+        noticia(
+          data,
+          rngBoato.chance(0.5)
+            ? marcar("Boato: o {clube} estaria de olho em {jogador}. Fontes falam em sondagem.", {
+                clube: clube.nomeCurto,
+                jogador: j.nome,
+              })
+            : marcar("Boato: {jogador} está na mira do {clube}, dizem pessoas próximas ao clube.", {
+                clube: clube.nomeCurto,
+                jogador: j.nome,
+              }),
+        ),
+      );
+    }
+  }
   for (const j of elenco) {
     if (emprestadoAoClube(c, j.id)) continue;
     const chance = aVenda.has(j.id)
@@ -324,5 +418,9 @@ export function diaDoMercado(
     );
   }
   const mudou = atuais.length !== (c.propostas ?? []).length || noticias.length > 0;
-  return { propostas: mudou ? atuais : c.propostas, noticias };
+  return {
+    propostas: mudou ? atuais : c.propostas,
+    boatos: boatos === antes ? c.boatos : boatos,
+    noticias,
+  };
 }
