@@ -5,6 +5,7 @@
 import { useMemo, useState } from "react";
 import { NOME_POSICAO } from "@newbras/data";
 import {
+  especialidadesDoJogador,
   BASE_MAXIMA,
   baseDe,
   contratarOlheiro,
@@ -27,6 +28,7 @@ import {
 } from "@newbras/engine";
 import { locale, t } from "@newbras/textos";
 import { estiloCampo } from "../editor/ui";
+import { SeloDeEspecialidades } from "../components/SeloDeEspecialidades";
 import type { MundoMontado } from "./useCarreira";
 
 const botao =
@@ -81,6 +83,7 @@ export function Base({
                 <th className="py-1 pr-2">{t("Jogador")}</th>
                 <th className="py-1 pr-2 text-right">{t("Idade")}</th>
                 <th className="py-1 pr-2 text-right">{t("Força")}</th>
+                <th className="py-1 pr-2">{t("Especialidades")}</th>
                 <th className="py-1 pr-2">{t("Origem")}</th>
                 <th className="py-1 pr-2" />
               </tr>
@@ -100,6 +103,9 @@ export function Base({
                     </td>
                     <td className="py-1 pr-2 text-right">{idade}</td>
                     <td className="py-1 pr-2 text-right font-bold">{j.forca}</td>
+                    <td className="py-1 pr-2">
+                      <SeloDeEspecialidades especialidades={especialidadesDoJogador(j, c.data)} />
+                    </td>
                     <td className="py-1 pr-2 text-xs text-suave">
                       {b.origem === "olheiro"
                         ? t("olheiro ({pais})", { pais: mundo.pais(j.nacionalidade)?.nome ?? "" })
@@ -166,6 +172,7 @@ export function Base({
                 <th className="py-1 pr-2 text-right">{t("Idade")}</th>
                 <th className="py-1 pr-2 text-right">{t("Força")}</th>
                 <th className="py-1 pr-2 text-right">{t("Potencial")}</th>
+                <th className="py-1 pr-2">{t("Especialidades")}</th>
                 <th className="py-1 pr-2" />
               </tr>
             </thead>
@@ -181,6 +188,11 @@ export function Base({
                   <td className="py-1 pr-2 text-right">{r.jogador.forca}</td>
                   <td className="py-1 pr-2 text-right font-bold">
                     {r.faixa[0]}–{r.faixa[1]}
+                  </td>
+                  <td className="py-1 pr-2">
+                    <SeloDeEspecialidades
+                      especialidades={especialidadesDoJogador(r.jogador, c.data)}
+                    />
                   </td>
                   <td className="flex gap-1 py-1">
                     <button

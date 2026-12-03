@@ -37,6 +37,7 @@ import {
   POSICOES_CAMPO,
   type Detalhes,
   type Especialidade,
+  type Especialidades,
   type NivelEspecialidade,
   type PapelEmCampo,
   type Posicao,
@@ -572,6 +573,7 @@ export function EditorFormacao({
                 )}
                 {j && <SetasDeHumor humor={j.humor} x={-4.6} y={0.2} />}
                 {j && <BarraDeCondicao valor={j.condicao} y={3.4} meia={2.8} />}
+                {j && <MarcaDeEspecialidade j={j} x={3.9} y={1.4} />}
                 {info && j && (
                   <g transform="translate(3.4 -3.6)">
                     <rect
@@ -937,6 +939,46 @@ export function IconeDeEstado({ icone }: { icone: IconeEstado }) {
 }
 
 /** Uma ou duas setas verdes (humor bom) ou vermelhas (ruim) ao lado da bolinha. */
+/** As especialidades do jogador (as da carreira, ou as dos sub-atributos no amistoso). */
+const ESPECIALIDADES_DO_ATLETA = new WeakMap<JogadorPartida, Especialidades>();
+function especialidadesDoAtleta(j: JogadorPartida): Especialidades {
+  if (j.especialidades) return j.especialidades;
+  const guardadas = ESPECIALIDADES_DO_ATLETA.get(j);
+  if (guardadas) return guardadas;
+  const detalhes =
+    j.detalhes ?? detalhesDosAtributos(j.id, j.posicao, j.atributos, undefined, undefined, {});
+  const esp = especialidadesDosDetalhes(j.posicao, detalhes);
+  ESPECIALIDADES_DO_ATLETA.set(j, esp);
+  return esp;
+}
+
+/** Estrela da melhor especialidade no cartão do campo, da cor do nível; a dica lista todas. */
+function MarcaDeEspecialidade({ j, x, y }: { j: JogadorPartida; x: number; y: number }) {
+  const todas = (
+    Object.entries(especialidadesDoAtleta(j)) as [Especialidade, NivelEspecialidade][]
+  ).sort((a, b) => b[1] - a[1]);
+  const melhor = todas[0];
+  if (!melhor) return null;
+  return (
+    <g transform={`translate(${x} ${y})`} pointerEvents="visiblePainted">
+      <title>
+        {todas.map(([e, n]) => `${DADOS_ESPECIALIDADE[e].nome} (${NOME_DO_NIVEL[n]})`).join(", ")}
+      </title>
+      <path
+        d="M0 -1.3 L0.38 -0.42 L1.24 -0.4 L0.56 0.16 L0.8 1.05 L0 0.52 L-0.8 1.05 L-0.56 0.16 L-1.24 -0.4 L-0.38 -0.42 Z"
+        fill={COR_DO_NIVEL[melhor[1]]}
+        stroke="var(--color-placar)"
+        strokeWidth={0.25}
+      />
+      {todas.length > 1 && (
+        <text x={1.1} y={1.4} fontSize={1.3} fontWeight={800} fill="var(--color-cal)">
+          {todas.length}
+        </text>
+      )}
+    </g>
+  );
+}
+
 function SetasDeHumor({ humor, x, y }: { humor: JogadorPartida["humor"]; x: number; y: number }) {
   if (!humor || humor === "normal") return null;
   const sobe = humor === "otimo" || humor === "bom";

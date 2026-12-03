@@ -26,6 +26,7 @@ import {
   novaCarreira,
   partidaDoCompromisso,
   problemasDoAmistoso,
+  estadoDe,
   registrarJogo,
   type Carreira,
   type Mundo,
@@ -229,6 +230,43 @@ describe("carreira", () => {
       expect(c.noticias.some((n) => n.texto.startsWith("Amistoso:"))).toBe(true);
     },
   );
+
+  it("especialidade nova ou nível que sobe vira notícia do elenco", { timeout: 60_000 }, () => {
+    const mundo = mundoDeTeste();
+    let c = avancarAteJogo(nova(mundo), mundo).carreira;
+    const x = compromissoDoDia(c)!;
+    // Finge que ninguém do elenco tinha especialidade antes do jogo.
+    const jogadores = { ...c.jogadores };
+    for (const j of mundo.elenco(c.clube))
+      jogadores[j.id] = { ...(jogadores[j.id] ?? estadoDe(c, j.id)), especialidades: {} };
+    c = { ...c, jogadores };
+    const r = simularPartida(partidaDoCompromisso(c, mundo, x));
+    c = registrarJogo(c, mundo, x.id, r);
+    const subidas = c.noticias.filter((n) => n.texto.includes("{especialidade}"));
+    expect(subidas.length).toBeGreaterThan(0);
+    expect(subidas.every((n) => n.tipo === "elenco" && n.params?.jogador)).toBe(true);
+    // No jogo seguinte, sem mudança, não repete a notícia.
+    const y = compromissoDoDia(avancarAteJogo(c, mundo).carreira);
+    if (y) {
+      const d = avancarAteJogo(c, mundo).carreira;
+      const depois = registrarJogo(
+        d,
+        mundo,
+        y.id,
+        simularPartida(partidaDoCompromisso(d, mundo, y)),
+      );
+      const novas = depois.noticias.filter(
+        (n) => n.texto.includes("{especialidade}") && n.data === y.data,
+      );
+      // Quem já foi anunciado não aparece de novo (só quem não tinha jogado o primeiro).
+      const anunciados = new Set(
+        subidas.map((n) => `${n.params?.jogador}:${n.params?.especialidade}`),
+      );
+      expect(
+        novas.some((n) => anunciados.has(`${n.params?.jogador}:${n.params?.especialidade}`)),
+      ).toBe(false);
+    }
+  });
 
   it("é determinística e cabe num salvamento JSON", { timeout: 60_000 }, () => {
     const rodar = () => {

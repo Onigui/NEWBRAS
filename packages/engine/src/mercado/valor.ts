@@ -5,6 +5,7 @@
  * sobe para o jovem com margem de crescer, cai com a idade a partir dos 28 e com o contrato perto
  * do fim; estrela vale mais.
  */
+import { niveisDeEspecialidade } from "../elenco/detalhes";
 import type { Contrato, Jogador, Pais } from "@newbras/data";
 import { diasEntre } from "../carreira/datas";
 import { periodoEmDatas, proximoInicio } from "../carreira/calendario";
@@ -61,6 +62,8 @@ export function valorDeMercado(j: Jogador, data: string, contrato = j.contrato):
   let v = VALOR_FORCA_90 * FATOR_POR_PONTO ** (j.forca - 90);
   v *= fatorDaIdade(idade, Math.max(0, j.potencial - j.forca));
   if (j.estrela) v *= 1.15;
+  // Especialidades valem um pouco: 2% por nível, até 12%.
+  v *= 1 + Math.min(0.12, 0.02 * niveisDeEspecialidade(j));
   const vigente = contratoVigente(contrato, j.id, data);
   if (vigente) {
     const faltam = diasEntre(data, vigente.fim);

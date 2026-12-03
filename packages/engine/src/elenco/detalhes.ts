@@ -53,3 +53,18 @@ export function especialidadesDoJogador(
 ): Especialidades {
   return especialidadesDosDetalhes(j.posicao, detalhesDoJogador(j, data), anteriores);
 }
+
+/**
+ * Soma dos níveis das especialidades (bronze 1, prata 2, ouro 3), para o peso pequeno que elas
+ * têm no valor de mercado e na escolha da CPU. Sem a data (sem os ajustes da idade), para não
+ * depender de quando foi calculada; guardada por jogador (os jogadores do mundo não mudam: uma
+ * evolução ou edição cria outro objeto).
+ */
+const NIVEIS_GUARDADOS = new WeakMap<Jogador, number>();
+export function niveisDeEspecialidade(j: Jogador): number {
+  const guardado = NIVEIS_GUARDADOS.get(j);
+  if (guardado !== undefined) return guardado;
+  const soma = Object.values(especialidadesDoJogador(j)).reduce((s, n) => s + (n ?? 0), 0);
+  NIVEIS_GUARDADOS.set(j, soma);
+  return soma;
+}

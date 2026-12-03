@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { gerarAtributos, type Jogador } from "@newbras/data";
 import { frieza, notaDeCobranca } from "../partida/cobrancas";
-import { detalhesDoJogador, notasDoJogador } from "./detalhes";
+import { valorDeMercado } from "../mercado/valor";
+import { detalhesDoJogador, niveisDeEspecialidade, notasDoJogador } from "./detalhes";
 
 const jogador = (posicao: Jogador["posicao"]): Jogador =>
   ({
@@ -48,5 +49,36 @@ describe("detalhes do jogador", () => {
     expect(d.aceleracao).toBe(95);
     expect(d.pique).toBe(Math.max(1, Math.min(100, 2 * j.atributos.velocidade! - 95)));
     expect(d.frieza).toBe(30);
+  });
+});
+
+describe("peso das especialidades (17d)", () => {
+  it("especialidade pesa pouco no valor de mercado (até 12%)", () => {
+    const base = jogador("A");
+    // Sub-atributos cravados lá no alto: várias especialidades em ouro.
+    const craque = {
+      ...base,
+      id: "d-craque",
+      detalhes: {
+        finalizacao: 99,
+        posicionamento: 99,
+        frieza: 99,
+        drible: 99,
+        controle: 99,
+        aceleracao: 99,
+        velocidade: 99,
+        cabeceio: 99,
+        impulsao: 99,
+      },
+    } as unknown as Jogador;
+    const sem = {
+      ...base,
+      id: "d-comum",
+      detalhes: Object.fromEntries(Object.keys(craque.detalhes ?? {}).map((k) => [k, 20])),
+    } as unknown as Jogador;
+    expect(niveisDeEspecialidade(craque)).toBeGreaterThan(niveisDeEspecialidade(sem));
+    const razao = valorDeMercado(craque, "2026-07-01") / valorDeMercado(sem, "2026-07-01");
+    expect(razao).toBeGreaterThan(1);
+    expect(razao).toBeLessThan(1.15);
   });
 });
