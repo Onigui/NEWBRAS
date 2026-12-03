@@ -1775,7 +1775,10 @@ O "time fraco de fictícios" (que já estava para depois da Fase 16) vira o **mo
   - O epílogo: o técnico vira lenda do clube e a carreira livre é liberada.
 - **Objetivos na tela:** a lista do capítulo atual (o que falta para o próximo) e as conquistas que liberam a carreira livre e as seleções.
 - **O que o motor precisa:** clube e menino fixos no banco (o clube também pode aparecer no modo normal, a definir), a trava de convites, o percentual de revenda nas vendas, o pedido de saída do menino pelo nível e pela ambição, e os capítulos guardados na carreira (como as conquistas da Steam).
-- **Para o dono decidir:** o nome do clube, da cidade e do menino; os degraus das seleções; se o clube também aparece no modo normal.
+- **Respostas do dono (03/12/2026):**
+  - **Nomes**, criados por nós: o clube é a **Associação Atlética Pedra Serena** ("Serena", sigla PSE, apelido "as Garças"), da cidade fictícia de **Pedra Serena**, com as cores azul-petróleo e branco e o Estádio Municipal Seu Bento, o "Bentão", para 4 mil pessoas. O menino é **Téo Valadares**, o "Teozinho". O estado sai do estadual mais fraco do banco que dê vaga para a Série D (a definir na 17i).
+  - **Seleções:** sem degraus próprios. Valem os convites pela reputação do técnico, como no modo normal: conforme ele sobe, chegam seleções mais fortes. A trava do modo história vale só para os clubes.
+  - **Modo normal:** a Serena também aparece no modo normal, com o mesmo elenco e o Teozinho, para quem quiser tentar sem a história.
 
 ## 17g, terceira parte: imagens próprias e pacote completo (03/12/2026)
 
@@ -1784,3 +1787,14 @@ O "time fraco de fictícios" (que já estava para depois da Fase 16) vira o **mo
 - **Importar com aviso:** ao escolher um pacote, a tela mostra o que vai mudar antes de aplicar: quantos times, jogadores, competições, países, seleções e técnicos entram, mudam ou saem, com alguns nomes, e se vêm técnicos de verdade, ranking da Fifa e imagens. "Aplicar pacote" junta por cima das edições de quem importa.
 - **Planilhas:** continuam para times e jogadores. As competições viajam no pacote, porque o formato delas (fases, vagas, acesso e rebaixamento) não cabe numa planilha sem perder informação.
 - Com isso, a 17g está completa. A próxima é a 17h (notícias com cara de jornal).
+
+## 17h, primeira parte: o jornal e a rede (03/12/2026)
+
+A lista de notícias da aba Início vira um jornal, com duas abas: "Jornal" e "Na rede".
+
+- **Matérias:** cada notícia ganha editoria (resultados, mercado, elenco, clube, prêmios, seleção, boatos ou agenda, em cores diferentes), veículo fictício, horário de publicação e o escudo do clube de que fala, quando dá para saber. O tom (boa ou má notícia para o clube do técnico) sai do texto, e o dos jogos sai do placar. Valores em dinheiro aparecem com separador de milhar.
+- **Manchete:** a matéria mais importante dos últimos 7 dias, sem as de agenda (convites, dia de jogo, fechamento do mês). Pesam prêmios, resultados e boatos, e o clube do técnico vale mais.
+- **Filtro por editoria**, numa lista (sem rolagem para o lado).
+- **Na rede:** perfis de imprensa fictícios de seis países comentam as matérias do clube do técnico (vitórias, derrotas, mercado, prêmios e boatos), cada um no seu tom: o brasileiro exaltado, o tabloide inglês, o espanhol tático, o italiano dramático, o alemão seco e o argentino de garra. A foto do perfil leva as cores do país. Nem toda matéria vira post, e as falas variam.
+- **Nada novo no salvamento:** o jornal sai das notícias e da semente, então a mesma carreira mostra sempre o mesmo jornal.
+- **Próxima parte:** os boatos de verdade, com sondagens e interesse de clubes que podem estar certos ou errados, ligados ao mercado.

@@ -10,3 +10,4 @@ export * from "./tecnicosReais";
 export * from "./vestiario";
 export * from "./coletiva";
 export * from "./imprensa";
+export * from "./jornal";

@@ -66,6 +66,7 @@ import { Mercado } from "./Mercado";
 import { Financas } from "./Financas";
 import { Sondagens } from "./Sondagens";
 import { Conversas, QuadroDaDiretoria } from "./Conversas";
+import { Jornal } from "./Jornal";
 import { PainelDeEmprego, QuadroDoTecnico } from "./Tecnico";
 import { MinhaSelecao } from "./MinhaSelecao";
 import { reservasDaCompeticao } from "@newbras/data";
@@ -947,17 +948,7 @@ function Inicio({
           </div>
         )}
       </div>
-      <div className="rounded border border-placar-borda p-3">
-        <p className="text-xs font-bold text-suave">{t("Notícias")}</p>
-        <ul className="mt-1 flex max-h-[32rem] flex-col overflow-y-auto text-sm">
-          {c.noticias.slice(0, 40).map((n, i) => (
-            <li key={`${n.data}-${i}`} className="flex gap-3 border-b border-white/5 py-1.5">
-              <span className="w-20 shrink-0 text-xs text-suave">{dataCurta(n.data)}</span>
-              <span>{t(n.texto, n.params)}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <Jornal c={c} montado={montado} />
     </div>
   );
 }
