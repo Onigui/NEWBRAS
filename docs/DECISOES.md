@@ -1392,7 +1392,7 @@ Importador de planilha ampliado:
   - A planilha privada passa a levar só as 6 notas de cada jogador, e o nosso gerador monta os sub-atributos em volta delas. As 6 notas por jogador continuam sendo do FC, então ficam só no computador do dono.
 - **Táticas mais profundas** (camadas de pressão, linha, largura, ritmo, saída de bola, instruções individuais e respostas da CPU, cada escolha com uma resposta possível): proposta para conversar. Entra na Fase 17, depois da 17b.
 - **Animações de entrada, intervalo e fim de jogo:** depois da 16c, porque os bonecos vão mudar. Sempre com botão "pular" e respeitando "menos movimento".
-- **Moeda nas configurações:** na 16e (idiomas). O jogo guarda os valores em reais e converte só para mostrar, com câmbio fixo do ano do banco.
+- **Moeda nas configurações:** feita em 03/12/2026 (ver "Dinheiro em euros"). O jogo guarda os valores em euros e converte só para mostrar, com câmbio fixo de julho de 2026.
 
 **Lote 1 (feito):**
 
@@ -1817,3 +1817,12 @@ Anotado para a revisão do visual (16c), sem antecipar: o jornal da 17h fica com
 - A rede ganha o mesmo cuidado: cartões de post com foto do perfil, curtidas e respostas.
 
 **Ordem a partir daqui:** com a 17h fechada, a Fase 16 continua da 16c (revisão do visual), como estava combinado ("A Fase 16 continua da 16c quando a 17c fechar"; os itens 17d a 17h entraram antes a pedido do dono). Depois vêm 16d (tutorial), 16e (traduções) e 16f (testes de ponta a ponta), e então a 17i, o modo história.
+
+## Dinheiro em euros, convertido na tela (correção pedida pelo dono, 03/12/2026)
+
+- **O problema:** os valores do jogo foram calibrados pelos de verdade, que estão em euros (força 90 no auge vale 100 milhões; Haaland, 160 milhões; salário de 2 milhões por mês na força 90; receita de 750 milhões no nível 90). Só que a tela mostrava esses números sem moeda, e eles eram lidos como reais: tudo saía umas 6 vezes mais barato do que deveria para quem pensa em real.
+- **A regra:** o banco, o motor, os salvamentos, as planilhas e o editor guardam tudo em **euros**. A conversão acontece só na tela, com o câmbio fixo de julho de 2026 (a data do banco): 1 euro = R$ 5,85 (média de julho, PTAX do Banco Central), US$ 1,1383 e £ 0,8597 (referência do BCE em 01/07/2026).
+- **Na tela:** todo valor aparece com o símbolo da moeda ("R$ 24.570.000"), nas notícias também. Os campos de digitar dinheiro (oferta, salário, lance, ingresso, mensalidade, empréstimo, financiamento e filtro de valor) mostram e recebem na moeda escolhida e guardam em euros.
+- **Opções:** "Moeda" com Automática (português em real; inglês americano em dólar; britânico em libra; os outros em euro), Real, Euro, Dólar e Libra. A mudança vale na hora e não mexe no salvamento.
+- **Editor:** o salário do jogador continua em euros, e o campo agora diz isso.
+- Nada muda no motor: os números são os mesmos, só a leitura ficou certa.

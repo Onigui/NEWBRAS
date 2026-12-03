@@ -33,10 +33,13 @@ import {
   type Setor,
 } from "@newbras/engine";
 import { locale, t } from "@newbras/textos";
+import { CampoDeDinheiro } from "../components/CampoDeDinheiro";
+import { dinheiro } from "../moeda";
+
+const numero = (v: number) => Math.round(v).toLocaleString(locale());
 import { estiloCampo } from "../editor/ui";
 import type { MundoMontado } from "./useCarreira";
 
-const dinheiro = (v: number) => Math.round(v).toLocaleString(locale());
 const botao =
   "rounded border border-placar-borda px-2 py-0.5 text-xs hover:border-canarinho hover:text-canarinho disabled:opacity-40";
 
@@ -91,7 +94,7 @@ export function PainelDoEstadio({
         <p className="text-sm">
           {t("{estadio}: {capacidade} lugares.", {
             estadio: nomeDoEstadio(c, mundo),
-            capacidade: dinheiro(capacidade),
+            capacidade: numero(capacidade),
           })}
           {e.naming && (
             <span className="ml-1 text-suave">
@@ -130,26 +133,25 @@ export function PainelDoEstadio({
                   <td className="py-1 pr-2">{NOME_DO_SETOR[s]}</td>
                   <td className="py-1 pr-2 text-right text-suave">{dinheiro(justos[s])}</td>
                   <td className="py-1 pr-2 text-right">
-                    <input
-                      type="number"
+                    <CampoDeDinheiro
                       min={1}
                       max={teto[s]}
                       className={`${estiloCampo} w-24! text-right`}
-                      value={rascunho[s]}
-                      onChange={(ev) => setRascunho({ ...rascunho, [s]: Number(ev.target.value) })}
+                      valor={rascunho[s]}
+                      onMudar={(v) => setRascunho({ ...rascunho, [s]: v })}
                     />
                   </td>
-                  <td className="py-1 pr-2 text-right">{dinheiro(previsto.porSetor[s].publico)}</td>
+                  <td className="py-1 pr-2 text-right">{numero(previsto.porSetor[s].publico)}</td>
                   <td className="py-1 text-right">{dinheiro(previsto.porSetor[s].renda)}</td>
                 </tr>
               ))}
               <tr className="font-bold">
                 <td className="py-1 pr-2" colSpan={3}>
                   {t("Previsão por jogo (com {socios} sócios)", {
-                    socios: dinheiro(previsto.socios),
+                    socios: numero(previsto.socios),
                   })}
                 </td>
-                <td className="py-1 pr-2 text-right">{dinheiro(previsto.publico)}</td>
+                <td className="py-1 pr-2 text-right">{numero(previsto.publico)}</td>
                 <td className="py-1 text-right">{dinheiro(previsto.renda)}</td>
               </tr>
             </tbody>
@@ -192,22 +194,21 @@ export function PainelDoEstadio({
             <h3 className="mb-1 font-bold">{t("Sócio-torcedor")}</h3>
             <p className="text-sm">
               {t("{socios} sócios pagando {mensalidade} por mês (justo: {justa}).", {
-                socios: dinheiro(e.socios ?? sociosEsperados(c, mundo, mensalidade)),
+                socios: numero(e.socios ?? sociosEsperados(c, mundo, mensalidade)),
                 mensalidade: dinheiro(mensalidade),
                 justa: dinheiro(mensalidadeJusta(c, mundo)),
               })}
             </p>
             <div className="mt-1 flex flex-wrap items-center gap-2">
-              <input
-                type="number"
+              <CampoDeDinheiro
                 min={1}
                 className={`${estiloCampo} w-28!`}
-                value={novaMensalidade}
-                onChange={(ev) => setNovaMensalidade(Number(ev.target.value))}
+                valor={novaMensalidade}
+                onMudar={setNovaMensalidade}
               />
               <span className="text-xs text-suave">
                 {t("com esse valor: uns {n} sócios", {
-                  n: dinheiro(sociosEsperados(c, mundo, novaMensalidade)),
+                  n: numero(sociosEsperados(c, mundo, novaMensalidade)),
                 })}
               </span>
               <button
@@ -227,7 +228,7 @@ export function PainelDoEstadio({
                 {t(
                   "Ampliação de {lugares} lugares em andamento: pronta em {fim} ({pago} de {custo} pagos). Durante a obra, 10% do estádio fica fechado.",
                   {
-                    lugares: dinheiro(e.obra.lugares),
+                    lugares: numero(e.obra.lugares),
                     fim: dataCurta(e.obra.fim),
                     pago: dinheiro(e.obra.pago),
                     custo: dinheiro(e.obra.custo),
@@ -257,7 +258,7 @@ export function PainelDoEstadio({
                       }}
                     >
                       {t("+{lugares} lugares: {custo}, {meses} meses", {
-                        lugares: dinheiro(l),
+                        lugares: numero(l),
                         custo: dinheiro(o.custo),
                         meses: o.meses,
                       })}
@@ -281,7 +282,7 @@ export function PainelDoEstadio({
                   "{nome} em construção: {capacidade} lugares, pronta em {fim} ({pago} de {custo} pagos).",
                   {
                     nome: e.arena.nome,
-                    capacidade: dinheiro(e.arena.capacidade),
+                    capacidade: numero(e.arena.capacidade),
                     fim: dataCurta(e.arena.fim),
                     pago: dinheiro(e.arena.pago),
                     custo: dinheiro(e.arena.custo),
@@ -308,7 +309,7 @@ export function PainelDoEstadio({
                   >
                     {CAPACIDADES_DA_ARENA.map((x) => (
                       <option key={x} value={x}>
-                        {t("{n} lugares", { n: dinheiro(x) })}
+                        {t("{n} lugares", { n: numero(x) })}
                       </option>
                     ))}
                   </select>
@@ -340,13 +341,12 @@ export function PainelDoEstadio({
                   )}
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    type="number"
+                  <CampoDeDinheiro
                     min={0}
                     max={limiteArena}
                     className={`${estiloCampo} w-36!`}
-                    value={arena.financiar}
-                    onChange={(ev) => setArena({ ...arena, financiar: Number(ev.target.value) })}
+                    valor={arena.financiar}
+                    onMudar={(financiar) => setArena({ ...arena, financiar })}
                   />
                   <select
                     className={`${estiloCampo} w-32!`}

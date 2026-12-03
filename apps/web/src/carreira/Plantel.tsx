@@ -52,7 +52,9 @@ import { estiloCampo } from "../editor/ui";
 import { corDaNotaNaVaga } from "../components/EditorFormacao";
 import { HUMOR, IconeHumor } from "../partida/Resumo";
 import type { MundoMontado } from "./useCarreira";
-import { t, locale } from "@newbras/textos";
+import { t } from "@newbras/textos";
+import { CampoDeDinheiro } from "../components/CampoDeDinheiro";
+import { dinheiro } from "../moeda";
 
 type Coluna =
   | "numero"
@@ -546,7 +548,7 @@ function Renovacao({
         {t("Até {fim} ({dias} dias), salário de {salario} por mês.", {
           fim: dataCurta(contrato.fim),
           dias: faltam,
-          salario: contrato.salario.toLocaleString(locale()),
+          salario: dinheiro(contrato.salario),
         })}
       </p>
       {p.recusa ? (
@@ -567,7 +569,7 @@ function Renovacao({
         <div className="mt-1 flex flex-wrap items-center gap-1">
           <span className="text-xs text-suave">
             {t("Renovar pedindo {salario} por mês:", {
-              salario: p.salario.toLocaleString(locale()),
+              salario: dinheiro(p.salario),
             })}
           </span>
           {p.meses.map((m) => (
@@ -637,7 +639,7 @@ function AcoesDeMercado({
               }}
             >
               {t("Comprar pela opção ({valor})", {
-                valor: emprestimo.opcao.toLocaleString(locale()),
+                valor: dinheiro(emprestimo.opcao),
               })}
             </button>
             {aviso && <p className="text-xs text-[#ffc38a]">{aviso}</p>}
@@ -654,7 +656,7 @@ function AcoesDeMercado({
   return (
     <div className="text-sm">
       <p className="mb-1 text-xs font-bold text-suave">{t("Mercado")}</p>
-      <p>{t("Valor de mercado: {valor}.", { valor: valor.toLocaleString(locale()) })}</p>
+      <p>{t("Valor de mercado: {valor}.", { valor: dinheiro(valor) })}</p>
       {emLeilao && (
         <p className="text-xs text-canarinho">{t("Em leilão (veja na aba Mercado).")}</p>
       )}
@@ -691,25 +693,20 @@ function AcoesDeMercado({
               window.confirm(
                 t("Dispensar {jogador}? A rescisão custa {valor}.", {
                   jogador: l.j.nome,
-                  valor: custo.toLocaleString(locale()),
+                  valor: dinheiro(custo),
                 }),
               )
             )
               mudar((x) => dispensarJogador(x, mundo, l.j.id));
           }}
         >
-          {t("Dispensar ({valor})", { valor: custo.toLocaleString(locale()) })}
+          {t("Dispensar ({valor})", { valor: dinheiro(custo) })}
         </button>
       </div>
       {minimo !== null && !emLeilao && (
         <div className="mt-1 flex flex-wrap items-center gap-1">
           <span className="text-xs text-suave">{t("Lance mínimo:")}</span>
-          <input
-            type="number"
-            className={`${estiloCampo} w-32!`}
-            value={minimo}
-            onChange={(e) => setMinimo(Number(e.target.value))}
-          />
+          <CampoDeDinheiro className={`${estiloCampo} w-32!`} valor={minimo} onMudar={setMinimo} />
           <button
             type="button"
             className={botao}

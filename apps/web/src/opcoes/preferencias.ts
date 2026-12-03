@@ -27,6 +27,8 @@ export interface Preferencias {
   comemoracoes: boolean;
   /** Destaque da especialidade antes do lance que ela decide. */
   especialidadesNaPartida: boolean;
+  /** Moeda dos valores (o jogo guarda em euros); "auto" segue o idioma. */
+  moeda: "auto" | "BRL" | "EUR" | "USD" | "GBP";
 }
 
 export const PADRAO: Preferencias = {
@@ -39,6 +41,7 @@ export const PADRAO: Preferencias = {
   torcida: true,
   comemoracoes: true,
   especialidadesNaPartida: true,
+  moeda: "auto",
 };
 
 const CHAVE = "newbras:preferencias";

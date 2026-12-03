@@ -11,7 +11,8 @@ import {
   renovarContrato,
   type Carreira,
 } from "@newbras/engine";
-import { locale, t } from "@newbras/textos";
+import { t } from "@newbras/textos";
+import { dinheiro } from "../moeda";
 import type { MundoMontado } from "./useCarreira";
 
 const botao =
@@ -70,7 +71,7 @@ export function Sondagens({
                 <>
                   <span className="text-xs text-suave">
                     {t("Renovar por {salario} por mês:", {
-                      salario: p.salario.toLocaleString(locale()),
+                      salario: dinheiro(p.salario),
                     })}
                   </span>
                   {p.meses.map((m) => (

@@ -19,6 +19,7 @@ import {
   votoPendente,
 } from "@newbras/engine";
 import { t } from "@newbras/textos";
+import { textoDoMotor } from "../moeda";
 import { Botao } from "../editor/ui";
 import { mudarPreferencias, preferencias } from "../opcoes/preferencias";
 
@@ -259,7 +260,7 @@ export function PainelDoAvanco({ c, avanco }: { c: Carreira; avanco: Avanco }) {
               <span className="mr-2 text-xs text-suave">
                 {n.data.slice(8, 10)}/{n.data.slice(5, 7)}
               </span>
-              {t(n.texto, n.params)}
+              {textoDoMotor(n.texto, n.params)}
             </li>
           ))}
         </ul>

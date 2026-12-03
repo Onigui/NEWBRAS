@@ -23,6 +23,7 @@ import {
   type Carreira,
 } from "@newbras/engine";
 import { t } from "@newbras/textos";
+import { textoDoMotor } from "../moeda";
 import { Escudo } from "../components/Escudo";
 import { Botao, Campo, estiloCampo } from "../editor/ui";
 import type { MundoMontado } from "./useCarreira";
@@ -173,7 +174,7 @@ export function MinhaSelecao({
       )}
       {editando && problemas.length > 0 && (
         <p className="text-xs text-[#ff8a7a]">
-          {problemas.map((p) => t(p.texto, p.params)).join("; ")}.
+          {problemas.map((p) => textoDoMotor(p.texto, p.params)).join("; ")}.
         </p>
       )}
       {editando ? (

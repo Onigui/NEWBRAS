@@ -14,6 +14,7 @@ import {
 } from "@newbras/engine";
 import { corDeTexto } from "@newbras/data";
 import { locale, t } from "@newbras/textos";
+import { textoDoMotor } from "../moeda";
 import { Escudo } from "../components/Escudo";
 import type { MundoMontado } from "./useCarreira";
 
@@ -30,15 +31,7 @@ const EDITORIA: Record<Editoria, { nome: string; cor: string }> = {
 
 /** Valores em dinheiro com separador de milhar (os outros números ficam como estão). */
 function texto(n: { texto: string; params?: Readonly<Record<string, string | number>> }): string {
-  const params = Object.fromEntries(
-    Object.entries(n.params ?? {}).map(([k, v]) => [
-      k,
-      typeof v === "number" && /valor|salario|receita|saldo|cache|renda|preco|lance|multa/i.test(k)
-        ? v.toLocaleString(locale())
-        : v,
-    ]),
-  );
-  return t(n.texto, params);
+  return textoDoMotor(n.texto, n.params);
 }
 
 function Meta({ m }: { m: Materia }) {

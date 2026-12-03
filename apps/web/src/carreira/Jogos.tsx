@@ -20,7 +20,8 @@ import { Escudo } from "../components/Escudo";
 import { procurar } from "../editor/indices";
 import { Botao, Campo, estiloCampo } from "../editor/ui";
 import type { MundoMontado } from "./useCarreira";
-import { locale, t } from "@newbras/textos";
+import { t } from "@newbras/textos";
+import { dinheiro } from "../moeda";
 
 export function Jogos({
   c,
@@ -85,8 +86,8 @@ export function Jogos({
                           className={`text-xs ${v > 0 ? "text-[#7ed37a]" : "text-[#ff8a7a]"}`}
                           title={t("Cachê do amistoso")}
                         >
-                          {v > 0 ? "+" : ""}
-                          {v.toLocaleString(locale())}
+                          {v > 0 ? "+" : "−"}
+                          {dinheiro(Math.abs(v))}
                         </span>
                       ) : null;
                     })()}
@@ -126,7 +127,7 @@ export function Jogos({
                     {t("{clube} em {data}, campo neutro, cachê de {cache} (responda até {ate}).", {
                       clube: clubeOuSelecao(mundo, x.adversario)?.nomeCurto ?? x.adversario,
                       data: dataCurta(x.data),
-                      cache: x.cache.toLocaleString(locale()),
+                      cache: dinheiro(x.cache),
                       ate: dataCurta(x.ate),
                     })}
                   </p>
@@ -247,10 +248,10 @@ export function MarcarAmistoso({
             <p className={v > 0 ? "text-[#7ed37a]" : "text-[#ffc38a]"}>
               {v > 0
                 ? t("Cachê: o clube recebe {valor} para jogar.", {
-                    valor: v.toLocaleString(locale()),
+                    valor: dinheiro(v),
                   })
                 : t("Cachê: o adversário é bem maior e cobra {valor} para vir.", {
-                    valor: (-v).toLocaleString(locale()),
+                    valor: dinheiro(-v),
                   })}
             </p>
           ) : null;
