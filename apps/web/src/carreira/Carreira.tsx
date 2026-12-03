@@ -4,7 +4,9 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  assistirCerimonia,
   avisoPoupar,
+  cerimoniaPendente,
   somarDias,
   compromissoDoDia,
   dataCurta,
@@ -71,6 +73,7 @@ import { PainelDoAvanco, useAvanco } from "./Avanco";
 import { avisosDasAbas, type AvisoDaAba } from "./avisosDasAbas";
 import { Cobradores } from "./Cobradores";
 import { Comemoracao } from "./Comemoracao";
+import { AnuncioDoMundo, anuncioDeHoje, CerimoniaDoMundo } from "./MelhorDoMundo";
 import { useComemoracoes } from "./useComemoracoes";
 import { ATALHOS_DA_CARREIRA, ATALHOS_DA_PARTIDA } from "../opcoes/atalhos";
 import { Janela } from "../opcoes/Janela";
@@ -130,6 +133,37 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
   const comemoracoes = useComemoracoes(c, mundo);
   const telaDeComemoracao = comemoracoes.momento && (
     <Comemoracao momento={comemoracoes.momento} onFechar={comemoracoes.fechar} />
+  );
+  // Cerimônia do melhor do mundo (17e): abre sozinha no dia e pode ser revista em Prêmios.
+  const [reverCerimonia, setReverCerimonia] = useState(false);
+  const anoDaCerimonia = c.premios?.edicao?.cerimonia
+    ? c.premios.mundo.find((x) => x.ano === c.premios?.edicao?.ano)
+    : undefined;
+  // As etapas antes da cerimônia (listas, finalistas e boato): uma tela de anúncio no dia.
+  const [anunciosVistos, setAnunciosVistos] = useState<ReadonlySet<string>>(new Set());
+  const anuncio = anuncioDeHoje(c);
+  const telaDoAnuncio = anuncio && !anunciosVistos.has(anuncio.chave) && (
+    <AnuncioDoMundo
+      c={c}
+      montado={montado}
+      edicao={anuncio.edicao}
+      onFechar={() => setAnunciosVistos((v) => new Set([...v, anuncio.chave]))}
+      onVer={() => {
+        setAnunciosVistos((v) => new Set([...v, anuncio.chave]));
+        setAba("premios");
+      }}
+    />
+  );
+  const telaDaCerimonia = anoDaCerimonia && (cerimoniaPendente(c) || reverCerimonia) && (
+    <CerimoniaDoMundo
+      c={c}
+      montado={montado}
+      ano={anoDaCerimonia}
+      onFechar={() => {
+        setReverCerimonia(false);
+        mudar((x) => assistirCerimonia(x));
+      }}
+    />
   );
   const [jogo, setJogo] = useState<{
     opcoes: OpcoesPartida;
@@ -385,6 +419,7 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
   return (
     <div className="mx-auto flex min-h-dvh max-w-7xl flex-col gap-4 p-4 lg:p-6">
       {telaDeComemoracao}
+      {!telaDeComemoracao && (telaDaCerimonia || telaDoAnuncio)}
       {janela === "opcoes" && (
         <Janela titulo={t("Opções")} onFechar={() => setJanela(null)}>
           <Opcoes />
@@ -686,7 +721,14 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
             {aba === "calendario" && <Calendario c={c} montado={montado} mudar={mudar} />}
             {aba === "jogos" && <Jogos c={c} montado={montado} mudar={mudar} />}
             {aba === "competicoes" && <Competicoes c={c} montado={montado} />}
-            {aba === "premios" && <Premios c={c} montado={montado} />}
+            {aba === "premios" && (
+              <Premios
+                c={c}
+                montado={montado}
+                mudar={mudar}
+                onVerCerimonia={() => setReverCerimonia(true)}
+              />
+            )}
           </section>
         </>
       )}

@@ -110,7 +110,8 @@ import {
   titulosNaCarreira,
   type PerfilDoTecnico,
 } from "./tecnico";
-import { melhorDoMundo, premiarTemporadas, type Premios } from "./premios";
+import { premiarTemporadas, rankingsDoAno, type Premios } from "./premios";
+import { diaDoMelhorDoMundo } from "./melhorDoMundo";
 import { freioDoCapitao, moralDaTorcida } from "./vestiario";
 import {
   conversasDepoisDoJogo,
@@ -721,7 +722,8 @@ export interface Avanco {
   novidades: Noticia[];
   /** Por que parou: dia de jogo, limite de dias. */
   /** "decisao": algo pede resposta do técnico (o avanço até o jogo para). */
-  parouPor: "dia" | "jogo" | "limite" | "decisao";
+  /** "evento": um evento com tela própria (as listas e a cerimônia do melhor do mundo). */
+  parouPor: "dia" | "jogo" | "limite" | "decisao" | "evento";
 }
 
 /** Avança um dia. Com jogo marcado para hoje, não avança: o jogo vem antes. */
@@ -935,10 +937,12 @@ export function avancarDia(c: Carreira, mundoDoBanco: Mundo): Avanco {
         }
       : convitesSel.carreira;
   // Prêmios das ligas que acabaram (Bola de Ouro, Bola de Prata, revelação, técnico) e, no 1º de
-  // janeiro, o melhor do mundo e os rankings (etapa 15c).
+  // janeiro, os rankings (etapa 15c).
   const daLiga = premiarTemporadas(comSelecao, mundo, jogadas, virada.encerradas, data);
-  const doMundo = melhorDoMundo(daLiga.carreira, mundo, data);
-  const premiacaoDoAno = [...doMundo.noticias, ...daLiga.noticias];
+  const rankings = rankingsDoAno(daLiga.carreira, mundo, data);
+  // O melhor do mundo (17e): listas, votação, lista vazada e cerimônia, cada um no seu dia.
+  const doMundo = diaDoMelhorDoMundo(rankings.carreira, mundo, data);
+  const premiacaoDoAno = [...doMundo.noticias, ...rankings.noticias, ...daLiga.noticias];
   for (const n of premiacaoDoAno) novidades.unshift(n);
   const comPremios = premiacaoDoAno.length
     ? {
@@ -975,7 +979,13 @@ export function avancarDia(c: Carreira, mundoDoBanco: Mundo): Avanco {
   return {
     carreira: comFinancas,
     novidades,
-    parouPor: jogo ? "jogo" : negocios.decisao || diretoria.decisao ? "decisao" : "dia",
+    parouPor: jogo
+      ? "jogo"
+      : negocios.decisao || diretoria.decisao
+        ? "decisao"
+        : doMundo.evento
+          ? "evento"
+          : "dia",
   };
 }
 
@@ -993,7 +1003,7 @@ export function avancarAteJogo(c: Carreira, mundo: Mundo, limite = 120): Avanco 
     novidades.unshift(...r.novidades);
     if (r.carreira === atual) return { carreira: atual, novidades, parouPor: "jogo" };
     atual = r.carreira;
-    if (r.parouPor === "jogo" || r.parouPor === "decisao")
+    if (r.parouPor === "jogo" || r.parouPor === "decisao" || r.parouPor === "evento")
       return { carreira: atual, novidades, parouPor: r.parouPor };
   }
   return { carreira: atual, novidades, parouPor: "limite" };

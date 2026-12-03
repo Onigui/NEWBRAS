@@ -3,7 +3,7 @@
  * do olheiro, prêmios, notícias do elenco) e o que espera uma ação dele (propostas, convites,
  * escalado que não pode jogar, salários atrasados). Os urgentes aparecem em vermelho.
  */
-import type { Carreira, Mundo } from "@newbras/engine";
+import { votoPendente, type Carreira, type Mundo } from "@newbras/engine";
 
 export interface AvisoDaAba {
   n: number;
@@ -49,7 +49,12 @@ export function avisosDasAbas(
     (c.premios?.ligas ?? []).filter((p) => {
       const comp = mundo.competicao(p.competicao);
       return novo("premios", p.data) && comp?.escopo.tipo === "pais" && comp.escopo.pais === pais;
-    }).length + (c.premios?.mundo ?? []).filter((x) => novo("premios", x.data)).length,
+    }).length +
+      (c.premios?.mundo ?? []).filter((x) => novo("premios", x.data)).length +
+      (c.premios?.edicao?.listas ?? []).filter((x) => novo("premios", x.data)).length +
+      (c.premios?.edicao?.vazada && novo("premios", c.premios.edicao.vazada.data) ? 1 : 0),
   );
+  // Votação do melhor do mundo aberta e sem o voto do técnico.
+  por("premios", votoPendente(c) ? 1 : 0, true);
   return r;
 }

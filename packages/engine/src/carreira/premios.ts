@@ -3,7 +3,8 @@
  *
  * Em cada liga principal, quando a temporada do país acaba: Bola de Ouro (o craque), Bola de Prata
  * (a seleção da temporada, por posição, num 4-3-3), artilheiro, revelação (até 21 anos) e técnico da
- * temporada. No 1º de janeiro, o melhor do mundo do ano entre os premiados das ligas.
+ * temporada. O melhor do mundo do ano sai entre os premiados das ligas (calendário em
+ * `melhorDoMundo.ts`); no 1º de janeiro, as posições nos rankings.
  *
  * A nota da temporada junta a força do jogador, os gols e as assistências nas competições do país, a
  * campanha do clube na liga e, para goleiros e defensores, os gols sofridos. Só concorre quem jogou:
@@ -52,8 +53,47 @@ export interface PremiosDaLiga {
 export interface MelhorDoMundo {
   ano: number;
   data: string;
-  /** Os 10 mais votados, do primeiro ao décimo. */
+  /** Do primeiro ao último (os 30 da lista final; os anos antes da 17e guardam só 10). */
   ranking: Premiado[];
+  /** Pontos da votação de cada jogador (5 para o 1º voto, 3 para o 2º, 1 para o 3º). */
+  pontos?: Record<string, number>;
+  /** Quem votou em quem. */
+  votos?: VotoDoMundo[];
+  /** Técnico do ano e revelação do ano, anunciados na cerimônia. */
+  tecnico?: { clube: string; nome: string; humano: boolean };
+  revelacao?: Premiado;
+}
+
+/** Um voto no melhor do mundo: técnicos e capitães das seleções, o técnico e o capitão dele. */
+export interface VotoDoMundo {
+  nome: string;
+  papel: "tecnico" | "capitao";
+  /** Seleção de quem votou (não vota em compatriota); sem ela, é do clube do técnico. */
+  pais?: string;
+  humano?: boolean;
+  /** Os três votos, do primeiro ao terceiro. */
+  votos: string[];
+}
+
+/** Uma lista do melhor do mundo: os 100 indicados, os 50, os 30 e os 3 finalistas. */
+export interface ListaDoMundo {
+  tamanho: number;
+  data: string;
+  jogadores: Premiado[];
+}
+
+/** A edição do ano em andamento (das listas à cerimônia). */
+export interface EdicaoDoMundo {
+  ano: number;
+  listas: ListaDoMundo[];
+  /** O top 3 do técnico (pode votar da lista dos 30 até o fechamento). */
+  voto?: string[];
+  /** Fechada a votação: o resultado, guardado em segredo até a cerimônia. */
+  apuracao?: MelhorDoMundo;
+  /** A lista que "vazou" antes da cerimônia (pode estar certa, meio certa ou errada). */
+  vazada?: { data: string; veiculo: string; jogadores: string[] };
+  /** A cerimônia aconteceu; `vista` diz se o técnico já assistiu. */
+  cerimonia?: { data: string; vista: boolean };
 }
 
 export interface Premios {
@@ -61,6 +101,8 @@ export interface Premios {
   mundo: MelhorDoMundo[];
   /** Jogos de cada jogador do técnico no último prêmio da liga dele (conta os jogos da temporada). */
   marcoDeJogos?: Record<string, number>;
+  /** O melhor do mundo do ano em andamento (17e). */
+  edicao?: EdicaoDoMundo;
   /** Posições do técnico e do clube nos rankings mundiais no último 1º de janeiro. */
   posicoes?: { tecnico: number; clube: number };
 }
@@ -556,7 +598,7 @@ export function nomearTecnicos(
 }
 
 /** Títulos de clubes e seleções que terminaram no ano (para o melhor do mundo). */
-function titulosDoAno(
+export function titulosDoAno(
   historico: readonly RegistroHistorico[],
   mundo: Mundo,
   ano: number,
@@ -580,23 +622,12 @@ function titulosDoAno(
 }
 
 /**
- * O melhor do mundo do ano que acabou (no 1º de janeiro): entre os premiados das ligas no ano, pela
- * nota, a força da liga e os títulos continentais, mundiais e da seleção.
+ * A nota de cada jogador no melhor do mundo do ano (17e): entre os premiados das ligas no ano, pela
+ * nota da temporada, a força da liga (cada ponto acima de 70 vale 0,6), a Bola de Ouro (+2) e os
+ * títulos continentais, mundiais e da seleção que terminaram no ano. Da maior para a menor.
  */
-export function melhorDoMundo(
-  c: Carreira,
-  mundo: Mundo,
-  data: string,
-): { carreira: Carreira; noticias: Noticia[] } {
-  if (!data.endsWith("-01-01")) return { carreira: c, noticias: [] };
-  const ano = Number(data.slice(0, 4)) - 1;
-  const premios = c.premios;
-  // O ano em que a carreira começou no meio não tem a temporada inteira das ligas: fica sem prêmio.
-  if (c.inicio > `${ano}-01-15`) return { carreira: c, noticias: [] };
-  if (!premios || premios.mundo.some((x) => x.ano === ano)) return { carreira: c, noticias: [] };
-  const doAno = premios.ligas.filter((p) => Number(p.data.slice(0, 4)) === ano);
-  const noticias: Noticia[] = [];
-  let r = c;
+export function notasDoAno(c: Carreira, mundo: Mundo, ano: number): Premiado[] {
+  const doAno = (c.premios?.ligas ?? []).filter((p) => Number(p.data.slice(0, 4)) === ano);
   const titulos = titulosDoAno(c.competicoes.historico, mundo, ano);
   const votos = new Map<string, Premiado>();
   for (const p of doAno) {
@@ -614,33 +645,24 @@ export function melhorDoMundo(
         votos.set(x.jogador, { ...x, nota: Math.round(nota * 10) / 10 });
     }
   }
-  const ranking = [...votos.values()]
-    .sort((a, b) => b.nota - a.nota || a.jogador.localeCompare(b.jogador))
-    .slice(0, 10);
+  return [...votos.values()].sort((a, b) => b.nota - a.nota || a.jogador.localeCompare(b.jogador));
+}
+
+/**
+ * No 1º de janeiro: as posições do técnico e do clube nos rankings mundiais, comparadas com as do
+ * ano passado. O melhor do mundo ganhou calendário próprio (listas, votação e cerimônia, 17e).
+ */
+export function rankingsDoAno(
+  c: Carreira,
+  mundo: Mundo,
+  data: string,
+): { carreira: Carreira; noticias: Noticia[] } {
+  if (!data.endsWith("-01-01")) return { carreira: c, noticias: [] };
+  const premios = c.premios;
+  if (!premios) return { carreira: c, noticias: [] };
+  const noticias: Noticia[] = [];
+  let r = c;
   let novos: Premios = premios;
-  if (ranking.length) {
-    novos = { ...novos, mundo: [{ ano, data, ranking }, ...premios.mundo].slice(0, 30) };
-    const melhor = ranking[0]!;
-    noticias.push({
-      data,
-      tipo: "carreira",
-      ...marcar("Melhor do mundo de {ano}: {jogador} ({clube}).", {
-        ano,
-        jogador: melhor.nome,
-        clube: mundo.clube(melhor.clube)?.nomeCurto ?? melhor.clube,
-      }),
-    });
-    const meus = ranking.filter((x) => x.clube === c.clube);
-    if (meus.length)
-      noticias.push({
-        data,
-        tipo: "elenco",
-        ...marcar("Entre os 10 melhores do mundo de {ano}: {jogadores}.", {
-          ano,
-          jogadores: meus.map((x) => x.nome).join(", "),
-        }),
-      });
-  }
   // As posições nos rankings mundiais, comparadas com as do ano passado.
   const clubes = mundo.clubes ?? [];
   if (clubes.length) {

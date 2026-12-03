@@ -8,6 +8,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import {
   avancarAteJogo,
   avancarDia,
+  cerimoniaPendente,
   compromissoDoDia,
   dataPorExtenso,
   diasEntre,
@@ -15,6 +16,7 @@ import {
   type Carreira,
   type Mundo,
   type Noticia,
+  votoPendente,
 } from "@newbras/engine";
 import { t } from "@newbras/textos";
 import { Botao } from "../editor/ui";
@@ -35,7 +37,9 @@ function pendencias(c: Carreira): number {
     (c.conversas?.length ?? 0) +
     (c.sondagens?.length ?? 0) +
     (c.perfil?.convites?.length ?? 0) +
-    (c.convitesAmistosos?.length ?? 0)
+    (c.convitesAmistosos?.length ?? 0) +
+    (votoPendente(c) ? 1 : 0) +
+    (cerimoniaPendente(c) ? 1 : 0)
   );
 }
 
@@ -76,11 +80,13 @@ export function useAvanco(
           ? t("Um dia a mais.")
           : r.parouPor === "decisao"
             ? t("Uma decisão espera por você.")
-            : compromissoDoDia(r.carreira)
-              ? t("Chegou o dia do jogo.")
-              : pendencias(r.carreira) > antes
-                ? t("Algo novo pede sua resposta: veja as novidades abaixo.")
-                : null;
+            : r.parouPor === "evento"
+              ? t("Saiu novidade do melhor do mundo.")
+              : compromissoDoDia(r.carreira)
+                ? t("Chegou o dia do jogo.")
+                : pendencias(r.carreira) > antes
+                  ? t("Algo novo pede sua resposta: veja as novidades abaixo.")
+                  : null;
       if (parar) {
         setAtivo(false);
         setMotivo(parar);
@@ -124,7 +130,13 @@ export function useAvanco(
       const r = avancarAteJogo(c, mundo);
       mudar(() => r.carreira);
       setNoticias((n) => [...r.novidades, ...n].slice(0, 40));
-      setMotivo(t("Pulou até o jogo."));
+      setMotivo(
+        r.parouPor === "evento"
+          ? t("Saiu novidade do melhor do mundo.")
+          : r.parouPor === "decisao"
+            ? t("Uma decisão espera por você.")
+            : t("Pulou até o jogo."),
+      );
     },
     fechar: () => {
       setNoticias([]);

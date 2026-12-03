@@ -4,7 +4,8 @@ import {
   anoDaTemporada,
   avancarAteJogo,
   compromissoDoDia,
-  melhorDoMundo,
+  diaDoMelhorDoMundo,
+  notasDoAno,
   mundoDoBanco,
   mundoNaData,
   nomearTecnicos,
@@ -101,7 +102,7 @@ describe("prêmios e rankings", () => {
     },
   );
 
-  it("o melhor do mundo sai no 1º de janeiro, só do ano inteiro na carreira", () => {
+  it("o melhor do mundo (17e) só vale para o ano inteiro na carreira e pesa a força da liga", () => {
     const c = nova("eng-arsenal");
     const premiado = (jogador: string, clube: string, nota: number) => ({
       jogador,
@@ -135,15 +136,17 @@ describe("prêmios e rankings", () => {
       },
     };
     const m = mundoNaData(base, c, c.data);
-    // 2026: a carreira começou em julho, sem a temporada inteira.
-    expect(melhorDoMundo(comPremios, m, "2027-01-01").carreira.premios?.mundo).toEqual([]);
-    const r = melhorDoMundo(comPremios, m, "2028-01-01");
-    const ano = r.carreira.premios?.mundo[0];
-    expect(ano?.ano).toBe(2027);
+    // 2026: a carreira começou em julho, sem a temporada inteira (17e: nem a lista dos 100 sai).
+    expect(diaDoMelhorDoMundo(comPremios, m, "2026-12-15").carreira).toBe(comPremios);
     // A liga mais forte pesa: o da Premier League passa o do Brasileirão com nota maior.
-    expect(ano?.ranking.map((x) => x.jogador)).toEqual(["a", "b", "c"]);
+    expect(notasDoAno(comPremios, m, 2027).map((x) => x.jogador)).toEqual(["a", "b", "c"]);
+    const r = diaDoMelhorDoMundo(comPremios, m, "2027-12-15");
+    expect(r.carreira.premios?.edicao?.listas[0]?.jogadores.map((x) => x.jogador)).toEqual([
+      "a",
+      "b",
+      "c",
+    ]);
     expect(r.noticias.some((n) => n.texto.startsWith("Melhor do mundo"))).toBe(true);
-    // Só uma vez por ano.
-    expect(melhorDoMundo(r.carreira, m, "2028-01-01").carreira).toBe(r.carreira);
+    expect(r.evento).toBe(true);
   });
 });
