@@ -22,6 +22,13 @@ import type { ResultadoPartida } from "../partida/tipos";
 import type { Carreira, Compromisso, EstadoJogador, Mundo, Noticia } from "./carreira";
 import { agendaCompleta, estadoDe, indisponiveisNoJogo } from "./carreira";
 import { lesionado } from "../elenco/lesoes";
+import {
+  coletivaAntes,
+  coletivaDepois,
+  efeitoDaColetiva,
+  type PerguntaDaColetiva,
+  type RespostaDaColetiva,
+} from "./coletiva";
 import { diasEntre, somarDias } from "./datas";
 import { tabelaDoGrupo } from "../competicoes/competicao";
 import { moralDe } from "../elenco/vida";
@@ -106,6 +113,8 @@ export interface Conversa {
   /** Entrevista: o jogo e o adversário. */
   jogo?: string;
   adversario?: string;
+  /** Coletiva (17f): as perguntas em sequência da sala de imprensa. */
+  perguntas?: PerguntaDaColetiva[];
 }
 
 export interface Promessa {
@@ -200,6 +209,58 @@ function mexerNoJogador(c: Carreira, id: string, moral: number, humor: -1 | 0 | 
 
 function comNoticias(c: Carreira, ns: Noticia[]): Carreira {
   return ns.length ? { ...c, noticias: [...ns, ...c.noticias].slice(0, 200) } : c;
+}
+
+/**
+ * Responde a coletiva inteira (17f): soma o efeito de cada resposta na moral do time, do jogador
+ * citado, na torcida e na diretoria. Antes do jogo, o tom da primeira resposta ainda pesa no
+ * resultado (como a entrevista de antes). As respostas mais fortes viram notícia.
+ */
+export function responderColetiva(
+  c: Carreira,
+  mundo: Mundo,
+  id: string,
+  respostas: readonly RespostaDaColetiva[],
+): Carreira {
+  const conv = (c.conversas ?? []).find((x) => x.id === id);
+  if (!conv?.perguntas?.length || !DA_IMPRENSA.has(conv.tipo)) return c;
+  const perguntas = conv.perguntas;
+  let r: Carreira = { ...c, conversas: (c.conversas ?? []).filter((x) => x !== conv) };
+  const tom = respostas[0];
+  if (conv.jogo && (tom === "confiante" || tom === "cauteloso" || tom === "provocador"))
+    r = { ...r, entrevista: { jogo: conv.jogo, tom } };
+  const e = efeitoDaColetiva(perguntas, respostas);
+  r = confiancaDaDiretoria(mexerNaTorcida(moralDoTime(r, e.moral), e.torcida), e.diretoria);
+  for (const [j, delta] of Object.entries(e.jogadores))
+    if (r.jogadores[j]) r = mexerNoJogador(r, j, delta, delta >= 5 ? 1 : delta <= -5 ? -1 : 0);
+  const ns: Noticia[] = [];
+  const adversario = conv.adversario ? (mundo.clube(conv.adversario)?.nomeCurto ?? "") : "";
+  perguntas.forEach((p, k) => {
+    const resp = respostas[k];
+    if (!resp || !p.opcoes.includes(resp)) return;
+    const jogador = p.jogador ? nome(mundo, p.jogador) : "";
+    const texto =
+      resp === "provocador"
+        ? marcar("Na coletiva, o técnico provocou o {adversario}. O clima esquentou.", {
+            adversario,
+          })
+        : resp === "culpar-arbitragem"
+          ? marcar("Na coletiva, o técnico reclamou muito da arbitragem.", {})
+          : resp === "cobrar-elenco"
+            ? marcar("Na coletiva, o técnico cobrou o elenco em público.", {})
+            : resp === "ele-errou"
+              ? marcar("Na coletiva, o técnico criticou {jogador} publicamente.", { jogador })
+              : resp === "elogiar-jogador"
+                ? marcar("Na coletiva, o técnico rasgou elogios a {jogador}.", { jogador })
+                : resp === "diretoria-decide"
+                  ? marcar(
+                      "Na coletiva, o técnico disse que o cargo está nas mãos da diretoria.",
+                      {},
+                    )
+                  : null;
+    if (texto) ns.push(noticia(c.data, texto));
+  });
+  return comNoticias(r, ns.slice(0, 2));
 }
 
 /** Responde uma conversa: a resposta mexe na moral e no humor e pode virar promessa. */
@@ -744,6 +805,7 @@ export function conversasDepoisDoJogo(
             pro: nosso === "casa" ? r.placar[0] : r.placar[1],
             contra: nosso === "casa" ? r.placar[1] : r.placar[0],
           },
+          perguntas: coletivaDepois(out, mundo, x, r, `${imprensa}:${x.id}`),
         },
       ],
     };
@@ -794,6 +856,7 @@ export function diaDaDiretoria(
       prazo: data,
       jogo: hoje.id,
       adversario: hoje.adversario,
+      perguntas: coletivaAntes(r, mundo, hoje, `imprensa-antes:${hoje.id}`),
     });
 
   // A torcida volta aos poucos ao normal; muito brava ou muito feliz, pesa na diretoria todo mês.

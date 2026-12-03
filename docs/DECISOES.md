@@ -1717,3 +1717,17 @@ Continuação do pedido do dono de começar a carreira com o futebol como ele es
 - **Atualização:** os técnicos mudam muito; antes do lançamento, a fotografia é atualizada (técnicos, ranking da Fifa e a temporada mais recente). O editor da 17g poderá trocar tudo isso também.
 - **Ainda não:** o ranking da Fifa não decide os potes dos sorteios nem os convites das seleções (que seguem pela reputação). Fica para quando os sorteios forem revistos.
 - Motor 0.66.0.
+
+## 17f: coletiva de imprensa com cena própria (03/12/2026)
+
+A pergunta solta da imprensa (15d) vira uma coletiva, como no FIFA: o técnico entra na sala de imprensa, três repórteres perguntam em sequência, ele responde e sai.
+
+- **Quando:** as mesmas ocasiões da 15d. Antes do jogo grande (clássico, mata-mata ou adversário bem mais forte), no dia do jogo. Depois de uma vitória ou derrota que chama atenção, com 2 dias para responder. Saves antigos, sem perguntas, seguem com a pergunta única.
+- **As perguntas saem do momento do clube:**
+  - **Antes:** o tom do jogo (o texto muda para clássico, favoritismo do adversário ou decisão), os desfalques (algum dos 11 mais fortes lesionado ou suspenso), a sequência (3 vitórias seguidas ou 3 jogos sem vencer), o craque do adversário e o próximo jogo.
+  - **Depois:** o resultado, o destaque (o melhor em campo na vitória, com nota 7,5 ou mais; na derrota, o expulso ou quem foi mal), a pressão da diretoria (derrota com a confiança abaixo de 40), a sequência, a torcida e o próximo jogo.
+  - Cada coletiva tem duas variações de texto, repórteres com nomes do país do clube e veículos fictícios (a lista agora é compartilhada com o boato do melhor do mundo).
+- **Nenhuma opção ilógica:** só se culpa a arbitragem quando houve expulsão nossa ou pênalti contra (os da disputa não contam); só se fala de desfalque quando há desfalque; elogio é para quem foi bem; cobrança, para o expulso ou para quem foi mal.
+- **Efeitos:** cada resposta mexe na moral do time, na do jogador citado (com o humor, se for muito), na torcida e na diretoria. O efeito aparece no botão antes de responder e no resumo do fim. Antes do jogo, o tom da primeira resposta ainda pesa no resultado, como na 15d. Respostas fortes viram notícia: provocar, culpar a arbitragem, cobrar o elenco, criticar ou elogiar um jogador e dizer que o cargo está nas mãos da diretoria.
+- **A cena:** no painel atrás da mesa, o escudo e o nome do clube se repetem nas cores dele. Os microfones dos veículos ficam na mesa, e o de quem pergunta sobe e acende. O flash das câmeras dispara a cada pergunta. A placa leva o nome do técnico. "Responder depois" fecha sem responder (só antes da primeira resposta); "Pular" e Esc respondem o resto do jeito mais neutro. Com menos movimento, nada se mexe nem pisca.
+- Motor 0.67.0.

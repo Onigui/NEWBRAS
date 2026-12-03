@@ -194,6 +194,31 @@ body {
   display: none;
 }
 
+/* Sala de imprensa (17f): o flash das câmeras quando chega a pergunta. */
+@keyframes flash-de-camera {
+  0% {
+    opacity: 0;
+  }
+  8% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.flash-de-camera {
+  background: radial-gradient(circle at 30% 70%, #fff, transparent 60%);
+  animation: flash-de-camera 420ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flash-de-camera {
+    display: none;
+  }
+}
+.menos-movimento .flash-de-camera {
+  display: none;
+}
+
 /* Placas da partida (cartão, acréscimos, substituição, gol): entram de baixo, como na TV. */
 @keyframes placa-entra {
   from {

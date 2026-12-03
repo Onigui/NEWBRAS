@@ -21,6 +21,7 @@ import type { Jogador } from "@newbras/data";
 import { marcar } from "@newbras/textos";
 import { gerarNome } from "../gerador/nomes";
 import { Rng } from "../rng";
+import { VEICULOS } from "./imprensa";
 import type { Carreira, Mundo, Noticia } from "./carreira";
 import {
   anoDoPremio,
@@ -68,18 +69,6 @@ const SELECOES_QUE_VOTAM = 24;
 /** Quanto a votação soma, no máximo, à nota do ano (para o mais votado). */
 const PESO_DOS_VOTOS = 1.5;
 const PONTOS_DO_VOTO = [5, 3, 1] as const;
-
-/**
- * Veículos fictícios que publicam a lista vazada (nomes nossos, nunca marcas reais de jornais).
- */
-const VEICULOS = [
-  "Folha do Apito",
-  "Rede Escanteio",
-  "Correio da Pequena Área",
-  "Diário do Meio-Campo",
-  "Jornal da Marca do Pênalti",
-  "Revista Bola Rolando",
-];
 
 const nomeDoClube = (mundo: Mundo, id: string) => mundo.clube(id)?.nomeCurto ?? id;
 
