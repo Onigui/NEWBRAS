@@ -284,45 +284,47 @@ export function AoVivo({
   return (
     <div className="flex flex-col gap-3">
       {classico && placas(false)}
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-md border-2 border-placar-borda bg-placar px-3 py-2">
-        <div className="flex min-w-0 items-center gap-3">
-          {clubes.casa && <Escudo clube={clubes.casa} tamanho={36} />}
-          <span className="max-w-[10rem] truncate font-placar text-xl font-bold">
-            {opcoes.casa.nome}
-          </span>
+      {/* Placar em cima, no centro (times, escudos e placar em destaque); embaixo o relógio numa
+          linha de altura fixa (o "acelerando" e o acréscimo não empurram nada) e os controles. */}
+      <section className="flex flex-col gap-2 rounded-md border-2 border-placar-borda bg-placar px-3 py-2">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+          <div className="flex min-w-0 items-center justify-end gap-3">
+            <span className="truncate font-placar text-2xl font-bold">{opcoes.casa.nome}</span>
+            {clubes.casa && <Escudo clube={clubes.casa} tamanho={44} />}
+          </div>
           <span
-            className="font-placar text-4xl font-black text-canarinho tabular-nums"
+            className="font-placar text-5xl font-black leading-none text-canarinho tabular-nums"
             aria-label={t("Placar")}
           >
             {partida.placar[0]} x {partida.placar[1]}
           </span>
-          <span className="max-w-[10rem] truncate font-placar text-xl font-bold">
-            {opcoes.fora.nome}
-          </span>
-          {clubes.fora && <Escudo clube={clubes.fora} tamanho={36} />}
-          <span className="flex flex-col text-sm font-bold text-suave tabular-nums">
-            <span aria-live="polite">
-              {relogio}
-              {fim?.penaltis
-                ? t(" (pênaltis {penaltis} x {penaltis2})", {
-                    penaltis: fim.penaltis[0],
-                    penaltis2: fim.penaltis[1],
-                  })
-                : ""}
-            </span>
-            {!fim && !estado.aviso && acrescimo !== null && (
-              <span className="rounded bg-canarinho px-1.5 text-xs font-black text-placar">
-                {t("+{acrescimo} de acréscimo", { acrescimo })}
-              </span>
-            )}
-            {!fim && ao.rodando && estado.acelerando && (
-              <span className="text-xs text-[#7cc4f5]" title={t("Tempo sem lance de perigo")}>
-                {t("⏩ acelerando")}
-              </span>
-            )}
-          </span>
+          <div className="flex min-w-0 items-center gap-3">
+            {clubes.fora && <Escudo clube={clubes.fora} tamanho={44} />}
+            <span className="truncate font-placar text-2xl font-bold">{opcoes.fora.nome}</span>
+          </div>
         </div>
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+        <div className="flex h-5 items-center justify-center gap-2 text-sm font-bold text-suave tabular-nums">
+          <span aria-live="polite">
+            {relogio}
+            {fim?.penaltis
+              ? t(" (pênaltis {penaltis} x {penaltis2})", {
+                  penaltis: fim.penaltis[0],
+                  penaltis2: fim.penaltis[1],
+                })
+              : ""}
+          </span>
+          {!fim && !estado.aviso && acrescimo !== null && (
+            <span className="rounded bg-canarinho px-1.5 text-xs font-black text-placar">
+              {t("+{acrescimo} de acréscimo", { acrescimo })}
+            </span>
+          )}
+          {!fim && ao.rodando && estado.acelerando && (
+            <span className="text-xs text-[#7cc4f5]" title={t("Tempo sem lance de perigo")}>
+              {t("⏩ acelerando")}
+            </span>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-2 border-t border-white/10 pt-2">
           {fim ? (
             <Botao variante="primario" onClick={onNovo}>
               {rotuloNovo ?? t("Novo jogo")}

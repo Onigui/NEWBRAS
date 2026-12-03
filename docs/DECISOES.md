@@ -1670,3 +1670,12 @@ Com o jogo pronto ou perto disso (antes da Fase 18), conversar sobre:
 - **Peso no valor de mercado:** 2% por nível de especialidade (bronze 1, prata 2, ouro 3), até 12%. Calculado sem a data, para não depender de quando foi feito.
 - **Peso na escolha da CPU:** entre os candidatos que cabem no orçamento, a CPU compara força mais 1,5 por nível de especialidade. A força continua mandando; a especialidade desempata.
 - Motor 0.62.0. Com isso, a 17d está completa. A próxima é a 17e (cerimônia do melhor do mundo).
+
+## Pênaltis com defesa do goleiro e placar em duas linhas (03/12/2026)
+
+- **Números do pênalti:** em 1.500 jogos de times de força 75, eram 81% de gols, 8% defendidos e 11% para fora ou na trave; o goleiro quase nunca pegava. Agora: perto de 76% de gols, 17% defendidos e 7% para fora ou na trave, como no futebol de verdade. A nota de cobrança, o Pênalti frio, a nota de pênalti do goleiro e o Pegador de pênalti continuam decidindo quem converte e quem pega.
+- **Na tela:** no pênalti, o goleiro se joga junto com a bola. Na defesa, vai no canto dela; no gol e no chute para fora, quase sempre no outro canto (às vezes no certo, sem chegar). A defesa acontece no canto, em cima da linha, e não mais no meio do gol. Só visual.
+- **Narração:** "GOL do time! Fulano, de pênalti." e "Goleiro defende o pênalti de Fulano!". O evento do chute passa a dizer que foi de pênalti (`penalti`).
+- **Disputa de pênaltis:** continua só com o placar das cobranças (não tem cena). Ver as cobranças uma a uma, com o goleiro pulando, combina com a cena própria de eventos da Fase 17; fica anotado para ser feito junto com as cenas (17e em diante), sem antecipar.
+- **Placar da partida ao vivo:** em duas linhas. Em cima, no centro, os times, os escudos e o placar em destaque (fonte maior); embaixo, o relógio numa linha de altura fixa (o "acelerando" e o acréscimo não empurram mais nada) e os controles centralizados. Pedido do dono, porque o cabeçalho deformava com o jogo acelerado.
+- Motor 0.63.0.

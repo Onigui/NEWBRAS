@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { simularPartida } from "./motor";
+import { textoDoEvento } from "./narracao";
 import { comBolaParada, TATICA_PADRAO } from "./tatica";
 import { timeDeTeste } from "./teste-utils";
 import type { Evento, Quadro, ResultadoPartida } from "./tipos";
@@ -105,5 +106,36 @@ describe("bola parada com as regras (17c)", () => {
       });
     }
     expect(vistos).toBeGreaterThan(0);
+  });
+});
+
+describe("pênalti (defesas e o goleiro que se joga)", () => {
+  it("o goleiro defende alguns e o lance diz que foi de pênalti", { timeout: 120_000 }, () => {
+    let penaltis = 0;
+    let defendidos = 0;
+    let gols = 0;
+    for (let i = 0; i < 300 && defendidos < 2; i++) {
+      const r = simularPartida({
+        semente: `pen${i}`,
+        casa: timeDeTeste("A", 75),
+        fora: timeDeTeste("B", 75),
+      });
+      for (const e of r.eventos) {
+        if (e.tipo === "penalti") penaltis++;
+        if (!e.penalti) continue;
+        if (e.tipo === "gol") gols++;
+        if (e.tipo === "defesa") {
+          defendidos++;
+          // A defesa é no canto da bola, em cima da linha do gol.
+          expect(Math.abs(e.destino!.y - 34)).toBeLessThanOrEqual(3.1);
+          expect(textoDoEvento(e, { nomes: new Map(), times: { casa: "A", fora: "B" } })).toContain(
+            "defende o pênalti",
+          );
+        }
+      }
+    }
+    expect(penaltis).toBeGreaterThan(0);
+    expect(gols).toBeGreaterThan(defendidos);
+    expect(defendidos).toBeGreaterThanOrEqual(2);
   });
 });

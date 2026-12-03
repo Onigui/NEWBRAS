@@ -207,6 +207,8 @@ export interface Evento {
    * resultado.
    */
   especialidade?: { jogador: string; nome: Especialidade; nivel: number };
+  /** O chute foi de pênalti (o mini-campo mostra o goleiro se jogando). */
+  penalti?: boolean;
   /** Onde a bola terminou (chutes e gols): no gol, na trave, fora ou nas mãos do goleiro. */
   destino?: { x: number; y: number };
   /** Placar logo depois do evento. */

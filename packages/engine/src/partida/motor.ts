@@ -2839,7 +2839,8 @@ export class Partida {
       habilidade *= 0.94 + 0.12 * ((this.friezaDe(dono) - 10) / 89);
 
     let xg: number;
-    if (tipo === "penalti") xg = 0.76 * (habilidade / 75) ** 0.4;
+    // Pênalti: perto de 77% de gols, 16% a 17% defendidos e o resto para fora ou na trave.
+    if (tipo === "penalti") xg = 0.72 * (habilidade / 75) ** 0.4;
     else if (tipo === "falta") xg = 0.05 * (habilidade / Math.max(40, dono.j.forca)) ** 2;
     else {
       // Calibrado com a bola parada da 17c (tiro de meta com o adversário fora da área tira
@@ -2872,10 +2873,11 @@ export class Partida {
       jogador: dono.j.id,
       ...this.xy(dono.pos),
       valor: Math.round(xg * 1000) / 1000,
+      ...(tipo === "penalti" ? { penalti: true } : {}),
     };
 
     // Para onde a bola vai em cada desfecho (o mini-campo anima o chute até lá antes do destaque).
-    const destino = (tipoDestino: "gol" | "fora" | "trave" | "bloqueio") =>
+    const destino = (tipoDestino: "gol" | "fora" | "trave" | "bloqueio" | "defesa") =>
       this.destinoDoChute(q, direita, tipoDestino);
 
     // Bloqueio: o marcador se joga na frente do chute (Matador e Bomba respondem).
@@ -2892,7 +2894,7 @@ export class Partida {
     }
     const noAlvo =
       tipo === "penalti"
-        ? 0.88
+        ? 0.93
         : tipo === "falta"
           ? 0.38
           : limitar(
@@ -2961,6 +2963,7 @@ export class Partida {
         tipo !== "penalti" && tipo !== "falta" ? assistente : null,
         xg,
         destino("gol"),
+        tipo === "penalti",
       );
       return;
     }
@@ -2970,8 +2973,12 @@ export class Partida {
     }
     this.registrar("defesa", {
       ...base,
+      // No pênalti o goleiro se joga no canto: a defesa é onde a bola ia.
       ...(goleiro
-        ? { outro: goleiro.j.id, destino: this.xy(goleiro.pos) }
+        ? {
+            outro: goleiro.j.id,
+            destino: tipo === "penalti" ? destino("defesa") : this.xy(goleiro.pos),
+          }
         : { destino: destino("gol") }),
     });
     if (tipo === "penalti") this.registrar("penalti-perdido", base);
@@ -3002,12 +3009,14 @@ export class Partida {
   private destinoDoChute(
     q: Ponto,
     direita: boolean,
-    tipo: "gol" | "fora" | "trave" | "bloqueio",
+    tipo: "gol" | "fora" | "trave" | "bloqueio" | "defesa",
   ): { x: number; y: number } {
     const u = ((this.t * 37 + Math.round(q.y * 10)) % 100) / 100;
-    const lado = q.y >= MEIO_Y ? 1 : -1;
+    // Da marca do pênalti (bem no meio), o lado sai do sorteio visual, não do ângulo.
+    const lado = q.y === MEIO_Y ? (u < 0.5 ? -1 : 1) : q.y >= MEIO_Y ? 1 : -1;
     let alvo: Ponto;
     if (tipo === "gol") alvo = { x: COMPRIMENTO + 1.2, y: MEIO_Y + (u * 2 - 1) * 3.2 };
+    else if (tipo === "defesa") alvo = { x: COMPRIMENTO - 0.6, y: MEIO_Y + (u * 2 - 1) * 3 };
     else if (tipo === "trave") alvo = { x: COMPRIMENTO, y: MEIO_Y + lado * 3.66 };
     else if (tipo === "fora") alvo = { x: COMPRIMENTO + 1.5, y: MEIO_Y + lado * (4.5 + u * 6) };
     else {
@@ -3022,6 +3031,7 @@ export class Partida {
     assistente: Atleta | null,
     xg: number,
     destino?: { x: number; y: number },
+    penalti = false,
   ): void {
     const lado = autor.lado;
     const indice = lado === "casa" ? 0 : 1;
@@ -3037,6 +3047,7 @@ export class Partida {
       ...this.xy(autor.pos),
       valor: Math.round(xg * 1000) / 1000,
       ...(destino ? { destino } : {}),
+      ...(penalti ? { penalti: true } : {}),
       placar: [...this.placarAtual] as [number, number],
     });
     this.times.casa.reavaliar = true;

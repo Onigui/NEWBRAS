@@ -17,7 +17,7 @@ import type {
   Quadro,
   ResultadoPartida,
 } from "@newbras/engine";
-import { Partida } from "@newbras/engine";
+import { LARGURA, Partida } from "@newbras/engine";
 import { t } from "@newbras/textos";
 import { DURACAO_DAS_PLACAS, FATOR_DA_PLACA } from "./Placas";
 
@@ -123,6 +123,30 @@ const SALTO_DO_RASTRO = 12;
  */
 const LADOS: readonly LadoCampo[] = ["casa", "fora"];
 
+/**
+ * Para onde o goleiro se joga no pênalti (só visual): na defesa, no canto da bola; no gol e no
+ * chute para fora, quase sempre no outro canto (às vezes no certo, sem chegar).
+ */
+export function mergulhoDoGoleiro(
+  quadro: Instantaneo,
+  chute: Evento,
+  desfecho: Evento["tipo"],
+): { goleiro: number; para: readonly [number, number] } {
+  const goleiro = chute.time === "casa" ? 11 : 0;
+  const gx = quadro.posicoes[goleiro * 2] ?? 0;
+  const gy = quadro.posicoes[goleiro * 2 + 1] ?? LARGURA / 2;
+  const meio = LARGURA / 2;
+  const alvo = chute.destino?.y ?? meio;
+  const noCanto = (y: number) => Math.max(meio - 3.4, Math.min(meio + 3.4, y));
+  let y: number;
+  if (desfecho === "defesa") y = alvo;
+  else if (desfecho === "gol" && Math.round(alvo * 10) % 3 === 0)
+    y = gy + (alvo - gy) * 0.55; // Acertou o canto, mas não chegou.
+  // No outro canto (chute no meio: ele pula para um lado e a bola passa onde ele estava).
+  else y = Math.abs(alvo - meio) < 0.5 ? meio + 2.5 : 2 * meio - alvo;
+  return { goleiro, para: [gx, noCanto(y)] };
+}
+
 export class ControleAoVivo {
   readonly partida: Partida;
   anterior: Instantaneo;
@@ -145,6 +169,8 @@ export class ControleAoVivo {
     inicio: number;
     /** Quanto o voo dura na tela (ms reais): um pouco mais quando tem a perna do cruzamento. */
     duracao: number;
+    /** Pênalti: o goleiro (índice nas posições) se joga até este ponto enquanto a bola voa. */
+    mergulho?: { goleiro: number; para: readonly [number, number] };
   } | null = null;
   /** Posições congeladas no instante do chute (a partida já seguiu, a tela ainda mostra o lance). */
   congelado: Instantaneo | null = null;
@@ -354,6 +380,7 @@ export class ControleAoVivo {
                 ? null
                 : [this.anterior.posicoes[d * 2] ?? NaN, this.anterior.posicoes[d * 2 + 1] ?? NaN];
             const cruzou =
+              !chute.penalti &&
               Math.hypot(chute.x - bx, chute.y - by) > DISTANCIA_DO_PASSE_NO_VOO &&
               (!comQuem || !(Math.hypot(chute.x - comQuem[0]!, chute.y - comQuem[1]!) <= 9));
             this.voo = {
@@ -362,6 +389,9 @@ export class ControleAoVivo {
               para: [chute.destino.x, chute.destino.y],
               inicio: agora + anuncio,
               duracao: cruzou ? VOO * 1.6 : VOO,
+              ...(chute.penalti && chute.time
+                ? { mergulho: mergulhoDoGoleiro(this.anterior, chute, importante.tipo) }
+                : {}),
             };
           }
           const espera =
@@ -429,7 +459,21 @@ export class ControleAoVivo {
         de[0] + (para[0] - de[0]) * suave,
         de[1] + (para[1] - de[1]) * suave,
       ];
-      const quadro = { ...this.congelado, bola, dono: null };
+      // Pênalti: o goleiro sai junto com a bola para o canto que escolheu.
+      const m = this.voo.mergulho;
+      let posicoes = this.congelado.posicoes;
+      if (m) {
+        const gx = posicoes[m.goleiro * 2] ?? NaN;
+        const gy = posicoes[m.goleiro * 2 + 1] ?? NaN;
+        if (!Number.isNaN(gx) && !Number.isNaN(gy)) {
+          const s = 1 - (1 - f) * (1 - f);
+          const novas = [...posicoes];
+          novas[m.goleiro * 2] = gx + (m.para[0] - gx) * s;
+          novas[m.goleiro * 2 + 1] = gy + (m.para[1] - gy) * s;
+          posicoes = novas;
+        }
+      }
+      const quadro = { ...this.congelado, posicoes, bola, dono: null };
       return {
         anterior: quadro,
         atual: quadro,
