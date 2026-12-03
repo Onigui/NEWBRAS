@@ -24,7 +24,28 @@ export function Escudo({
   className?: string;
 }) {
   const id = useId().replace(/:/g, "");
-  const { forma, padrao } = escudoDoClube(clube);
+  const { forma, padrao, imagem } = escudoDoClube(clube);
+  // Imagem própria enviada no editor: aparece no lugar do escudo desenhado.
+  if (imagem)
+    return (
+      <svg
+        viewBox="0 0 100 120"
+        width={tamanho}
+        height={tamanho * 1.2}
+        className={className}
+        role="img"
+        aria-label={t("Escudo {abreviacao}", { abreviacao: clube.abreviacao })}
+      >
+        <image
+          href={imagem}
+          x="0"
+          y="0"
+          width="100"
+          height="120"
+          preserveAspectRatio="xMidYMid meet"
+        />
+      </svg>
+    );
   const { primaria, secundaria } = clube.cores;
   const borda =
     clube.cores.terciaria ?? (corDeTexto(primaria) === "#FFFFFF" ? "#0F1720" : "#F1F4EC");

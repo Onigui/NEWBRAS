@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { reduzirImagem } from "./imagens";
 import {
   camisasDoClube,
   escudoDoClube,
@@ -42,7 +43,30 @@ const NOME_CAMISA = [t("Titular"), t("Reserva"), t("Terceira")] as const;
 export function EditorVisual({ clube, onSalvar }: { clube: Clube; onSalvar: (c: Clube) => void }) {
   const [escudo, setEscudo] = useState(escudoDoClube(clube));
   const [camisas, setCamisas] = useState<CamisaT[]>(camisasDoClube(clube));
+  const [erroImagem, setErroImagem] = useState<string>();
   const previa = { ...clube, escudo };
+  const entrada = useRef<HTMLInputElement>(null);
+  // Para onde vai a imagem escolhida: o escudo ou a camisa de índice tal.
+  const alvo = useRef<"escudo" | number>("escudo");
+  const escolherImagem = (para: "escudo" | number) => {
+    alvo.current = para;
+    entrada.current?.click();
+  };
+  const receberImagem = async (arquivo: File) => {
+    setErroImagem(undefined);
+    try {
+      const imagem = await reduzirImagem(arquivo);
+      const para = alvo.current;
+      if (para === "escudo") setEscudo((e) => ({ ...e, imagem }));
+      else mudarCamisa(para, { imagem });
+    } catch {
+      setErroImagem(t("Não consegui usar essa imagem. Tente um PNG, JPG ou WebP."));
+    }
+  };
+  const semImagem = <T extends { imagem?: string | undefined }>(x: T): T => {
+    const { imagem: _i, ...resto } = x;
+    return resto as T;
+  };
 
   const mudarCamisa = (i: number, parcial: Partial<CamisaT>) =>
     setCamisas((cs) => cs.map((c, k) => (k === i ? { ...c, ...parcial } : c)));
@@ -86,9 +110,33 @@ export function EditorVisual({ clube, onSalvar }: { clube: Clube; onSalvar: (c: 
             ))}
           </select>
         </Campo>
+        <div className="flex flex-wrap justify-center gap-2">
+          <Botao onClick={() => escolherImagem("escudo")}>{t("Enviar imagem")}</Botao>
+          {escudo.imagem && (
+            <Botao variante="discreto" onClick={() => setEscudo((e) => semImagem(e))}>
+              {t("Tirar imagem")}
+            </Botao>
+          )}
+        </div>
         <p className="max-w-[16rem] text-center text-xs text-suave">
-          {t("As cores vêm dos dados do time. O jogo nunca usa logotipos oficiais.")}
+          {t(
+            "As cores vêm dos dados do time. O jogo nunca traz logotipos oficiais; a imagem que você enviar fica só neste aparelho e no pacote que você exportar. Use só imagens que você pode usar.",
+          )}
         </p>
+        {erroImagem && (
+          <p className="max-w-[16rem] text-center text-xs text-[#ff8a7e]">{erroImagem}</p>
+        )}
+        <input
+          ref={entrada}
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) void receberImagem(f);
+            e.target.value = "";
+          }}
+        />
       </section>
 
       <section aria-label={t("Camisas")}>
@@ -136,6 +184,21 @@ export function EditorVisual({ clube, onSalvar }: { clube: Clube; onSalvar: (c: 
                   />
                   {t("Detalhes")}
                 </label>
+              </div>
+              <div className="flex gap-2 text-xs">
+                <Botao variante="discreto" onClick={() => escolherImagem(i)}>
+                  {t("Enviar imagem")}
+                </Botao>
+                {cam.imagem && (
+                  <Botao
+                    variante="discreto"
+                    onClick={() =>
+                      setCamisas((cs) => cs.map((c, k) => (k === i ? semImagem(c) : c)))
+                    }
+                  >
+                    {t("Tirar imagem")}
+                  </Botao>
+                )}
               </div>
               {camisas.length > 1 && (
                 <Botao

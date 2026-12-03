@@ -8,6 +8,8 @@ import {
   removerClube,
   removerJogador,
   salvarClube,
+  comoPacote,
+  resumoDoPatch,
   salvarJogador,
   salvarMomento,
   salvarPais,
@@ -142,6 +144,28 @@ describe("editor: países, seleções e técnicos (17g)", () => {
     expect(p.paises[0]!.nome).toBe("De Fora");
     expect(p.selecoes[0]!.reputacao).toBe(1);
     expect(p.momento).toBeDefined();
+  });
+});
+
+describe("editor: pacote completo (17g)", () => {
+  it("resume o que o pacote muda e leva nome e autor", () => {
+    let p = salvarClube(vazio(), {
+      ...clubeA,
+      nome: "Outro Nome",
+      escudo: { forma: "redondo", padrao: "liso", imagem: "data:image/png;base64,AAAA" },
+    });
+    p = salvarClube(p, { ...clubeB });
+    p = removerJogador(p, doClube(base, clubeB.id)[0]!.id, true);
+    const r = resumoDoPatch(base, p);
+    const clubes = r.tipos.find((x) => x.tipo === "clubes")!;
+    // O B foi gravado igual: não conta como mudança.
+    expect(clubes).toMatchObject({ novos: 0, alterados: 1, removidos: 0 });
+    expect(clubes.exemplos).toEqual(["Outro Nome"]);
+    expect(r.tipos.find((x) => x.tipo === "jogadores")?.removidos).toBe(1);
+    expect(r.imagens).toBe(1);
+    const pacote = comoPacote(p, { nome: "Brasil 2027", autor: "Zé da Silva", hoje: "2026-12-03" });
+    expect(pacote.meta.id).toBe("ze-da-silva/brasil-2027");
+    expect(pacote.meta.nome).toBe("Brasil 2027");
   });
 });
 

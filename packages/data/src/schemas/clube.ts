@@ -17,9 +17,20 @@ export const PADROES_CAMISA = [
   "gola-contraste",
 ] as const;
 
+/**
+ * Imagem própria enviada no editor (17g): PNG, WebP ou JPEG em data URL, já reduzida pelo editor.
+ * Fica só no aparelho de quem enviou e no pacote que ele exportar; o jogo nunca traz logotipos.
+ */
+export const ImagemPropria = z
+  .string()
+  .max(200_000, "imagem grande demais")
+  .regex(/^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/, "imagem em PNG, WebP ou JPEG");
+
 export const Escudo = z.object({
   forma: z.enum(FORMAS_ESCUDO),
   padrao: z.enum(PADROES_ESCUDO),
+  /** Imagem própria no lugar do escudo desenhado. */
+  imagem: ImagemPropria.optional(),
 });
 export type Escudo = z.infer<typeof Escudo>;
 
@@ -29,6 +40,8 @@ export const Camisa = z.object({
   cor1: Cor,
   /** Cor do desenho, da gola e dos números. */
   cor2: Cor,
+  /** Imagem própria da camisa (as cores continuam valendo no mini-campo e nos números). */
+  imagem: ImagemPropria.optional(),
 });
 export type Camisa = z.infer<typeof Camisa>;
 

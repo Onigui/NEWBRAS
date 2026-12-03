@@ -1754,3 +1754,33 @@ O editor ganha a parte "Competições": escolhe o país (ou "Continentais e mund
 - **Liga e copa novas:** "Nova liga" (pontos corridos, turno e returno, na próxima divisão) e "Nova copa" (mata-mata de ida e volta, com final em jogo único). Elas entram no calendário da carreira como as outras, e um teste confere. Só as criadas no editor podem ser deletadas; as do banco oficial ficam, para nenhuma vaga apontar para o nada.
 - **Só grava o que mudou:** salvar sem mexer não cria mudança no patch.
 - **Carregamento:** o editor, a carreira e o amistoso vêm em arquivos à parte, carregados quando abertos. O arquivo principal tinha passado de 2 MB (o limite do modo offline) e caiu para 262 KB.
+
+## Modo história: desenho (pedido do dono, 03/12/2026)
+
+O "time fraco de fictícios" (que já estava para depois da Fase 16) vira o **modo história**, ao lado do modo normal (escolher qualquer time). Planejado como **17i**, depois da 17h e antes do lançamento, em partes. Ainda não começou; este é o desenho para o dono aprovar.
+
+- **Onde começa:** no Brasil, porque é a pirâmide mais longa do jogo (estadual, Série D, C, B e A, Copa do Brasil, Libertadores e Mundial) e é o público do jogo. O clube é nosso, fictício, de uma cidade fictícia do interior, e é o pior do jogo: joga só o estadual, sem divisão nacional, com elenco amador, estádio pequeno e dívida. Escudo, camisa, hino em texto, estádio e todos os jogadores são criados à mão por nós.
+- **O menino:** um meia de 15 anos na base, fraco hoje (força perto de 40) e com potencial de craque mundial. Passe e chute de longe são os destaques, com especialidades para crescer (passe decisivo, chute de fora da área, bola parada). Não pode jogar no profissional antes dos 16 anos. Os atributos e o crescimento são fixos (a mesma história para todo mundo); o que muda é o treino, os minutos e as escolhas do técnico.
+- **O dilema:** quanto melhor o menino fica e mais longe o clube está do nível dele, mais os grandes procuram e mais ele pede para sair (mercado aquecido da Fase 13). O técnico segura com promessas, salário, braçadeira, títulos e projeto, ou vende muito bem, com percentual de revenda, para montar o time e subir. Recusar tudo tem custo: moral, rendimento e, no fim, o menino força a saída.
+- **Preso ao clube:** neste modo, o técnico não aceita convites de outros clubes até ganhar pelo menos um título de cada competição mais difícil que o clube pode disputar: estadual, Série A, Copa do Brasil, Libertadores e Mundial de Clubes. Depois disso, a carreira fica livre.
+- **Seleções:** também liberadas por conquistas, em degraus: primeiro as seleções pequenas, depois as médias e, no fim, as grandes. O dono vai definir os degraus.
+- **Capítulos e cenas** (todas com "Pular" e respeitando "menos movimento"):
+  - Prólogo: a chegada à cidade, o estádio vazio e a conversa com a diretoria (a dívida, o elenco, a meta de não cair no estadual).
+  - O menino: o treinador da base mostra o garoto num treino no campinho.
+  - A estreia dele no profissional, aos 16 anos.
+  - Cada acesso, com festa na cidade e na sala de troféus.
+  - A primeira proposta grande pelo menino: o empresário na sala e a decisão.
+  - A renovação histórica ou a despedida.
+  - A primeira Série A, o primeiro clássico, a primeira Libertadores e o Mundial.
+  - O epílogo: o técnico vira lenda do clube e a carreira livre é liberada.
+- **Objetivos na tela:** a lista do capítulo atual (o que falta para o próximo) e as conquistas que liberam a carreira livre e as seleções.
+- **O que o motor precisa:** clube e menino fixos no banco (o clube também pode aparecer no modo normal, a definir), a trava de convites, o percentual de revenda nas vendas, o pedido de saída do menino pelo nível e pela ambição, e os capítulos guardados na carreira (como as conquistas da Steam).
+- **Para o dono decidir:** o nome do clube, da cidade e do menino; os degraus das seleções; se o clube também aparece no modo normal.
+
+## 17g, terceira parte: imagens próprias e pacote completo (03/12/2026)
+
+- **Escudo e camisa com imagem própria:** na aba "Escudo e camisas" do time, "Enviar imagem" troca o escudo desenhado (ou o desenho de uma camisa) por uma imagem PNG, JPG ou WebP. O editor reduz a imagem para no máximo 160 pixels e WebP, para caber no patch. As cores do clube continuam valendo no mini-campo e nos números. "Tirar imagem" volta ao desenho. O jogo segue sem trazer nenhum logotipo: a imagem fica só no aparelho de quem enviou e no pacote que ele exportar, e a tela avisa para usar só imagens que a pessoa pode usar.
+- **Pacote completo:** em "Pacotes e planilhas" (antes "Planilhas e patches"), "Exportar pacote" gera um arquivo `.newbras.json` com nome, autor e descrição. Ele leva tudo o que foi mudado: times, jogadores, competições, países, seleções, técnicos, a fotografia do momento e as imagens próprias.
+- **Importar com aviso:** ao escolher um pacote, a tela mostra o que vai mudar antes de aplicar: quantos times, jogadores, competições, países, seleções e técnicos entram, mudam ou saem, com alguns nomes, e se vêm técnicos de verdade, ranking da Fifa e imagens. "Aplicar pacote" junta por cima das edições de quem importa.
+- **Planilhas:** continuam para times e jogadores. As competições viajam no pacote, porque o formato delas (fases, vagas, acesso e rebaixamento) não cabe numa planilha sem perder informação.
+- Com isso, a 17g está completa. A próxima é a 17h (notícias com cara de jornal).
