@@ -1757,7 +1757,7 @@ O editor ganha a parte "Competições": escolhe o país (ou "Continentais e mund
 
 ## Modo história: desenho (pedido do dono, 03/12/2026)
 
-O "time fraco de fictícios" (que já estava para depois da Fase 16) vira o **modo história**, ao lado do modo normal (escolher qualquer time). Planejado como **17i**, depois da 17h e antes do lançamento, em partes. Ainda não começou; este é o desenho para o dono aprovar.
+O "time fraco de fictícios" (que já estava para depois da Fase 16) vira o **modo história**, ao lado do modo normal (escolher qualquer time). Planejado como **17i**, depois do resto da Fase 16 (16c a 16f) e antes do lançamento, em partes. Ainda não começou; este é o desenho para o dono aprovar.
 
 - **Onde começa:** no Brasil, porque é a pirâmide mais longa do jogo (estadual, Série D, C, B e A, Copa do Brasil, Libertadores e Mundial) e é o público do jogo. O clube é nosso, fictício, de uma cidade fictícia do interior, e é o pior do jogo: joga só o estadual, sem divisão nacional, com elenco amador, estádio pequeno e dívida. Escudo, camisa, hino em texto, estádio e todos os jogadores são criados à mão por nós.
 - **O menino:** um meia de 15 anos na base, fraco hoje (força perto de 40) e com potencial de craque mundial. Passe e chute de longe são os destaques, com especialidades para crescer (passe decisivo, chute de fora da área, bola parada). Não pode jogar no profissional antes dos 16 anos. Os atributos e o crescimento são fixos (a mesma história para todo mundo); o que muda é o treino, os minutos e as escolhas do técnico.
@@ -1806,3 +1806,14 @@ A lista de notícias da aba Início vira um jornal, com duas abas: "Jornal" e "N
 - **No jornal:** os boatos entram na editoria Boatos, e a rede comenta no tom de cada perfil.
 - O sorteio dos boatos tem semente própria, então as propostas que já existiam continuam iguais; a proposta que vem do boato é nova, por isso o motor sobe para 0.69.0.
 - Com isso, a 17h está completa. Os boatos de técnico (o seu nome ligado a outro clube) e de transferências entre clubes da CPU ficam para quando o mercado aquecido for revisto.
+
+## Pedido do dono para a 16c: notícias em grade (03/12/2026)
+
+Anotado para a revisão do visual (16c), sem antecipar: o jornal da 17h fica como está até lá. Na 16c, as notícias passam a ser como num portal de notícias:
+
+- **Grade de cartões**, cada um com miniatura (escudo, camisa ou foto gerada da cena), veículo com ícone, título curto e "há 2 horas".
+- **Botão "Mais notícias"** para ver todas.
+- **Interativas:** clicar abre a matéria inteira, com o texto completo (o que hoje é a frase da notícia vira o título, e o corpo é escrito a partir dos dados do jogo ou da transação).
+- A rede ganha o mesmo cuidado: cartões de post com foto do perfil, curtidas e respostas.
+
+**Ordem a partir daqui:** com a 17h fechada, a Fase 16 continua da 16c (revisão do visual), como estava combinado ("A Fase 16 continua da 16c quando a 17c fechar"; os itens 17d a 17h entraram antes a pedido do dono). Depois vêm 16d (tutorial), 16e (traduções) e 16f (testes de ponta a ponta), e então a 17i, o modo história.
