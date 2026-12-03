@@ -16,6 +16,7 @@ import { Botao } from "../editor/ui";
 import { MarcarAmistoso } from "./Jogos";
 import type { MundoMontado } from "./useCarreira";
 import { t } from "@newbras/textos";
+import { textoDoMotor } from "../moeda";
 
 const DIAS = diasDaSemanaCurtos();
 
@@ -125,7 +126,7 @@ export function Calendario({
       {selecionado && (
         <div className="rounded border border-placar-borda p-3 text-sm">
           {selecionado.eventos.map((ev) => (
-            <p key={ev.tipo}>{t(ev.texto, ev.params)}</p>
+            <p key={ev.tipo}>{textoDoMotor(ev.texto, ev.params)}</p>
           ))}
           {jogoNoDia.get(selecionado.data) ? (
             <p>

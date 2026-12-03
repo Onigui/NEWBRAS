@@ -20,7 +20,8 @@ import {
   type OpcaoConversa,
 } from "@newbras/engine";
 import { useState } from "react";
-import { locale, t } from "@newbras/textos";
+import { t } from "@newbras/textos";
+import { dinheiro } from "../moeda";
 import { SalaDeImprensa } from "./SalaDeImprensa";
 import type { MundoMontado } from "./useCarreira";
 
@@ -137,8 +138,8 @@ function texto(c: Carreira, mundo: MundoMontado["mundo"], conv: Conversa): strin
     case "pede-aumento":
       return t("{jogador}: “Ganho {salario} por mês, bem abaixo do que valho. Quero {pedido}.”", {
         jogador,
-        salario: Number(p.salario ?? 0).toLocaleString(locale()),
-        pedido: Number(p.pedido ?? 0).toLocaleString(locale()),
+        salario: dinheiro(Number(p.salario ?? 0)),
+        pedido: dinheiro(Number(p.pedido ?? 0)),
       });
     case "posicao":
       return t("{jogador}: “Já são {jogos} jogos como {posicao}. Essa não é a minha posição.”", {

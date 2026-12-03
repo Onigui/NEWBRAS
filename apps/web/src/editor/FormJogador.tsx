@@ -521,7 +521,7 @@ export function FormJogador({ jogador, novo, paises, dataReferencia, onSalvar, o
                 }
               />
             </Campo>
-            <Campo rotulo={t("Salário mensal")} className="col-span-2">
+            <Campo rotulo={t("Salário mensal (em euros)")} className="col-span-2">
               <input
                 className={estiloCampo}
                 type="number"

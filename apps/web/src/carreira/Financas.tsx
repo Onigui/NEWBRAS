@@ -21,6 +21,8 @@ import {
   type CategoriaFinanceira,
 } from "@newbras/engine";
 import { locale, t } from "@newbras/textos";
+import { CampoDeDinheiro } from "../components/CampoDeDinheiro";
+import { dinheiro } from "../moeda";
 import { NOME_POSICAO } from "@newbras/data";
 import { estiloCampo } from "../editor/ui";
 import { PainelDoEstadio } from "./Estadio";
@@ -28,8 +30,6 @@ import { PainelDoEstadio } from "./Estadio";
 const botao =
   "rounded border border-placar-borda px-2 py-0.5 text-xs hover:border-canarinho hover:text-canarinho disabled:opacity-40";
 import type { MundoMontado } from "./useCarreira";
-
-const dinheiro = (v: number) => Math.round(v).toLocaleString(locale());
 
 const NOME: Record<CategoriaFinanceira, string> = {
   tv: t("Cotas de TV"),
@@ -201,13 +201,12 @@ export function Financas({
               })}
             </p>
             <div className="flex flex-wrap items-center gap-2">
-              <input
-                type="number"
+              <CampoDeDinheiro
                 className={`${estiloCampo} w-40!`}
-                value={valor}
+                valor={valor}
                 min={0}
                 max={oferta.limite}
-                onChange={(e) => setValor(Number(e.target.value))}
+                onMudar={setValor}
               />
               <select
                 className={`${estiloCampo} w-36!`}
@@ -332,7 +331,7 @@ export function Financas({
                           <span className="ml-1 text-xs text-suave">
                             {t("({n} em casa, {publico} pagantes)", {
                               n: m.jogosEmCasa,
-                              publico: dinheiro(m.publico ?? 0),
+                              publico: Math.round(m.publico ?? 0).toLocaleString(locale()),
                             })}
                           </span>
                         ) : null}

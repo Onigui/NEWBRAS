@@ -48,7 +48,9 @@ import {
   type ResultadoTroca,
   type TipoTransferencia,
 } from "@newbras/engine";
-import { locale, t } from "@newbras/textos";
+import { t } from "@newbras/textos";
+import { CampoDeDinheiro } from "../components/CampoDeDinheiro";
+import { dinheiro } from "../moeda";
 import { Campo, estiloCampo } from "../editor/ui";
 import { SeloDeEspecialidades } from "../components/SeloDeEspecialidades";
 import type { MundoMontado } from "./useCarreira";
@@ -56,8 +58,6 @@ import type { MundoMontado } from "./useCarreira";
 const botao =
   "rounded border border-placar-borda px-2 py-0.5 text-xs hover:border-canarinho hover:text-canarinho disabled:opacity-40";
 const LIMITE = 60;
-
-const dinheiro = (v: number) => v.toLocaleString(locale());
 
 function textoDoResultado(r: ResultadoProposta): string {
   switch (r.tipo) {
@@ -328,12 +328,7 @@ export function Mercado({
           <span className="text-xs text-suave">
             {t("O clube pede uns {pedido}.", { pedido: dinheiro(pedidoDoClube(c, mundo, j)) })}
           </span>
-          <input
-            type="number"
-            className={`${estiloCampo} w-32!`}
-            value={oferta}
-            onChange={(e) => setOferta(Number(e.target.value))}
-          />
+          <CampoDeDinheiro className={`${estiloCampo} w-32!`} valor={oferta} onMudar={setOferta} />
           <button
             type="button"
             className={botao}
@@ -434,11 +429,10 @@ export function Mercado({
           </span>
           <span className="flex flex-wrap items-center gap-1 text-xs">
             {t("Diferença em dinheiro (negativo: o clube paga):")}
-            <input
-              type="number"
+            <CampoDeDinheiro
               className={`${estiloCampo} w-32!`}
-              value={diferenca}
-              onChange={(e) => setDiferenca(Number(e.target.value))}
+              valor={diferenca}
+              onMudar={setDiferenca}
             />
           </span>
           {avaliacao && (
@@ -469,12 +463,7 @@ export function Mercado({
     return (
       <span className="flex flex-wrap items-center gap-1 text-xs">
         {t("Salário por mês:")}
-        <input
-          type="number"
-          className={`${estiloCampo} w-28!`}
-          value={salario}
-          onChange={(e) => setSalario(Number(e.target.value))}
-        />
+        <CampoDeDinheiro className={`${estiloCampo} w-28!`} valor={salario} onMudar={setSalario} />
         <button
           type="button"
           className={botao}
@@ -519,11 +508,10 @@ export function Mercado({
           <span className="text-xs text-suave">{t("Seu leilão")}</span>
         ) : (
           <span className="flex items-center gap-1">
-            <input
-              type="number"
+            <CampoDeDinheiro
               className={`${estiloCampo} w-32!`}
-              value={lances[l.id] ?? minimo}
-              onChange={(e) => setLances({ ...lances, [l.id]: Number(e.target.value) })}
+              valor={lances[l.id] ?? minimo}
+              onMudar={(v) => setLances({ ...lances, [l.id]: v })}
             />
             <button
               type="button"
@@ -694,11 +682,10 @@ export function Mercado({
             />
           </Campo>
           <Campo rotulo={t("Valor máximo (0 = qualquer)")}>
-            <input
-              type="number"
+            <CampoDeDinheiro
               className={`${estiloCampo} w-36!`}
-              value={filtro.valorMax}
-              onChange={(e) => setFiltro({ ...filtro, valorMax: Number(e.target.value) })}
+              valor={filtro.valorMax}
+              onMudar={(valorMax) => setFiltro({ ...filtro, valorMax })}
             />
           </Campo>
           <label className="flex items-center gap-1 text-sm">

@@ -84,6 +84,24 @@ export function Opcoes() {
               ))}
             </select>
           </Campo>
+          <Campo
+            rotulo={t("Moeda")}
+            dica={t(
+              "Os valores são de verdade, em euros, convertidos pelo câmbio de julho de 2026.",
+            )}
+          >
+            <select
+              className={estiloCampo}
+              value={p.moeda}
+              onChange={(e) => mudarPreferencias({ moeda: e.target.value as typeof p.moeda })}
+            >
+              <option value="auto">{t("Automática (pelo idioma)")}</option>
+              <option value="BRL">{t("Real (R$)")}</option>
+              <option value="EUR">{t("Euro (€)")}</option>
+              <option value="USD">{t("Dólar (US$)")}</option>
+              <option value="GBP">{t("Libra (£)")}</option>
+            </select>
+          </Campo>
         </div>
         <Marcar
           valor={p.menosMovimento}

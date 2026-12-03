@@ -26,7 +26,8 @@ import {
   promover,
   type Carreira,
 } from "@newbras/engine";
-import { locale, t } from "@newbras/textos";
+import { t } from "@newbras/textos";
+import { dinheiro } from "../moeda";
 import { estiloCampo } from "../editor/ui";
 import { SeloDeEspecialidades } from "../components/SeloDeEspecialidades";
 import type { MundoMontado } from "./useCarreira";
@@ -323,7 +324,7 @@ export function Base({
                 <span>
                   {o.nome} <span className="text-canarinho">{estrelas(o.nivel)}</span>
                   <span className="ml-2 text-xs text-suave">
-                    {t("{salario} por mês", { salario: o.salario.toLocaleString(locale()) })}
+                    {t("{salario} por mês", { salario: dinheiro(o.salario) })}
                   </span>
                 </span>
                 <button
