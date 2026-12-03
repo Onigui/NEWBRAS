@@ -14,10 +14,12 @@ import {
   type FaixaDeReputacao,
   type Premiado,
   type PremiosDaLiga,
+  votarNoMelhorDoMundo,
 } from "@newbras/engine";
 import { t } from "@newbras/textos";
 import { Escudo } from "../components/Escudo";
 import { Campo, estiloCampo } from "../editor/ui";
+import { EdicaoDoMelhorDoMundo, VotosDoMundo } from "./MelhorDoMundo";
 import type { MundoMontado } from "./useCarreira";
 
 const MOSTRAR = 30;
@@ -42,9 +44,30 @@ const NOME_POSICAO: Record<Posicao, string> = {
 const aba = (ativa: boolean) =>
   `rounded px-2 py-0.5 text-xs ${ativa ? "bg-canarinho font-bold text-black" : "border border-placar-borda hover:border-canarinho"}`;
 
-export function Premios({ c, montado }: { c: Carreira; montado: MundoMontado }) {
+export function Premios({
+  c,
+  montado,
+  mudar,
+  onVerCerimonia,
+}: {
+  c: Carreira;
+  montado: MundoMontado;
+  mudar: (f: (c: Carreira) => Carreira) => void;
+  onVerCerimonia: () => void;
+}) {
+  const edicao = c.premios?.edicao;
   return (
     <div className="flex flex-col gap-5">
+      {edicao && (
+        <EdicaoDoMelhorDoMundo
+          c={c}
+          montado={montado}
+          edicao={edicao}
+          mudar={mudar}
+          onVerCerimonia={onVerCerimonia}
+          votar={votarNoMelhorDoMundo}
+        />
+      )}
       <Rankings c={c} montado={montado} />
       <PremiosDasLigas c={c} montado={montado} />
       <MelhoresDoMundo c={c} montado={montado} />
@@ -373,20 +396,37 @@ function MelhoresDoMundo({ c, montado }: { c: Carreira; montado: MundoMontado })
       {!ano ? (
         <p className="text-sm text-suave">
           {t(
-            "Todo 1º de janeiro sai o melhor do mundo do ano que acabou, entre os premiados das ligas, pela força da liga e pelos títulos do clube e da seleção.",
+            "O melhor do mundo sai entre os premiados das ligas no ano, pela força da liga e pelos títulos do clube e da seleção: os 100 indicados em 15 de dezembro, os 50 em 22, os 30 em 29 (com a votação de técnicos e capitães, e o seu voto), os finalistas em 10 de janeiro e a cerimônia em 15 de janeiro.",
           )}
         </p>
       ) : (
-        <ol className="flex max-w-xl flex-col gap-1 text-sm">
-          {ano.ranking.map((x, i) => (
-            <li key={x.jogador} className="flex items-center gap-2">
-              <span className={`w-8 tabular-nums ${i === 0 ? "font-bold text-canarinho" : ""}`}>
-                {i + 1}º
-              </span>
-              <Nome c={c} montado={montado} x={x} />
-            </li>
-          ))}
-        </ol>
+        <>
+          {(ano.tecnico || ano.revelacao) && (
+            <p className="text-sm">
+              {ano.tecnico &&
+                t("Técnico do ano: {nome}. ", {
+                  nome: ano.tecnico.humano ? t("você") : ano.tecnico.nome,
+                })}
+              {ano.revelacao && t("Revelação do ano: {nome}.", { nome: ano.revelacao.nome })}
+            </p>
+          )}
+          <ol className="grid max-w-4xl gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+            {ano.ranking.map((x, i) => (
+              <li key={x.jogador} className="flex items-center gap-2">
+                <span className={`w-8 tabular-nums ${i === 0 ? "font-bold text-canarinho" : ""}`}>
+                  {i + 1}º
+                </span>
+                <Nome c={c} montado={montado} x={x} />
+                {ano.pontos?.[x.jogador] !== undefined && (
+                  <span className="text-xs text-suave">
+                    {t("{n} pts", { n: ano.pontos[x.jogador]! })}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ol>
+          <VotosDoMundo ano={ano} montado={montado} />
+        </>
       )}
     </section>
   );
