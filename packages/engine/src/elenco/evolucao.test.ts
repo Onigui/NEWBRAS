@@ -23,7 +23,14 @@ const PAIS: Pais = {
 function jogador(
   id: string,
   clube: string,
-  o: { nascimento: string; forca: number; potencial: number; posicao?: Posicao; estrela?: boolean },
+  o: {
+    nascimento: string;
+    forca: number;
+    potencial: number;
+    posicao?: Posicao;
+    estrela?: boolean;
+    forcaAuge?: number;
+  },
 ): Jogador {
   const posicao = o.posicao ?? "M";
   return {
@@ -38,6 +45,7 @@ function jogador(
     caracteristicas: ["passe"],
     atributos: gerarAtributos({ semente: id, posicao, forca: o.forca }),
     estrela: o.estrela ?? false,
+    ...(o.forcaAuge ? { forcaAuge: o.forcaAuge } : {}),
     base: false,
     clube,
     aConferir: [],
@@ -56,6 +64,7 @@ function mundo(): MundoParaEvolucao {
         forca: 84,
         potencial: 92,
         estrela: true,
+        forcaAuge: 92,
       }),
       jogador("jovem", "a", { nascimento: "2007-01-01", forca: 60, potencial: 84 }),
       jogador("goleiro", "a", {
@@ -170,6 +179,7 @@ describe("renascimento das lendas", () => {
         forca: 84,
         potencial: 92,
         estrela: true,
+        forcaAuge: 92,
       });
       const m: MundoParaEvolucao = {
         clubes,
@@ -190,5 +200,31 @@ describe("renascimento das lendas", () => {
     const total = [...destinos.values()].reduce((a, b) => a + b, 0);
     expect(total).toBeGreaterThan(300);
     expect(fortes / total).toBeLessThan(0.2);
+  });
+});
+
+describe("só renasce quem chegou a lenda (pedido do dono)", () => {
+  it("potencial alto e talento de estrela não bastam: precisa ter alcançado 91", () => {
+    const clubes = [
+      { id: "a", nome: "a", nomeCurto: "a", pais: "ENG", nivel: 70 },
+      { id: "b", nome: "b", nomeCurto: "b", pais: "ENG", nivel: 70 },
+    ] as unknown as Clube[];
+    const quase = jogador("quase", "a", {
+      nascimento: "1990-05-01",
+      forca: 86,
+      potencial: 94,
+      estrela: true,
+    });
+    const m: MundoParaEvolucao = {
+      clubes,
+      clube: (id) => clubes.find((c) => c.id === id),
+      pais: (c) => (c === "ENG" ? PAIS : undefined),
+      elenco: (id) => (id === "a" ? [quase] : []),
+      jogador: (id) => (id === quase.id ? quase : undefined),
+    };
+    const e = new EvolucaoDoMundo(m, "s", "2026-07-11");
+    const todos = ["a", "b"].flatMap((c) => e.elenco(c, "2036-09-01"));
+    expect(todos.some((j) => j.id === "quase")).toBe(false);
+    expect(todos.some((j) => j.id === "quase~r")).toBe(false);
   });
 });

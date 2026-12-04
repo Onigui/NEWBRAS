@@ -13,6 +13,8 @@
  */
 import {
   BASE_MAXIMA as BASE_DO_BANCO,
+  rotuloPeloPotencial,
+  type RotuloPeloPotencial,
   FORCA_TETO,
   type Jogador,
   type Posicao,
@@ -197,10 +199,17 @@ export function faixaNaBase(
   );
 }
 
-/** Joia: o meio da faixa vista chega a 75 ou ao nível do clube + 5. */
-export function ehJoia(c: Carreira, mundo: Mundo, b: JogadorDaBase): boolean {
+/**
+ * O rótulo do garoto pelo potencial que o técnico da base vê (o meio da faixa): promessa a partir
+ * de 85, joia de 88, fenômeno de 91. É o que se vê, não o de verdade: a promessa pode não vingar.
+ */
+export function rotuloNaBase(
+  c: Carreira,
+  mundo: Mundo,
+  b: JogadorDaBase,
+): RotuloPeloPotencial | undefined {
   const [a, z] = faixaNaBase(c, mundo, b);
-  return (a + z) / 2 >= Math.max(75, (mundo.clube(c.clube)?.nivel ?? 60) + 5);
+  return rotuloPeloPotencial(Math.round((a + z) / 2));
 }
 
 /**

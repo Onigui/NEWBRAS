@@ -11,6 +11,7 @@ import {
   type Especialidade,
   type Jogador,
   type Posicao,
+  rotuloDoJogador,
 } from "@newbras/data";
 import {
   aceitarProposta,
@@ -54,6 +55,7 @@ import { dinheiro } from "../moeda";
 import { Campo, estiloCampo } from "../editor/ui";
 import { SeloDeEspecialidades } from "../components/SeloDeEspecialidades";
 import type { MundoMontado } from "./useCarreira";
+import { Rotulo } from "../components/Rotulo";
 
 const botao =
   "rounded border border-placar-borda px-2 py-0.5 text-xs hover:border-canarinho hover:text-canarinho disabled:opacity-40";
@@ -746,7 +748,7 @@ export function Mercado({
                     </td>
                     <td className="py-1 pr-2">
                       {j.nome}
-                      {j.estrela && <span className="ml-1 text-canarinho">★</span>}
+                      <Rotulo rotulo={rotuloDoJogador(j, idadeEm(j.nascimento, c.data))} />
                       {fimDoContrato && (
                         <span className="ml-1 text-xs text-suave">
                           {t("(contrato até {data})", { data: dataCurta(fimDoContrato) })}

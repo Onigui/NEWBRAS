@@ -7,6 +7,7 @@
  */
 import { niveisDeEspecialidade } from "../elenco/detalhes";
 import type { Contrato, Jogador, Pais } from "@newbras/data";
+import { ehCraque } from "@newbras/data";
 import { diasEntre } from "../carreira/datas";
 import { periodoEmDatas, proximoInicio } from "../carreira/calendario";
 import { idadeEm } from "../evolucao";
@@ -61,7 +62,7 @@ export function valorDeMercado(j: Jogador, data: string, contrato = j.contrato):
   const idade = idadeEm(j.nascimento, data);
   let v = VALOR_FORCA_90 * FATOR_POR_PONTO ** (j.forca - 90);
   v *= fatorDaIdade(idade, Math.max(0, j.potencial - j.forca));
-  if (j.estrela) v *= 1.15;
+  if (ehCraque(j)) v *= 1.15;
   // Especialidades valem um pouco: 2% por nível, até 12%.
   v *= 1 + Math.min(0.12, 0.02 * niveisDeEspecialidade(j));
   const vigente = contratoVigente(contrato, j.id, data);
@@ -108,6 +109,6 @@ export function salarioPedido(
   atual: Contrato | undefined,
   base: (forca: number) => number,
 ): number {
-  const pedido = Math.max(base(j.forca) * (j.estrela ? 1.25 : 1), (atual?.salario ?? 0) * 1.15);
+  const pedido = Math.max(base(j.forca) * (ehCraque(j) ? 1.25 : 1), (atual?.salario ?? 0) * 1.15);
   return Math.round(pedido / 100) * 100;
 }
