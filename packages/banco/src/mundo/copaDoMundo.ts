@@ -3,7 +3,9 @@
  * intercontinental de março de 2030 e a fase final de 48 seleções.
  *
  * Anfitriões classificados direto: Espanha, Portugal e Marrocos (sedes principais) e Uruguai,
- * Argentina e Paraguai (jogos do centenário). As vagas deles saem da cota de cada confederação.
+ * Argentina e Paraguai (jogos do centenário: a estreia deles é em casa, na América do Sul; o resto da
+ * fase de grupos é em campo neutro). As vagas deles saem da cota de cada confederação. A fase final
+ * tem a disputa do 3º lugar na véspera da final.
  *
  * Vagas (as da Copa de 2026, enquanto a FIFA não publica as de 2030): UEFA 16 (14 pelas
  * eliminatórias), CONMEBOL 6 (3) + 1 na repescagem, Concacaf 6 + 2, AFC 8 + 1, CAF 9 (8) + 1, OFC
@@ -644,6 +646,10 @@ export const COPA_DO_MUNDO: CompeticaoEntrada = {
   fases: [
     grupos("grupos", "Fase de grupos", 12, ["06-14", "06-19", "06-24"], {
       turnos: 1,
+      // Campo neutro, menos a estreia de Uruguai, Argentina e Paraguai: os jogos do centenário, em
+      // Montevidéu, Buenos Aires e Assunção (17j).
+      neutro: true,
+      emCasa: { rodada: 1, times: ["URU", "ARG", "PAR"], nome: "Jogos do centenário" },
       classificamPorGrupo: 2,
       melhores: { posicao: 3, quantidade: 8 },
       periodo: { inicio: "06-08", fim: "06-27" },
@@ -664,7 +670,11 @@ export const COPA_DO_MUNDO: CompeticaoEntrada = {
     mataMata("oitavas", "Oitavas de final", ["07-05"]),
     mataMata("quartas", "Quartas de final", ["07-10"]),
     mataMata("semifinal", "Semifinal", ["07-15"]),
-    mataMata("final", "Final", ["07-21"]),
+    // A disputa do 3º lugar, na véspera da final (17j).
+    mataMata("terceiro", "Disputa do 3º lugar", ["07-20"], {
+      entrada: { fase: "semifinal", perdedores: true },
+    }),
+    mataMata("final", "Final", ["07-21"], { entrada: { fase: "semifinal", perdedores: false } }),
   ],
   desempate: DESEMPATE_FIFA,
 } as CompeticaoEntrada;

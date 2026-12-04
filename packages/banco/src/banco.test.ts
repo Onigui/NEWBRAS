@@ -1231,11 +1231,12 @@ describe("seleções", () => {
     expect(ligas.map((c) => c.fases[0]?.tipo === "grupos" && c.fases[0].grupos)).toEqual([
       4, 4, 4, 2,
     ]);
-    // Só a Liga A tem quartas (ida e volta) e a fase final.
+    // Só a Liga A tem quartas (ida e volta) e a fase final (com a disputa do 3º lugar, 17j).
     expect(ligas[0]!.fases.map((f) => f.id)).toEqual([
       "fase-de-liga",
       "quartas",
       "semifinal",
+      "terceiro",
       "final",
     ]);
     for (const c of ligas) expect(c.fases[0]?.datas).toHaveLength(6);

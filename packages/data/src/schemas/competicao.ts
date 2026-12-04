@@ -164,6 +164,15 @@ export const FaseGrupos = BaseFase.extend({
   menoresPara: z.int().min(1).optional(),
   /** Times que não podem cair no mesmo grupo (os anfitriões da Euro 2028). */
   separar: z.array(z.string().min(3)).optional(),
+  /** Jogos em campo neutro (a fase de grupos da Copa do Mundo). */
+  neutro: z.boolean().optional(),
+  /**
+   * Jogos em casa numa rodada, mesmo com a fase em campo neutro: os jogos do centenário da Copa de
+   * 2030 (Uruguai, Argentina e Paraguai estreiam em casa, na América do Sul).
+   */
+  emCasa: z
+    .object({ rodada: z.int().min(1), times: z.array(z.string().min(3)), nome: NomeTexto })
+    .optional(),
 });
 
 /** Fase de liga com tabela única e adversários sorteados por potes (formato suíço da UEFA). */
@@ -184,6 +193,11 @@ export const FaseMataMata = BaseFase.extend({
   tipo: z.literal("mata-mata"),
   /** 1 = jogo único; 2 = ida e volta. */
   jogos: z.union([z.literal(1), z.literal(2)]),
+  /**
+   * De onde vêm os times, quando não é dos vencedores da fase anterior: a disputa do 3º lugar pega
+   * os perdedores da semifinal, e a final, logo depois dela, os vencedores da semifinal.
+   */
+  entrada: z.object({ fase: Id, perdedores: z.boolean().default(false) }).optional(),
   finalJogoUnico: z.boolean().default(false),
   prorrogacao: z.boolean().default(true),
   /** Prorrogação só na final (CONMEBOL: nas outras eliminatórias o empate vai direto aos pênaltis). */
