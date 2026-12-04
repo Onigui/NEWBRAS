@@ -474,17 +474,27 @@ function abrirFase(
         (_, i) => rodadas[Math.floor((i * rodadas.length) / k)] as [number, number][],
       );
     }
+    // Campo neutro (a Copa do Mundo) e quem joga em casa numa rodada (os jogos do centenário).
+    const neutro = fase.tipo === "grupos" && !!fase.neutro;
+    const emCasa = fase.tipo === "grupos" ? fase.emCasa : undefined;
     rodadas.forEach((rodada, r0) => {
       const r = r0 + atraso;
       if (r >= (e.rodadasDaFase[f] ?? 0)) return;
-      for (const [a, b] of rodada)
+      for (const [a, b] of rodada) {
+        let casa = g[a] as string;
+        let fora = g[b] as string;
+        const naRodada = emCasa && emCasa.rodada === r0 + 1;
+        const anfitriao = naRodada && (emCasa.times.includes(casa) || emCasa.times.includes(fora));
+        if (anfitriao && !emCasa.times.includes(casa)) [casa, fora] = [fora, casa];
         jogos.push({
           fase: f,
           rodada: rodadaInicial + r,
           grupo: gi,
-          casa: g[a] as string,
-          fora: g[b] as string,
+          casa,
+          fora,
+          ...(neutro && !anfitriao ? { neutro: true } : {}),
         });
+      }
     });
   });
   estadoFase = { times, grupos, rodadaInicial, encerrada: false };
@@ -993,7 +1003,7 @@ export function avancarCompeticao(
       const entrada =
         p === 0
           ? [...new Set([...iniciais, ...entradaDaFase(c, resto, 0, [])])]
-          : entradaDaFase(c, resto, p, classificadosDaFase(c, resto, p - 1));
+          : entradaDaFase(c, resto, p, origemDaFase(c, resto, p));
       e = abrirFase(c, resto, p, entrada, semente);
       continue;
     }
@@ -1030,9 +1040,27 @@ export function avancarCompeticao(
       e = { ...e, aguardando: f + 1 };
       break;
     }
-    e = abrirFase(c, e, f + 1, entradaDaFase(c, e, f + 1, classificadosDaFase(c, e, f)), semente);
+    e = abrirFase(c, e, f + 1, entradaDaFase(c, e, f + 1, origemDaFase(c, e, f + 1)), semente);
   }
   return e;
+}
+
+/**
+ * Quem chega à fase p: os classificados da anterior ou, com `entrada`, os vencedores ou os
+ * perdedores de outra fase (a disputa do 3º lugar e a final, as duas depois da semifinal).
+ */
+function origemDaFase(c: Competicao, e: EstadoCompeticao, p: number): string[] {
+  const fase = c.fases[p];
+  const de =
+    fase?.tipo === "mata-mata" && fase.entrada
+      ? c.fases.findIndex((x) => x.id === fase.entrada!.fase)
+      : -1;
+  if (de < 0 || fase?.tipo !== "mata-mata" || !fase.entrada)
+    return classificadosDaFase(c, e, p - 1);
+  const chaves = e.fases[de]?.chaves?.at(-1) ?? [];
+  return fase.entrada.perdedores
+    ? chaves.filter((x) => x.b).map((x) => ((x.vencedor ?? x.a) === x.a ? x.b : x.a))
+    : chaves.map((x) => x.vencedor ?? x.a);
 }
 
 /** Quem passou da fase f (encerrada), na ordem de semente. */

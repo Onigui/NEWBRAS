@@ -935,3 +935,68 @@ describe("competições", () => {
     expect(movimentosDaTemporada(c, { ...e, temporada: "2028" })).toHaveLength(6);
   });
 });
+
+describe("disputa do 3º lugar e jogos em casa numa fase neutra (17j)", () => {
+  it("o 3º lugar pega os perdedores da semifinal; a final, os vencedores; a estreia dos anfitriões é em casa", () => {
+    const c = comp({
+      tipo: "copa",
+      categoria: "selecoes",
+      escopo: { tipo: "mundial" },
+      calendario: { inicio: "06-01", fim: "07-31" },
+      participantes: { fixos: [], quantidade: 8 },
+      fases: [
+        {
+          id: "grupos",
+          nome: "Grupos",
+          tipo: "grupos",
+          grupos: 2,
+          turnos: 1,
+          classificamPorGrupo: 2,
+          neutro: true,
+          emCasa: { rodada: 1, times: ["SEL8"], nome: "Centenário" },
+        },
+        { id: "semifinal", nome: "Semifinal", tipo: "mata-mata", jogos: 1, mando: "neutro" },
+        {
+          id: "terceiro",
+          nome: "3º lugar",
+          tipo: "mata-mata",
+          jogos: 1,
+          mando: "neutro",
+          entrada: { fase: "semifinal", perdedores: true },
+        },
+        {
+          id: "final",
+          nome: "Final",
+          tipo: "mata-mata",
+          jogos: 1,
+          mando: "neutro",
+          entrada: { fase: "semifinal" },
+        },
+      ],
+    } as never);
+    const e = jogarTudo(c, times("SEL", 8));
+    expect(e.encerrada).toBe(true);
+    // Fase de grupos neutra, menos a estreia do SEL8 (em casa).
+    const grupos = e.jogos.filter((j) => j.fase === 0);
+    const estreia = grupos.filter((j) => j.rodada === Math.min(...grupos.map((x) => x.rodada)));
+    const doSel8 = estreia.find((j) => j.casa === "SEL8" || j.fora === "SEL8")!;
+    expect(doSel8.casa).toBe("SEL8");
+    expect(doSel8.neutro).toBeUndefined();
+    expect(grupos.filter((j) => j !== doSel8).every((j) => j.neutro)).toBe(true);
+    const semi = e.fases[1]!.chaves!.at(-1)!;
+    const perdedores = semi.map((x) => (x.vencedor === x.a ? x.b : x.a)).sort();
+    const vencedores = semi.map((x) => x.vencedor!).sort();
+    const terceiro = e.fases[2]!.chaves!.at(-1)![0]!;
+    const final = e.fases[3]!.chaves!.at(-1)![0]!;
+    expect([terceiro.a, terceiro.b].sort()).toEqual(perdedores);
+    expect([final.a, final.b].sort()).toEqual(vencedores);
+    expect(e.campeao).toBe(final.vencedor);
+    // Classificação: campeão, vice, 3º e 4º.
+    expect(e.classificacao?.slice(0, 4)).toEqual([
+      final.vencedor,
+      final.vencedor === final.a ? final.b : final.a,
+      terceiro.vencedor,
+      terceiro.vencedor === terceiro.a ? terceiro.b : terceiro.a,
+    ]);
+  });
+});

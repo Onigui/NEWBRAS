@@ -1995,3 +1995,16 @@ O dono pediu para passar o cronograma, o DECISOES, o IDEIAS e o PARIDADE atrás 
   - Aceitar um convite troca de clube como antes; a passagem pelo clube antigo termina com o motivo "demitido".
 - **Fica para depois:** o técnico só de seleção (sem clube), e o clube antigo contratar com a CPU enquanto o técnico espera.
 - Motor 0.78.0.
+
+## 17j, terceira parte (quarta leva): disputa do 3º lugar e jogos do centenário de 2030 (04/12/2026)
+
+- **Disputa do 3º lugar:**
+  - Na Copa do Mundo de 2030 é na véspera da final (20/07); nas finais da Nations League da UEFA, em 12/06, véspera da final.
+  - No motor, a fase de mata-mata ganhou `entrada`: de que fase vêm os times e se são os vencedores ou os perdedores. O 3º lugar pega os perdedores da semifinal, e a final, logo depois dele, os vencedores da semifinal.
+  - A classificação final sai campeão, vice, 3º e 4º, e o campeão continua sendo o da final.
+- **Jogos do centenário (Copa de 2030):**
+  - A fase de grupos da Copa passa a ser em campo neutro.
+  - A estreia de Uruguai, Argentina e Paraguai é em casa, na América do Sul (Montevidéu, Buenos Aires e Assunção), como na vida real.
+  - No motor, a fase de grupos ganhou `neutro` e `emCasa` (a rodada e os times que jogam em casa nela).
+- Com isso, a **terceira parte da 17j está completa**: torcida e mercado, perda de pontos da CPU, recordes, período sem clube, 3º lugar e centenário. Próximo: a 17k (eventos com cena).
+- Motor 0.79.0.

@@ -106,7 +106,13 @@ export const NATIONS_LEAGUE: readonly CompeticaoEntrada[] = [
         mando: "melhor-campanha",
       }),
       mataMata("semifinal", "Semifinal", ["06-09", "06-10"], ["06-09"], {}),
-      mataMata("final", "Final", ["06-13", "06-13"], ["06-13"], {}),
+      // A disputa do 3º lugar, na véspera da final (17j).
+      mataMata("terceiro", "Disputa do 3º lugar", ["06-12", "06-12"], ["06-12"], {
+        entrada: { fase: "semifinal", perdedores: true },
+      }),
+      mataMata("final", "Final", ["06-13", "06-13"], ["06-13"], {
+        entrada: { fase: "semifinal", perdedores: false },
+      }),
     ],
   }),
   liga({
