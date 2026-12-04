@@ -1970,3 +1970,16 @@ O dono pediu para passar o cronograma, o DECISOES, o IDEIAS e o PARIDADE atrás 
   - Cada caso vira uma notícia ("A torcida não perdoa a saída do ídolo…", "Revolta na torcida: … foi parar no rival", "A torcida faz festa com a chegada de…").
 - **Perda de pontos da CPU em dívida grave** (ficou para depois na fase 14): o clube da CPU que passa 4 meses seguidos afundando (mais de 60% da receita no vermelho, salários atrasados) perde 3 pontos por mês na liga, até 12 na temporada, como já acontecia com o técnico. Sair do fundo zera a contagem. A notícia sai quando o clube é da liga do técnico.
 - Motor 0.76.0.
+
+## 17j, terceira parte (segunda leva): recordes do técnico e dos times (03/12/2026)
+
+- **O que conta:** só os jogos oficiais, desde o começo da carreira (a história de antes não está no banco). Amistosos ficam fora.
+- **Para o técnico e para cada clube ou seleção que ele treinou:**
+  - Jogos, vitórias, empates e derrotas, com o aproveitamento.
+  - Gols marcados e sofridos.
+  - A maior vitória (pelo saldo, depois pelos gols), a pior derrota e o jogo com mais gols marcados.
+  - A maior série invicta e a maior série de vitórias, com a série de agora.
+- **Para cada time:** os jogadores com jogos, gols e assistências (artilheiros e quem mais jogou) e, nos clubes, a contratação mais cara e a maior venda.
+- **Notícias:** a goleada que vira a maior vitória da carreira (de 3 gols de saldo para cima) e a contratação ou venda que bate o recorde do clube.
+- **Onde:** no topo da aba Prêmios, com um botão para o técnico e um para cada time.
+- Motor 0.77.0.

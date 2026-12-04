@@ -82,6 +82,7 @@ import {
   treinoDoDia,
   type PlanoDeTreino,
 } from "./treino";
+import { recordesDepoisDoJogo, type Recordes } from "./recordes";
 import { diaDosConvocados, foraPelaSelecao, noticiaDaConvocacao } from "./selecao";
 import {
   clubeOuSelecao,
@@ -357,6 +358,8 @@ export interface Carreira {
   dividasCpu?: Record<string, DividaDaCpu>;
   /** Garotos que os clubes da CPU subiram da base (crise ou elenco curto). */
   garotosCpu?: JogadorDaBase[];
+  /** Recordes do técnico e dos times dele (17j). */
+  recordes?: Recordes;
   /** Clubes da CPU afundando: meses seguidos e pontos perdidos na temporada (17j). */
   punicoesCpu?: Record<string, PunicaoDaCpu>;
   /** Estádio do técnico: preços, sócios, obras, nome e eventos (etapa 14c). */
@@ -1372,6 +1375,15 @@ export function registrarJogo(
 ): Carreira {
   const x = agendaCompleta(c).find((y) => y.id === compromissoId);
   if (!x || x.resultado) return c;
+  return recordesDepoisDoJogo(registrarSemRecordes(c, mundo, x, r), mundo, x, r);
+}
+
+function registrarSemRecordes(
+  c: Carreira,
+  mundo: Mundo,
+  x: Compromisso,
+  r: ResultadoPartida,
+): Carreira {
   if (x.selecao) return registrarJogoDaSelecao(c, mundo, x, r, nomeDoCompromisso(c, mundo, x));
   // Depois do placar e dos cartões: lesões e a moral de cada jogador; em casa, a bilheteria; e as
   // conversas (promessas, diretoria e o vestiário).
