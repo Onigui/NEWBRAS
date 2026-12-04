@@ -1926,3 +1926,22 @@ O dono pediu para passar o cronograma, o DECISOES, o IDEIAS e o PARIDADE atrás 
 - **Na aba Base:** as competições da temporada com a tabela, os jogos da base (e a final), os pênaltis, os autores dos gols e a artilharia.
 - **Fica para depois:** assistir ao jogo de base no motor (com a tela de partida nova da 16c) e competições de base dos outros países além da liga nacional.
 - Motor 0.73.0. Com isso, a segunda parte da 17j está completa.
+
+## Rótulos só para quem chega lá: craque, estrela, lenda; promessa, joia, fenômeno (pedido do dono, 03/12/2026)
+
+- **O pedido:** 80 de força não basta para ser lenda, ter estrela ou ser craque. Os títulos só valem para quem chega de verdade ao número (a força de hoje ou o auge já alcançado); ter potencial não basta. Na base, os rótulos vêm do potencial, só a partir de 85. Como no NewBras o potencial só se cumpre com jogo e saúde, quem não joga ou vive machucado fica como a eterna promessa: tem o rótulo e nunca chega lá.
+- **Pela força alcançada** (o maior entre a força de hoje e o auge da carreira):
+  - **Craque:** 85 ou mais (391 jogadores no mundo inicial).
+  - **Estrela:** 88 ou mais (233).
+  - **Lenda:** 91 ou mais (134).
+- **Pelo potencial, só para os jovens** (até 23 anos e sem rótulo pela força; na base, pelo potencial que o técnico da base vê, o meio da faixa):
+  - **Promessa:** 85 ou mais.
+  - **Joia:** 88 ou mais.
+  - **Fenômeno:** 91 ou mais.
+  - Substitui o selo "joia" da base da 17j, que saía com 75 ou o nível do clube + 5.
+- **Onde aparece:** um selo ao lado do nome no Plantel, no Mercado, na Base e na ficha do clube no editor, com a explicação ao passar o mouse. O ★ que vinha da marca `estrela` dos dados saiu.
+- **O que muda no jogo:**
+  - O bônus de "estrela" (valor de mercado +15%, pedido de salário +25%, frieza nos pênaltis +8, liderança +7, transferência da CPU que vira manchete) passa a valer para quem é craque de verdade (85 alcançado), não para quem tem a marca nos dados.
+  - **Renascimento:** só renasce quem chegou a lenda (91 na carreira: o auge que já tinha ou a curva ano a ano até parar). Antes bastava 80 de auge, a marca de estrela ou o potencial de quem começou jovem. As lendas que renascem ficam bem mais raras e de verdade.
+  - A marca `estrela` dos dados continua, só por dentro, como "talento de estrela" (evolui um pouco mais e cai mais tarde); no editor ela se chama assim.
+- Motor 0.74.0.

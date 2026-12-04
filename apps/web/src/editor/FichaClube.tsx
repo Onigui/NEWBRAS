@@ -7,6 +7,7 @@ import {
   type Banco,
   type Clube,
   type Jogador,
+  rotuloDoJogador,
 } from "@newbras/data";
 import { Camisa } from "../components/Camisa";
 import { Escudo } from "../components/Escudo";
@@ -16,6 +17,7 @@ import { FormClube, NOME_REPUTACAO } from "./FormClube";
 import type { Indices } from "./indices";
 import { Botao } from "./ui";
 import { t, locale } from "@newbras/textos";
+import { Rotulo } from "../components/Rotulo";
 
 type Aba = "elenco" | "base" | "dados" | "visual";
 
@@ -172,11 +174,7 @@ export function FichaClube(props: Props) {
                       </td>
                       <td className="py-1.5">
                         <span className="font-bold">{j.nome}</span>
-                        {j.estrela && (
-                          <span className="ml-1.5 text-canarinho" title={t("Estrela")}>
-                            ★
-                          </span>
-                        )}
+                        <Rotulo rotulo={rotuloDoJogador(j, idade(j.nascimento, dataReferencia))} />
                         {j.base && <span className="ml-1.5 text-xs text-suave">{t("base")}</span>}
                         {j.aConferir.length > 0 && (
                           <span

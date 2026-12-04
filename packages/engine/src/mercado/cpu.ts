@@ -7,6 +7,7 @@
  */
 import { niveisDeEspecialidade } from "../elenco/detalhes";
 import type { Jogador, Posicao } from "@newbras/data";
+import { ehCraque } from "@newbras/data";
 import { marcar } from "@newbras/textos";
 import type { Carreira, Mundo, Noticia } from "../carreira/carreira";
 import { idadeEm } from "../evolucao";
@@ -179,7 +180,7 @@ export function mercadoDaCpu(
     tamanho.set(comprador.id, tamanhoDe(comprador.id) + 1);
     tamanho.set(de, tamanhoDe(de) - 1);
     transferencias.push({ jogador: j.id, de, para: comprador.id, data, valor, tipo: "compra" });
-    if ((valor >= VALOR_DE_MANCHETE || j.estrela) && noticias.length < MANCHETES_POR_DIA)
+    if ((valor >= VALOR_DE_MANCHETE || ehCraque(j)) && noticias.length < MANCHETES_POR_DIA)
       noticias.push({
         data,
         tipo: "carreira",

@@ -3,6 +3,7 @@
  * contratos (aviso, renovação e saída quando acabam) e o peso dos minutos jogados na evolução.
  */
 import type { Contrato } from "@newbras/data";
+import { ehCraque } from "@newbras/data";
 import { marcar, t } from "@newbras/textos";
 import type { Carreira, Compromisso, EstadoJogador, Mundo, Noticia } from "../carreira/carreira";
 import { estadoDe } from "../carreira/carreira";
@@ -174,12 +175,12 @@ export function propostaDeRenovacao(c: Carreira, mundo: Mundo, id: string): Prop
     return { salario: 0, meses: [], recusa: "salarios-atrasados" };
   if ((c.preContratos ?? []).some((p) => p.jogador === id && p.de === c.clube))
     return { salario: 0, meses: [], recusa: "pre-contrato" };
-  // Pede pela força; estrela e jogador insatisfeito pedem mais; nunca menos que 5% de aumento.
+  // Pede pela força; craque e jogador insatisfeito pedem mais; nunca menos que 5% de aumento.
   // Com proposta de outro clube na mão (sondagem), pede 15% a mais.
   const sondado = (c.sondagens ?? []).some((x) => x.jogador === id);
   const pedido =
     salarioBase(j.forca) *
-    (j.estrela ? 1.25 : 1) *
+    (ehCraque(j) ? 1.25 : 1) *
     (moral < 45 ? 1.2 : moral >= 75 ? 0.95 : 1) *
     (sondado ? 1.15 : 1);
   const salario = Math.round(Math.max(pedido, atual * 1.05) / 100) * 100;

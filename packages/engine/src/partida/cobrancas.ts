@@ -13,6 +13,7 @@
  * id; o jeito para a bola parada, de −6 a +6, só do traço.
  */
 import type { Atributo, Jogador } from "@newbras/data";
+import { ehCraque } from "@newbras/data";
 import { idadeEm } from "../evolucao";
 import { Rng } from "../rng";
 import type { Cobradores, JogadorPartida } from "./tipos";
@@ -42,11 +43,11 @@ export function frieza(id: string, idade?: number, estrela = false): number {
 
 /** A frieza do jogador: a cravada pela planilha, quando houver; senão, a calculada. */
 export function friezaDoJogador(
-  j: Pick<Jogador, "id" | "nascimento" | "estrela" | "detalhes">,
+  j: Pick<Jogador, "id" | "nascimento" | "forca" | "forcaAuge" | "detalhes">,
   data?: string,
 ): number {
   return (
-    j.detalhes?.frieza ?? frieza(j.id, data ? idadeEm(j.nascimento, data) : undefined, j.estrela)
+    j.detalhes?.frieza ?? frieza(j.id, data ? idadeEm(j.nascimento, data) : undefined, ehCraque(j))
   );
 }
 

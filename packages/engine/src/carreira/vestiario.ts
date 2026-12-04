@@ -20,6 +20,7 @@ import {
   posicoesNaturais,
   type Jogador,
   type PosicaoCampo,
+  ehCraque,
 } from "@newbras/data";
 import { marcar } from "@newbras/textos";
 import { lesionado } from "../elenco/lesoes";
@@ -64,7 +65,7 @@ const LIDERANCA_DA_POSICAO: Record<Jogador["posicao"], number> = { G: 3, Z: 4, L
 /**
  * Liderança do jogador (10 a 99), somando:
  * - experiência pela idade (até 34 anos);
- * - força (o craque é ouvido) e ser estrela;
+ * - força (o craque, de 85 para cima, é ouvido);
  * - a posição (goleiro, zagueiro e meio de campo costumam usar a braçadeira);
  * - os jogos pelo clube do técnico (quem está há tempo no grupo);
  * - um traço de personalidade e a frieza, os dois do jogador em qualquer carreira.
@@ -77,7 +78,7 @@ export function lideranca(j: Jogador, data: string, jogosNoClube = 0): number {
     25 +
     Math.min(16, Math.max(0, idade - 18)) * 2.2 +
     (j.forca - 65) * 0.45 +
-    (j.estrela ? 7 : 0) +
+    (ehCraque(j) ? 7 : 0) +
     LIDERANCA_DA_POSICAO[j.posicao] +
     Math.min(8, jogosNoClube / 20) +
     traco +
@@ -241,7 +242,7 @@ export function contarForaDaPosicao(
 
 /** O salário de mercado do jogador (o que ele pede de aumento). */
 export const salarioDeMercado = (j: Jogador): number =>
-  Math.round((salarioBase(j.forca) * (j.estrela ? 1.25 : 1)) / 100) * 100;
+  Math.round((salarioBase(j.forca) * (ehCraque(j) ? 1.25 : 1)) / 100) * 100;
 
 /** Pede aumento? Titular que ganha menos de 70% do mercado, com contrato longo pela frente. */
 export function pedeAumento(c: Carreira, mundo: Mundo, j: Jogador, titular: boolean): boolean {

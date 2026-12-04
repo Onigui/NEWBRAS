@@ -11,7 +11,7 @@ import {
   categoriaDaBase,
   custoDaObraNaBase,
   custoMensalDaBase,
-  ehJoia,
+  rotuloNaBase,
   faixaNaBase,
   FOCO_DA_BASE_MAXIMO,
   focoAutomatico,
@@ -51,6 +51,7 @@ import { dinheiro } from "../moeda";
 import { estiloCampo } from "../editor/ui";
 import { SeloDeEspecialidades } from "../components/SeloDeEspecialidades";
 import type { MundoMontado } from "./useCarreira";
+import { Rotulo } from "../components/Rotulo";
 
 const botao =
   "rounded border border-placar-borda px-2 py-0.5 text-xs hover:border-canarinho hover:text-canarinho disabled:opacity-40 disabled:hover:border-placar-borda disabled:hover:text-inherit";
@@ -119,15 +120,7 @@ export function Base({
               <td className="py-1 pr-2 text-xs font-bold text-suave">{NOME_POSICAO[j.posicao]}</td>
               <td className="py-1 pr-2">
                 {j.nome}
-                {j.estrela && <span className="ml-1 text-canarinho">★</span>}
-                {ehJoia(c, mundo, b) && (
-                  <span
-                    className="ml-2 rounded bg-canarinho/20 px-1 text-[10px] font-bold text-canarinho"
-                    title={t("O técnico da base vê potencial de craque")}
-                  >
-                    {t("joia")}
-                  </span>
-                )}
+                <Rotulo rotulo={rotuloNaBase(c, mundo, b)} />
               </td>
               <td className="py-1 pr-2 text-right">{idade}</td>
               <td className="py-1 pr-2 text-right font-bold">{j.forca}</td>

@@ -93,3 +93,64 @@ export const BASE_MAXIMA = 15;
 export function caracteristicasDaPosicao(posicao: Posicao): readonly Caracteristica[] {
   return posicao === "G" ? CARACTERISTICAS_GOLEIRO : CARACTERISTICAS_LINHA;
 }
+
+/**
+ * Rótulos dos jogadores (pedido do dono, 03/12/2026): só ganha título quem chega lá de verdade.
+ * Pela força já alcançada (a de hoje ou o auge): craque a partir de 85, estrela a partir de 88 e
+ * lenda a partir de 91. Ter potencial alto não basta.
+ */
+export const FORCA_CRAQUE = 85;
+export const FORCA_ESTRELA = 88;
+export const FORCA_LENDA = 91;
+/**
+ * Para os jovens (base e até 23 anos), pelo potencial: promessa a partir de 85, joia a partir de
+ * 88 e fenômeno a partir de 91. O rótulo não garante nada: quem não joga ou vive machucado pode
+ * nunca chegar lá e ficar como a eterna promessa.
+ */
+export const POTENCIAL_PROMESSA = 85;
+export const POTENCIAL_JOIA = 88;
+export const POTENCIAL_FENOMENO = 91;
+/** Até essa idade o jovem ainda leva o rótulo pelo potencial. */
+export const IDADE_DE_PROMESSA = 23;
+
+export type RotuloPelaForca = "craque" | "estrela" | "lenda";
+export type RotuloPeloPotencial = "promessa" | "joia" | "fenomeno";
+export type RotuloDoJogador = RotuloPelaForca | RotuloPeloPotencial;
+
+/** O rótulo pela força alcançada (a de hoje ou o auge da carreira). */
+export function rotuloPelaForca(forca: number, auge = 0): RotuloPelaForca | undefined {
+  const f = Math.max(forca, auge);
+  return f >= FORCA_LENDA
+    ? "lenda"
+    : f >= FORCA_ESTRELA
+      ? "estrela"
+      : f >= FORCA_CRAQUE
+        ? "craque"
+        : undefined;
+}
+
+/** O rótulo pelo potencial (só para os jovens). */
+export function rotuloPeloPotencial(potencial: number): RotuloPeloPotencial | undefined {
+  return potencial >= POTENCIAL_FENOMENO
+    ? "fenomeno"
+    : potencial >= POTENCIAL_JOIA
+      ? "joia"
+      : potencial >= POTENCIAL_PROMESSA
+        ? "promessa"
+        : undefined;
+}
+
+/** Craque ou acima (o que pesa no valor, no salário, na frieza e na liderança). */
+export const ehCraque = (j: { forca: number; forcaAuge?: number | undefined }) =>
+  rotuloPelaForca(j.forca, j.forcaAuge ?? 0) !== undefined;
+
+/** O rótulo do jogador na idade: pela força, se tiver; senão, até 23 anos, pelo potencial. */
+export function rotuloDoJogador(
+  j: { forca: number; forcaAuge?: number | undefined; potencial: number },
+  idade: number,
+): RotuloDoJogador | undefined {
+  return (
+    rotuloPelaForca(j.forca, j.forcaAuge ?? 0) ??
+    (idade <= IDADE_DE_PROMESSA ? rotuloPeloPotencial(j.potencial) : undefined)
+  );
+}

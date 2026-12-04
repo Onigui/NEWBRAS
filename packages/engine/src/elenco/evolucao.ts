@@ -10,6 +10,7 @@
 import {
   caracteristicasDosAtributos,
   escalarAtributos,
+  FORCA_LENDA,
   FORCA_TETO,
   gerarAtributos,
   type Atributo,
@@ -43,8 +44,8 @@ const APOSENTADORIA_MEDIA = 35;
 const APOSENTADORIA_DESVIO = 1.6;
 const APOSENTADORIA_MINIMA = 32;
 const APOSENTADORIA_MAXIMA = 41;
-/** Quem chega a essa força (ou é estrela) renasce como lenda. */
-export const FORCA_DE_LENDA = 80;
+/** Quem chega a essa força de verdade (o rótulo de lenda) renasce (pedido do dono: era 80). */
+export const FORCA_DE_LENDA = FORCA_LENDA;
 /** Idade do júnior que entra no lugar do aposentado. */
 const IDADE_JUNIOR: readonly [number, number] = [17, 20];
 /** Idade em que a lenda renasce e em que sobe ao profissional. */
@@ -126,12 +127,19 @@ export function forcaNaIdade(g: Geracao, idade: number): number {
   return Math.min(teto, Math.max(1, Math.round(f)));
 }
 
-/** A maior força que a geração alcança (para saber se é lenda). */
+/**
+ * A maior força que a geração alcançou de verdade na carreira (não o potencial): o auge que já
+ * tinha e a curva ano a ano até a aposentadoria.
+ */
 function auge(g: Geracao): number {
-  return Math.max(g.j.forca, g.j.forcaAuge ?? 0, g.idadeInicio < 28 ? g.potencialReal : 0);
+  let m = Math.max(g.j.forca, g.j.forcaAuge ?? 0);
+  for (let i = Math.ceil(g.idadeInicio); i <= Math.min(g.aposentadoria, 40); i++)
+    m = Math.max(m, forcaNaIdade(g, i));
+  return m;
 }
 
-const ehLenda = (g: Geracao) => g.j.estrela || auge(g) >= FORCA_DE_LENDA;
+/** Só renasce quem chegou a lenda (91), não basta o potencial nem o talento de estrela. */
+const ehLenda = (g: Geracao) => auge(g) >= FORCA_DE_LENDA;
 
 /**
  * Atributos na força nova, na mesma proporção (conta direta: o mundo inteiro passa por aqui a cada

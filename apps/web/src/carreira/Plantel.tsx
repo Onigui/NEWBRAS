@@ -14,6 +14,7 @@ import {
   posicoesNaturais,
   type Contrato,
   type Jogador,
+  rotuloDoJogador,
 } from "@newbras/data";
 import {
   capitaoDe,
@@ -56,6 +57,7 @@ import type { MundoMontado } from "./useCarreira";
 import { t } from "@newbras/textos";
 import { CampoDeDinheiro } from "../components/CampoDeDinheiro";
 import { dinheiro } from "../moeda";
+import { Rotulo } from "../components/Rotulo";
 
 type Coluna =
   | "numero"
@@ -243,11 +245,7 @@ export function Plantel({
                         C
                       </span>
                     )}
-                    {l.j.estrela && (
-                      <span className="ml-1 text-canarinho" title={t("Estrela")}>
-                        ★
-                      </span>
-                    )}
+                    <Rotulo rotulo={rotuloDoJogador(l.j, l.idade)} />
                     {l.e.lesao && l.e.lesao.ate > c.data && (
                       <span
                         className="ml-1 rounded-sm bg-[#ff6b5c]/25 px-1 text-xs text-[#ffb3a8]"
@@ -359,18 +357,14 @@ function Ficha({
       <div>
         <p className="font-placar text-3xl font-bold">{j.nome}</p>
         <p className="text-sm text-suave">
-          {t(
-            "{nomePosicao}, {idade} anos, {altura}, força {forca} (potencial {potencial}){estrela}",
-            {
-              nomePosicao: NOME_POSICAO[j.posicao],
-              idade: l.idade,
-              altura: textoDaAltura(j),
-              pe: textoDoPe(j),
-              forca: j.forca,
-              potencial: j.potencial,
-              estrela: j.estrela ? t(", estrela") : "",
-            },
-          )}
+          {t("{nomePosicao}, {idade} anos, {altura}, força {forca} (potencial {potencial})", {
+            nomePosicao: NOME_POSICAO[j.posicao],
+            idade: l.idade,
+            altura: textoDaAltura(j),
+            pe: textoDoPe(j),
+            forca: j.forca,
+            potencial: j.potencial,
+          })}
         </p>
       </div>
       <div className="grid grid-cols-2 gap-2 text-sm">

@@ -489,7 +489,7 @@ export function FormJogador({ jogador, novo, paises, dataReferencia, onSalvar, o
               onChange={(e) => mudar({ estrela: e.target.checked })}
               className="accent-canarinho"
             />
-            {t("Estrela (craque)")}
+            {t("Talento de estrela (evolui um pouco mais e cai mais tarde)")}
           </label>
           <label className="flex items-center gap-2">
             <input
