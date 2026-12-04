@@ -1,7 +1,7 @@
 /**
  * Prêmios e rankings (etapa 15c): ranking mundial e por país de técnicos e clubes, os prêmios de
  * cada liga (Bola de Ouro, Bola de Prata, artilheiro, revelação e técnico da temporada) e o melhor
- * do mundo de cada ano.
+ * do mundo de cada ano. Na 17j, os recordes do técnico e dos times dele.
  */
 import { useMemo, useState } from "react";
 import type { Posicao } from "@newbras/data";
@@ -10,7 +10,11 @@ import {
   nomearTecnicos,
   rankingDeClubes,
   rankingDeTecnicos,
+  recordesDe,
+  dataCurta,
   type Carreira,
+  type JogoMarcante,
+  type RecordesDoTime,
   type FaixaDeReputacao,
   type Premiado,
   type PremiosDaLiga,
@@ -18,6 +22,7 @@ import {
 } from "@newbras/engine";
 import { t } from "@newbras/textos";
 import { Escudo } from "../components/Escudo";
+import { dinheiro } from "../moeda";
 import { Campo, estiloCampo } from "../editor/ui";
 import { EdicaoDoMelhorDoMundo, VotosDoMundo } from "./MelhorDoMundo";
 import type { MundoMontado } from "./useCarreira";
@@ -68,6 +73,7 @@ export function Premios({
           votar={votarNoMelhorDoMundo}
         />
       )}
+      <RecordesDaCarreira c={c} montado={montado} />
       <Rankings c={c} montado={montado} />
       <RankingDaFifa c={c} montado={montado} />
       <PremiosDasLigas c={c} montado={montado} />
@@ -524,6 +530,134 @@ function RankingDaFifa({ c, montado }: { c: Carreira; montado: MundoMontado }) {
           })}
         </tbody>
       </table>
+    </section>
+  );
+}
+
+/** Recordes da carreira (17j): o técnico em geral e cada clube ou seleção que ele treinou. */
+function RecordesDaCarreira({ c, montado }: { c: Carreira; montado: MundoMontado }) {
+  const { mundo } = montado;
+  const rec = recordesDe(c);
+  const chaves = Object.keys(rec.times);
+  const [qual, setQual] = useState<string>("tecnico");
+  const time: RecordesDoTime = qual === "tecnico" ? rec.tecnico : (rec.times[qual] ?? rec.tecnico);
+  const nome = (id: string) => mundo.clube(id)?.nomeCurto ?? mundo.pais(id)?.nome ?? id;
+  const jogo = (j: JogoMarcante | undefined) =>
+    j
+      ? t("{placar} contra o {adversario}, {data}", {
+          placar: `${j.placar[0]} x ${j.placar[1]}`,
+          adversario: nome(j.adversario),
+          data: dataCurta(j.data),
+        })
+      : "—";
+  const aproveitamento = time.jogos
+    ? Math.round(((time.vitorias * 3 + time.empates) / (time.jogos * 3)) * 100)
+    : 0;
+  const linha = (rotulo: string, valor: string) => (
+    <div className="flex justify-between gap-4 border-b border-white/5 py-0.5">
+      <span className="text-suave">{rotulo}</span>
+      <span className="text-right">{valor}</span>
+    </div>
+  );
+  const serie = (n: number, atual: number) =>
+    n === 1
+      ? t("1 jogo (agora: {atual})", { atual })
+      : t("{n} jogos (agora: {atual})", { n, atual });
+  const jogadores = Object.entries(time.jogadores ?? {});
+  const artilheiros = [...jogadores].sort((a, b) => b[1].gols - a[1].gols).slice(0, 5);
+  const maisJogos = [...jogadores].sort((a, b) => b[1].jogos - a[1].jogos).slice(0, 5);
+  return (
+    <section className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="mr-2 font-bold">{t("Recordes")}</h2>
+        <button
+          type="button"
+          className={aba(qual === "tecnico")}
+          onClick={() => setQual("tecnico")}
+        >
+          {t("Técnico")}
+        </button>
+        {chaves.map((k) => (
+          <button key={k} type="button" className={aba(qual === k)} onClick={() => setQual(k)}>
+            {nome(k)}
+          </button>
+        ))}
+      </div>
+      {!time.jogos ? (
+        <p className="text-sm text-suave">
+          {t("Os recordes começam a contar no primeiro jogo oficial.")}
+        </p>
+      ) : (
+        <div className="grid max-w-5xl gap-6 text-sm md:grid-cols-2">
+          <div>
+            {linha(
+              t("Jogos"),
+              t("{j} ({v} V, {e} E, {d} D)", {
+                j: time.jogos,
+                v: time.vitorias,
+                e: time.empates,
+                d: time.derrotas,
+              }),
+            )}
+            {linha(t("Aproveitamento"), `${aproveitamento}%`)}
+            {linha(
+              t("Gols"),
+              t("{pro} marcados, {contra} sofridos", {
+                pro: time.golsPro,
+                contra: time.golsContra,
+              }),
+            )}
+            {linha(t("Maior vitória"), jogo(time.maiorVitoria))}
+            {linha(t("Pior derrota"), jogo(time.piorDerrota))}
+            {linha(t("Mais gols num jogo"), jogo(time.maisGols))}
+            {linha(t("Maior série invicta"), serie(time.invicto.maior, time.invicto.atual))}
+            {linha(
+              t("Mais vitórias seguidas"),
+              serie(time.vitoriasSeguidas.maior, time.vitoriasSeguidas.atual),
+            )}
+            {time.maiorContratacao &&
+              linha(
+                t("Contratação mais cara"),
+                t("{jogador}, {valor}", {
+                  jogador: time.maiorContratacao.nome,
+                  valor: dinheiro(time.maiorContratacao.valor),
+                }),
+              )}
+            {time.maiorVenda &&
+              linha(
+                t("Maior venda"),
+                t("{jogador}, {valor}", {
+                  jogador: time.maiorVenda.nome,
+                  valor: dinheiro(time.maiorVenda.valor),
+                }),
+              )}
+          </div>
+          {jogadores.length > 0 && (
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <h3 className="mb-1 font-bold">{t("Artilheiros")}</h3>
+                <ol className="list-decimal pl-5">
+                  {artilheiros.map(([id, j]) => (
+                    <li key={id}>
+                      {j.nome} <b>{j.gols}</b>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+              <div>
+                <h3 className="mb-1 font-bold">{t("Mais jogos")}</h3>
+                <ol className="list-decimal pl-5">
+                  {maisJogos.map(([id, j]) => (
+                    <li key={id}>
+                      {j.nome} <b>{j.jogos}</b>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 }

@@ -6,6 +6,7 @@
 import { marcar } from "@newbras/textos";
 import type { Carreira, Mundo, Noticia } from "../carreira/carreira";
 import type { Transferencia } from "../mercado/comum";
+import { recordesDoMercado } from "../carreira/recordes";
 import { torcidaNoMercado } from "../carreira/torcidaNoMercado";
 import { crisesDaCpu, pagarAtrasados, punicoesDaCpu, salariosEParcelas } from "./crise";
 import { diaDoEstadio } from "./estadio";
@@ -29,6 +30,9 @@ export function diaDasFinancas(
   const torcida = torcidaNoMercado(r, mundo, data);
   r = torcida.carreira;
   noticias.push(...torcida.noticias);
+  const recordes = recordesDoMercado(r, mundo, data);
+  r = recordes.carreira;
+  noticias.push(...recordes.noticias);
   const estadio = diaDoEstadio(r, mundo, data);
   r = estadio.carreira;
   noticias.push(...estadio.noticias);
