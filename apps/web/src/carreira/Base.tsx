@@ -9,6 +9,10 @@ import {
   especialidadesDoJogador,
   baseDe,
   categoriaDaBase,
+  chamadosDe,
+  chamarDaBase,
+  CHAMADOS_MAXIMO,
+  devolverABase,
   custoDaObraNaBase,
   custoMensalDaBase,
   rotuloNaBase,
@@ -88,6 +92,7 @@ export function Base({
   const nivel = nivelDaBase(c, mundo);
   const vagas = vagasNaBase(nivel);
   const foco = focoDaBase(c, mundo);
+  const chamados = chamadosDe(c);
   const [aviso, setAviso] = useState("");
   const porCategoria = (cat: "sub-17" | "sub-20") =>
     base.jogadores
@@ -121,6 +126,11 @@ export function Base({
               <td className="py-1 pr-2">
                 {j.nome}
                 <Rotulo rotulo={rotuloNaBase(c, mundo, b)} />
+                {chamados.includes(j.id) && (
+                  <span className="ml-1.5 rounded bg-[#7ed37a]/20 px-1 text-[10px] font-bold text-[#b9eab6]">
+                    {t("no profissional")}
+                  </span>
+                )}
               </td>
               <td className="py-1 pr-2 text-right">{idade}</td>
               <td className="py-1 pr-2 text-right font-bold">{j.forca}</td>
@@ -170,6 +180,29 @@ export function Base({
                 >
                   {t("Promover")}
                 </button>
+                {chamados.includes(j.id) ? (
+                  <button
+                    type="button"
+                    className={`${botao} border-[#7ed37a] text-[#b9eab6]`}
+                    title={t("Está com o profissional: volta para a base")}
+                    onClick={() => mudar((x) => devolverABase(x, mundo, j.id))}
+                  >
+                    {t("Devolver")}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className={botao}
+                    disabled={chamados.length >= CHAMADOS_MAXIMO}
+                    title={t(
+                      "Sobe por um tempo, sem contrato, para cobrir uma emergência (até {n}). Treina e joga com o profissional e volta quando você devolver.",
+                      { n: CHAMADOS_MAXIMO },
+                    )}
+                    onClick={() => mudar((x) => chamarDaBase(x, mundo, j.id))}
+                  >
+                    {t("Chamar")}
+                  </button>
+                )}
                 <button
                   type="button"
                   className={botao}
@@ -256,7 +289,7 @@ export function Base({
         </h2>
         <p className="mb-2 max-w-3xl text-xs text-suave">
           {t(
-            "Os garotos evoluem pela curva de idade, mais rápido com estrutura boa e treino focado. Sobem ao profissional a partir dos {min} anos (com vaga nos 30) e são dispensados aos {max} se não subirem. A cada temporada chega a peneira.",
+            "Os garotos evoluem pela curva de idade, mais rápido com estrutura boa e treino focado. Sobem ao profissional a partir dos {min} anos (com vaga nos 30) e são dispensados aos {max} se não subirem. A cada temporada chega a peneira. Numa emergência (lesões, suspensões), chame um garoto por um tempo: ele treina e joga com o profissional, sem contrato, e volta quando você devolver.",
             { min: IDADE_MINIMA_PROMOCAO, max: IDADE_DISPENSA },
           )}
         </p>

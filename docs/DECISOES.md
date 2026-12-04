@@ -1945,3 +1945,16 @@ O dono pediu para passar o cronograma, o DECISOES, o IDEIAS e o PARIDADE atrás 
   - **Renascimento:** só renasce quem chegou a lenda (91 na carreira: o auge que já tinha ou a curva ano a ano até parar). Antes bastava 80 de auge, a marca de estrela ou o potencial de quem começou jovem. As lendas que renascem ficam bem mais raras e de verdade.
   - A marca `estrela` dos dados continua, só por dentro, como "talento de estrela" (evolui um pouco mais e cai mais tarde); no editor ela se chama assim.
 - Motor 0.74.0.
+
+## Gênio e prodígio, faixas novas, e garotos chamados da base por um tempo (pedido do dono, 03/12/2026)
+
+- **Faixas dos rótulos** (substituem as de 85, 88 e 91):
+  - Pela força alcançada: **craque 86**, **estrela 88**, **lenda 90** e **gênio 92**. No mundo inicial são 334, 233, 156 e 115 jogadores.
+  - Pelo potencial, para os jovens (até 23 anos, e na base pelo potencial que o técnico da base vê): **promessa 86**, **joia 88**, **fenômeno 90** e **prodígio 92** (o nome do gênio para quem ainda é jovem).
+  - O bônus de craque (valor, salário, frieza, liderança, manchete) passa a valer de 86 para cima; renasce quem chegou a lenda, agora 90.
+- **Chamados da base** (promoção temporária, como os técnicos fazem na vida real):
+  - Na aba Base, "Chamar" sobe o garoto por um tempo, sem contrato, para cobrir uma emergência (lesões, suspensões, seleção). Até 5 de uma vez, mesmo com o elenco cheio; os chamados ocupam vaga nos 30 enquanto estão lá (para contratar, devolva antes).
+  - Ele aparece no plantel com o selo "da base", entra na escalação, treina e joga com o profissional, chega com entrosamento baixo (45) e evolui um pouco mais rápido enquanto está lá (+0,002 ponto por dia, uns 0,7 por ano). Não tem salário nem contrato; não dá para vender, emprestar ou dispensar do profissional (para isso, promova).
+  - "Devolver" o manda de volta à base; "Promover" o efetiva com contrato de 3 anos (a vaga dele já conta). Se fizer 20 anos chamado, sai da base por idade como os outros.
+  - Quando a posição dele volta a ter gente pronta (2 goleiros, 3 zagueiros, 2 laterais, 4 meias, 3 atacantes sem lesão), sai a notícia "Os titulares voltaram: ele já pode voltar para lá", uma vez só (se faltar de novo, avisa de novo depois).
+- Motor 0.75.0.

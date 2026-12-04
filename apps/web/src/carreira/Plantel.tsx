@@ -246,6 +246,16 @@ export function Plantel({
                       </span>
                     )}
                     <Rotulo rotulo={rotuloDoJogador(l.j, l.idade)} />
+                    {l.j.base && (
+                      <span
+                        className="ml-1 rounded-sm bg-[#7ed37a]/20 px-1 text-xs text-[#b9eab6]"
+                        title={t(
+                          "Chamado da base por um tempo, sem contrato. Devolva ou promova na aba Base.",
+                        )}
+                      >
+                        {t("da base")}
+                      </span>
+                    )}
                     {l.e.lesao && l.e.lesao.ate > c.data && (
                       <span
                         className="ml-1 rounded-sm bg-[#ff6b5c]/25 px-1 text-xs text-[#ffb3a8]"

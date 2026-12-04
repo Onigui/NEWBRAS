@@ -281,7 +281,7 @@ export function pegarEmprestado(
 
 /** Oferece (ou tira da oferta) um jogador do técnico por empréstimo. */
 export function porParaEmprestimo(c: Carreira, id: string, sim: boolean): Carreira {
-  if (sim && emprestadoAoClube(c, id)) return c;
+  if (sim && (emprestadoAoClube(c, id) || c.base?.chamados?.includes(id))) return c;
   const lista = (c.aEmprestimo ?? []).filter((x) => x !== id);
   return { ...c, aEmprestimo: sim ? [...lista, id] : lista };
 }
@@ -465,7 +465,7 @@ export function avaliarTroca(
   const outro = j?.clube ? mundo.clube(j.clube) : undefined;
   if (!j || !nosso || !outro || outro.id === c.clube)
     return fim({ tipo: "impossivel", motivo: "mesmo-clube" });
-  const meus = mundo.elenco(c.clube);
+  const meus = mundo.elenco(c.clube).filter((x) => !x.base);
   const vao = oferecidos
     .map((id) => meus.find((x) => x.id === id))
     .filter((x): x is Jogador => !!x);
@@ -598,7 +598,7 @@ export function leiloar(
 ): { carreira: Carreira; resultado: "ok" | "janela-fechada" | "em-negocio" | "nao-e-do-clube" } {
   const j = mundo.jogador(id);
   const nosso = mundo.clube(c.clube);
-  if (!j || !nosso || !mundo.elenco(c.clube).some((x) => x.id === id))
+  if (!j || j.base || !nosso || !mundo.elenco(c.clube).some((x) => x.id === id))
     return { carreira: c, resultado: "nao-e-do-clube" };
   if (emprestadoAoClube(c, id) || presosEmNegocio(c).has(id))
     return { carreira: c, resultado: "em-negocio" };

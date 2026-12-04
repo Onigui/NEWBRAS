@@ -96,48 +96,54 @@ export function caracteristicasDaPosicao(posicao: Posicao): readonly Caracterist
 
 /**
  * Rótulos dos jogadores (pedido do dono, 03/12/2026): só ganha título quem chega lá de verdade.
- * Pela força já alcançada (a de hoje ou o auge): craque a partir de 85, estrela a partir de 88 e
- * lenda a partir de 91. Ter potencial alto não basta.
+ * Pela força já alcançada (a de hoje ou o auge): craque a partir de 86, estrela de 88, lenda de 90
+ * e gênio de 92. Ter potencial alto não basta.
  */
-export const FORCA_CRAQUE = 85;
+export const FORCA_CRAQUE = 86;
 export const FORCA_ESTRELA = 88;
-export const FORCA_LENDA = 91;
+export const FORCA_LENDA = 90;
+export const FORCA_GENIO = 92;
 /**
- * Para os jovens (base e até 23 anos), pelo potencial: promessa a partir de 85, joia a partir de
- * 88 e fenômeno a partir de 91. O rótulo não garante nada: quem não joga ou vive machucado pode
- * nunca chegar lá e ficar como a eterna promessa.
+ * Para os jovens (base e até 23 anos), pelo potencial: promessa a partir de 86, joia de 88,
+ * fenômeno de 90 e prodígio de 92. O rótulo não garante nada: quem não joga ou vive machucado
+ * pode nunca chegar lá e ficar como a eterna promessa.
  */
-export const POTENCIAL_PROMESSA = 85;
+export const POTENCIAL_PROMESSA = 86;
 export const POTENCIAL_JOIA = 88;
-export const POTENCIAL_FENOMENO = 91;
+export const POTENCIAL_FENOMENO = 90;
+export const POTENCIAL_PRODIGIO = 92;
 /** Até essa idade o jovem ainda leva o rótulo pelo potencial. */
 export const IDADE_DE_PROMESSA = 23;
 
-export type RotuloPelaForca = "craque" | "estrela" | "lenda";
-export type RotuloPeloPotencial = "promessa" | "joia" | "fenomeno";
+export type RotuloPelaForca = "craque" | "estrela" | "lenda" | "genio";
+export type RotuloPeloPotencial = "promessa" | "joia" | "fenomeno" | "prodigio";
 export type RotuloDoJogador = RotuloPelaForca | RotuloPeloPotencial;
 
 /** O rótulo pela força alcançada (a de hoje ou o auge da carreira). */
 export function rotuloPelaForca(forca: number, auge = 0): RotuloPelaForca | undefined {
   const f = Math.max(forca, auge);
-  return f >= FORCA_LENDA
-    ? "lenda"
-    : f >= FORCA_ESTRELA
-      ? "estrela"
-      : f >= FORCA_CRAQUE
-        ? "craque"
-        : undefined;
+  return f >= FORCA_GENIO
+    ? "genio"
+    : f >= FORCA_LENDA
+      ? "lenda"
+      : f >= FORCA_ESTRELA
+        ? "estrela"
+        : f >= FORCA_CRAQUE
+          ? "craque"
+          : undefined;
 }
 
 /** O rótulo pelo potencial (só para os jovens). */
 export function rotuloPeloPotencial(potencial: number): RotuloPeloPotencial | undefined {
-  return potencial >= POTENCIAL_FENOMENO
-    ? "fenomeno"
-    : potencial >= POTENCIAL_JOIA
-      ? "joia"
-      : potencial >= POTENCIAL_PROMESSA
-        ? "promessa"
-        : undefined;
+  return potencial >= POTENCIAL_PRODIGIO
+    ? "prodigio"
+    : potencial >= POTENCIAL_FENOMENO
+      ? "fenomeno"
+      : potencial >= POTENCIAL_JOIA
+        ? "joia"
+        : potencial >= POTENCIAL_PROMESSA
+          ? "promessa"
+          : undefined;
 }
 
 /** Craque ou acima (o que pesa no valor, no salário, na frieza e na liderança). */

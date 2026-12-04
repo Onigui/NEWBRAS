@@ -135,8 +135,9 @@ export function depoisDoJogo(
 
 // ------------------------------------------------------------------------------ Contratos
 
+/** O contrato do jogador; o garoto chamado da base não tem (nem salário, nem fim). */
 export const contratoDe = (c: Carreira, mundo: Mundo, id: string): Contrato | undefined =>
-  c.contratos?.[id] ?? mundo.jogador(id)?.contrato;
+  c.base?.chamados?.includes(id) ? undefined : (c.contratos?.[id] ?? mundo.jogador(id)?.contrato);
 
 /** Só dá para renovar com até 2 anos de contrato pela frente. */
 export const DIAS_PARA_RENOVAR = 730;

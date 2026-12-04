@@ -5,7 +5,11 @@ import { Rng } from "../rng";
 import {
   BASE_MAXIMA,
   baseDe,
+  chamarDaBase,
+  chamadosDe,
   contratarOlheiro,
+  devolverABase,
+  faltaNaPosicao,
   contratarProspecto,
   diaDaBase,
   enviarOlheiro,
@@ -24,6 +28,8 @@ import { mundoNaData } from "./mundo";
 import { melhorarBase } from "../financas/estruturaDaBase";
 import { caixaDe } from "../mercado/comum";
 import { somarDias } from "../carreira/datas";
+import { contratoDe } from "./vida";
+import { porAVenda } from "../mercado/mercado";
 
 const BRASIL = {
   codigo: "BRA",
@@ -190,5 +196,45 @@ describe("estrutura da base (17j)", () => {
     expect(jogadorDaBaseNaData(garoto, somarDias(c.data, 366)).forca).toBeGreaterThan(
       jogadorDaBaseNaData({ ...garoto, extra: 0 }, somarDias(c.data, 366)).forca,
     );
+  });
+});
+
+describe("chamados da base (pedido do dono)", () => {
+  it("sobe por um tempo sem contrato, aparece no elenco e volta à base", () => {
+    const m = mundo();
+    let c = chamarDaBase(nova(m), m, "garoto");
+    expect(chamadosDe(c)).toEqual(["garoto"]);
+    expect(c.jogadores?.garoto?.entrosamento).toBe(45);
+    const hoje = mundoNaData(m, c, c.data);
+    const noElenco = hoje.elenco("clube").find((j) => j.id === "garoto");
+    expect(noElenco?.base).toBe(true);
+    expect(hoje.elenco("clube")).toHaveLength(21);
+    expect(contratoDe(c, hoje, "garoto")).toBeUndefined();
+    // Não dá para vender sem promover.
+    expect(porAVenda(c, "garoto", true).aVenda ?? []).not.toContain("garoto");
+    // Com 20 meias prontos, a posição não precisa dele: sai o aviso.
+    expect(faltaNaPosicao(c, hoje, "M", c.data)).toBe(0);
+    const dia = diaDaBase(c, hoje, somarDias(c.data, 1), false);
+    expect(dia.noticias.some((n) => n.texto.startsWith("Os titulares voltaram"))).toBe(true);
+    expect(dia.base?.avisados).toEqual(["garoto"]);
+    // Sem goleiros, falta gente no gol.
+    expect(faltaNaPosicao(c, hoje, "G", c.data)).toBe(2);
+    c = devolverABase(c, m, "garoto");
+    expect(chamadosDe(c)).toEqual([]);
+    expect(mundoNaData(m, c, c.data).elenco("clube")).toHaveLength(20);
+    expect(baseDe(c, m).jogadores.some((b) => b.j.id === "garoto")).toBe(true);
+  });
+
+  it("o chamado pode ser promovido de vez, mesmo com o elenco cheio de chamados", () => {
+    const m = mundo();
+    let c = chamarDaBase(nova(m), m, "quase20");
+    c = promover(c, mundoNaData(m, c, c.data), "quase20");
+    expect(chamadosDe(c)).toEqual([]);
+    expect(c.contratos?.quase20).toBeDefined();
+    expect(
+      mundoNaData(m, c, c.data)
+        .elenco("clube")
+        .filter((j) => j.id === "quase20"),
+    ).toHaveLength(1);
   });
 });

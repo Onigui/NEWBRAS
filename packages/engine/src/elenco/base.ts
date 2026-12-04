@@ -101,6 +101,13 @@ export interface EstadoDaBase {
   focoDoTecnico?: boolean;
   /** Competições de base das últimas temporadas (17j). */
   competicoes?: CompeticaoDaBase[];
+  /**
+   * Garotos chamados para o profissional por um tempo (pedido do dono): treinam e jogam com o
+   * time de cima, sem contrato, e voltam à base quando o técnico devolve.
+   */
+  chamados?: string[];
+  /** Chamados cujo aviso de "os titulares voltaram" já saiu. */
+  avisados?: string[];
 }
 
 // ----------------------------------------------------------------------------- Estrutura
@@ -121,6 +128,13 @@ export const custoMensalDaBase = (nivel: number) => 15000 * nivel * nivel;
 
 /** Custo da obra para chegar ao nível: 400 mil × nível² euros. */
 export const custoDaObraNaBase = (nivel: number) => 400000 * nivel * nivel;
+
+/** Até tantos garotos chamados da base ao mesmo tempo. */
+export const CHAMADOS_MAXIMO = 5;
+/** Treinar e jogar com os profissionais acelera: pontos por dia de quem está chamado. */
+const EXTRA_DO_CHAMADO = 0.002;
+/** Abaixo disso numa posição, o técnico precisa de gente (G, Z, L, M, A). */
+const MINIMO_NA_POSICAO: Record<Posicao, number> = { G: 2, Z: 3, L: 2, M: 4, A: 3 };
 
 /** Pontos de força por dia além da curva: +0,0012 por nível acima de 3 (−0,0012 abaixo). */
 const EXTRA_DA_ESTRUTURA = 0.0012;
@@ -201,7 +215,7 @@ export function faixaNaBase(
 
 /**
  * O rótulo do garoto pelo potencial que o técnico da base vê (o meio da faixa): promessa a partir
- * de 85, joia de 88, fenômeno de 91. É o que se vê, não o de verdade: a promessa pode não vingar.
+ * de 86, joia de 88, fenômeno de 90, prodígio de 92. É o que se vê, não o de verdade: a promessa pode não vingar.
  */
 export function rotuloNaBase(
   c: Carreira,
@@ -389,8 +403,82 @@ export function podePromover(c: Carreira, mundo: Mundo, id: string): boolean {
   return (
     !!b &&
     idadeEm(b.j.nascimento, c.data) >= IDADE_MINIMA_PROMOCAO &&
-    mundo.elenco(c.clube).length < ELENCO_MAXIMO
+    mundo.elenco(c.clube).filter((j) => !chamadosDe(c).includes(j.id)).length < ELENCO_MAXIMO
   );
+}
+
+// ------------------------------------------------------------------- Chamados da base
+
+/** Os garotos da base que estão com o profissional. */
+export const chamadosDe = (c: Pick<Carreira, "base">): string[] => c.base?.chamados ?? [];
+
+/**
+ * Chama o garoto para o profissional por um tempo (pedido do dono): o técnico está sem gente numa
+ * posição (lesões, suspensões, seleção) e sobe um ou dois da base sem contrato. Eles aparecem no
+ * plantel e na escalação, treinam e jogam com o time de cima (e evoluem um pouco mais rápido) e
+ * voltam à base quando o técnico devolve. Pode chamar mesmo com o elenco cheio (até 5).
+ */
+export function chamarDaBase(c: Carreira, mundo: Mundo, id: string): Carreira {
+  const base = baseDe(c, mundo);
+  const b = base.jogadores.find((x) => x.j.id === id);
+  const chamados = base.chamados ?? [];
+  if (!b || chamados.includes(id) || chamados.length >= CHAMADOS_MAXIMO) return c;
+  const j = jogadorDaBaseNaData(b, c.data);
+  return {
+    ...c,
+    base: { ...base, chamados: [...chamados, id] },
+    // Chega sem entrosamento com o grupo de cima.
+    jogadores: {
+      ...c.jogadores,
+      [id]: { ...estadoDe(c, id), entrosamento: c.jogadores?.[id]?.entrosamento ?? 45 },
+    },
+    noticias: [
+      {
+        data: c.data,
+        tipo: "elenco" as const,
+        ...marcar("{jogador}, {idade} anos, é chamado da base para ajudar o time principal.", {
+          jogador: j.nome,
+          idade: idadeEm(j.nascimento, c.data),
+        }),
+      },
+      ...c.noticias,
+    ].slice(0, 200),
+  };
+}
+
+/** Devolve o garoto chamado à base. */
+export function devolverABase(c: Carreira, mundo: Mundo, id: string): Carreira {
+  const base = baseDe(c, mundo);
+  if (!(base.chamados ?? []).includes(id)) return c;
+  return { ...c, base: semChamado(base, id) };
+}
+
+function semChamado(base: EstadoDaBase, id: string): EstadoDaBase {
+  const { chamados, avisados, ...resto } = base;
+  const ficam = (chamados ?? []).filter((x) => x !== id);
+  const avisos = (avisados ?? []).filter((x) => x !== id);
+  return {
+    ...resto,
+    ...(ficam.length ? { chamados: ficam } : {}),
+    ...(avisos.length ? { avisados: avisos } : {}),
+  };
+}
+
+/**
+ * Quantos da posição o técnico tem para usar hoje sem os chamados (sem lesionados): abaixo do
+ * mínimo (2 goleiros, 3 zagueiros, 2 laterais, 4 meias, 3 atacantes), precisa de gente.
+ */
+export function faltaNaPosicao(c: Carreira, mundo: Mundo, posicao: Posicao, data: string) {
+  const chamados = new Set(chamadosDe(c));
+  const prontos = mundo
+    .elenco(c.clube)
+    .filter(
+      (j) =>
+        j.posicao === posicao &&
+        !chamados.has(j.id) &&
+        !(c.jogadores?.[j.id]?.lesao && c.jogadores[j.id]!.lesao!.ate > data),
+    ).length;
+  return Math.max(0, MINIMO_NA_POSICAO[posicao] - prontos);
 }
 
 /** Sobe o garoto ao profissional, com contrato de 3 anos. */
@@ -408,7 +496,7 @@ export function promover(c: Carreira, mundo: Mundo, id: string): Carreira {
   return {
     ...c,
     base: {
-      ...base,
+      ...semChamado(base, id),
       jogadores: base.jogadores.filter((x) => x.j.id !== id),
       ...(b.origem === "banco" ? { saidosDoBanco: [...(base.saidosDoBanco ?? []), id] } : {}),
     },
@@ -442,7 +530,7 @@ export function dispensarDaBase(c: Carreira, mundo: Mundo, id: string): Carreira
   return {
     ...c,
     base: {
-      ...base,
+      ...semChamado(base, id),
       jogadores: base.jogadores.filter((x) => x.j.id !== id),
       ...(b.origem === "banco" ? { saidosDoBanco: [...(base.saidosDoBanco ?? []), id] } : {}),
     },
@@ -552,7 +640,10 @@ export function diaDaBase(
   // Evolução além da curva: a estrutura e o treino das joias em foco.
   const foco = new Set(focoDaBase({ ...c, base }, mundo));
   let jogadores = base.jogadores.map((b) => {
-    const ritmo = EXTRA_DA_ESTRUTURA * (estrutura - 3) + (foco.has(b.j.id) ? EXTRA_DO_FOCO : 0);
+    const ritmo =
+      EXTRA_DA_ESTRUTURA * (estrutura - 3) +
+      (foco.has(b.j.id) ? EXTRA_DO_FOCO : 0) +
+      ((base.chamados ?? []).includes(b.j.id) ? EXTRA_DO_CHAMADO : 0);
     if (!ritmo) return b;
     const curva = jogadorDaBaseNaData({ ...b, extra: 0 }, data).forca;
     const extra = Math.max(
@@ -601,6 +692,24 @@ export function diaDaBase(
       }),
     });
   }
+  // Chamados: quem saiu da base sai da lista; quando a posição já tem gente de novo, o aviso.
+  const chamados = (base.chamados ?? []).filter((id) => jogadores.some((b) => b.j.id === id));
+  let avisados = (base.avisados ?? []).filter((id) => chamados.includes(id));
+  for (const id of chamados) {
+    const b = jogadores.find((x) => x.j.id === id)!;
+    const falta = faltaNaPosicao({ ...c, base: { ...base, chamados } }, mundo, b.j.posicao, data);
+    if (falta > 0) avisados = avisados.filter((x) => x !== id);
+    else if (!avisados.includes(id)) {
+      avisados = [...avisados, id];
+      noticias.push({
+        data,
+        tipo: "elenco",
+        ...marcar("Os titulares voltaram: {jogador}, chamado da base, já pode voltar para lá.", {
+          jogador: b.j.nome,
+        }),
+      });
+    }
+  }
   // A peneira da temporada nova.
   if (virouTemporada) {
     const vagas = vagasNaBase(estrutura) - jogadores.length;
@@ -616,10 +725,12 @@ export function diaDaBase(
       });
     }
   }
-  const { obra: _obra, ...semObra } = base;
+  const { obra: _obra, chamados: _c, avisados: _a, ...semObra } = base;
   base = {
     ...semObra,
     ...(obra ? { obra } : {}),
+    ...(chamados.length ? { chamados } : {}),
+    ...(avisados.length ? { avisados } : {}),
     estrutura,
     jogadores,
     olheiros,
