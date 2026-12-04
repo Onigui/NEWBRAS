@@ -12,8 +12,11 @@ import {
   parcelaDoEmprestimo,
   pegarEmprestimoBancario,
   proibidoDeContratar,
+  punicoesDaCpu,
   quitarEmprestimo,
 } from "./crise";
+import { torcidaNoMercado } from "../carreira/torcidaNoMercado";
+import { torcidaDe } from "../carreira/vestiario";
 import { folhaSalarial, receitaAnual } from "./financas";
 import { diaDasFinancas } from "./mes";
 
@@ -246,5 +249,112 @@ describe("aposta na base da CPU", () => {
     const receita = receitaAnual(m19, "pobre");
     const crise = crisesDaCpu(dezenove, m19, "2027-02-01", { pobre: -receita * 0.8 });
     expect(crise.garotos).toHaveLength(3);
+  });
+});
+
+describe("perda de pontos da CPU em dívida grave (17j)", () => {
+  it("4 meses afundando: 3 pontos por mês, até 12 na temporada; sair do fundo zera", () => {
+    const m = mundo();
+    const liga = {
+      id: "liga",
+      temporada: "2027",
+      inicio: "2027-01-10",
+      fim: "2027-12-10",
+      participantes: ["nosso", "pobre"],
+      datas: [],
+      rodadasDaFase: [],
+      fases: [],
+      jogos: [],
+      encerrada: false,
+      artilharia: {},
+    };
+    let c: Carreira = nova(m);
+    c = { ...c, competicoes: { ...c.competicoes, competicoes: { liga } } };
+    const noticias: string[] = [];
+    for (let mes = 1; mes <= 9; mes++) {
+      const r = punicoesDaCpu(c, m, `2027-${String(mes).padStart(2, "0")}-01`, ["pobre"]);
+      c = r.carreira;
+      noticias.push(...r.noticias.map((n) => n.texto));
+    }
+    expect(c.competicoes.competicoes.liga?.penalidades?.pobre).toBe(12);
+    expect(noticias.filter((n) => n.startsWith("Punição"))).toHaveLength(4);
+    c = punicoesDaCpu(c, m, "2027-10-01", []).carreira;
+    expect(c.punicoesCpu).toBeUndefined();
+  });
+});
+
+describe("a torcida reage ao mercado (17j)", () => {
+  it("vender o ídolo derruba o apoio; ao rival, mais ainda; contratação de impacto anima", () => {
+    const m = {
+      ...mundo(),
+      clube: (id: string) =>
+        id === "nosso"
+          ? ({ ...mundo().clube("nosso")!, rivais: ["pobre"] } as Clube)
+          : mundo().clube(id),
+    } as Mundo;
+    const c = nova(m);
+    const antes = torcidaDe(c);
+    // n9 é dos melhores do elenco (75).
+    const venda = torcidaNoMercado(
+      {
+        ...c,
+        transferencias: [
+          { jogador: "n9", de: "nosso", para: "rico", data: "2027-02-01", valor: 1, tipo: "venda" },
+        ],
+      },
+      m,
+      "2027-02-01",
+    );
+    expect(torcidaDe(venda.carreira)).toBe(antes - 5);
+    const rival = torcidaNoMercado(
+      {
+        ...c,
+        transferencias: [
+          {
+            jogador: "n9",
+            de: "nosso",
+            para: "pobre",
+            data: "2027-02-01",
+            valor: 1,
+            tipo: "venda",
+          },
+        ],
+      },
+      m,
+      "2027-02-01",
+    );
+    expect(torcidaDe(rival.carreira)).toBe(antes - 9);
+    expect(rival.noticias[0]?.texto).toContain("rival");
+    // Um reserva comum não mexe com ninguém.
+    const comum = torcidaNoMercado(
+      {
+        ...c,
+        transferencias: [
+          { jogador: "n0", de: "nosso", para: "rico", data: "2027-02-01", valor: 1, tipo: "venda" },
+        ],
+      },
+      m,
+      "2027-02-01",
+    );
+    expect(torcidaDe(comum.carreira)).toBe(antes);
+    // Craque do Rico (87) chega: festa.
+    const chegada = torcidaNoMercado(
+      {
+        ...c,
+        transferencias: [
+          {
+            jogador: "r11",
+            de: "rico",
+            para: "nosso",
+            data: "2027-02-01",
+            valor: 9e7,
+            tipo: "compra",
+          },
+        ],
+      },
+      m,
+      "2027-02-01",
+    );
+    expect(torcidaDe(chegada.carreira)).toBe(antes + 5);
   });
 });

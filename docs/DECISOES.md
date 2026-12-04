@@ -1958,3 +1958,15 @@ O dono pediu para passar o cronograma, o DECISOES, o IDEIAS e o PARIDADE atrás 
   - "Devolver" o manda de volta à base; "Promover" o efetiva com contrato de 3 anos (a vaga dele já conta). Se fizer 20 anos chamado, sai da base por idade como os outros.
   - Quando a posição dele volta a ter gente pronta (2 goleiros, 3 zagueiros, 2 laterais, 4 meias, 3 atacantes sem lesão), sai a notícia "Os titulares voltaram: ele já pode voltar para lá", uma vez só (se faltar de novo, avisa de novo depois).
 - Motor 0.75.0.
+
+## 17j, terceira parte (primeira leva): a torcida reage ao mercado e a CPU perde pontos (03/12/2026)
+
+- **A torcida reage ao mercado** (pedido das comunidades, anotado nas fases 14 e 15):
+  - **Saída de ídolo:** é ídolo quem é craque (86+) ou está entre os 3 melhores do elenco. A saída derruba o apoio da torcida em 5 pontos (8 se for craque).
+    - Cria da casa (subiu da base com o técnico) pesa 50% a mais.
+    - Ir para um rival tira mais 4.
+    - Venda por 1,8× o valor de mercado ou mais acalma pela metade. Sair de graça (fim de contrato, pré-contrato, dispensa) não tem esse desconto.
+  - **Contratação de impacto:** quem chega custando o dobro da média do elenco (e ao menos 5 milhões de euros), ou é craque, anima a torcida: +3 (craque, +5). Tirar do rival soma mais 2.
+  - Cada caso vira uma notícia ("A torcida não perdoa a saída do ídolo…", "Revolta na torcida: … foi parar no rival", "A torcida faz festa com a chegada de…").
+- **Perda de pontos da CPU em dívida grave** (ficou para depois na fase 14): o clube da CPU que passa 4 meses seguidos afundando (mais de 60% da receita no vermelho, salários atrasados) perde 3 pontos por mês na liga, até 12 na temporada, como já acontecia com o técnico. Sair do fundo zera a contagem. A notícia sai quando o clube é da liga do técnico.
+- Motor 0.76.0.
