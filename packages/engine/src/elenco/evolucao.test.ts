@@ -204,7 +204,7 @@ describe("renascimento das lendas", () => {
 });
 
 describe("só renasce quem chegou a lenda (pedido do dono)", () => {
-  it("potencial alto e talento de estrela não bastam: precisa ter alcançado 91", () => {
+  it("potencial alto e talento de estrela não bastam: precisa ter alcançado 90", () => {
     const clubes = [
       { id: "a", nome: "a", nomeCurto: "a", pais: "ENG", nivel: 70 },
       { id: "b", nome: "b", nomeCurto: "b", pais: "ENG", nivel: 70 },

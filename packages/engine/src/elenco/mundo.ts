@@ -67,6 +67,8 @@ export interface CarreiraParaMundo {
   jogadores?: Readonly<Record<string, { ajuste?: number }>>;
   /** Quem o técnico subiu da base (entra no elenco, evoluindo desde a promoção). */
   promovidos?: readonly JogadorDaBase[];
+  /** A base do técnico: os chamados entram no elenco por um tempo, ainda como garotos da base. */
+  base?: { jogadores: readonly JogadorDaBase[]; chamados?: readonly string[] };
   /** Mudanças de clube (compras, vendas, dispensas, livres). */
   transferencias?: readonly Transferencia[];
   /** Garotos que os clubes da CPU subiram da base (crise ou elenco curto). */
@@ -116,7 +118,15 @@ export function mundoNaData(m: Mundo, c: CarreiraParaMundo, data: string): Mundo
   const saidas = new Set(c.saidas ?? []);
   const ajustes = new Map<string, number>();
   for (const [id, e] of Object.entries(c.jogadores ?? {})) if (e.ajuste) ajustes.set(id, e.ajuste);
-  const promovidos = c.promovidos ?? [];
+  const chamados = new Set(c.base?.chamados ?? []);
+  const promovidos = [
+    ...(c.promovidos ?? []),
+    ...(chamados.size && c.clube
+      ? (c.base?.jogadores ?? [])
+          .filter((b) => chamados.has(b.j.id))
+          .map((b) => ({ ...b, j: { ...b.j, clube: c.clube!, base: true } }))
+      : []),
+  ];
   const transferencias = c.transferencias ?? [];
   const garotos = (c.garotosCpu ?? []).filter((g) => g.entrada <= data);
   const convocadosDoTecnico = c.selecao?.convocados?.length ? c.selecao : undefined;
@@ -162,7 +172,9 @@ export function mundoNaData(m: Mundo, c: CarreiraParaMundo, data: string): Mundo
   // Os promovidos evoluem pela temporada do clube, como o resto do mundo.
   const dataDoClube = evolucao && c.clube ? evolucao.dataDoClube(c.clube, data) : data;
   const promovidosHoje = new Map(
-    promovidos.map((b) => [b.j.id, jogadorDaBaseNaData(b, dataDoClube)] as const),
+    promovidos.map(
+      (b) => [b.j.id, jogadorDaBaseNaData(b, chamados.has(b.j.id) ? data : dataDoClube)] as const,
+    ),
   );
   // A CPU sobe os garotos da base do banco; no clube do técnico, quem decide é ele.
   const daBase = evolucao?.daBase;

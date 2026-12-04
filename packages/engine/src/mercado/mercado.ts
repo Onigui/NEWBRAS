@@ -163,7 +163,8 @@ export function custoDaDispensa(c: Carreira, mundo: Mundo, id: string): number {
 /** Dispensa um profissional: paga a rescisão e ele fica livre. */
 export function dispensarJogador(c: Carreira, mundo: Mundo, id: string): Carreira {
   const j = mundo.jogador(id);
-  if (!j || !mundo.elenco(c.clube).some((x) => x.id === id) || emprestadoAoClube(c, id)) return c;
+  if (!j || j.base || !mundo.elenco(c.clube).some((x) => x.id === id) || emprestadoAoClube(c, id))
+    return c;
   const custo = custoDaDispensa(c, mundo, id);
   let r = transferir(c, { jogador: id, de: c.clube, data: c.data, valor: custo, tipo: "dispensa" });
   r = saiuDoClube(r, id);
@@ -204,7 +205,8 @@ export function fimDeContrato(c: Carreira, ids: readonly string[], data: string)
 }
 
 export function porAVenda(c: Carreira, id: string, sim: boolean): Carreira {
-  if (sim && emprestadoAoClube(c, id)) return c;
+  // O garoto chamado da base não tem contrato: para vender, antes promova.
+  if (sim && (emprestadoAoClube(c, id) || c.base?.chamados?.includes(id))) return c;
   const lista = (c.aVenda ?? []).filter((x) => x !== id);
   return { ...c, aVenda: sim ? [...lista, id] : lista };
 }
@@ -276,7 +278,10 @@ export function diaDoMercado(
   const atuais = (c.propostas ?? []).filter((p) => p.ate >= data);
   const rng = new Rng(`${c.semente}:propostas:${data}`);
   const noticias: Noticia[] = [];
-  const elenco = [...mundo.elenco(c.clube)].sort((a, b) => b.forca - a.forca);
+  // Os chamados da base (sem contrato) ficam fora das propostas.
+  const elenco = [...mundo.elenco(c.clube)]
+    .filter((j) => !j.base)
+    .sort((a, b) => b.forca - a.forca);
   const craques = new Set(elenco.slice(0, 5).map((j) => j.id));
   const aVenda = new Set(c.aVenda ?? []);
   // Boatos (17h): o verdadeiro vira proposta do clube citado; o que passa do prazo é desmentido.

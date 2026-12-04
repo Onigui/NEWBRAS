@@ -138,7 +138,7 @@ function auge(g: Geracao): number {
   return m;
 }
 
-/** Só renasce quem chegou a lenda (91), não basta o potencial nem o talento de estrela. */
+/** Só renasce quem chegou a lenda (90), não basta o potencial nem o talento de estrela. */
 const ehLenda = (g: Geracao) => auge(g) >= FORCA_DE_LENDA;
 
 /**
