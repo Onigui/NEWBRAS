@@ -1983,3 +1983,15 @@ O dono pediu para passar o cronograma, o DECISOES, o IDEIAS e o PARIDADE atrás 
 - **Notícias:** a goleada que vira a maior vitória da carreira (de 3 gols de saldo para cima) e a contratação ou venda que bate o recorde do clube.
 - **Onde:** no topo da aba Prêmios, com um botão para o técnico e um para cada time.
 - Motor 0.77.0.
+
+## 17j, terceira parte (terceira leva): período sem clube esperando convites (04/12/2026)
+
+- **Antes:** demitido, o técnico tinha de escolher um dos convites na hora; o tempo não andava (anotado como "fica para depois" na fase 15).
+- **Agora:** o painel da demissão ganhou "Esperar convites melhores".
+  - O tempo volta a andar sem clube. O mundo segue igual: jogos, viradas de temporada, ranking da Fifa, mercado e mês da CPU, prêmios e o melhor do mundo. O clube antigo joga com a CPU e não contrata enquanto isso.
+  - Os convites da demissão passam a valer por mais 30 dias, e dá para recusar.
+  - Todo dia 1 a reputação cai meio ponto. Pode chegar convite novo, de um clube entre 12 níveis abaixo do teto da reputação e o teto, com 55% de chance (certo, se não houver nenhum aberto). Cada convite vale 30 dias, e o convite novo para o avanço.
+  - O botão do topo vira "Esperar o próximo convite". As abas do clube (plantel, escalação, base, mercado, finanças, jogos e calendário), as conversas e as sondagens ficam fechadas até ele assumir um clube.
+  - Aceitar um convite troca de clube como antes; a passagem pelo clube antigo termina com o motivo "demitido".
+- **Fica para depois:** o técnico só de seleção (sem clube), e o clube antigo contratar com a CPU enquanto o técnico espera.
+- Motor 0.78.0.

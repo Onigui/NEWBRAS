@@ -70,6 +70,23 @@ export function diaDasFinancas(
   noticias.push(...mes.noticias);
 
   // O mês da CPU, com a crise, o banco e as rescisões.
+  const cpu = mesDaCpuNoDia(r, mundo, data);
+  r = cpu.carreira;
+  noticias.push(...cpu.noticias);
+  return { carreira: r, noticias };
+}
+
+/**
+ * O mês da CPU (dia 1): caixa, crise, banco, punições e rescisões. Também roda quando o técnico
+ * está sem clube (17j).
+ */
+export function mesDaCpuNoDia(
+  c: Carreira,
+  mundo: Mundo,
+  data: string,
+): { carreira: Carreira; noticias: Noticia[] } {
+  let r = c;
+  const noticias: Noticia[] = [];
   const crises = crisesDaCpu(r, mundo, data, mesDaCpu(r, mundo));
   r = { ...r, caixasCpu: crises.caixas, dividasCpu: crises.dividas };
   // A liga pune quem está afundando há 4 meses: 3 pontos por mês, até 12 na temporada (17j).

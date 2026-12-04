@@ -2,11 +2,14 @@ import { describe, expect, it } from "vitest";
 import { gerarAtributos, type Clube, type Jogador, type Pais } from "@newbras/data";
 import { salarioBase } from "../gerador/jogador";
 import { caixaDaCpu } from "../financas/financas";
-import { novaCarreira, type Carreira, type Mundo } from "./carreira";
+import { avancarDia, novaCarreira, type Carreira, type Mundo } from "./carreira";
+import { somarDias } from "./datas";
 import { diaDaDiretoria } from "./conversas";
 import {
   aceitarConvite,
   convitesDeEmprego,
+  esperarConvites,
+  recusarConvite,
   perfilDe,
   resultadoNaCarreira,
   titulosNaCarreira,
@@ -158,5 +161,37 @@ describe("demissão e convites", () => {
       convite = convitesDeEmprego({ ...forte, data }, m, data).carreira.perfil?.convites?.[0];
     }
     expect(convite?.clube).toBe("rico");
+  });
+});
+
+describe("período sem clube (17j)", () => {
+  it("esperando, o tempo anda, a reputação cai e chegam convites; aceitar acaba a espera", () => {
+    const m = mundo();
+    const c: Carreira = { ...nova(m), caixa: 5_000_000, diretoria: { confianca: 5 } };
+    const demitido = diaDaDiretoria(c, m, "2027-03-02").carreira;
+    // Sem esperar, o tempo não anda.
+    expect(avancarDia(demitido, m).parouPor).toBe("decisao");
+    let r = esperarConvites(demitido, m);
+    expect(r.perfil?.demitido?.esperando).toBe(true);
+    expect(r.perfil!.convites!.every((x) => x.ate <= somarDias(r.data, 30))).toBe(true);
+    // Esperando, dá para recusar.
+    const primeiro = r.perfil!.convites![0]!.id;
+    expect(recusarConvite(r, m, primeiro).perfil!.convites!.some((x) => x.id === primeiro)).toBe(
+      false,
+    );
+    const reputacao = r.perfil!.reputacao;
+    let convitesNovos = 0;
+    for (let i = 0; i < 70; i++) {
+      const a = avancarDia(r, m);
+      if (a.novidades.some((n) => n.texto.startsWith("Convite:"))) convitesNovos++;
+      r = a.carreira;
+    }
+    expect(r.data > demitido.data).toBe(true);
+    expect(r.perfil!.reputacao).toBeLessThan(reputacao);
+    expect(convitesNovos).toBeGreaterThan(0);
+    const convite = r.perfil!.convites![0]!;
+    const novo = aceitarConvite(r, m, convite.id);
+    expect(novo.clube).toBe(convite.clube);
+    expect(novo.perfil?.demitido).toBeUndefined();
   });
 });
