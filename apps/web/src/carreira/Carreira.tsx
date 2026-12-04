@@ -85,6 +85,17 @@ import { TelaDeEspera } from "./TelaDeEspera";
 import { useCarreira, type MundoMontado } from "./useCarreira";
 import { t, locale } from "@newbras/textos";
 
+/** Abas do clube: fechadas enquanto o técnico está sem clube (17j). */
+const ABAS_DO_CLUBE = new Set<string>([
+  "plantel",
+  "escalacao",
+  "base",
+  "mercado",
+  "financas",
+  "jogos",
+  "calendario",
+]);
+
 type Aba =
   | "inicio"
   | "plantel"
@@ -129,6 +140,9 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
   );
   const { mundo } = montado;
   const [aba, setAba] = useState<Aba>("inicio");
+  // Sem clube esperando convites (17j): as abas do clube antigo ficam fechadas.
+  const semClube = !!c.perfil?.demitido?.esperando;
+  const abaVisivel: Aba | null = semClube && ABAS_DO_CLUBE.has(aba) ? null : aba;
   const [parteDaEscalacao, setParteDaEscalacao] = useState<"escalacao" | "tatica">("escalacao");
   const [dia, setDia] = useState<"hub" | "pre-jogo" | "jogo">("hub");
   const avanco = useAvanco(c, mundo, mudar);
@@ -471,20 +485,31 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
               <Botao disabled={avanco.ativo} onClick={avanco.umDia}>
                 {t("Avançar um dia")}
               </Botao>
-              <Botao
-                variante="primario"
-                title={
-                  proximo ? undefined : t("Nenhum jogo marcado: marque um amistoso na aba Jogos")
-                }
-                disabled={!proximo || avanco.ativo}
-                onClick={avanco.comecar}
-              >
-                {proximo
-                  ? t("Ir até o próximo jogo ({diasEntre} dias)", {
-                      diasEntre: diasEntre(c.data, proximo.data),
-                    })
-                  : t("Sem jogos marcados")}
-              </Botao>
+              {c.perfil?.demitido?.esperando ? (
+                <Botao
+                  variante="primario"
+                  title={t("Avança até chegar um convite novo")}
+                  disabled={avanco.ativo}
+                  onClick={avanco.comecar}
+                >
+                  {t("Esperar o próximo convite")}
+                </Botao>
+              ) : (
+                <Botao
+                  variante="primario"
+                  title={
+                    proximo ? undefined : t("Nenhum jogo marcado: marque um amistoso na aba Jogos")
+                  }
+                  disabled={!proximo || avanco.ativo}
+                  onClick={avanco.comecar}
+                >
+                  {proximo
+                    ? t("Ir até o próximo jogo ({diasEntre} dias)", {
+                        diasEntre: diasEntre(c.data, proximo.data),
+                      })
+                    : t("Sem jogos marcados")}
+                </Botao>
+              )}
             </>
           )}
         </div>
@@ -492,8 +517,8 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
 
       <PainelDoAvanco c={c} avanco={avanco} />
       <PainelDeEmprego c={c} montado={montado} mudar={mudar} />
-      <Sondagens c={c} montado={montado} mudar={mudar} />
-      <Conversas c={c} montado={montado} mudar={mudar} />
+      {!semClube && <Sondagens c={c} montado={montado} mudar={mudar} />}
+      {!semClube && <Conversas c={c} montado={montado} mudar={mudar} />}
       {c.versaoBanco !== montado.banco.meta.versao && (
         <p className="rounded border border-[#ffa64d]/40 bg-[#ffa64d]/10 px-3 py-2 text-sm text-[#ffc38a]">
           {t(
@@ -658,7 +683,15 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
             </div>
           </nav>
           <section className="-mt-4 rounded-md rounded-tl-none border-2 border-placar-borda bg-placar p-4">
-            {aba === "inicio" && (
+            {abaVisivel === null ? (
+              <p className="text-sm text-suave">
+                {t(
+                  "Sem clube: o {clube} agora é da CPU. Plantel, escalação, base, mercado e finanças voltam quando você assumir um clube.",
+                  { clube: mundo.clube(c.clube)?.nomeCurto ?? c.clube },
+                )}
+              </p>
+            ) : null}
+            {abaVisivel === "inicio" && (
               <Inicio
                 c={c}
                 montado={montado}
@@ -667,28 +700,28 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
                 onEscalacao={() => setAba("escalacao")}
               />
             )}
-            {aba === "plantel" && (
+            {abaVisivel === "plantel" && (
               <div className="flex flex-col gap-3">
                 <PlanoDeTreino c={c} mudar={mudar} />
                 <Plantel c={c} montado={montado} mudar={mudar} />
               </div>
             )}
-            {aba === "selecoes" && (
+            {abaVisivel === "selecoes" && (
               <div className="flex flex-col gap-5">
                 <MinhaSelecao c={c} montado={montado} mudar={mudar} />
                 <Selecoes c={c} montado={montado} />
               </div>
             )}
-            {aba === "base" && <Base c={c} montado={montado} mudar={mudar} />}
-            {aba === "mercado" && <Mercado c={c} montado={montado} mudar={mudar} />}
-            {aba === "financas" && <Financas c={c} montado={montado} mudar={mudar} />}
-            {aba === "escalacao" && parteDaEscalacao === "tatica" && (
+            {abaVisivel === "base" && <Base c={c} montado={montado} mudar={mudar} />}
+            {abaVisivel === "mercado" && <Mercado c={c} montado={montado} mudar={mudar} />}
+            {abaVisivel === "financas" && <Financas c={c} montado={montado} mudar={mudar} />}
+            {abaVisivel === "escalacao" && parteDaEscalacao === "tatica" && (
               <div className="flex flex-col gap-3">
                 <ParteDaEscalacao parte={parteDaEscalacao} onParte={setParteDaEscalacao} />
                 <TelaDeTatica c={c} mudar={mudar} vagas={escalacao.vagas} />
               </div>
             )}
-            {aba === "escalacao" && parteDaEscalacao === "escalacao" && (
+            {abaVisivel === "escalacao" && parteDaEscalacao === "escalacao" && (
               <div className="flex flex-col gap-3">
                 <ParteDaEscalacao parte={parteDaEscalacao} onParte={setParteDaEscalacao} />
                 <BarraDeEntrosamento
@@ -730,10 +763,10 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
                 />
               </div>
             )}
-            {aba === "calendario" && <Calendario c={c} montado={montado} mudar={mudar} />}
-            {aba === "jogos" && <Jogos c={c} montado={montado} mudar={mudar} />}
-            {aba === "competicoes" && <Competicoes c={c} montado={montado} />}
-            {aba === "premios" && (
+            {abaVisivel === "calendario" && <Calendario c={c} montado={montado} mudar={mudar} />}
+            {abaVisivel === "jogos" && <Jogos c={c} montado={montado} mudar={mudar} />}
+            {abaVisivel === "competicoes" && <Competicoes c={c} montado={montado} />}
+            {abaVisivel === "premios" && (
               <Premios
                 c={c}
                 montado={montado}

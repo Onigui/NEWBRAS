@@ -50,8 +50,12 @@ export interface PerfilDoTecnico {
   reputacao: number;
   passagens: PassagemDoTecnico[];
   convites?: ConviteDeEmprego[];
-  /** Demitido e ainda escolhendo o próximo clube. */
-  demitido?: { data: string; clube: string };
+  /**
+   * Demitido e ainda escolhendo o próximo clube. Com `esperando` (17j), o técnico fica sem clube
+   * esperando convites melhores: o tempo anda, o clube antigo segue com a CPU e chegam convites
+   * todo mês, enquanto a reputação cai aos poucos.
+   */
+  demitido?: { data: string; clube: string; esperando?: boolean };
   /** Último ano em que o esquecimento foi aplicado. */
   anoDoEsquecimento?: string;
   /** Data do último título ou meta cumprida (aumenta os convites). */
@@ -299,8 +303,94 @@ export function convitesDeEmprego(
 
 export function recusarConvite(c: Carreira, mundo: Mundo, id: string): Carreira {
   const p = perfilDe(c, mundo);
-  if (p.demitido) return c;
+  if (p.demitido && !p.demitido.esperando) return c;
   return { ...c, perfil: { ...p, convites: (p.convites ?? []).filter((x) => x.id !== id) } };
+}
+
+// ---------------------------------------------------------------- Período sem clube (17j)
+
+/** Os convites de quem espera valem por 30 dias. */
+const PRAZO_DO_CONVITE_SEM_CLUBE = 30;
+/** Reputação que cai por mês sem clube. */
+const QUEDA_SEM_CLUBE = 0.5;
+
+/**
+ * Fica sem clube esperando convites melhores (pedido nas fases 14 e 15): o tempo volta a andar, o
+ * clube antigo segue com a CPU e os convites da demissão valem por mais 30 dias.
+ */
+export function esperarConvites(c: Carreira, mundo: Mundo): Carreira {
+  const p = perfilDe(c, mundo);
+  if (!p.demitido || p.demitido.esperando) return c;
+  const ate = somarDias(c.data, PRAZO_DO_CONVITE_SEM_CLUBE);
+  return {
+    ...c,
+    perfil: {
+      ...p,
+      demitido: { ...p.demitido, esperando: true },
+      convites: (p.convites ?? []).map((x) => ({ ...x, ate: x.ate < ate ? x.ate : ate })),
+    },
+    noticias: [
+      {
+        data: c.data,
+        tipo: "carreira" as const,
+        ...marcar(
+          "O técnico decide esperar por um convite melhor. Os clubes que chamaram têm 30 dias.",
+        ),
+      },
+      ...c.noticias,
+    ].slice(0, 200),
+  };
+}
+
+/**
+ * O dia de quem está sem clube: os convites vencidos saem e, todo dia 1, a reputação cai meio
+ * ponto e pode chegar convite novo (55% de chance; certo se não houver nenhum aberto), de um clube
+ * entre 12 níveis abaixo do teto da reputação e o teto. Convite novo para o avanço.
+ */
+export function diaSemClube(
+  c: Carreira,
+  mundo: Mundo,
+  data: string,
+): { carreira: Carreira; noticias: Noticia[]; novo: boolean } {
+  const p = perfilDe(c, mundo);
+  if (!p.demitido?.esperando) return { carreira: c, noticias: [], novo: false };
+  const abertos = (p.convites ?? []).filter((x) => x.ate >= data);
+  let r: Carreira =
+    abertos.length !== (p.convites ?? []).length
+      ? { ...c, perfil: { ...p, convites: abertos } }
+      : c;
+  if (!data.endsWith("-01")) return { carreira: r, noticias: [], novo: false };
+  r = mexerNaReputacao(r, mundo, -QUEDA_SEM_CLUBE, data);
+  const rng = new Rng(`${c.semente}:sem-clube:${data}`);
+  if (abertos.length && !rng.chance(0.55)) return { carreira: r, noticias: [], novo: false };
+  const teto = nivelAlcancado(perfilDe(r, mundo).reputacao);
+  const ja = new Set([p.demitido.clube, ...abertos.map((x) => x.clube)]);
+  let lista = clubesEntre(r, mundo, teto - 12, teto).filter((x) => !ja.has(x.id));
+  if (!lista.length) lista = clubesEntre(r, mundo, 30, teto).filter((x) => !ja.has(x.id));
+  if (!lista.length) return { carreira: r, noticias: [], novo: false };
+  const x = lista[rng.int(0, lista.length - 1)] as Clube;
+  const convite: ConviteDeEmprego = {
+    id: `emprego:${data}:${x.id}`,
+    clube: x.id,
+    data,
+    ate: somarDias(data, PRAZO_DO_CONVITE_SEM_CLUBE),
+    motivo: "reputacao",
+  };
+  r = { ...r, perfil: { ...perfilDe(r, mundo), convites: [...abertos, convite] } };
+  return {
+    carreira: r,
+    noticias: [
+      {
+        data,
+        tipo: "carreira",
+        ...marcar("Convite: o {clube} quer você como técnico. Responda até {ate}.", {
+          clube: x.nomeCurto,
+          ate: convite.ate,
+        }),
+      },
+    ],
+    novo: true,
+  };
 }
 
 /** Aceita um convite: o técnico troca de clube na hora. */

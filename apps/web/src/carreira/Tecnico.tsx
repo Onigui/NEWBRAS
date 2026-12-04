@@ -6,6 +6,7 @@ import {
   aceitarConvite,
   clubeOuSelecao,
   dataCurta,
+  esperarConvites,
   faixaDaReputacao,
   nivelAlcancado,
   perfilDe,
@@ -41,19 +42,44 @@ export function PainelDeEmprego({
 }) {
   const { mundo } = montado;
   const p = perfilDe(c, mundo);
-  const convites = (p.convites ?? []).filter((x) => p.demitido || x.ate >= c.data);
+  const esperando = !!p.demitido?.esperando;
+  const convites = (p.convites ?? []).filter((x) => (p.demitido && !esperando) || x.ate >= c.data);
   if (!convites.length && !p.demitido) return null;
   const cor = p.demitido
     ? "border-[#ff8a7a]/50 bg-[#ff8a7a]/10"
     : "border-[#7ed37a]/40 bg-[#7ed37a]/10";
   return (
     <section className={`flex flex-col gap-2 rounded-md border px-3 py-2 text-sm ${cor}`}>
-      {p.demitido && (
+      {p.demitido && !esperando && (
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="flex-1 font-bold text-[#ffb3a8]">
+            {t(
+              "Você foi demitido do {clube}. Escolha o próximo clube ou espere convites melhores.",
+              { clube: mundo.clube(p.demitido.clube)?.nomeCurto ?? p.demitido.clube },
+            )}
+          </p>
+          <button
+            type="button"
+            className={botao}
+            title={t(
+              "O tempo volta a andar sem clube. Chegam convites todo mês, de clubes até onde a sua reputação alcança, mas ela cai meio ponto por mês parado. Os convites de agora valem por 30 dias.",
+            )}
+            onClick={() => mudar((y) => esperarConvites(y, mundo))}
+          >
+            {t("Esperar convites melhores")}
+          </button>
+        </div>
+      )}
+      {esperando && p.demitido && (
         <p className="font-bold text-[#ffb3a8]">
-          {t("Você foi demitido do {clube}. Escolha o próximo clube para seguir a carreira.", {
-            clube: mundo.clube(p.demitido.clube)?.nomeCurto ?? p.demitido.clube,
-          })}
+          {t(
+            "Sem clube desde {data}, esperando convites. Avance os dias: o convite novo para o avanço. Cada mês parado custa meio ponto de reputação.",
+            { data: dataCurta(p.demitido.data) },
+          )}
         </p>
+      )}
+      {esperando && !convites.length && (
+        <p className="text-xs text-suave">{t("Nenhum convite aberto agora.")}</p>
       )}
       {convites.map((x) => {
         const clube = clubeOuSelecao(mundo, x.clube);
@@ -92,7 +118,7 @@ export function PainelDeEmprego({
           <div key={x.id} className="flex flex-wrap items-center gap-2">
             <Escudo clube={clube} tamanho={20} />
             <span className="flex-1">
-              {p.demitido
+              {p.demitido && !esperando
                 ? t("{clube} ({pais}, nível {nivel}) quer você.", {
                     clube: clube.nome,
                     pais: clube.pais,
@@ -129,7 +155,7 @@ export function PainelDeEmprego({
             >
               {t("Assumir")}
             </button>
-            {!p.demitido && (
+            {(!p.demitido || esperando) && (
               <button
                 type="button"
                 className={botao}

@@ -15,7 +15,7 @@ export {
 export { convocar, TAMANHO_DA_CONVOCACAO, VAGAS_DA_CONVOCACAO } from "./selecoes/convocacao";
 
 /** Versão do motor. Muda quando o resultado de uma mesma semente pode mudar. */
-export const ENGINE_VERSION = "0.77.0";
+export const ENGINE_VERSION = "0.78.0";
 export {
   CHANCE_DE_AMISTOSO,
   diasDosAmistosos,
@@ -169,6 +169,7 @@ export {
 export { cacheDoAmistoso, responderConvite, type ConviteDeAmistoso } from "./financas/amistosos";
 export {
   aceitarConvite,
+  esperarConvites,
   faixaDaReputacao,
   nivelAlcancado,
   perfilDe,
