@@ -180,13 +180,15 @@ function moralDoElenco(c: Carreira, mundo: Mundo, delta: number): Carreira {
 }
 
 /** A liga do técnico (id e temporada) para a perda de pontos. */
-function ligaDoTecnico(c: Carreira, mundo: Mundo) {
+function ligaDoClube(c: Carreira, mundo: Mundo, clube: string) {
   for (const e of Object.values(c.competicoes.competicoes)) {
     const comp = mundo.competicao(e.id);
-    if (comp?.tipo === "liga" && !e.encerrada && e.participantes.includes(c.clube)) return e;
+    if (comp?.tipo === "liga" && !e.encerrada && e.participantes.includes(clube)) return e;
   }
   return undefined;
 }
+
+const ligaDoTecnico = (c: Carreira, mundo: Mundo) => ligaDoClube(c, mundo, c.clube);
 
 /**
  * Salários e parcelas do mês do técnico (chamado no dia 1, depois das receitas e despesas fixas).
@@ -402,7 +404,10 @@ export function crisesDaCpu(
   dividas: Record<string, DividaDaCpu>;
   rescisoes: { jogador: string; clube: string }[];
   garotos: JogadorDaBase[];
+  /** Clubes afundando (mais de 60% da receita no vermelho): atrasam salários. */
+  afundando: string[];
 } {
+  const afundando: string[] = [];
   const dividas: Record<string, DividaDaCpu> = { ...c.dividasCpu };
   const rescisoes: { jogador: string; clube: string }[] = [];
   const garotos: JogadorDaBase[] = [];
@@ -431,6 +436,7 @@ export function crisesDaCpu(
       const pesado = caros.find((j) => salarioBase(j.forca) > (receita / 12) * 0.06);
       if (pesado && elenco.length > ELENCO_MINIMO) saem.add(pesado.id);
       // Afundando, os melhores que sobraram ainda podem ir à Justiça.
+      if (novo < -0.6 * receita) afundando.push(clube);
       if (novo < -0.6 * receita)
         for (const j of caros.slice(2, 4))
           if (elenco.length - saem.size > ELENCO_MINIMO && rng.chance(0.3)) saem.add(j.id);
@@ -446,5 +452,73 @@ export function crisesDaCpu(
     }
     caixas[clube] = Math.round(novo);
   }
-  return { caixas, dividas, rescisoes, garotos };
+  return { caixas, dividas, rescisoes, garotos, afundando };
+}
+
+/** Meses seguidos afundando e os pontos já tirados na temporada, por clube da CPU. */
+export interface PunicaoDaCpu {
+  meses: number;
+  pontos?: { temporada: string; pontos: number };
+}
+
+/**
+ * Perda de pontos da CPU em dívida grave (17j; ficou para depois na fase 14): o clube que passa
+ * 4 meses seguidos afundando (salários atrasados) perde 3 pontos por mês na liga, até 12 na
+ * temporada, como o técnico. Sair do fundo zera a contagem. A notícia sai para os clubes da liga
+ * do técnico.
+ */
+export function punicoesDaCpu(
+  c: Carreira,
+  mundo: Mundo,
+  data: string,
+  afundando: readonly string[],
+): { carreira: Carreira; noticias: Noticia[] } {
+  const antes = c.punicoesCpu ?? {};
+  if (!afundando.length && !Object.keys(antes).length) return { carreira: c, noticias: [] };
+  const noticias: Noticia[] = [];
+  const punicoes: Record<string, PunicaoDaCpu> = {};
+  const minhaLiga = ligaDoTecnico(c, mundo)?.id;
+  let r = c;
+  for (const clube of afundando) {
+    if (clube === c.clube) continue;
+    const p: PunicaoDaCpu = { ...antes[clube], meses: (antes[clube]?.meses ?? 0) + 1 };
+    const liga = ligaDoClube(r, mundo, clube);
+    if (p.meses >= 4 && liga) {
+      const ja = p.pontos?.temporada === liga.temporada ? p.pontos.pontos : 0;
+      if (ja < 12) {
+        const estado = r.competicoes.competicoes[liga.id]!;
+        r = {
+          ...r,
+          competicoes: {
+            ...r.competicoes,
+            competicoes: {
+              ...r.competicoes.competicoes,
+              [liga.id]: {
+                ...estado,
+                penalidades: {
+                  ...estado.penalidades,
+                  [clube]: (estado.penalidades?.[clube] ?? 0) + 3,
+                },
+              },
+            },
+          },
+        };
+        p.pontos = { temporada: liga.temporada, pontos: ja + 3 };
+        if (liga.id === minhaLiga)
+          noticias.push({
+            data,
+            tipo: "carreira",
+            ...marcar("Punição: a liga tirou 3 pontos do {clube} pelos salários atrasados.", {
+              clube: mundo.clube(clube)?.nomeCurto ?? clube,
+            }),
+          });
+      }
+    }
+    punicoes[clube] = p;
+  }
+  const { punicoesCpu: _, ...semPunicoes } = r;
+  return {
+    carreira: Object.keys(punicoes).length ? { ...r, punicoesCpu: punicoes } : semPunicoes,
+    noticias,
+  };
 }

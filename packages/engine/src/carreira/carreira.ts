@@ -112,7 +112,12 @@ import { premiacoes, type MesFinanceiro } from "../financas/financas";
 import { bilheteriaDoJogo, type EstadoDoEstadio } from "../financas/estadio";
 import { cacheDoJogo, type ConviteDeAmistoso } from "../financas/amistosos";
 import { diaDasFinancas } from "../financas/mes";
-import type { CriseDoClube, DividaDaCpu, EmprestimoBancario } from "../financas/crise";
+import type {
+  CriseDoClube,
+  DividaDaCpu,
+  EmprestimoBancario,
+  PunicaoDaCpu,
+} from "../financas/crise";
 import {
   convitesDeEmprego,
   esquecimento,
@@ -352,6 +357,8 @@ export interface Carreira {
   dividasCpu?: Record<string, DividaDaCpu>;
   /** Garotos que os clubes da CPU subiram da base (crise ou elenco curto). */
   garotosCpu?: JogadorDaBase[];
+  /** Clubes da CPU afundando: meses seguidos e pontos perdidos na temporada (17j). */
+  punicoesCpu?: Record<string, PunicaoDaCpu>;
   /** Estádio do técnico: preços, sócios, obras, nome e eventos (etapa 14c). */
   estadio?: EstadoDoEstadio;
   /** Convites de excursão (amistosos em campo neutro, com cachê). */

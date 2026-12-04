@@ -6,7 +6,8 @@
 import { marcar } from "@newbras/textos";
 import type { Carreira, Mundo, Noticia } from "../carreira/carreira";
 import type { Transferencia } from "../mercado/comum";
-import { crisesDaCpu, pagarAtrasados, salariosEParcelas } from "./crise";
+import { torcidaNoMercado } from "../carreira/torcidaNoMercado";
+import { crisesDaCpu, pagarAtrasados, punicoesDaCpu, salariosEParcelas } from "./crise";
 import { diaDoEstadio } from "./estadio";
 import { convitesDoMes } from "./amistosos";
 import {
@@ -24,6 +25,10 @@ export function diaDasFinancas(
 ): { carreira: Carreira; noticias: Noticia[] } {
   let r = transferenciasNoCaixa(c, mundo, data);
   const noticias: Noticia[] = [];
+  // A torcida reage às saídas de ídolos e às contratações de impacto (17j).
+  const torcida = torcidaNoMercado(r, mundo, data);
+  r = torcida.carreira;
+  noticias.push(...torcida.noticias);
   const estadio = diaDoEstadio(r, mundo, data);
   r = estadio.carreira;
   noticias.push(...estadio.noticias);
@@ -63,6 +68,10 @@ export function diaDasFinancas(
   // O mês da CPU, com a crise, o banco e as rescisões.
   const crises = crisesDaCpu(r, mundo, data, mesDaCpu(r, mundo));
   r = { ...r, caixasCpu: crises.caixas, dividasCpu: crises.dividas };
+  // A liga pune quem está afundando há 4 meses: 3 pontos por mês, até 12 na temporada (17j).
+  const punicoes = punicoesDaCpu(r, mundo, data, crises.afundando);
+  r = punicoes.carreira;
+  noticias.push(...punicoes.noticias);
   if (crises.garotos.length) r = { ...r, garotosCpu: [...(r.garotosCpu ?? []), ...crises.garotos] };
   if (crises.rescisoes.length) {
     const novas: Transferencia[] = crises.rescisoes.map((x) => ({
