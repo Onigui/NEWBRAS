@@ -1,12 +1,14 @@
 /**
  * Quando mostrar as telas de comemoração: título novo do clube ou da seleção do técnico, acesso e
  * rebaixamento (pelas notícias), a troca entre o clube e a seleção (ao abrir o jogo do dia) e a
- * entrada dos jogos grandes. Tudo respeita a opção "Telas de comemoração".
+ * entrada dos jogos grandes e, na 17k, os sorteios com o time do técnico. Tudo respeita a opção
+ * "Telas de comemoração".
  */
 import { useState } from "react";
 import {
   agendaCompleta,
   clubeOuSelecao,
+  foraPelaSelecao,
   jogoGrande,
   nomeCurtoDaCompeticao,
   type Carreira,
@@ -38,16 +40,88 @@ interface Memoria {
   titulos: Set<string>;
   noticia: unknown;
   time: string;
+  /** Sorteios já feitos: grupos montados e rodadas de mata-mata abertas, por fase (17k). */
+  sorteios: Set<string>;
+}
+
+/**
+ * Eventos com cena própria (17k): o sorteio com o time do técnico, a convocação dos jogadores do
+ * clube e a janela de transferências (abertura e último dia).
+ */
+export type Cena =
+  | ({ tipo: "sorteio" } & Sorteio)
+  | { tipo: "convocacao"; convocados: [string, string][] }
+  | { tipo: "janela-abre" | "janela-fecha"; pais: string; fim: string };
+
+/** Um sorteio com o time do técnico (17k): grupos ou confrontos, na ordem em que saíram. */
+export interface Sorteio {
+  competicao: string;
+  fase: string;
+  grupos?: string[][];
+  chaves?: [string, string][];
+  /** O time do técnico (clube ou seleção). */
+  destaque: string;
+}
+
+const CHAVEAMENTO_SORTEADO = new Set(["sorteio", "potes", "caminhos", "pais"]);
+
+/** Os sorteios abertos na carreira: chave de cada um e, se tiver o time do técnico, os dados. */
+export function sorteiosDa(c: Carreira, mundo: Mundo): Map<string, Sorteio | null> {
+  const meus = new Set([c.clube, ...(c.selecao ? [c.selecao.pais] : [])]);
+  const lista = new Map<string, Sorteio | null>();
+  for (const e of Object.values(c.competicoes.competicoes)) {
+    const comp = mundo.competicao(e.id);
+    if (!comp) continue;
+    e.fases.forEach((ef, f) => {
+      const fase = comp.fases[f];
+      if (!ef || !fase) return;
+      const base = `${e.id}:${e.temporada}:${f}`;
+      if (fase.tipo === "grupos" && ef.grupos && ef.grupos.length > 1) {
+        const sorteado = fase.divisaoGrupos === "sorteio" || fase.divisaoGrupos === "potes";
+        const meu = ef.grupos.flat().find((x) => meus.has(x));
+        lista.set(
+          base,
+          sorteado && meu
+            ? {
+                competicao: nomeCurtoDaCompeticao(comp),
+                fase: fase.nome,
+                grupos: ef.grupos,
+                destaque: meu,
+              }
+            : null,
+        );
+      }
+      if (fase.tipo === "mata-mata" && ef.chaves)
+        ef.chaves.forEach((rodada, r) => {
+          const pares = rodada.filter((x) => x.b).map((x) => [x.a, x.b] as [string, string]);
+          const meu = pares.flat().find((x) => meus.has(x));
+          lista.set(
+            `${base}:${r}`,
+            CHAVEAMENTO_SORTEADO.has(fase.chaveamento) && meu && pares.length > 1
+              ? {
+                  competicao: nomeCurtoDaCompeticao(comp),
+                  fase: fase.nome,
+                  chaves: pares,
+                  destaque: meu,
+                }
+              : null,
+          );
+        });
+    });
+  }
+  return lista;
 }
 
 export function useComemoracoes(c: Carreira, mundo: Mundo) {
   const [fila, setFila] = useState<Momento[]>([]);
+  const [cenas, setCenas] = useState<Cena[]>([]);
   const [memoria, setMemoria] = useState<Memoria>(() => ({
     clube: c.clube,
     selecao: c.selecao?.pais,
     titulos: chaves(c),
     noticia: c.noticias[0],
     time: ultimoTime(c),
+    sorteios: new Set(sorteiosDa(c, mundo).keys()),
   }));
   const [carreiraVista, setCarreiraVista] = useState(c);
 
@@ -81,14 +155,37 @@ export function useComemoracoes(c: Carreira, mundo: Mundo) {
         });
       }
     }
+    // Eventos com cena (17k): sorteios novos com o time do técnico, a convocação e a janela.
+    const abertos = sorteiosDa(c, mundo);
+    const novasCenas: Cena[] = [];
+    if (preferencias().comemoracoes) {
+      for (const [k, s] of abertos)
+        if (s && !memoria.sorteios.has(k)) novasCenas.push({ tipo: "sorteio", ...s });
+      const ate = c.noticias.indexOf(memoria.noticia as (typeof c.noticias)[number]);
+      for (const n of c.noticias.slice(0, ate < 0 ? 10 : ate).reverse()) {
+        if (n.texto.startsWith("Com a seleção: {jogadores}")) {
+          const convocados = [...foraPelaSelecao(c, mundo, c.data)];
+          if (convocados.length) novasCenas.push({ tipo: "convocacao", convocados });
+        } else if (n.texto.startsWith("Abriu a janela de transferências"))
+          novasCenas.push({
+            tipo: "janela-abre",
+            pais: String(n.params?.pais ?? ""),
+            fim: String(n.params?.fim ?? ""),
+          });
+        else if (n.texto.startsWith("Último dia da janela de transferências"))
+          novasCenas.push({ tipo: "janela-fecha", pais: String(n.params?.pais ?? ""), fim: "" });
+      }
+    }
     setMemoria((m) => ({
       ...m,
       clube: c.clube,
       selecao: c.selecao?.pais,
       titulos,
       noticia: c.noticias[0],
+      sorteios: new Set([...m.sorteios, ...abertos.keys()]),
     }));
     if (novos.length) setFila((f) => [...f, ...novos]);
+    if (novasCenas.length) setCenas((f) => [...f, ...novasCenas]);
   }
 
   /** Ao abrir o jogo do dia: a troca entre o clube e a seleção, se o time mudou. */
@@ -133,6 +230,8 @@ export function useComemoracoes(c: Carreira, mundo: Mundo) {
   return {
     momento: fila[0],
     fechar: () => setFila((f) => f.slice(1)),
+    cena: fila.length ? undefined : cenas[0],
+    fecharCena: () => setCenas((f) => f.slice(1)),
     abrirJogoDoDia,
     entrarNoJogo,
   };
