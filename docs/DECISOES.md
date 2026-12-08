@@ -2089,3 +2089,21 @@ Nova passada pelo DECISOES, o IDEIAS, o PARIDADE e o cronograma depois da 17j.
 - Sempre com "Pular" (Esc). Com "menos movimento", sem animação: a lista das cobranças.
 - **Amistoso do menu:** ganhou "Se empatar: fica empatado, disputa de pênaltis, ou prorrogação e pênaltis".
 - Nada muda no motor.
+
+## 17k, segunda leva: sorteios, convocação e janela de transferências com cena (08/12/2026)
+
+Com isso, todos os eventos da regra "evento tem cara de evento" (01/12) têm tela própria. A **17k está completa**.
+
+- **Sorteio:** quando sai um sorteio com o time do técnico (clube ou seleção), abre a cena da transmissão.
+  - **Grupos:** sai um time de cada grupo por vez, como os potes.
+  - **Mata-mata:** sai um confronto por vez.
+  - O time do técnico aparece em destaque e segura a tela um pouco mais.
+  - Vale para grupos sorteados (sorteio ou potes) e para cada rodada de mata-mata sorteada (sorteio, potes, caminhos ou por país). Chave fixa, campanha e liga não têm sorteio.
+  - O motor já fez o sorteio; a cena só mostra.
+- **Convocação:** quando as seleções chamam jogadores do elenco, a cena mostra cada seleção com a bandeira e os jogadores convocados, e avisa que eles desfalcam o time.
+- **Janela de transferências** (no país do clube):
+  - **Abertura:** quando fecha, quanto há em caixa, e as propostas e boatos do clube.
+  - **Último dia:** o relógio das 23:59, o caixa e as maiores contratações da janela no mundo.
+  - As duas com "Ir ao mercado".
+- As cenas vêm depois das comemorações do dia (título, acesso, jogo grande), uma por vez. Todas respeitam a opção "Telas de comemoração", com "Continuar" e "Pular" (Esc). Com "menos movimento", sem animação.
+- Nada muda no motor.

@@ -284,3 +284,26 @@ body {
 .menos-movimento .rastro-bola {
   display: none;
 }
+
+/* Cena do sorteio (17k): o time sai da urna com um pulo. */
+@keyframes sorteio-sai {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.sorteio-sai {
+  animation: sorteio-sai 0.35s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sorteio-sai {
+    animation: none;
+  }
+}

@@ -74,6 +74,8 @@ import { reservasDaCompeticao } from "@newbras/data";
 import { PainelDoAvanco, useAvanco } from "./Avanco";
 import { avisosDasAbas, type AvisoDaAba } from "./avisosDasAbas";
 import { Cobradores } from "./Cobradores";
+import { CenaDoCalendario } from "./CenasDoCalendario";
+import { CenaDoSorteio } from "./CenaDoSorteio";
 import { Comemoracao } from "./Comemoracao";
 import { AnuncioDoMundo, anuncioDeHoje, CerimoniaDoMundo } from "./MelhorDoMundo";
 import { useComemoracoes } from "./useComemoracoes";
@@ -147,9 +149,19 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
   const [dia, setDia] = useState<"hub" | "pre-jogo" | "jogo">("hub");
   const avanco = useAvanco(c, mundo, mudar);
   const comemoracoes = useComemoracoes(c, mundo);
-  const telaDeComemoracao = comemoracoes.momento && (
+  const telaDeComemoracao = comemoracoes.momento ? (
     <Comemoracao momento={comemoracoes.momento} onFechar={comemoracoes.fechar} />
-  );
+  ) : comemoracoes.cena?.tipo === "sorteio" ? (
+    <CenaDoSorteio sorteio={comemoracoes.cena} mundo={mundo} onFechar={comemoracoes.fecharCena} />
+  ) : comemoracoes.cena ? (
+    <CenaDoCalendario
+      cena={comemoracoes.cena}
+      c={c}
+      mundo={mundo}
+      onFechar={comemoracoes.fecharCena}
+      irAoMercado={() => setAba("mercado")}
+    />
+  ) : null;
   // Cerimônia do melhor do mundo (17e): abre sozinha no dia e pode ser revista em Prêmios.
   const [reverCerimonia, setReverCerimonia] = useState(false);
   const anoDaCerimonia = c.premios?.edicao?.cerimonia
