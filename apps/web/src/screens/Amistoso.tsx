@@ -7,6 +7,7 @@ import {
   NOMES_FORMACOES,
   ESTILOS_PRONTOS,
   taticaDoEstilo,
+  type Desempate,
   type EstiloPronto,
   type Formacao,
   type JogadorPartida,
@@ -132,6 +133,7 @@ export function Amistoso({ onBack }: { onBack: () => void }) {
   });
   const [rodada, setRodada] = useState(1);
   const [humano, setHumano] = useState<LadoCampo | "nenhum">("casa");
+  const [desempate, setDesempate] = useState<Desempate>("nenhum");
   const [jogo, setJogo] = useState<{ opcoes: OpcoesPartida; id: number } | null>(null);
   const [erro, setErro] = useState("");
 
@@ -174,6 +176,7 @@ export function Amistoso({ onBack }: { onBack: () => void }) {
       semente: `amistoso:${tCasa.id}:${tFora.id}:${rodada}`,
       casa: { ...tCasa, cpu: humano !== "casa" },
       fora: { ...tFora, cpu: humano !== "fora" },
+      ...(desempate !== "nenhum" ? { desempate } : {}),
     };
     setJogo({ opcoes, id: rodada });
     setRodada((n) => n + 1);
@@ -239,6 +242,17 @@ export function Amistoso({ onBack }: { onBack: () => void }) {
               <option value="casa">{t("O mandante")}</option>
               <option value="fora">{t("O visitante")}</option>
               <option value="nenhum">{t("Ninguém (só assistir)")}</option>
+            </select>
+          </Campo>
+          <Campo rotulo={t("Se empatar")}>
+            <select
+              className={estiloCampo}
+              value={desempate}
+              onChange={(e) => setDesempate(e.target.value as Desempate)}
+            >
+              <option value="nenhum">{t("Fica empatado")}</option>
+              <option value="penaltis">{t("Disputa de pênaltis")}</option>
+              <option value="prorrogacao">{t("Prorrogação e pênaltis")}</option>
             </select>
           </Campo>
           <Botao variante="primario" onClick={jogar}>
