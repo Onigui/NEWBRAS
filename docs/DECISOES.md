@@ -2107,3 +2107,24 @@ Com isso, todos os eventos da regra "evento tem cara de evento" (01/12) têm tel
   - As duas com "Ir ao mercado".
 - As cenas vêm depois das comemorações do dia (título, acesso, jogo grande), uma por vez. Todas respeitam a opção "Telas de comemoração", com "Continuar" e "Pular" (Esc). Com "menos movimento", sem animação.
 - Nada muda no motor.
+
+## Respostas do dono (08/12/2026): mundo real, a cena dos pênaltis e as pendências sem fase
+
+- **Mundo real na versão vendida (decisão do dono):** a versão vendida sai com o mundo real (clubes, ligas e jogadores com os nomes de verdade). Isso substitui a decisão de 30/11 ("versão vendida sai com jogadores genéricos") e fecha a pendência "real ou fictício".
+  - **Continua valendo:** sem escudos, logotipos ou uniformes oficiais (escudos gerados nas cores do clube), nada do Brasfoot, e os dados do EA FC, FUTBIN, FUTWIZ e EAFC26-DataHub nunca entram no repositório.
+  - **Riscos já pesquisados** (`docs/IDEIAS.md`, licenças de 25/11):
+    - Direito de imagem dos jogadores (no Brasil, Lei Pelé, art. 87-A, e o Tema 1.289 do STJ).
+    - Marcas dos clubes e ligas.
+    - Os termos do FotMob, de onde vieram os elencos, que proíbem uso comercial.
+  - **Antes da Fase 18:**
+    - Um parecer de advogado sobre o que dá para vender com nomes reais.
+    - Trocar a fonte dos elencos por uma que permita uso comercial (o Wikidata, por exemplo) ou por licença.
+    - Decidir o que fazer se o parecer barrar alguma parte (por exemplo, o Brasil com jogadores gerados, como o FC faz, ou um pacote do mundo real montado pelo editor).
+- **Cena dos pênaltis (17k):** o dono achou o visual fraco ("parece Paint, animação de Flash do começo dos anos 2000") e aceitou como conceito, porque o visual todo vai ser refeito. Na 16c, a disputa de pênaltis e as outras cenas da 17k (sorteio, convocação, janela) ganham arte de verdade, no padrão do resto da revisão. A ordem das cobranças, o placar de bolinhas, o "Pular" e o "menos movimento" ficam como estão.
+- **Pendências sem fase:** o dono aprovou todas ("pode fazer quando achar melhor"). Viram a **17l**, antes da 16c, porque algumas mexem em telas que a revisão do visual vai desenhar:
+  - O técnico só de seleção (sem clube).
+  - O clube antigo contratando com a CPU enquanto o técnico espera convites.
+  - Competições de base dos outros países, além da liga nacional.
+  - A disputa do 3º lugar na Copa América e na Copa Africana.
+  - Zerar os amarelos depois das quartas nas copas de seleções, como na Copa do Mundo.
+- **Vários técnicos no mesmo jogo ("hot seat"):** o dono perguntou como funcionaria. A explicação está na resposta; a decisão continua com ele (proposta: v1.1, depois do lançamento).
