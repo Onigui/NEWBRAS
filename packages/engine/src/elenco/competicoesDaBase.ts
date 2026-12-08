@@ -6,6 +6,7 @@
  *   semifinal e final em jogo único, na casa do mais bem colocado.
  * - Copinha: 32 clubes, mata-mata em jogo único em campo neutro, empate vai direto aos pênaltis,
  *   de 5 a 25 de janeiro (a final no aniversário de São Paulo).
+ * - Fora do Brasil, a copa nacional sub-20 (17l): 16 clubes em mata-mata.
  *
  * Os jogos saem da simulação rápida. O time do técnico usa os garotos da base (os do sub-17 também
  * jogam no sub-20) e se completa com garotos sem ficha, mais fracos que os bons da base; o da CPU
@@ -25,7 +26,7 @@ import { idadeEm } from "../evolucao";
 import { Rng } from "../rng";
 import { categoriaDaBase, jogadorDaBaseNaData, nivelDaBase, type EstadoDaBase } from "./base";
 
-export type TipoDeCompeticaoDaBase = "liga-sub20" | "liga-sub17" | "copinha";
+export type TipoDeCompeticaoDaBase = "liga-sub20" | "liga-sub17" | "copinha" | "copa-sub20";
 export type FaseDaBase = "liga" | "32" | "oitavas" | "quartas" | "semifinal" | "final";
 
 export interface JogoDaBase {
@@ -50,6 +51,8 @@ export interface CompeticaoDaBase {
   /** Gols dos garotos da base do técnico, por id. */
   artilheiros: Record<string, number>;
   campeao?: string;
+  /** Fases e datas do mata-mata, quando não são as da Copinha (a copa nacional de base, 17l). */
+  rodadas?: { fase: FaseDaBase; data: string }[];
 }
 
 /** Clubes na liga de base. */
@@ -204,6 +207,55 @@ function novaCopinha(c: Carreira, mundo: Mundo, ano: string): CompeticaoDaBase |
   return { id: `copinha-${ano}`, tipo: "copinha", temporada: ano, clubes, jogos, artilheiros: {} };
 }
 
+/** Clubes na copa nacional de base dos outros países (17l). */
+const CLUBES_NA_COPA = 16;
+const FASES_DA_COPA: FaseDaBase[] = ["oitavas", "quartas", "semifinal", "final"];
+
+/**
+ * Copa nacional sub-20 dos outros países (17l; a FA Youth Cup, a Copa del Rey juvenil, a Coppa
+ * Italia Primavera, a Coupe Gambardella e as outras, com nome genérico): os 16 mais fortes do país,
+ * mata-mata em jogo único na casa do sorteado, empate nos pênaltis, uma rodada a cada 3 semanas a
+ * partir de 2 meses depois do início da temporada (se a temporada já anda, começa logo).
+ */
+function novaCopaDeBase(
+  c: Carreira,
+  mundo: Mundo,
+  temporada: string,
+  inicio: string,
+  hoje: string,
+): CompeticaoDaBase | undefined {
+  const clubes = participantes(c, mundo, CLUBES_NA_COPA);
+  if (clubes.length < CLUBES_NA_COPA) return undefined;
+  const ocupados = new Set(compromissosOficiais(c).map((x) => x.data));
+  const previsto = somarDias(inicio, 60);
+  const logo = somarDias(hoje, 5);
+  const comeco = previsto > logo ? previsto : logo;
+  const rodadas = FASES_DA_COPA.map((fase, i) => ({ fase, data: somarDias(comeco, 21 * i) }));
+  const rng = new Rng(`${c.semente}:copa-sub20:${temporada}`);
+  const sorteio = rng.shuffle([...clubes]);
+  const jogos: JogoDaBase[] = [];
+  for (let i = 0; i < sorteio.length; i += 2) {
+    const casa = sorteio[i]!;
+    const fora = sorteio[i + 1]!;
+    const data = rodadas[0]!.data;
+    jogos.push({
+      data: casa === c.clube || fora === c.clube ? diaLivre(ocupados, data) : data,
+      casa,
+      fora,
+      fase: "oitavas",
+    });
+  }
+  return {
+    id: `copa-sub20-${temporada}`,
+    tipo: "copa-sub20",
+    temporada,
+    clubes,
+    jogos,
+    artilheiros: {},
+    rodadas,
+  };
+}
+
 /** Classificação da fase de liga. */
 export function tabelaDaBase(comp: CompeticaoDaBase): LinhaTabela[] {
   return ordenarTabela(
@@ -227,7 +279,7 @@ function proximaFase(comp: CompeticaoDaBase): CompeticaoDaBase {
   if (pendentes || comp.campeao) return comp;
   const ultima = comp.jogos.at(-1)!;
   if (ultima.fase === "final") return { ...comp, campeao: vencedor(ultima) ?? ultima.casa };
-  if (comp.tipo !== "copinha") {
+  if (comp.tipo !== "copinha" && comp.tipo !== "copa-sub20") {
     if (ultima.fase === "liga") {
       const t = tabelaDaBase(comp).map((l) => l.clube);
       const data = somarDias(ultima.data, 7);
@@ -254,19 +306,33 @@ function proximaFase(comp: CompeticaoDaBase): CompeticaoDaBase {
       ],
     };
   }
-  const i = FASES_DA_COPINHA.indexOf(ultima.fase);
+  // Mata-mata (a Copinha, em campo neutro, ou a copa nacional de base, na casa do sorteado).
+  const rodadas =
+    comp.rodadas ??
+    FASES_DA_COPINHA.map((fase, k) => ({
+      fase,
+      data: `${comp.temporada}-${DATAS_DA_COPINHA[k]}`,
+    }));
+  const i = rodadas.findIndex((x) => x.fase === ultima.fase);
   const vivos = comp.jogos.filter((j) => j.fase === ultima.fase).map((j) => vencedor(j)!);
-  const fase = FASES_DA_COPINHA[i + 1]!;
-  const data = `${comp.temporada}-${DATAS_DA_COPINHA[i + 1]}`;
+  const proxima = rodadas[i + 1]!;
+  const neutro = comp.tipo === "copinha";
   const jogos: JogoDaBase[] = [];
   for (let k = 0; k < vivos.length; k += 2)
-    jogos.push({ data, casa: vivos[k]!, fora: vivos[k + 1]!, fase, neutro: true });
+    jogos.push({
+      data: proxima.data < ultima.data ? somarDias(ultima.data, 7) : proxima.data,
+      casa: vivos[k]!,
+      fora: vivos[k + 1]!,
+      fase: proxima.fase,
+      ...(neutro ? { neutro: true } : {}),
+    });
   return { ...comp, jogos: [...comp.jogos, ...jogos] };
 }
 
 /** Nome (chave de tradução): no Brasil, o Brasileirão Sub-20 e o Sub-17. */
 export function nomeDaCompeticaoDaBase(mundo: Mundo, c: Carreira, tipo: TipoDeCompeticaoDaBase) {
   if (tipo === "copinha") return chave("Copinha");
+  if (tipo === "copa-sub20") return chave("Copa nacional sub-20");
   const brasil = mundo.clube(c.clube)?.pais === "BRA";
   if (tipo === "liga-sub20")
     return brasil ? chave("Brasileirão Sub-20") : chave("Liga nacional sub-20");
@@ -296,6 +362,15 @@ export function diaDasCompeticoesDaBase(
       const nova = novaLiga(c, mundo, tipo, temporada, inicio, fim, data);
       if (nova) competicoes.push(nova);
     }
+  // Fora do Brasil, a copa nacional de base, uma por temporada (17l).
+  if (
+    pais.codigo !== "BRA" &&
+    data >= inicio &&
+    !competicoes.some((x) => x.tipo === "copa-sub20" && x.temporada === temporada)
+  ) {
+    const nova = novaCopaDeBase(c, mundo, temporada, inicio, data);
+    if (nova) competicoes.push(nova);
+  }
   // A Copinha sai a partir de 20 de dezembro (até a véspera do primeiro jogo).
   const mmdd = data.slice(5);
   if (pais.codigo === "BRA" && (mmdd >= "12-20" || mmdd < DATAS_DA_COPINHA[0])) {
@@ -365,7 +440,11 @@ export function diaDasCompeticoesDaBase(
     });
     const feita = proximaFase({ ...comp, jogos, artilheiros });
     // Fim da fase de liga: a posição do time do técnico.
-    if (comp.tipo !== "copinha" && feita.jogos.length > comp.jogos.length && !comp.campeao) {
+    if (
+      (comp.tipo === "liga-sub20" || comp.tipo === "liga-sub17") &&
+      feita.jogos.length > comp.jogos.length &&
+      !comp.campeao
+    ) {
       const terminouLiga = !comp.jogos.some((j) => j.fase !== "liga");
       if (terminouLiga) {
         const pos = tabelaDaBase(feita).findIndex((l) => l.clube === c.clube) + 1;

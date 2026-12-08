@@ -204,7 +204,8 @@ export function convitesDeSelecao(
   const nada = { carreira: c, noticias: [] };
   if (c.selecao || !data.endsWith("-01")) return nada;
   const p = perfilDe(c, mundo);
-  if (p.demitido || p.reputacao < REPUTACAO_PARA_SELECAO) return nada;
+  // Demitido escolhendo clube, não; sem clube esperando convites, pode (só de seleção; 17l).
+  if ((p.demitido && !p.demitido.esperando) || p.reputacao < REPUTACAO_PARA_SELECAO) return nada;
   const abertos = (p.convites ?? []).filter((x) => x.ate >= data);
   if (abertos.some((x) => x.tipo === "selecao")) return nada;
   const rng = new Rng(`${c.semente}:convite-selecao:${data}`);
@@ -235,10 +236,15 @@ export function convitesDeSelecao(
       {
         data,
         tipo: "elenco",
-        ...marcar(
-          "A federação de {pais} quer você como técnico da seleção, junto com o clube. Responda até {ate}.",
-          { pais: escolhida.pais.nome, ate: convite.ate },
-        ),
+        ...(p.demitido
+          ? marcar("A federação de {pais} quer você como técnico da seleção. Responda até {ate}.", {
+              pais: escolhida.pais.nome,
+              ate: convite.ate,
+            })
+          : marcar(
+              "A federação de {pais} quer você como técnico da seleção, junto com o clube. Responda até {ate}.",
+              { pais: escolhida.pais.nome, ate: convite.ate },
+            )),
       },
     ],
   };
@@ -267,9 +273,13 @@ export function assumirSelecao(c: Carreira, mundo: Mundo, pais: string): Carreir
       {
         data: c.data,
         tipo: "elenco" as const,
-        ...marcar("Você assumiu a seleção de {pais}, sem deixar o clube.", {
-          pais: mundo.pais(pais)?.nome ?? pais,
-        }),
+        ...(p.demitido
+          ? marcar("Você assumiu a seleção de {pais}. Os convites de clubes continuam chegando.", {
+              pais: mundo.pais(pais)?.nome ?? pais,
+            })
+          : marcar("Você assumiu a seleção de {pais}, sem deixar o clube.", {
+              pais: mundo.pais(pais)?.nome ?? pais,
+            })),
       },
       ...c.noticias,
     ].slice(0, 200),
@@ -334,7 +344,16 @@ export function indisponiveisNaSelecao(
   return ids;
 }
 
-/** Na seleção, 2 amarelos na mesma competição suspendem (como nas copas da Fifa). */
+/** Os amarelos zeram depois das quartas (no jogo de volta, se for ida e volta). */
+export const amarelosZeram = (
+  def: { fases: readonly { id: string }[] } | undefined,
+  jogo: { fase: number; perna?: 1 | 2 } | undefined,
+): boolean => !!def && !!jogo && def.fases[jogo.fase]?.id === "quartas" && jogo.perna !== 1;
+
+/**
+ * Na seleção, 2 amarelos na mesma competição suspendem (como nas copas da Fifa); depois das
+ * quartas, os amarelos zeram.
+ */
 export const AMARELOS_SUSPENSAO_SELECAO = 2;
 
 /**
@@ -463,6 +482,19 @@ export function registrarJogoDaSelecao(
       };
       if (suspende) suspensos.push(e.id);
     }
+    // Depois das quartas, os amarelos zeram (como na Copa do Mundo; 17l). As suspensões ficam.
+    const def = mundo.competicao(comp);
+    const jogo =
+      x.indice !== undefined ? c.competicoes.competicoes[comp]?.jogos[x.indice] : undefined;
+    if (amarelosZeram(def, jogo))
+      for (const j of mundo.elenco(s.pais)) {
+        const e = jogadores[j.id];
+        if (e?.amarelosPorCompeticao?.[comp])
+          jogadores[j.id] = {
+            ...e,
+            amarelosPorCompeticao: { ...e.amarelosPorCompeticao, [comp]: 0 },
+          };
+      }
   }
   const nomes = {
     casa: clubeOuSelecao(mundo, nosso === "casa" ? s.pais : x.adversario)?.nomeCurto ?? "",

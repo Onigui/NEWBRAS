@@ -543,7 +543,7 @@ function CompeticoesDaBase({ c, montado }: { c: Carreira; montado: MundoMontado 
   const { mundo } = montado;
   const todas = baseDe(c, mundo).competicoes ?? [];
   // A mais recente de cada tipo.
-  const atuais = (["liga-sub20", "liga-sub17", "copinha"] as const)
+  const atuais = (["liga-sub20", "liga-sub17", "copinha", "copa-sub20"] as const)
     .map((tipo) => todas.filter((x) => x.tipo === tipo).at(-1))
     .filter((x): x is CompeticaoDaBase => !!x);
   const [escolhida, setEscolhida] = useState(0);
@@ -554,7 +554,7 @@ function CompeticoesDaBase({ c, montado }: { c: Carreira; montado: MundoMontado 
       <h2 className="mb-1 font-placar text-2xl font-bold">{t("Competições de base")}</h2>
       <p className="mb-2 max-w-3xl text-xs text-suave">
         {t(
-          "A liga nacional sub-20 e a sub-17 (turno único, semifinal e final) e, no Brasil, a Copinha em janeiro. A base joga com os garotos da categoria (os do sub-17 também jogam no sub-20) e completa o time com garotos sem ficha. Gol conta para a evolução.",
+          "A liga nacional sub-20 e a sub-17 (turno único, semifinal e final) e uma copa: no Brasil, a Copinha em janeiro; nos outros países, a copa nacional sub-20. A base joga com os garotos da categoria (os do sub-17 também jogam no sub-20) e completa o time com garotos sem ficha. Gol conta para a evolução.",
         )}
       </p>
       {!comp ? (
@@ -585,7 +585,7 @@ function CompeticoesDaBase({ c, montado }: { c: Carreira; montado: MundoMontado 
             </p>
           )}
           <div className="flex flex-wrap gap-6">
-            {comp.tipo !== "copinha" && (
+            {(comp.tipo === "liga-sub20" || comp.tipo === "liga-sub17") && (
               <table className="text-sm">
                 <thead className="text-left text-xs text-suave">
                   <tr>

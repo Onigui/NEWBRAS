@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ResultadoPartida } from "../partida/tipos";
 import type { Carreira, Compromisso, Mundo } from "./carreira";
-import { indisponiveisNaSelecao, registrarJogoDaSelecao } from "./selecaoDoTecnico";
+import { amarelosZeram, indisponiveisNaSelecao, registrarJogoDaSelecao } from "./selecaoDoTecnico";
 
 const convocados = ["a", "b", "c"].map((id) => ({ id, nome: id.toUpperCase(), clube: "outro" }));
 const mundo = {
@@ -75,5 +75,14 @@ describe("cartões e suspensões nos jogos de seleção (17j)", () => {
     r2.jogadores.find((j) => j.id === "a")!.papel = null;
     c = registrarJogoDaSelecao(c, mundo, jogo(2), r2, "Copa");
     expect(indisponiveisNaSelecao(c, mundo, c.data, "copa")).toEqual(new Set(["b"]));
+  });
+
+  it("depois das quartas, os amarelos zeram (no jogo de volta, se for ida e volta)", () => {
+    const def = { fases: [{ id: "grupos" }, { id: "quartas" }, { id: "semifinal" }] };
+    expect(amarelosZeram(def, { fase: 1 })).toBe(true);
+    expect(amarelosZeram(def, { fase: 1, perna: 1 })).toBe(false);
+    expect(amarelosZeram(def, { fase: 1, perna: 2 })).toBe(true);
+    expect(amarelosZeram(def, { fase: 0 })).toBe(false);
+    expect(amarelosZeram(undefined, { fase: 1 })).toBe(false);
   });
 });

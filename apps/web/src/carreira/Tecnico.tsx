@@ -85,15 +85,21 @@ export function PainelDeEmprego({
         const clube = clubeOuSelecao(mundo, x.clube);
         if (!clube) return null;
         if (x.tipo === "selecao") {
-          if (p.demitido) return null;
+          // Demitido escolhendo clube, não; sem clube esperando, pode ficar só na seleção (17l).
+          if (p.demitido && !esperando) return null;
           return (
             <div key={x.id} className="flex flex-wrap items-center gap-2">
               <Escudo clube={clube} tamanho={20} />
               <span className="flex-1">
-                {t(
-                  "Convite: a federação de {pais} (seleção de força {forca}) quer você como técnico, junto com o clube. Responda até {ate}.",
-                  { pais: clube.nome, forca: clube.nivel, ate: dataCurta(x.ate) },
-                )}
+                {esperando
+                  ? t(
+                      "Convite: a federação de {pais} (seleção de força {forca}) quer você como técnico. Dá para ficar só na seleção enquanto espera um clube. Responda até {ate}.",
+                      { pais: clube.nome, forca: clube.nivel, ate: dataCurta(x.ate) },
+                    )
+                  : t(
+                      "Convite: a federação de {pais} (seleção de força {forca}) quer você como técnico, junto com o clube. Responda até {ate}.",
+                      { pais: clube.nome, forca: clube.nivel, ate: dataCurta(x.ate) },
+                    )}
               </span>
               <button
                 type="button"

@@ -194,4 +194,30 @@ describe("período sem clube (17j)", () => {
     expect(novo.clube).toBe(convite.clube);
     expect(novo.perfil?.demitido).toBeUndefined();
   });
+
+  it("sem clube, dá para aceitar uma seleção e ficar só nela (17l)", () => {
+    const m = mundo();
+    const c: Carreira = { ...nova(m), caixa: 5_000_000, diretoria: { confianca: 5 } };
+    const demitido = diaDaDiretoria(c, m, "2027-03-02").carreira;
+    const convite = {
+      id: "selecao:BRA:x",
+      clube: "BRA",
+      data: demitido.data,
+      ate: somarDias(demitido.data, 30),
+      motivo: "reputacao" as const,
+      tipo: "selecao" as const,
+    };
+    const comConvite = (x: Carreira): Carreira => ({
+      ...x,
+      perfil: { ...x.perfil!, convites: [...(x.perfil!.convites ?? []), convite] },
+    });
+    // Demitido escolhendo clube: não.
+    expect(aceitarConvite(comConvite(demitido), m, convite.id).selecao).toBeUndefined();
+    // Esperando convites: sim, e continua sem clube esperando.
+    const so = aceitarConvite(comConvite(esperarConvites(demitido, m)), m, convite.id);
+    expect(so.selecao?.pais).toBe("BRA");
+    expect(so.perfil?.demitido?.esperando).toBe(true);
+    expect(so.noticias[0]?.texto).toContain("convites de clubes continuam");
+    expect(avancarDia(so, m).carreira.data > so.data).toBe(true);
+  });
 });

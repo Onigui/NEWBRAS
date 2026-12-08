@@ -497,7 +497,7 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
               <Botao disabled={avanco.ativo} onClick={avanco.umDia}>
                 {t("Avançar um dia")}
               </Botao>
-              {c.perfil?.demitido?.esperando ? (
+              {c.perfil?.demitido?.esperando && !proximo ? (
                 <Botao
                   variante="primario"
                   title={t("Avança até chegar um convite novo")}

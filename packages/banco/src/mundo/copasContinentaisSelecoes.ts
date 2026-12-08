@@ -58,15 +58,26 @@ const mataMata = (
     ...o,
   }) as Fase;
 
-/** Mata-mata de 16 depois dos grupos (os 2 primeiros e os 4 melhores terceiros de 6 grupos). */
-const mataMataDe16 = (datas: [string, string, string, string]): Fase[] => [
+/** A disputa do 3º lugar, com os perdedores da semifinal, e a final com os vencedores (17l). */
+const terceiroEFinal = (terceiro: string, final: string): Fase[] => [
+  mataMata("terceiro", "Disputa do 3º lugar", [terceiro], {
+    entrada: { fase: "semifinal", perdedores: true },
+  }),
+  mataMata("final", "Final", [final], { entrada: { fase: "semifinal", perdedores: false } }),
+];
+
+/**
+ * Mata-mata de 16 depois dos grupos (os 2 primeiros e os 4 melhores terceiros de 6 grupos). Com a
+ * data do 3º lugar, tem a disputa dele (a Copa Africana).
+ */
+const mataMataDe16 = (datas: [string, string, string, string], terceiro?: string): Fase[] => [
   mataMata("oitavas", "Oitavas de final", [datas[0]], {
     chaveamento: "potes",
     evitarMesmoGrupo: true,
   }),
   mataMata("quartas", "Quartas de final", [datas[1]]),
   mataMata("semifinal", "Semifinal", [datas[2]]),
-  mataMata("final", "Final", [datas[3]]),
+  ...(terceiro ? terceiroEFinal(terceiro, datas[3]) : [mataMata("final", "Final", [datas[3]])]),
 ];
 
 function copa(o: {
@@ -163,7 +174,8 @@ const COPA_AFRICANA = copa({
       divisaoGrupos: "potes",
       entramAqui: [classificadosDe("caf-eliminatorias-copa-africana", 21)],
     }),
-    ...mataMataDe16(["07-02", "07-06", "07-10", "07-17"]),
+    // A Copa Africana tem a disputa do 3º lugar na véspera da final (17l).
+    ...mataMataDe16(["07-02", "07-06", "07-10", "07-17"], "07-16"),
   ],
 });
 
@@ -347,7 +359,8 @@ const COPA_AMERICA = copa({
       evitarMesmoGrupo: true,
     }),
     mataMata("semifinal", "Semifinal", ["06-29"]),
-    mataMata("final", "Final", ["07-03"]),
+    // A Copa América tem a disputa do 3º lugar na véspera da final (17l).
+    ...terceiroEFinal("07-02", "07-03"),
   ],
   campeaoAnterior: { temporada: "2024", campeao: "ARG", vice: "COL" },
 });
