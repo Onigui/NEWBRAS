@@ -399,7 +399,9 @@ export function aceitarConvite(c: Carreira, mundo: Mundo, id: string): Carreira 
   const convite = (p.convites ?? []).find((x) => x.id === id);
   if (!convite || (!p.demitido && convite.ate < c.data)) return c;
   if (convite.tipo === "selecao")
-    return p.demitido || c.selecao ? c : assumirSelecao(c, mundo, convite.clube);
+    return (p.demitido && !p.demitido.esperando) || c.selecao
+      ? c
+      : assumirSelecao(c, mundo, convite.clube);
   return trocarDeClube(c, mundo, convite.clube, p.demitido ? "demitido" : "convite");
 }
 

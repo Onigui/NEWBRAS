@@ -638,18 +638,21 @@ export function agendaCompleta(c: Carreira): Compromisso[] {
   );
 }
 
-/** Compromisso ainda não jogado no dia de hoje (ele precisa ser jogado antes de avançar). */
-/** Sem clube esperando convites (17j), o técnico não tem jogo: o clube antigo joga com a CPU. */
+/**
+ * Sem clube esperando convites (17j), o clube antigo joga com a CPU: o técnico só tem os jogos da
+ * seleção, se for técnico só de seleção (17l).
+ */
 const semClube = (c: Carreira) => !!c.perfil?.demitido?.esperando;
+const agendaDoTecnico = (c: Carreira): Compromisso[] =>
+  semClube(c) ? agendaCompleta(c).filter((x) => x.selecao) : agendaCompleta(c);
 
+/** Compromisso ainda não jogado no dia de hoje (ele precisa ser jogado antes de avançar). */
 export function compromissoDoDia(c: Carreira): Compromisso | undefined {
-  if (semClube(c)) return undefined;
-  return agendaCompleta(c).find((x) => x.data === c.data && !x.resultado);
+  return agendaDoTecnico(c).find((x) => x.data === c.data && !x.resultado);
 }
 
 export function proximoCompromisso(c: Carreira): Compromisso | undefined {
-  if (semClube(c)) return undefined;
-  return agendaCompleta(c).find((x) => !x.resultado && x.data >= c.data);
+  return agendaDoTecnico(c).find((x) => !x.resultado && x.data >= c.data);
 }
 
 /** Nome do compromisso: "Amistoso" ou a competição e a rodada. */
@@ -1069,11 +1072,13 @@ export function avancarDia(c: Carreira, mundoDoBanco: Mundo): Avanco {
 
 /**
  * Um dia sem clube (17j): o mundo anda como sempre (jogos, inclusive os do clube antigo, que segue
- * com a CPU; viradas de temporada; ranking da Fifa; mercado e mês da CPU; prêmios e o melhor do
- * mundo), mas nada do clube antigo passa pelo técnico. Os convites chegam pelo `diaSemClube`; um
- * convite novo para o avanço.
+ * com a CPU e, na 17l, também contrata e vende como ela; viradas de temporada; ranking da Fifa;
+ * mercado e mês da CPU; prêmios e o melhor do mundo), mas nada do clube antigo passa pelo técnico.
+ * Os convites chegam pelo `diaSemClube`; um convite novo para o avanço.
  */
 function avancarSemClube(c: Carreira, mundoDoBanco: Mundo): Avanco {
+  // Técnico só de seleção: o jogo da seleção vem antes (17l).
+  if (compromissoDoDia(c)) return { carreira: c, novidades: [], parouPor: "jogo" };
   const mundo = mundoNaData(mundoDoBanco, c, c.data);
   const mundoAmanha = mundoNaData(mundoDoBanco, c, somarDias(c.data, 1));
   let competicoes = jogarDia(mundo, c.competicoes, c.data, c.semente);
@@ -1091,7 +1096,8 @@ function avancarSemClube(c: Carreira, mundoDoBanco: Mundo): Avanco {
   );
   const virada = virarTemporadas(mundo, competicoes, data, c.semente);
   competicoes = virada.estado;
-  const cpu = mercadoDaCpu(c, mundoAmanha, data);
+  // O clube antigo agora é da CPU: entra no mercado como os outros (compra e vende; 17l).
+  const cpu = mercadoDaCpu({ ...c, clube: "" }, mundoAmanha, data);
   let r: Carreira = {
     ...c,
     data,
@@ -1108,6 +1114,18 @@ function avancarSemClube(c: Carreira, mundoDoBanco: Mundo): Avanco {
       : {}),
   };
   const novidades: Noticia[] = [];
+  // Seleção do técnico (só de seleção, 17l): títulos que acabaram hoje e convites de seleções.
+  const daSelecao: RegistroHistorico[] = [];
+  if (c.selecao)
+    for (const v of virada.encerradas)
+      for (const h of competicoes.historico.filter((x) => x.temporada === v.temporada))
+        if (h.campeao === c.selecao.pais) {
+          const comp = mundo.competicao(h.competicao);
+          if (comp && chaveDaCompeticao(comp) === v.pais) daSelecao.push(h);
+        }
+  const taSelecao = titulosDaSelecao(r, mundoAmanha, data, daSelecao);
+  const convitesSel = convitesDeSelecao(taSelecao.carreira, mundoAmanha, data);
+  r = convitesSel.carreira;
   const daLiga = premiarTemporadas(r, mundo, jogadas, virada.encerradas, data);
   const rankings = rankingsDoAno(daLiga.carreira, mundo, data);
   const doMundo = diaDoMelhorDoMundo(rankings.carreira, mundo, data);
@@ -1117,6 +1135,8 @@ function avancarSemClube(c: Carreira, mundoDoBanco: Mundo): Avanco {
     : { carreira: r, noticias: [] };
   const sem = diaSemClube(mes.carreira, mundoAmanha, data);
   for (const n of [
+    ...taSelecao.noticias,
+    ...convitesSel.noticias,
     ...daLiga.noticias,
     ...rankings.noticias,
     ...doMundo.noticias,
@@ -1133,7 +1153,8 @@ function avancarSemClube(c: Carreira, mundoDoBanco: Mundo): Avanco {
   return {
     carreira,
     novidades,
-    parouPor: sem.novo ? "decisao" : doMundo.evento ? "evento" : "dia",
+    parouPor:
+      sem.novo || convitesSel.noticias.length ? "decisao" : doMundo.evento ? "evento" : "dia",
   };
 }
 

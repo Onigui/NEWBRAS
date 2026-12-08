@@ -35,11 +35,10 @@ function jogador(id: string, nascimento: string, forca: number, posicao = "A"): 
   } as unknown as Jogador;
 }
 
-function mundo(): Mundo {
+function mundo(pais = "BRA"): Mundo {
   const clubes = Array.from(
     { length: 40 },
-    (_, i) =>
-      ({ id: `c${i}`, nomeCurto: `Clube ${i}`, pais: "BRA", nivel: 80 - i }) as unknown as Clube,
+    (_, i) => ({ id: `c${i}`, nomeCurto: `Clube ${i}`, pais, nivel: 80 - i }) as unknown as Clube,
   );
   const base = [jogador("craque", "2008-05-01", 70), jogador("menino", "2011-02-01", 55, "M")];
   return {
@@ -49,7 +48,7 @@ function mundo(): Mundo {
     jogador: (id) => base.find((j) => j.id === id),
     elenco: () => [],
     base: (id) => (id === "c0" ? base : []),
-    pais: (c) => (c === "BRA" ? BRASIL : undefined),
+    pais: (c) => (c === pais ? ({ ...BRASIL, codigo: pais } as Pais) : undefined),
     clubesDoPais: () => clubes,
     datasFifa: [],
   };
@@ -92,5 +91,27 @@ describe("competições de base (17j)", () => {
     expect(sub20.artilheiros.craque ?? 0).toBeGreaterThan(0);
     expect(noticias.some((t) => t.includes("fase de liga"))).toBe(true);
     expect(base.jogadores.find((b) => b.j.id === "craque")!.extra ?? 0).toBeGreaterThan(0);
+  });
+
+  it("fora do Brasil, a copa nacional sub-20 (16 clubes em mata-mata) no lugar da Copinha", () => {
+    const m = mundo("ENG");
+    const c = novaCarreira(m, {
+      id: "c",
+      semente: "s",
+      tecnico: "T",
+      clube: "c0",
+      referencia: "2026-12-01",
+      versaoBanco: "0",
+    });
+    let base = baseDe(c, m);
+    for (let d = 0; d < 330; d++)
+      base = diaDasCompeticoesDaBase(c, m, base, somarDias(c.data, d)).base;
+    const comps = base.competicoes ?? [];
+    expect(comps.some((x) => x.tipo === "copinha")).toBe(false);
+    const copa = comps.find((x) => x.tipo === "copa-sub20")!;
+    expect(copa.clubes).toHaveLength(16);
+    expect(copa.jogos).toHaveLength(15);
+    expect(copa.campeao).toBeDefined();
+    expect(copa.jogos.every((j) => !j.neutro)).toBe(true);
   });
 });

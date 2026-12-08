@@ -2128,3 +2128,39 @@ Com isso, todos os eventos da regra "evento tem cara de evento" (01/12) têm tel
   - A disputa do 3º lugar na Copa América e na Copa Africana.
   - Zerar os amarelos depois das quartas nas copas de seleções, como na Copa do Mundo.
 - **Vários técnicos no mesmo jogo ("hot seat"):** o dono perguntou como funcionaria. A explicação está na resposta; a decisão continua com ele (proposta: v1.1, depois do lançamento).
+
+## Correção do dono (08/12/2026): a versão vendida continua genérica
+
+O dono tinha entendido "mundo real" como lugares, cidades e nomes de estádios, não jogadores. **Volta a valer a decisão de 30/11** e a resposta de antes ("mundo real na versão vendida") fica sem efeito:
+
+- **Na versão vendida:**
+  - Jogadores, clubes, ligas e competições com nomes genéricos, como o PES fez por anos: todo mundo reconhece o time, mas o nome é outro.
+  - Países e cidades com os nomes reais.
+  - Escudos gerados nas cores do clube, como já é.
+- **A comunidade** faz o que quiser com o editor (nomes reais, escudos, elencos) e troca as edições entre si, pelos pacotes e planilhas. O jogo não distribui banco real.
+- **Estádios:** muitos nomes de estádio são marcas (o "naming rights" de Allianz Parque, Neo Química Arena, Emirates, MorumBIS), e alguns nomes tradicionais também são registrados. Na versão vendida, os estádios ganham nomes genéricos (do bairro, da cidade ou inventados), e o editor deixa a comunidade pôr os reais. Nomes de competições também são marcas (Brasileirão, Libertadores, Champions League, Premier League, Copa do Mundo) e seguem a mesma regra.
+- **Continua para antes da Fase 18:** montar o banco genérico (nomes inventados para clubes, jogadores, estádios e competições), conferir o que pode ficar com nome real (países e cidades) e trocar a fonte dos elencos, que hoje é o FotMob.
+
+## Vários técnicos no mesmo jogo: aprovado (08/12/2026)
+
+O dono aprovou o modo "hot seat" (2 a 4 técnicos no mesmo computador e no mesmo salvamento, revezando a vez, como no Brasfoot clássico) e deixou a ordem comigo.
+
+- **Quando:** na v1.1, depois do lançamento, logo antes da liga entre amigos online. As duas coisas precisam da mesma mudança: separar o que é de cada técnico (clube, finanças, diretoria, notícias, conversas, seleção) do que é do mundo (competições, mercado, CPU). Feita uma vez, serve para os dois modos.
+- **Como vai funcionar** (a explicação ao dono): um calendário só; o avanço para quando qualquer técnico tem jogo ou decisão ("Vez do Técnico 2"); cada um joga a sua partida, e no confronto direto os dois comandam o mesmo jogo; propostas entre humanos esperam a vez do outro; dois técnicos não pegam a mesma seleção; um salvamento só.
+
+## 17l: as pendências que estavam sem fase (08/12/2026)
+
+- **Técnico só de seleção:**
+  - Sem clube, esperando convites, o técnico pode receber e aceitar convite de seleção e ficar só nela.
+  - Os convites de clubes continuam chegando todo mês.
+  - O avanço para nos jogos da seleção, e o botão do topo volta a ser "Ir até o próximo jogo" quando há jogo da seleção marcado.
+  - Os títulos da seleção contam, e os convites de outras seleções também chegam.
+  - Ao aceitar um clube, a seleção continua com ele (vira "clube e seleção", como antes).
+- **O clube antigo no mercado:** enquanto o técnico espera, o clube antigo compra e vende como os outros clubes da CPU.
+- **Competições de base dos outros países:**
+  - Fora do Brasil, além das ligas sub-20 e sub-17, sai a copa nacional sub-20, com nome genérico (no lugar da FA Youth Cup, da Copa del Rey juvenil, da Coppa Italia Primavera, da Coupe Gambardella e das outras).
+  - São os 16 mais fortes do país, em mata-mata de jogo único na casa do sorteado, com pênaltis no empate.
+  - Uma rodada a cada 3 semanas, a partir de 2 meses depois do início da temporada. Aparece na aba Base, com os jogos e a artilharia.
+- **Disputa do 3º lugar** também na Copa América (02/07, véspera da final) e na Copa Africana (16/07, véspera da final).
+- **Amarelos nas copas de seleções:** depois das quartas, os amarelos zeram, como na Copa do Mundo. As suspensões que já valiam continuam, e no ida e volta zeram depois do jogo de volta.
+- Motor 0.81.0. Com isso, a 17l está completa. A próxima é a 16c, que começa com o modelo para o dono aprovar.
