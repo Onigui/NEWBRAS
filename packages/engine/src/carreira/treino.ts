@@ -1,10 +1,13 @@
 /**
  * Treino e entrosamento (17j, primeira parte).
  *
- * **Treino:** o plano da semana tem foco (físico, tático, finalização, defesa ou recuperação) e
- * intensidade (leve, normal ou forte). Automático por padrão: o auxiliar alivia perto dos jogos e
- * carrega na pré-temporada. O plano mexe na recuperação diária, no risco de lesão no treino, no
- * entrosamento e na evolução dos jovens (que entra na virada da temporada, junto com os minutos).
+ * **Treino:** o treino do dia tem atividade (físico, tático, finalização, defesa, recuperação e,
+ * na 17j quarta parte, os formatos dos clubes: rondo, jogo reduzido pequeno, médio e grande e o
+ * coletivo 11 contra 11) e intensidade (leve, normal ou forte). No automático, o auxiliar segue a
+ * semana dos clubes (microciclo): recuperação depois do jogo, força com jogos pequenos 4 dias antes,
+ * coletivo 3 dias antes, finalização 2 dias antes e ativação com rondo na véspera. O treino mexe na
+ * recuperação diária, no risco de lesão, no entrosamento (o coletivo e o tático também deixam a
+ * formação mais familiar) e na evolução dos jovens (que entra na virada da temporada).
  *
  * **Entrosamento:** sai do tempo jogando e treinando junto, não de clube, liga ou país. Cada
  * jogador tem o seu (o contratado chega mais baixo; compatriotas no elenco aceleram), e o do time
@@ -17,7 +20,22 @@ import type { Carreira, Compromisso, EstadoJogador, Mundo } from "./carreira";
 import { agendaCompleta } from "./carreira";
 import { diasEntre } from "./datas";
 
-export type FocoDoTreino = "fisico" | "tatico" | "finalizacao" | "defesa" | "recuperacao";
+export type FocoDoTreino =
+  | "fisico"
+  | "tatico"
+  | "finalizacao"
+  | "defesa"
+  | "recuperacao"
+  /** Roda de posse (5 contra 2): técnica e ativação, pouca carga. */
+  | "rondo"
+  /** 3 contra 3 e 4 contra 4: muita aceleração e freada, técnica em espaço curto. */
+  | "reduzido-pequeno"
+  /** 5 contra 5 a 7 contra 7: técnica e tática juntas. */
+  | "reduzido-medio"
+  /** 8 contra 8 a 10 contra 10: corrida em alta velocidade e transições. */
+  | "reduzido-grande"
+  /** 11 contra 11, titulares contra reservas: o esquema de jogo. */
+  | "coletivo";
 export type IntensidadeDoTreino = "leve" | "normal" | "forte";
 
 export interface PlanoDeTreino {
@@ -61,8 +79,17 @@ function distanciaDosJogos(c: Carreira, data: string): { ate: number; desde: num
 }
 
 /**
- * O treino do dia. No automático: recuperação na véspera e no dia seguinte ao jogo; carga forte de
- * físico sem jogo por perto (a pré-temporada); no resto, tático e finalização alternando.
+ * O treino do dia. No automático, a semana dos clubes (microciclo, pesquisado em 03/12/2026):
+ *
+ * - Dia do jogo e o seguinte: recuperação leve; 2 dias depois, recuperação normal.
+ * - Véspera: ativação com rondo, leve.
+ * - 2 dias antes: finalização (velocidade), normal.
+ * - 3 dias antes: coletivo 11 contra 11 (o esquema), normal.
+ * - 4 dias antes: força com jogos reduzidos pequenos, forte.
+ * - 5 dias antes: jogo reduzido médio; mais longe, tático e defesa alternando.
+ * - Jogos a cada 3 ou 4 dias: sobra só recuperação e a ativação (as regras acima já dão isso).
+ * - Sem jogo por perto (pré-temporada): físico forte, jogo reduzido grande forte, jogo reduzido
+ *   pequeno forte e rondo, em rodízio.
  */
 export function treinoDoDia(
   c: Carreira,
@@ -71,31 +98,70 @@ export function treinoDoDia(
   const plano = planoDe(c);
   if (!plano.automatico) return { foco: plano.foco, intensidade: plano.intensidade };
   const { ate, desde } = distanciaDosJogos(c, data);
-  if (ate <= 1 || desde <= 1) return { foco: "recuperacao", intensidade: "leve" };
-  if (ate >= 10 && desde >= 10) return { foco: "fisico", intensidade: "forte" };
-  const semana = Math.floor(diasEntre("2026-01-05", data) / 7);
-  return { foco: semana % 2 ? "finalizacao" : "tatico", intensidade: "normal" };
+  const dia = diasEntre("2026-01-05", data);
+  if (ate >= 10 && desde >= 10) {
+    const rodizio: FocoDoTreino[] = ["fisico", "reduzido-grande", "reduzido-pequeno", "rondo"];
+    const foco = rodizio[((dia % 4) + 4) % 4]!;
+    return { foco, intensidade: foco === "rondo" ? "normal" : "forte" };
+  }
+  if (ate === 0 || desde <= 1) return { foco: "recuperacao", intensidade: "leve" };
+  if (ate === 1) return { foco: "rondo", intensidade: "leve" };
+  if (desde === 2) return { foco: "recuperacao", intensidade: "normal" };
+  if (ate === 2) return { foco: "finalizacao", intensidade: "normal" };
+  if (ate === 3) return { foco: "coletivo", intensidade: "normal" };
+  if (ate === 4) return { foco: "reduzido-pequeno", intensidade: "forte" };
+  if (ate === 5) return { foco: "reduzido-medio", intensidade: "normal" };
+  return { foco: dia % 2 ? "defesa" : "tatico", intensidade: "normal" };
 }
 
 type Treino = ReturnType<typeof treinoDoDia>;
 
+/**
+ * O que cada atividade faz, além da intensidade: recuperação da condição, risco de lesão,
+ * entrosamento por dia e familiaridade da formação por dia (pela pesquisa: os jogos pequenos
+ * cansam e machucam mais e dão mais toques na bola; os grandes, mais corrida em velocidade e mais
+ * esquema; o rondo é leve e técnico).
+ */
+const EFEITO: Record<
+  FocoDoTreino,
+  { recupera: number; lesao: number; entrosamento: number; formacao: number }
+> = {
+  fisico: { recupera: 1.1, lesao: 1, entrosamento: 0.12, formacao: 0 },
+  tatico: { recupera: 1, lesao: 1, entrosamento: 0.35, formacao: 0.3 },
+  finalizacao: { recupera: 1, lesao: 1, entrosamento: 0.12, formacao: 0 },
+  defesa: { recupera: 1, lesao: 1, entrosamento: 0.12, formacao: 0 },
+  recuperacao: { recupera: 1.3, lesao: 0.5, entrosamento: 0.05, formacao: 0 },
+  rondo: { recupera: 1.1, lesao: 0.7, entrosamento: 0.15, formacao: 0 },
+  "reduzido-pequeno": { recupera: 0.85, lesao: 1.2, entrosamento: 0.15, formacao: 0 },
+  "reduzido-medio": { recupera: 0.95, lesao: 1, entrosamento: 0.25, formacao: 0.1 },
+  "reduzido-grande": { recupera: 0.9, lesao: 1.1, entrosamento: 0.3, formacao: 0.2 },
+  coletivo: { recupera: 0.95, lesao: 1, entrosamento: 0.4, formacao: 0.5 },
+};
+
 /** A recuperação diária da condição, multiplicada pelo treino. */
 export function fatorDeRecuperacao(t: Treino): number {
   const base = t.intensidade === "leve" ? 1.2 : t.intensidade === "forte" ? 0.85 : 1;
-  return base * (t.foco === "recuperacao" ? 1.3 : t.foco === "fisico" ? 1.1 : 1);
+  return base * EFEITO[t.foco].recupera;
 }
 
 /** O risco de lesão no treino, multiplicado pelo treino. */
 export function fatorDeLesaoNoTreino(t: Treino): number {
   if (t.foco === "recuperacao") return 0.5;
-  return t.intensidade === "leve" ? 0.6 : t.intensidade === "forte" ? 1.5 : 1;
+  return (
+    (t.intensidade === "leve" ? 0.6 : t.intensidade === "forte" ? 1.5 : 1) * EFEITO[t.foco].lesao
+  );
 }
 
 /** Entrosamento ganho num dia de treino. */
 export function entrosamentoDoTreino(t: Treino): number {
-  const base = t.foco === "tatico" ? 0.35 : t.foco === "recuperacao" ? 0.05 : 0.12;
-  return base * (t.intensidade === "forte" ? 1.2 : t.intensidade === "leve" ? 0.8 : 1);
+  return (
+    EFEITO[t.foco].entrosamento *
+    (t.intensidade === "forte" ? 1.2 : t.intensidade === "leve" ? 0.8 : 1)
+  );
 }
+
+/** Familiaridade da formação ganha num dia de treino (coletivo e tático, sobretudo). */
+export const formacaoDoTreino = (t: Treino): number => EFEITO[t.foco].formacao;
 
 const DO_FOCO: Record<FocoDoTreino, Partial<Record<Posicao, number>>> = {
   fisico: {},
@@ -103,7 +169,28 @@ const DO_FOCO: Record<FocoDoTreino, Partial<Record<Posicao, number>>> = {
   finalizacao: { A: 1.5, M: 1.3, Z: 0.6, L: 0.7, G: 0.4 },
   defesa: { Z: 1.5, L: 1.3, G: 1.2, M: 0.8, A: 0.5 },
   recuperacao: { G: 0, L: 0, Z: 0, M: 0, A: 0 },
+  rondo: { M: 1.2, L: 1, Z: 0.8, A: 1, G: 0.4 },
+  "reduzido-pequeno": { A: 1.3, M: 1.2, L: 1.1, Z: 1, G: 0.8 },
+  "reduzido-medio": {},
+  "reduzido-grande": { L: 1.2, A: 1.1, M: 1, Z: 1, G: 0.6 },
+  coletivo: { G: 0.9, L: 0.9, Z: 0.9, M: 0.9, A: 0.9 },
 };
+
+/** A formação do time fica mais familiar com o treino do dia (fora das férias). */
+export function formacaoNoTreino(c: Carreira, data: string): Carreira {
+  const ganho = formacaoDoTreino(treinoDoDia(c, data));
+  const formacao = c.escalacao?.formacao;
+  if (!ganho || !formacao) return c;
+  const atual = familiaridadeDa(c, formacao);
+  if (atual >= 100) return c;
+  return {
+    ...c,
+    formacoes: {
+      ...(c.formacoes ?? {}),
+      [formacao]: Math.min(100, Math.round((atual + ganho) * 100) / 100),
+    },
+  };
+}
 
 /**
  * Força ganha num dia de treino (fração; o inteiro entra na virada da temporada). Só os jovens

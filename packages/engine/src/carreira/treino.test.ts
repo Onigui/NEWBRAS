@@ -9,6 +9,7 @@ import {
   fatorDeLesaoNoTreino,
   fatorDeRecuperacao,
   mudarTreino,
+  formacaoNoTreino,
   treinoDoDia,
 } from "./treino";
 
@@ -30,16 +31,28 @@ const carreira = (agenda: { data: string }[], treino?: Carreira["treino"]) =>
 
 describe("treino e entrosamento (17j)", () => {
   it("o automático alivia perto do jogo e carrega longe dele", () => {
-    expect(treinoDoDia(carreira([{ data: "2027-03-11" }]), "2027-03-10")).toEqual({
+    // A semana dos clubes: véspera com rondo leve; dia seguinte ao jogo, recuperação.
+    const semana = (proximo: string, ultimo = "2027-03-03") =>
+      treinoDoDia(carreira([{ data: proximo }, { data: ultimo }]), "2027-03-10");
+    expect(semana("2027-03-11")).toEqual({ foco: "rondo", intensidade: "leve" });
+    expect(semana("2027-03-12")).toEqual({ foco: "finalizacao", intensidade: "normal" });
+    expect(semana("2027-03-13")).toEqual({ foco: "coletivo", intensidade: "normal" });
+    expect(semana("2027-03-14")).toEqual({ foco: "reduzido-pequeno", intensidade: "forte" });
+    expect(semana("2027-03-15")).toEqual({ foco: "reduzido-medio", intensidade: "normal" });
+    expect(semana("2027-03-17", "2027-03-09")).toEqual({
       foco: "recuperacao",
       intensidade: "leve",
     });
-    expect(treinoDoDia(carreira([{ data: "2027-04-30" }]), "2027-03-10").foco).toBe("fisico");
-    const meio = treinoDoDia(
-      carreira([{ data: "2027-03-15" }, { data: "2027-03-05" }]),
-      "2027-03-10",
+    expect(semana("2027-03-17", "2027-03-08")).toEqual({
+      foco: "recuperacao",
+      intensidade: "normal",
+    });
+    // Jogos a cada 3 dias: só recuperação e ativação.
+    expect(semana("2027-03-11", "2027-03-08").foco).toBe("rondo");
+    // Pré-temporada: rodízio de carga.
+    expect(["fisico", "reduzido-grande", "reduzido-pequeno", "rondo"]).toContain(
+      treinoDoDia(carreira([{ data: "2027-04-30" }]), "2027-03-10").foco,
     );
-    expect(["tatico", "finalizacao"]).toContain(meio.foco);
     // Fora do automático vale o que o técnico escolheu.
     const manual = mudarTreino(carreira([{ data: "2027-03-11" }]), {
       automatico: false,
@@ -77,5 +90,18 @@ describe("treino e entrosamento (17j)", () => {
     expect(fatorDeEntrosamento(70)).toBe(1);
     expect(fatorDeEntrosamento(50)).toBeCloseTo(1 - (20 / 35) * 0.05);
     expect(fatorDeEntrosamento(20)).toBeCloseTo(0.95);
+  });
+});
+
+describe("coletivo deixa a formação mais familiar (17j, quarta parte)", () => {
+  it("3 dias antes do jogo, o coletivo soma 0,5 na formação usada; a recuperação não soma", () => {
+    const base = {
+      ...carreira([{ data: "2027-03-13" }, { data: "2027-03-03" }]),
+      escalacao: { formacao: "4-4-2" },
+      formacoes: { "4-4-2": 70 },
+    } as unknown as Carreira;
+    expect(formacaoNoTreino(base, "2027-03-10").formacoes?.["4-4-2"]).toBe(70.5);
+    const depois = { ...base, agenda: [{ ...base.agenda[0]!, data: "2027-03-09" }] } as Carreira;
+    expect(formacaoNoTreino(depois, "2027-03-10")).toBe(depois);
   });
 });

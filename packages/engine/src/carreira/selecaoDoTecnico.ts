@@ -5,7 +5,11 @@
  */
 import type { Clube, Jogador, Posicao } from "@newbras/data";
 import { marcar, type TextoMarcado } from "@newbras/textos";
-import { avancarCompeticao, lancarResultado } from "../competicoes/competicao";
+import {
+  avancarCompeticao,
+  lancarResultado,
+  nomeCurtoDaCompeticao,
+} from "../competicoes/competicao";
 import { jogarDia } from "../competicoes/mundo";
 import type { Cobradores, ResultadoPartida } from "../partida/tipos";
 import { Rng } from "../rng";
@@ -22,6 +26,7 @@ import type {
   Noticia,
   ResultadoCompromisso,
 } from "./carreira";
+import { estadoDe, suspensosNaCompeticao } from "./carreira";
 import { somarDias } from "./datas";
 import { freioDoCapitaoDaSelecao } from "./vestiario";
 import { mexerNaReputacao, nivelAlcancado, perfilDe, type ConviteDeEmprego } from "./tecnico";
@@ -309,8 +314,14 @@ export function deixarSelecao(c: Carreira, mundo: Mundo, motivo: "pediu" | "demi
 }
 
 /** Os convocados que estão machucados no clube do técnico ou nos clubes da CPU. */
-export function indisponiveisNaSelecao(c: Carreira, mundo: Mundo, data: string): Set<string> {
-  const ids = new Set<string>();
+export function indisponiveisNaSelecao(
+  c: Carreira,
+  mundo: Mundo,
+  data: string,
+  competicao?: string,
+): Set<string> {
+  // Os suspensos na competição (cartões em jogos de seleção, 17j) e os lesionados.
+  const ids = suspensosNaCompeticao(c, competicao);
   const pais = c.selecao?.pais;
   if (!pais) return ids;
   for (const j of mundo.elenco(pais)) {
@@ -322,6 +333,9 @@ export function indisponiveisNaSelecao(c: Carreira, mundo: Mundo, data: string):
   }
   return ids;
 }
+
+/** Na seleção, 2 amarelos na mesma competição suspendem (como nas copas da Fifa). */
+export const AMARELOS_SUSPENSAO_SELECAO = 2;
 
 /**
  * Lança um jogo da seleção do técnico: o placar na competição (ou no amistoso), a campanha e a
@@ -420,6 +434,36 @@ export function registrarJogoDaSelecao(
     const antes = jogadores[ev.jogador];
     if (antes) jogadores[ev.jogador] = { ...antes, lesao };
   }
+  // Cartões e suspensões no jogo oficial (17j): vermelho ou 2 amarelos na competição suspendem o
+  // próximo jogo dela; quem estava suspenso e não jogou cumpriu.
+  const suspensos: string[] = [];
+  if (oficial && x.competicao) {
+    const comp = x.competicao;
+    const usados = new Set(
+      r.jogadores.filter((e) => e.time === nosso && e.papel !== null).map((e) => e.id),
+    );
+    for (const j of mundo.elenco(s.pais)) {
+      const antes = jogadores[j.id] ?? estadoDe(c, j.id);
+      const devia = antes.suspensoes?.[comp] ?? 0;
+      if (devia > 0 && !usados.has(j.id))
+        jogadores[j.id] = { ...antes, suspensoes: { ...antes.suspensoes, [comp]: devia - 1 } };
+    }
+    for (const e of r.jogadores) {
+      if (e.time !== nosso || (!e.amarelos && !e.vermelho)) continue;
+      const antes = jogadores[e.id] ?? estadoDe(c, e.id);
+      const amarelos = (antes.amarelosPorCompeticao?.[comp] ?? 0) + (e.vermelho ? 0 : e.amarelos);
+      const suspende = e.vermelho || amarelos >= AMARELOS_SUSPENSAO_SELECAO ? 1 : 0;
+      jogadores[e.id] = {
+        ...antes,
+        amarelosPorCompeticao: {
+          ...antes.amarelosPorCompeticao,
+          [comp]: amarelos >= AMARELOS_SUSPENSAO_SELECAO ? 0 : amarelos,
+        },
+        suspensoes: { ...antes.suspensoes, [comp]: (antes.suspensoes?.[comp] ?? 0) + suspende },
+      };
+      if (suspende) suspensos.push(e.id);
+    }
+  }
   const nomes = {
     casa: clubeOuSelecao(mundo, nosso === "casa" ? s.pais : x.adversario)?.nomeCurto ?? "",
     fora: clubeOuSelecao(mundo, nosso === "casa" ? x.adversario : s.pais)?.nomeCurto ?? "",
@@ -449,6 +493,22 @@ export function registrarJogoDaSelecao(
       ...c.noticias,
     ].slice(0, 200),
   };
+  const competicao = x.competicao ? mundo.competicao(x.competicao) : undefined;
+  for (const id of suspensos)
+    carreira = {
+      ...carreira,
+      noticias: [
+        {
+          data: c.data,
+          tipo: "elenco" as const,
+          ...marcar("{jogador} está suspenso para o próximo jogo da {competicao}.", {
+            jogador: mundo.jogador(id)?.nome ?? id,
+            competicao: competicao ? nomeCurtoDaCompeticao(competicao) : (x.competicao ?? ""),
+          }),
+        },
+        ...carreira.noticias,
+      ].slice(0, 200),
+    };
   if (oficial)
     carreira = mexerNaReputacao(carreira, mundo, venceu ? 0.3 : perdeu ? -0.2 : 0, c.data);
   if (confianca < CONFIANCA_DEMISSAO) carreira = deixarSelecao(carreira, mundo, "demitido");

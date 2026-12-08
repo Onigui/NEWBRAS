@@ -79,6 +79,7 @@ import {
   entrosamentoDoTime,
   fatorDeEntrosamento,
   fatorDeRecuperacao,
+  formacaoNoTreino,
   treinoDoDia,
   type PlanoDeTreino,
 } from "./treino";
@@ -942,6 +943,9 @@ export function avancarDia(c: Carreira, mundoDoBanco: Mundo): Avanco {
     }
   const mercado = diaDoMercado(c, mundoAmanha, data);
   const cpu = mercadoDaCpu(c, mundoAmanha, data);
+  // O coletivo e o tático deixam a formação mais familiar (17j; nas férias não tem treino).
+  const ferias = emFerias(mundo.pais(mundo.clube(c.clube)?.pais ?? ""), data);
+  const formacoes = ferias ? c.formacoes : formacaoNoTreino(c, data).formacoes;
   for (const n of [
     ...convocados.noticias,
     ...(apresentacao ? [apresentacao] : []),
@@ -959,6 +963,7 @@ export function avancarDia(c: Carreira, mundoDoBanco: Mundo): Avanco {
     data,
     competicoes,
     jogadores: dia.jogadores,
+    ...(formacoes ? { formacoes } : {}),
     ...(base.base ? { base: base.base } : {}),
     ...(mercado.propostas !== c.propostas ? { propostas: mercado.propostas ?? [] } : {}),
     ...(mercado.boatos !== c.boatos ? { boatos: mercado.boatos ?? [] } : {}),
@@ -1331,7 +1336,7 @@ export function timeDoCompromisso(
   const daSelecao = !!c.selecao && clubeId === c.selecao.pais;
   const humano = clubeId === c.clube || daSelecao;
   const suspensos = daSelecao
-    ? indisponiveisNaSelecao(c, mundo, data ?? c.data)
+    ? indisponiveisNaSelecao(c, mundo, data ?? c.data, competicao)
     : humano
       ? indisponiveisNoJogo(c, mundo, competicao, data ?? c.data)
       : new Set<string>();

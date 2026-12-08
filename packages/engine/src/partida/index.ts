@@ -16,5 +16,5 @@ export {
   type OpcoesEscalacao,
 } from "./escalacao";
 export { COMPORTAMENTO, type Comportamento } from "./funcoes";
-export { Partida, simularPartida } from "./motor";
+export { Partida, simularPartida, type GritoDoTecnico, type ReacaoAoGrito } from "./motor";
 export { rotuloMinuto, textoDoEvento, type ContextoNarracao } from "./narracao";
