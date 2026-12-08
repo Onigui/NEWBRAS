@@ -198,6 +198,10 @@ interface Time {
   forma: number;
   /** Time que já goleia relaxa um pouco. */
   acomodacao: number;
+  /** Grito da beira do campo valendo (17j): rendimento e faltas até o segundo `ate`. */
+  grito?: { tipo: GritoDoTecnico; ate: number; fator: number; faltas: number };
+  /** Segundo do último grito (um a cada 10 minutos de jogo). */
+  ultimoGrito?: number;
   /**
    * O técnico decide na hora (partida ao vivo): o lesionado fica em campo, no sacrifício, até ele
    * escolher a troca. Fora disso (simulação, pular para o fim), o motor troca sozinho.
@@ -207,6 +211,16 @@ interface Time {
 
 /** Quanto rende quem joga machucado (atributos e passada). */
 const NO_SACRIFICIO = 0.6;
+
+/**
+ * Gritos da beira do campo (17j, quarta parte; esperavam o vestiário da Fase 17): exigir mais,
+ * elogiar, acalmar e cobrar concentração. Cada um vale 10 minutos de jogo, e o técnico grita no
+ * máximo uma vez a cada 10 minutos.
+ */
+export type GritoDoTecnico = "exigir" | "elogiar" | "acalmar" | "concentracao";
+/** Como o time recebeu o grito. */
+export type ReacaoAoGrito = "bem" | "nada" | "mal";
+const DURACAO_DO_GRITO = 600;
 
 function estatisticasVazias(): EstatisticasTime {
   return {
@@ -758,6 +772,63 @@ export class Partida {
     return { ...this.montarQuadro(), dono };
   }
 
+  /** Se o técnico já pode gritar de novo (um grito a cada 10 minutos de jogo). */
+  podeGritar(lado: LadoCampo): boolean {
+    const time = this.times[lado];
+    return !this.encerrada && this.t - (time.ultimoGrito ?? -DURACAO_DO_GRITO) >= DURACAO_DO_GRITO;
+  }
+
+  /**
+   * Grito da beira do campo (17j). O efeito depende do placar, do minuto e da moral do time, e vale
+   * 10 minutos de jogo:
+   *
+   * - **Exigir mais:** perdendo ou empatando, o time rende 3% a mais (com moral abaixo de 40, sente a
+   *   pressão e rende 1% a menos); ganhando por 1, 1,5%; ganhando por mais, nada.
+   * - **Elogiar:** ganhando ou empatando, 2% a mais; perdendo, não convence; goleando (3 ou mais),
+   *   o time relaxa ainda mais (1% a menos).
+   * - **Acalmar:** 30% menos faltas (e cartões), com 0,5% a menos de intensidade.
+   * - **Cobrar concentração:** 1% a mais; a partir dos 75 minutos, 2,5% (segurar o resultado).
+   */
+  gritar(lado: LadoCampo, tipo: GritoDoTecnico): ReacaoAoGrito | null {
+    if (!this.podeGritar(lado)) return null;
+    const time = this.times[lado];
+    const [gc, gf] = this.placarAtual;
+    const saldo = lado === "casa" ? gc - gf : gf - gc;
+    const minuto = this.minutoDe(this.s).minuto;
+    const moral = time.dados.moral ?? 50;
+    const faltas = tipo === "acalmar" ? 0.7 : 1;
+    const fator =
+      tipo === "exigir"
+        ? saldo <= 0
+          ? moral < 40
+            ? 0.99
+            : 1.03
+          : saldo === 1
+            ? 1.015
+            : 1
+        : tipo === "elogiar"
+          ? saldo >= 3
+            ? 0.99
+            : saldo >= 0
+              ? 1.02
+              : 1
+          : tipo === "acalmar"
+            ? 0.995
+            : minuto >= 75
+              ? 1.025
+              : 1.01;
+    time.ultimoGrito = this.t;
+    time.grito = { tipo, ate: this.t + DURACAO_DO_GRITO, fator, faltas };
+    for (const a of time.atletas) this.renovar(a);
+    return tipo === "acalmar" ? "bem" : fator > 1 ? "bem" : fator < 1 ? "mal" : "nada";
+  }
+
+  /** O grito valendo agora, se houver. */
+  gritoAtivo(lado: LadoCampo): GritoDoTecnico | null {
+    const g = this.times[lado].grito;
+    return g && this.t < g.ate ? g.tipo : null;
+  }
+
   /** Troca a tática inteira (um estilo pronto, por exemplo). */
   mudarTatica(lado: LadoCampo, tatica: Tatica): void {
     this.aplicarTatica(this.times[lado], normalizarTatica(tatica));
@@ -936,7 +1007,8 @@ export class Partida {
       ? 0.7 + 0.3 * (a.condicao / 100)
       : 0.9 + 0.1 * (a.condicao / 100);
     const time = this.times[a.lado];
-    const ajuste = (time.dados.ajuste ?? 1) * time.forma * time.acomodacao * a.forma;
+    const ajuste =
+      (time.dados.ajuste ?? 1) * time.forma * time.acomodacao * a.forma * (time.grito?.fator ?? 1);
     const machucado = a.est.lesionado ? NO_SACRIFICIO : 1;
     const valor = limitar(base * a.fator * condicao * ajuste * machucado, 1, 100);
     a.efetivosD[nome] = valor;
@@ -971,7 +1043,8 @@ export class Partida {
     const base = cravada ?? notaDeCobranca(a.j, tipo);
     const condicao = 0.9 + 0.1 * (a.condicao / 100);
     const time = this.times[a.lado];
-    const ajuste = (time.dados.ajuste ?? 1) * time.forma * time.acomodacao * a.forma;
+    const ajuste =
+      (time.dados.ajuste ?? 1) * time.forma * time.acomodacao * a.forma * (time.grito?.fator ?? 1);
     const machucado = a.est.lesionado ? NO_SACRIFICIO : 1;
     return limitar(base * a.fator * condicao * ajuste * machucado, 1, 100);
   }
@@ -2039,7 +2112,9 @@ export class Partida {
       (marcador.ind.bote === 1 ? 1.35 : marcador.ind.bote === -1 ? 0.72 : 1);
     // Na área, o defensor evita derrubar: falta ali é pênalti.
     const naAreaDrible = naArea(noQuadro(dono.pos, this.paraDireita(dono.lado)));
-    const agressivo = 0.7 + 0.6 * (this.sub(marcador, "agressividade") / 100);
+    const agressivo =
+      (0.7 + 0.6 * (this.sub(marcador, "agressividade") / 100)) *
+      (this.times[marcador.lado].grito?.faltas ?? 1);
     if (this.rng.chance(0.17 * dureza * agressivo * (naAreaDrible ? 0.15 : 1))) {
       this.falta(marcador, dono);
       return;
@@ -2069,7 +2144,9 @@ export class Partida {
       1.03 *
       (marcador.ind.bote === 1 ? 1.15 : marcador.ind.bote === -1 ? 0.8 : 1);
     // Agressividade: quem gosta da dividida dá mais botes e faz mais falta.
-    const agressivo = 0.7 + 0.6 * (this.sub(marcador, "agressividade") / 100);
+    const agressivo =
+      (0.7 + 0.6 * (this.sub(marcador, "agressividade") / 100)) *
+      (this.times[marcador.lado].grito?.faltas ?? 1);
     if (!this.rng.chance(0.1 * dureza * marcador.comp.bote * agressivo)) return false;
     // Carrinho: quem desliza melhor do que desarma em pé às vezes vai no chão (arrisca mais falta).
     const deCarrinho =
@@ -3193,6 +3270,12 @@ export class Partida {
       const saldo =
         this.placarAtual[lado === "casa" ? 0 : 1] - this.placarAtual[lado === "casa" ? 1 : 0];
       this.times[lado].acomodacao = saldo >= 3 ? 0.96 : 1;
+      // O grito da beira do campo passou.
+      const time = this.times[lado];
+      if (time.grito && this.t >= time.grito.ate) {
+        delete time.grito;
+        for (const a of time.atletas) this.renovar(a);
+      }
     }
     for (const time of Object.values(this.times)) this.verGatilhos(time, minuto);
     // O técnico da CPU lê o jogo: a cada 5 minutos e logo depois de gol ou expulsão.

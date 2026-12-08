@@ -14,8 +14,10 @@ import {
   textoDoEvento,
   type Evento,
   type Formacao,
+  type GritoDoTecnico,
   type LadoCampo,
   type OpcoesPartida,
+  type ReacaoAoGrito,
   type ResultadoPartida,
   type TimePartida,
 } from "@newbras/engine";
@@ -703,6 +705,7 @@ function Comando({
           <span className="text-xs text-suave">{t("Atalho: Shift + 1, 2 ou 3.")}</span>
         </div>
       )}
+      {parte === "instrucoes" && <Gritos lado={lado} partida={partida} onMudou={onMudou} />}
       {parte === "instrucoes" && (
         <PainelDeTatica
           tatica={tatica}
@@ -789,5 +792,89 @@ function Comando({
         </section>
       )}
     </>
+  );
+}
+
+const GRITOS: { tipo: GritoDoTecnico; nome: string; dica: string }[] = [
+  {
+    tipo: "exigir",
+    nome: t("Exigir mais"),
+    dica: t(
+      "Perdendo ou empatando, o time rende 3% a mais por 10 minutos (com moral baixa, sente a pressão). Ganhando por mais de 1, não muda nada.",
+    ),
+  },
+  {
+    tipo: "elogiar",
+    nome: t("Elogiar"),
+    dica: t(
+      "Ganhando ou empatando, 2% a mais por 10 minutos. Perdendo, não convence; goleando, o time relaxa ainda mais.",
+    ),
+  },
+  {
+    tipo: "acalmar",
+    nome: t("Acalmar"),
+    dica: t("30% menos faltas e cartões por 10 minutos, com um pouco menos de intensidade."),
+  },
+  {
+    tipo: "concentracao",
+    nome: t("Cobrar concentração"),
+    dica: t("1% a mais por 10 minutos; a partir dos 75 minutos, 2,5% para segurar o resultado."),
+  },
+];
+
+/** Gritos da beira do campo (17j): um a cada 10 minutos de jogo, cada um vale 10 minutos. */
+function Gritos({
+  lado,
+  partida,
+  onMudou,
+}: {
+  lado: LadoCampo;
+  partida: ReturnType<typeof usePartidaAoVivo>["partida"];
+  onMudou: () => void;
+}) {
+  const [reacao, setReacao] = useState<{ tipo: GritoDoTecnico; como: ReacaoAoGrito } | null>(null);
+  const ativo = partida.gritoAtivo(lado);
+  const pode = partida.podeGritar(lado);
+  const nome = (tipo: GritoDoTecnico) => GRITOS.find((g) => g.tipo === tipo)?.nome ?? tipo;
+  return (
+    <div className="mb-3 flex flex-wrap items-center gap-2 rounded-md bg-white/5 p-3">
+      <span className="text-sm font-bold text-canarinho">{t("Gritos da beira do campo")}</span>
+      {GRITOS.map((g) => (
+        <button
+          key={g.tipo}
+          type="button"
+          disabled={!pode}
+          title={g.dica}
+          aria-pressed={ativo === g.tipo}
+          onClick={() => {
+            const como = partida.gritar(lado, g.tipo);
+            if (como) {
+              setReacao({ tipo: g.tipo, como });
+              onMudou();
+            }
+          }}
+          className={`rounded px-3 py-1 text-sm font-bold ${
+            ativo === g.tipo
+              ? "bg-canarinho text-placar"
+              : pode
+                ? "bg-white/10 hover:bg-white/20 focus-visible:bg-white/20"
+                : "cursor-not-allowed bg-white/5 text-suave"
+          }`}
+        >
+          {g.nome}
+        </button>
+      ))}
+      <span className="text-xs text-suave" aria-live="polite">
+        {reacao && ativo === reacao.tipo
+          ? reacao.como === "bem"
+            ? t("{grito}: o time respondeu.", { grito: nome(reacao.tipo) })
+            : reacao.como === "mal"
+              ? t("{grito}: o time não reagiu bem.", { grito: nome(reacao.tipo) })
+              : t("{grito}: não mudou nada agora.", { grito: nome(reacao.tipo) })
+          : pode
+            ? t("Um grito vale 10 minutos de jogo.")
+            : t("Espere 10 minutos de jogo para gritar de novo.")}
+      </span>
+    </div>
   );
 }

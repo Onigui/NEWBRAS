@@ -285,7 +285,7 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
     const x = compromissoDoDia(c) ?? proximoCompromisso(c);
     if (!x) return new Set<string>();
     return x.selecao
-      ? indisponiveisNaSelecao(c, mundo, x.data)
+      ? indisponiveisNaSelecao(c, mundo, x.data, x.competicao)
       : indisponiveisNoJogo(c, mundo, x.competicao, x.data);
   }, [c, mundo]);
   const avisosHoje = useMemo(() => {

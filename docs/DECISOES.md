@@ -2008,3 +2008,73 @@ O dono pediu para passar o cronograma, o DECISOES, o IDEIAS e o PARIDADE atrás 
   - No motor, a fase de grupos ganhou `neutro` e `emCasa` (a rodada e os times que jogam em casa nela).
 - Com isso, a **terceira parte da 17j está completa**: torcida e mercado, perda de pontos da CPU, recordes, período sem clube, 3º lugar e centenário. Próximo: a 17k (eventos com cena).
 - Motor 0.79.0.
+
+## Partida em 2.5D em vez de 3D (decisão do dono, 08/12/2026)
+
+Substitui a ideia de "Partida em 3D" de 02/12/2026. O dono perguntou se o 3D de verdade ficaria bom no NewBras e se a partida não teria de durar uns 20 minutos para dar para acompanhar.
+
+- **2.5D, não 3D com bonecos animados:**
+  - O motor é 2D por dentro (posição no campo, e a altura da bola só para a tela). Bonecos 3D teriam de inventar corrida, chute, cabeceio e queda, e sem um investimento enorme em animação fica com cara de amador (o próprio Football Manager é criticado pelo 3D dele).
+  - O 2.5D mostra o que o motor calcula: campo em perspectiva com câmera de TV que segue a bola e aproxima nos lances de perigo, jogadores estilizados como miniaturas ou jogadores de botão (cor da camisa e número), bola com sombra mostrando a altura, luz, grama listrada e torcida em volta.
+  - Leve: roda no navegador, em PC fraco e no celular.
+  - Continua opção, ao lado do mini-campo 2D, e no estilo já aprovado (próprio, não realista; câmeras de TV, do alto e atrás do gol).
+- **Duração:** os 90 minutos inteiros acelerados viram bagunça, mas 20 minutos obrigatórios cansam (são 50 a 60 jogos por temporada). Fica a exibição por lances que já existe, com as mesmas três opções:
+  - **Lances principais** (padrão): uns 4 a 6 minutos por jogo, cada lance visto com calma.
+  - **Lances estendidos:** uns 8 a 12 minutos.
+  - **Jogo inteiro:** 20 minutos ou mais, para quem quer viver o jogo todo.
+  - Mais o **replay do gol** de outro ângulo.
+- **Quando:** depois da 16c, junto das animações de entrada e intervalo e do clima. No começo da etapa, uma demo com dois estilos lado a lado (miniaturas e jogadores de botão) para o dono escolher.
+
+## Segunda revisão de pendências (pedido do dono, 08/12/2026)
+
+Nova passada pelo DECISOES, o IDEIAS, o PARIDADE e o cronograma depois da 17j.
+
+**Da primeira revisão (03/12):** tudo feito na 17j, menos o que já tinha lugar marcado: os eventos com cena (17k, a próxima), o mapa de calor e de passes (16c) e os desafios e o cartão da temporada (17i).
+
+**Ficaram para trás e entram agora, antes da 17k (quarta parte da 17j):**
+
+| Item                                                                                                                                                         | De onde veio                                            | Situação                                                                             |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Cartões e suspensões nos jogos de seleção                                                                                                                    | Fase 15 ("para depois")                                 | Só a lesão tira o jogador da seleção; cartão em jogo de seleção não suspende ninguém |
+| Coletivos e a semana de treino como nos clubes (microciclo, rondo, jogos reduzidos pequeno, médio e grande, coletivo 11 contra 11), cada um com o seu efeito | 17j, primeira parte ("segunda leva"), pesquisa de 03/12 | Não feito: o treino automático ainda só alterna tático e finalização por semana      |
+| Gritos da beira do campo durante o jogo (exigir mais, acalmar, elogiar, cobrar concentração)                                                                 | Táticas da 17c ("esperam o vestiário da Fase 17")       | Não feito                                                                            |
+
+**Continuam com lugar marcado (não entram agora):** assistir aos coletivos e ao jogo de base e as linhas de entrosamento entre vizinhos (com a tela nova da 16c); partida em 2.5D, animações de entrada e intervalo e clima (depois da 16c); modo história, desafios e cartão da temporada (17i).
+
+**Ficam para depois, sem fase (o dono decide se e quando):** o técnico só de seleção (sem clube); o clube antigo contratando enquanto o técnico espera convites; competições de base dos outros países além da liga nacional; disputa do 3º lugar em outras competições que têm (Copa América e Copa Africana).
+
+**Decisões que ainda esperam o dono:** vários técnicos humanos no mesmo jogo ("hot seat", proposto para a v1.1) e mundo real ou fictício na versão vendida (antes da Fase 18).
+
+## 17j, quarta parte: suspensões na seleção, a semana de treino dos clubes e os gritos da beira do campo (08/12/2026)
+
+- **Cartões e suspensões nos jogos de seleção:**
+  - Vermelho, ou 2 amarelos na mesma competição, suspende o próximo jogo da seleção nela (no clube continuam 3 amarelos).
+  - Quem estava suspenso e não jogou cumpriu.
+  - O suspenso fica fora da escalação da seleção, e sai a notícia.
+  - Amistoso não conta. Zerar os amarelos depois das quartas, como na Copa do Mundo, fica para depois.
+- **A semana de treino dos clubes** (pesquisa de 03/12/2026):
+  - Atividades novas no treino: rondo, jogo reduzido pequeno (3 contra 3, 4 contra 4), médio (5 contra 5 a 7 contra 7), grande (8 contra 8 a 10 contra 10) e coletivo (titulares contra reservas).
+    - Cada uma muda a recuperação, o risco de lesão, o entrosamento e quem evolui.
+    - Os jogos pequenos cansam e machucam mais e dão mais técnica; os grandes, mais corrida e esquema.
+    - O rondo é leve e técnico.
+    - O coletivo é o que mais dá entrosamento.
+  - **O coletivo e o tático deixam a formação mais familiar:** +0,5 e +0,3 por dia (o médio e o grande também somam um pouco).
+  - **No automático, o auxiliar segue o microciclo:**
+    - Dia do jogo e o seguinte: recuperação leve; 2 dias depois, recuperação normal.
+    - Jogos reduzidos pequenos, fortes, 4 dias antes.
+    - Coletivo 3 dias antes.
+    - Finalização 2 dias antes.
+    - Rondo leve na véspera.
+    - 5 dias antes, jogo reduzido médio; mais longe, tático e defesa alternando.
+    - Sem jogo por perto (pré-temporada): rodízio de físico, jogo grande e jogo pequeno fortes, mais o rondo.
+    - Com jogos a cada 3 ou 4 dias, sobram a recuperação e a ativação.
+  - **Na tela:** o quadro "Treino" no Plantel mostra os próximos 7 dias, e as atividades novas também podem ser escolhidas à mão.
+  - Assistir ao coletivo fica para a tela nova da 16c, como já estava anotado.
+- **Gritos da beira do campo:**
+  - Na aba Instruções da partida: exigir mais, elogiar, acalmar e cobrar concentração. Cada grito vale 10 minutos de jogo, e dá para gritar uma vez a cada 10 minutos.
+  - **Exigir mais:** perdendo ou empatando, +3% (com moral abaixo de 40, o time sente a pressão: −1%); ganhando por 1, +1,5%; por mais, nada.
+  - **Elogiar:** ganhando ou empatando, +2%; perdendo, não convence; goleando, o time relaxa ainda mais (−1%).
+  - **Acalmar:** 30% menos faltas e cartões, com 0,5% a menos de intensidade.
+  - **Cobrar concentração:** +1%; dos 75 minutos em diante, +2,5%.
+  - A tela diz se o time respondeu, não reagiu bem ou não mudou nada.
+- Motor 0.80.0.

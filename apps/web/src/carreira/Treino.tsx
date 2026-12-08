@@ -4,7 +4,9 @@
  */
 import {
   ENTROSAMENTO_SEM_DESCONTO,
+  dataCurta,
   entrosamentoDoTime,
+  somarDias,
   fatorDeEntrosamento,
   mudarTreino,
   planoDe,
@@ -22,6 +24,30 @@ const FOCO: Record<FocoDoTreino, { nome: string; dica: string }> = {
   finalizacao: { nome: t("Finalização"), dica: t("Atacantes e meias jovens evoluem mais.") },
   defesa: { nome: t("Defesa"), dica: t("Zagueiros, laterais e goleiros jovens evoluem mais.") },
   recuperacao: { nome: t("Recuperação"), dica: t("Condição volta mais rápido; ninguém evolui.") },
+  rondo: {
+    nome: t("Rondo"),
+    dica: t("Roda de posse (5 contra 2): técnica e ativação com pouca carga. Ideal na véspera."),
+  },
+  "reduzido-pequeno": {
+    nome: t("Jogo reduzido pequeno (3 contra 3, 4 contra 4)"),
+    dica: t(
+      "Muita aceleração, freada e toque na bola: força e técnica. Cansa mais e o risco de lesão sobe 20%.",
+    ),
+  },
+  "reduzido-medio": {
+    nome: t("Jogo reduzido médio (5 contra 5 a 7 contra 7)"),
+    dica: t("Técnica e tática juntas, carga média; ajuda o entrosamento."),
+  },
+  "reduzido-grande": {
+    nome: t("Jogo reduzido grande (8 contra 8 a 10 contra 10)"),
+    dica: t("Corrida em alta velocidade e transições; bom para o entrosamento e o esquema."),
+  },
+  coletivo: {
+    nome: t("Coletivo (titulares contra reservas)"),
+    dica: t(
+      "O esquema de jogo em campo inteiro: o que mais dá entrosamento e deixa a formação familiar.",
+    ),
+  },
 };
 
 const INTENSIDADE: Record<IntensidadeDoTreino, { nome: string; dica: string }> = {
@@ -46,7 +72,7 @@ export function PlanoDeTreino({
   return (
     <section className="flex flex-col gap-2 rounded border border-placar-borda p-3 text-sm">
       <div className="flex flex-wrap items-center gap-3">
-        <h3 className="font-bold">{t("Treino da semana")}</h3>
+        <h3 className="font-bold">{t("Treino")}</h3>
         <label className="flex items-center gap-1.5 text-xs">
           <input
             type="checkbox"
@@ -65,7 +91,7 @@ export function PlanoDeTreino({
       {plano.automatico ? (
         <p className="text-xs text-suave">
           {t(
-            "Recuperação na véspera e no dia seguinte ao jogo, físico forte sem jogo por perto e, no resto, tático e finalização alternando.",
+            "A semana dos clubes: recuperação depois do jogo, jogos reduzidos pequenos 4 dias antes, coletivo 3 dias antes, finalização 2 dias antes e rondo na véspera. Sem jogo por perto, carga de pré-temporada.",
           )}
         </p>
       ) : (
@@ -106,6 +132,25 @@ export function PlanoDeTreino({
           </label>
         </div>
       )}
+      <ol className="flex flex-wrap gap-1 text-[11px]" aria-label={t("Próximos dias")}>
+        {Array.from({ length: 7 }, (_, i) => {
+          const data = somarDias(c.data, i);
+          const dia = treinoDoDia(c, data);
+          return (
+            <li
+              key={data}
+              className={`rounded border px-1.5 py-0.5 ${i === 0 ? "border-canarinho" : "border-placar-borda"}`}
+              title={FOCO[dia.foco].dica}
+            >
+              <span className="text-suave">{dataCurta(data)}</span> {FOCO[dia.foco].nome}
+              <span className="text-suave">
+                {" "}
+                · {INTENSIDADE[dia.intensidade].nome.toLowerCase()}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
     </section>
   );
 }
