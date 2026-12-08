@@ -2078,3 +2078,14 @@ Nova passada pelo DECISOES, o IDEIAS, o PARIDADE e o cronograma depois da 17j.
   - **Cobrar concentração:** +1%; dos 75 minutos em diante, +2,5%.
   - A tela diz se o time respondeu, não reagiu bem ou não mudou nada.
 - Motor 0.80.0.
+
+## 17k, primeira leva: disputa de pênaltis cobrança a cobrança (08/12/2026)
+
+- No fim de um jogo decidido nos pênaltis, abre a cena da disputa:
+  - O placar de cada time com uma bolinha por cobrança (verde se converteu, vermelha se perdeu).
+  - Uma cobrança por vez: o batedor, a bola indo para um canto, o goleiro pulando e o resultado ("GOL!", "Defendeu!", "Para fora!", "Na trave!").
+  - No fim, quem venceu e por quanto.
+- O motor continua decidindo tudo (os eventos da disputa já existiam). A tela só escolhe o canto, o pulo e se o pênalti perdido foi defesa (60%), para fora (25%) ou na trave (15%), de forma fixa para cada cobrança, sem mexer no resultado. Num gol, o goleiro erra o canto quase sempre.
+- Sempre com "Pular" (Esc). Com "menos movimento", sem animação: a lista das cobranças.
+- **Amistoso do menu:** ganhou "Se empatar: fica empatado, disputa de pênaltis, ou prorrogação e pênaltis".
+- Nada muda no motor.

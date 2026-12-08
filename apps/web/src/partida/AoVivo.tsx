@@ -31,6 +31,7 @@ import { NotasAoVivo } from "./NotasAoVivo";
 import { Estatisticas, LanceALance, Notas, PRINCIPAIS } from "./Resumo";
 
 import { useSonsDaPartida } from "../sons/useSonsDaPartida";
+import { DisputaDePenaltis } from "./DisputaDePenaltis";
 import { Placas } from "./Placas";
 import {
   NOME_EXIBICAO,
@@ -237,6 +238,8 @@ export function AoVivo({
   });
 
   const fim = estado.resultado;
+  // A disputa de pênaltis cobrança a cobrança (17k), uma vez no fim do jogo.
+  const [penaltisVistos, setPenaltisVistos] = useState(false);
   const avisado = useRef(false);
   useEffect(() => {
     if (fim && !avisado.current) {
@@ -283,8 +286,20 @@ export function AoVivo({
       ativo ? "bg-canarinho text-placar" : "bg-white/10 hover:bg-white/20"
     }`;
 
+  const disputa =
+    !!fim && !penaltisVistos && estado.eventos.some((ev) => ev.tipo === "disputa-penaltis");
+
   return (
     <div className="flex flex-col gap-3">
+      {disputa && (
+        <DisputaDePenaltis
+          eventos={estado.eventos}
+          jogadores={porId}
+          nomes={{ casa: opcoes.casa.nome, fora: opcoes.fora.nome }}
+          clubes={clubes}
+          onFechar={() => setPenaltisVistos(true)}
+        />
+      )}
       {classico && placas(false)}
       {/* Placar em cima, no centro (times, escudos e placar em destaque); embaixo o relógio numa
           linha de altura fixa (o "acelerando" e o acréscimo não empurram nada) e os controles. */}
