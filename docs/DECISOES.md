@@ -2180,3 +2180,42 @@ Antes da troca pelo banco genérico, o dono pediu a lista completa com os nomes 
 - **Regra para o banco genérico (antes da Fase 18):**
   - Clubes, jogadores, competições e técnicos **mantêm os mesmos ids**; só os nomes mudam. Assim o pacote pessoal (ou um da comunidade) devolve tudo ao importar.
   - Na véspera da troca, o script roda de novo no último commit com nomes reais, para o pacote sair com o banco mais recente.
+
+## 16c: modelo aprovado e arte com outras IAs (09/12/2026)
+
+O dono aprovou o modelo do canvas (página "Modelo final"):
+
+- **Aprovados como estão:** o Início, o plantel em cartas e a cena do sorteio.
+- **Não aprovado:** a disputa de pênaltis. O dono achou a arte fraca.
+- **Arte em 2.5D ou 3D fica com outras IAs:** jogadores, cenas com gente (pênaltis, comemoração, entrada em campo) e a partida em 2.5D. O dono gera as imagens no ChatGPT ou no Gemini.
+  - A minha parte é preparar o pedido de cada peça: o que é, tamanho, ângulo, fundo transparente, camadas, estados de animação e o texto do pedido para a IA.
+  - Depois, encaixo as imagens no jogo, com espaço reservado e a versão atual servindo de reserva enquanto a imagem não chega.
+  - Isso entra quando chegar a etapa da partida em 2.5D (depois da 16c). Até lá, a cena dos pênaltis fica como está.
+- **A 16c aplica o resto em partes, uma por PR:**
+  1. Cores novas, topo, abas na lateral e o Início.
+  2. A matéria aberta com o texto completo e a rede em cartões de post.
+  3. O plantel em cartas.
+  4. A cena do sorteio (e as de convocação e janela no mesmo padrão).
+  5. As outras telas com as cores e os componentes novos.
+
+### Parte 1: cores, topo, abas na lateral e Início
+
+- **Cores:** fundo azul-noite (`#0c1620`), painéis e linhas mais escuros e cinza azulado para os textos de apoio. Vale para o jogo todo; o gramado continua só no campo. O botão principal ganha relevo dourado.
+- **Topo:**
+  - Escudo com luz e sombra.
+  - Três barras: moral, torcida e diretoria, cada uma com a situação em palavras.
+  - O caixa do clube e o botão do dia.
+- **Abas na lateral esquerda,** com os avisos de cada uma. Embaixo ficam o "Salvo às", o Salvar, o Baixar arquivo e o Menu. No celular, as abas viram uma faixa que rola de lado.
+- **Início:**
+  - O próximo jogo como arte de transmissão: nomes grandes, corte diagonal nas cores dos dois clubes e um filete dourado no meio.
+    - Embaixo de cada nome, a posição e os pontos na liga, e a sequência de vitórias do técnico.
+    - O botão grande vai para o jogo ou avança até ele.
+    - Quando as cores dos dois clubes se parecem, o de fora entra com a segunda cor.
+    - No celular, o corte fica quase deitado (um clube em cima, o outro embaixo), para os nomes não caírem sobre a cor do outro.
+  - O resumo antes do jogo: os últimos 5, o entrosamento com a marca dos 70%, os desfalques e cansados e a posição na liga.
+  - As notícias em grade:
+    - Cada cartão tem miniatura: o placar, o escudo do clube ou a editoria.
+    - A manchete vem primeiro, depois veículo e horário. O "Mais notícias" mostra mais 9 de cada vez.
+    - A rede também em cartões.
+  - Embaixo, os quadros do técnico e da diretoria.
+- **Motor:** só uma leitura nova, `situacaoNaLiga` (posição, pontos e jogos de qualquer clube na liga dele). Não muda nenhum resultado.

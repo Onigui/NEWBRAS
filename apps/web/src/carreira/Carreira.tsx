@@ -28,7 +28,6 @@ import {
   escolherCapitaoDaSelecao,
   liderancaNoClube,
   registrarJogo,
-  agendaCompleta,
   atualizarCarreira,
   nomeDoCompromisso,
   suspensosNaCompeticao,
@@ -44,7 +43,12 @@ import {
   type OpcoesPartida,
   normalizarTatica,
   type Vaga,
+  caixaDe,
+  diretoriaDe,
+  entrosamentoDoTime,
+  faixaDaConfianca,
 } from "@newbras/engine";
+import { dinheiro } from "../moeda";
 import { NOME_DO_ESTILO } from "../components/PainelDeTatica";
 import { TelaDeTatica } from "./TelaDeTatica";
 import { RelatorioDoAdversario } from "./RelatorioDoAdversario";
@@ -65,10 +69,10 @@ import { Base } from "./Base";
 import { Mercado } from "./Mercado";
 import { Financas } from "./Financas";
 import { Sondagens } from "./Sondagens";
-import { Conversas, QuadroDaDiretoria } from "./Conversas";
-import { Jornal } from "./Jornal";
+import { Conversas } from "./Conversas";
+import { Inicio, type AcaoDoInicio } from "./Inicio";
 import { BarraDeEntrosamento, PlanoDeTreino } from "./Treino";
-import { PainelDeEmprego, QuadroDoTecnico } from "./Tecnico";
+import { PainelDeEmprego } from "./Tecnico";
 import { MinhaSelecao } from "./MinhaSelecao";
 import { reservasDaCompeticao } from "@newbras/data";
 import { PainelDoAvanco, useAvanco } from "./Avanco";
@@ -443,9 +447,21 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
   }
 
   const adversarioHoje = hoje ? clubeOuSelecao(mundo, hoje.adversario) : undefined;
+  // O botão grande do Início (16c): o jogo de hoje ou o avanço até o próximo.
+  const acaoDoInicio: AcaoDoInicio | undefined = hoje
+    ? {
+        rotulo: t("Ir para o jogo"),
+        onClick: () => {
+          comemoracoes.abrirJogoDoDia(hoje);
+          setDia("pre-jogo");
+        },
+      }
+    : proximo
+      ? { rotulo: t("Ir até o próximo jogo"), onClick: avanco.comecar, disabled: avanco.ativo }
+      : undefined;
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-7xl flex-col gap-4 p-4 lg:p-6">
+    <div className="flex min-h-dvh flex-col">
       {telaDeComemoracao}
       {!telaDeComemoracao && (telaDaCerimonia || telaDoAnuncio)}
       {janela === "opcoes" && (
@@ -461,222 +477,123 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
           </div>
         </Janela>
       )}
-      <header className="flex flex-wrap items-center gap-4 rounded-md border-2 border-placar-borda bg-placar px-5 py-3">
-        {clube && <Escudo clube={clube} tamanho={52} />}
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate font-placar text-4xl leading-none font-extrabold">
-            {clube?.nomeCurto}
-          </h1>
-          <p className="text-sm text-suave">
-            {c.tecnico}, {dataPorExtenso(c.data)}
-            {pais
-              ? t(", temporada {nomeTemporada}", { nomeTemporada: nomeTemporada(pais, c.data) })
-              : ""}
-          </p>
-        </div>
-        <Moral valor={c.moral} />
-        <div className="flex flex-wrap gap-2">
-          {hoje ? (
-            <Botao
-              variante="primario"
-              onClick={() => {
-                if (hoje) comemoracoes.abrirJogoDoDia(hoje);
-                setDia("pre-jogo");
-              }}
-            >
-              {hoje.selecao
-                ? t("Jogo da seleção: {nomeCurto}", {
-                    nomeCurto: adversarioHoje?.nomeCurto ?? hoje.adversario,
-                  })
-                : t("Dia de jogo: {nomeCurto}", {
-                    nomeCurto: adversarioHoje?.nomeCurto ?? hoje.adversario,
-                  })}
-            </Botao>
-          ) : (
-            <>
-              <Botao disabled={avanco.ativo} onClick={avanco.umDia}>
-                {t("Avançar um dia")}
+      <header className="border-b border-placar-borda bg-gradient-to-b from-topo to-placar shadow-[0_6px_18px_rgba(0,0,0,0.35)]">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 lg:px-7">
+          {clube && <Escudo clube={clube} tamanho={46} relevo />}
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate font-placar text-4xl leading-none font-black">
+              {clube?.nomeCurto}
+            </h1>
+            <p className="text-[13px] text-suave">
+              {c.tecnico}, {dataPorExtenso(c.data)}
+              {pais
+                ? t(", temporada {nomeTemporada}", { nomeTemporada: nomeTemporada(pais, c.data) })
+                : ""}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <Moral valor={c.moral} />
+            {!semClube && (
+              <>
+                <Medidor
+                  rotulo={t("Torcida")}
+                  valor={c.torcida ?? 60}
+                  cor="#f4c430"
+                  texto={textoDaTorcida(c.torcida ?? 60)}
+                />
+                <Medidor
+                  rotulo={t("Diretoria")}
+                  valor={diretoriaDe(c).confianca}
+                  cor="#7cc4f5"
+                  texto={NOME_DA_CONFIANCA[faixaDaConfianca(diretoriaDe(c).confianca)]}
+                />
+                <span className="rounded-lg border border-placar-borda bg-fundo px-3 py-2 text-sm text-[#c9d4dc]">
+                  {t("Caixa")} <b className="text-white">{dinheiro(caixaDe(c, mundo))}</b>
+                </span>
+              </>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {hoje ? (
+              <Botao
+                variante="primario"
+                onClick={() => {
+                  if (hoje) comemoracoes.abrirJogoDoDia(hoje);
+                  setDia("pre-jogo");
+                }}
+              >
+                {hoje.selecao
+                  ? t("Jogo da seleção: {nomeCurto}", {
+                      nomeCurto: adversarioHoje?.nomeCurto ?? hoje.adversario,
+                    })
+                  : t("Dia de jogo: {nomeCurto}", {
+                      nomeCurto: adversarioHoje?.nomeCurto ?? hoje.adversario,
+                    })}
               </Botao>
-              {c.perfil?.demitido?.esperando && !proximo ? (
-                <Botao
-                  variante="primario"
-                  title={t("Avança até chegar um convite novo")}
-                  disabled={avanco.ativo}
-                  onClick={avanco.comecar}
-                >
-                  {t("Esperar o próximo convite")}
+            ) : (
+              <>
+                <Botao disabled={avanco.ativo} onClick={avanco.umDia}>
+                  {t("Avançar um dia")}
                 </Botao>
-              ) : (
-                <Botao
-                  variante="primario"
-                  title={
-                    proximo ? undefined : t("Nenhum jogo marcado: marque um amistoso na aba Jogos")
-                  }
-                  disabled={!proximo || avanco.ativo}
-                  onClick={avanco.comecar}
-                >
-                  {proximo
-                    ? t("Ir até o próximo jogo ({diasEntre} dias)", {
-                        diasEntre: diasEntre(c.data, proximo.data),
-                      })
-                    : t("Sem jogos marcados")}
-                </Botao>
-              )}
-            </>
-          )}
+                {c.perfil?.demitido?.esperando && !proximo ? (
+                  <Botao
+                    variante="primario"
+                    title={t("Avança até chegar um convite novo")}
+                    disabled={avanco.ativo}
+                    onClick={avanco.comecar}
+                  >
+                    {t("Esperar o próximo convite")}
+                  </Botao>
+                ) : (
+                  <Botao
+                    variante="primario"
+                    title={
+                      proximo
+                        ? undefined
+                        : t("Nenhum jogo marcado: marque um amistoso na aba Jogos")
+                    }
+                    disabled={!proximo || avanco.ativo}
+                    onClick={avanco.comecar}
+                  >
+                    {proximo
+                      ? t("Ir até o próximo jogo ({diasEntre} dias)", {
+                          diasEntre: diasEntre(c.data, proximo.data),
+                        })
+                      : t("Sem jogos marcados")}
+                  </Botao>
+                )}
+              </>
+            )}
+          </div>
         </div>
       </header>
 
-      <PainelDoAvanco c={c} avanco={avanco} />
-      <PainelDeEmprego c={c} montado={montado} mudar={mudar} />
-      {!semClube && <Sondagens c={c} montado={montado} mudar={mudar} />}
-      {!semClube && <Conversas c={c} montado={montado} mudar={mudar} />}
-      {c.versaoBanco !== montado.banco.meta.versao && (
-        <p className="rounded border border-[#ffa64d]/40 bg-[#ffa64d]/10 px-3 py-2 text-sm text-[#ffc38a]">
-          {t(
-            "O banco do jogo foi atualizado ({versaoBanco} para {versao}) depois que esta carreira começou. Ela continua, mas jogadores que mudaram no banco podem aparecer diferentes.",
-            { versaoBanco: c.versaoBanco, versao: montado.banco.meta.versao },
-          )}
-        </p>
-      )}
-      {dia === "pre-jogo" && hoje ? (
-        <section className="flex flex-col gap-3 rounded-md border-2 border-placar-borda bg-placar p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="font-placar text-3xl font-bold">
-              {hoje.selecao
-                ? t("{jogo}: {nos} x {eles}", {
-                    jogo: nomeDoCompromisso(c, mundo, hoje),
-                    nos:
-                      hoje.mando === "casa"
-                        ? (mundo.pais(hoje.selecao)?.nome ?? hoje.selecao)
-                        : (adversarioHoje?.nomeCurto ?? hoje.adversario),
-                    eles:
-                      hoje.mando === "casa"
-                        ? (adversarioHoje?.nomeCurto ?? hoje.adversario)
-                        : (mundo.pais(hoje.selecao)?.nome ?? hoje.selecao),
-                  })
-                : `${nomeDoCompromisso(c, mundo, hoje)}: ${hoje.mando === "casa" ? t("contra o") : t("na casa do")} ${adversarioHoje?.nomeCurto ?? ""}`}
-            </h2>
-            <div className="flex gap-2">
-              <Botao onClick={() => setDia("hub")}>{t("Voltar")}</Botao>
-              <Botao
-                variante="primario"
-                disabled={titularesFora.length + reservasFora.length > 0}
-                title={
-                  titularesFora.length + reservasFora.length > 0
-                    ? t("Tire os jogadores que não podem jogar antes de começar.")
-                    : undefined
-                }
-                onClick={() => {
-                  comemoracoes.entrarNoJogo(hoje);
-                  setJogo({
-                    opcoes: partidaDoCompromisso(c, mundo, hoje),
-                    x: hoje,
-                    antes: c,
-                    plantao: plantaoDoCompromisso(c, mundo, hoje),
-                  });
-                  setDia("jogo");
-                }}
-              >
-                {t("Começar o jogo")}
-              </Botao>
-            </div>
-          </div>
-          {titularesFora.length + reservasFora.length > 0 && (
-            <div
-              role="alert"
-              className="flex flex-col gap-2 rounded-md border border-[#ff8a7a]/50 bg-[#ff8a7a]/10 px-3 py-2 text-sm"
+      <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col md:flex-row">
+        {dia !== "pre-jogo" && (
+          <aside className="flex flex-col gap-3 border-placar-borda bg-[#0f1b26] p-2 md:w-56 md:shrink-0 md:border-r md:p-3">
+            <nav
+              className="flex gap-0.5 overflow-x-auto md:flex-col md:overflow-visible"
+              aria-label={t("Seções da carreira")}
             >
-              <p className="font-bold text-[#ffb3a8]">
-                {t("O jogo não pode começar com quem não tem condição de jogar.")}
-              </p>
-              <ul className="flex flex-col gap-0.5">
-                {[...titularesFora, ...reservasFora].map((id) => (
-                  <li key={id}>
-                    {t("{jogador} ({motivo}) está {onde}.", {
-                      jogador: nomeDoJogador(id),
-                      motivo: avisosHoje.get(id) ?? t("indisponível"),
-                      onde: titularesFora.includes(id) ? t("entre os titulares") : t("no banco"),
-                    })}
-                  </li>
-                ))}
-              </ul>
-              <p className="text-xs text-suave">
-                {t(
-                  "Troque cada um na escalação abaixo ou deixe o jogo escolher os melhores disponíveis para essas vagas.",
-                )}
-              </p>
-              <div>
-                <Botao onClick={tirarIndisponiveis}>{t("Trocar pelos melhores disponíveis")}</Botao>
-              </div>
-            </div>
-          )}
-          {opcoesHoje && <RelatorioDoAdversario opcoes={opcoesHoje} />}
-          <Tatica c={c} mudar={mudar} vagas={escalacaoHoje.vagas} />
-          <EditorEscalacao
-            jogadores={jogadoresHoje}
-            valor={escalacaoHoje}
-            onMudar={mudarEscalacaoHoje}
-            tamanhoBanco={bancoDeHoje}
-            {...(competicaoDeHoje ? { competicaoDoBanco: competicaoDeHoje.nome } : {})}
-            avisos={avisosHoje}
-            icones={iconesHoje}
-            historicoDe={historicoDe}
-            individuaisDe={(id) => c.individuais?.[id]}
-            onIndividuais={(id, ind) =>
-              mudar((x) => ({ ...x, individuais: { ...x.individuais, [id]: ind } }))
-            }
-            indisponiveis={foraDeHoje}
-            guardadas={c.formacoesSalvas}
-            onGuardar={(f) =>
-              mudar((x) => ({
-                ...x,
-                formacoesSalvas: [...x.formacoesSalvas.filter((g) => g.nome !== f.nome), f],
-              }))
-            }
-          />
-          <Cobradores
-            jogadores={jogadoresHoje}
-            valor={selecaoHoje ? c.selecao?.cobradores : c.cobradores}
-            onMudar={(cobradores) =>
-              mudar((x) =>
-                selecaoHoje && x.selecao
-                  ? { ...x, selecao: { ...x.selecao, cobradores } }
-                  : { ...x, cobradores },
-              )
-            }
-            capitao={
-              selecaoHoje
-                ? {
-                    atual: capitaoDaSelecao(c, mundo),
-                    onEscolher: (id: string) =>
-                      mudar((x) => escolherCapitaoDaSelecao(x, mundo, id)),
-                    lideranca: liderancaDe,
-                  }
-                : {
-                    atual: capitaoDe(c, mundo),
-                    onEscolher: (id: string) => mudar((x) => escolherCapitao(x, mundo, id)),
-                    lideranca: liderancaDe,
-                  }
-            }
-          />
-        </section>
-      ) : (
-        <>
-          <nav className="flex flex-wrap gap-1" aria-label={t("Seções da carreira")}>
-            {ABAS.map((a) => (
-              <button
-                key={a.id}
-                type="button"
-                aria-current={aba === a.id ? "page" : undefined}
-                onClick={() => setAba(a.id)}
-                className={`rounded-t-md px-4 py-2 text-sm font-bold ${aba === a.id ? "bg-placar text-cal" : "text-suave hover:text-cal"}`}
-              >
-                {a.nome} <span className="text-xs font-normal opacity-60">{a.tecla}</span>
-                <AvisoNaAba aviso={aba === a.id ? undefined : avisosAbas[a.id]} />
-              </button>
-            ))}
-            <div className="ml-auto flex items-center gap-2 text-xs text-suave">
+              {ABAS.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  aria-current={aba === a.id ? "page" : undefined}
+                  onClick={() => setAba(a.id)}
+                  title={t("Tecla {tecla}", { tecla: a.tecla.toUpperCase() })}
+                  className={`flex shrink-0 items-center justify-between gap-2 rounded-lg px-3.5 py-2.5 text-left text-sm whitespace-nowrap ${
+                    aba === a.id
+                      ? "bg-aba font-bold text-white shadow-[inset_3px_0_0_var(--color-canarinho)]"
+                      : "text-[#c9d4dc] hover:bg-[#1b2b3b] hover:text-white"
+                  }`}
+                >
+                  {a.nome}
+                  <AvisoNaAba aviso={aba === a.id ? undefined : avisosAbas[a.id]} />
+                </button>
+              ))}
+            </nav>
+            <div className="mt-auto flex flex-wrap gap-2 border-t border-placar-borda pt-3 text-xs text-suave md:flex-col">
               <span role="status">
                 {cr.erroSalvar
                   ? t("Não salvou: {erroSalvar}", { erroSalvar: cr.erroSalvar })
@@ -690,105 +607,270 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
                     : t("Salvando…")}
               </span>
               <Botao onClick={() => void cr.salvarAgora()}>{t("Salvar (F2)")}</Botao>
-              <Botao onClick={() => exportarCarreira(c, cr.nomeClube)}>{t("Baixar arquivo")}</Botao>
+              <Botao className="hidden md:block" onClick={() => exportarCarreira(c, cr.nomeClube)}>
+                {t("Baixar arquivo")}
+              </Botao>
               <Botao onClick={onSair}>{t("Menu")}</Botao>
             </div>
-          </nav>
-          <section className="-mt-4 rounded-md rounded-tl-none border-2 border-placar-borda bg-placar p-4">
-            {abaVisivel === null ? (
-              <p className="text-sm text-suave">
-                {t(
-                  "Sem clube: o {clube} agora é da CPU. Plantel, escalação, base, mercado e finanças voltam quando você assumir um clube.",
-                  { clube: mundo.clube(c.clube)?.nomeCurto ?? c.clube },
+          </aside>
+        )}
+        <main className="flex min-w-0 flex-1 flex-col gap-4 p-4 lg:p-6">
+          <PainelDoAvanco c={c} avanco={avanco} />
+          <PainelDeEmprego c={c} montado={montado} mudar={mudar} />
+          {!semClube && <Sondagens c={c} montado={montado} mudar={mudar} />}
+          {!semClube && <Conversas c={c} montado={montado} mudar={mudar} />}
+          {c.versaoBanco !== montado.banco.meta.versao && (
+            <p className="rounded border border-[#ffa64d]/40 bg-[#ffa64d]/10 px-3 py-2 text-sm text-[#ffc38a]">
+              {t(
+                "O banco do jogo foi atualizado ({versaoBanco} para {versao}) depois que esta carreira começou. Ela continua, mas jogadores que mudaram no banco podem aparecer diferentes.",
+                { versaoBanco: c.versaoBanco, versao: montado.banco.meta.versao },
+              )}
+            </p>
+          )}
+          {dia === "pre-jogo" && hoje ? (
+            <section className="flex flex-col gap-3 rounded-md border-2 border-placar-borda bg-placar p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-placar text-3xl font-bold">
+                  {hoje.selecao
+                    ? t("{jogo}: {nos} x {eles}", {
+                        jogo: nomeDoCompromisso(c, mundo, hoje),
+                        nos:
+                          hoje.mando === "casa"
+                            ? (mundo.pais(hoje.selecao)?.nome ?? hoje.selecao)
+                            : (adversarioHoje?.nomeCurto ?? hoje.adversario),
+                        eles:
+                          hoje.mando === "casa"
+                            ? (adversarioHoje?.nomeCurto ?? hoje.adversario)
+                            : (mundo.pais(hoje.selecao)?.nome ?? hoje.selecao),
+                      })
+                    : `${nomeDoCompromisso(c, mundo, hoje)}: ${hoje.mando === "casa" ? t("contra o") : t("na casa do")} ${adversarioHoje?.nomeCurto ?? ""}`}
+                </h2>
+                <div className="flex gap-2">
+                  <Botao onClick={() => setDia("hub")}>{t("Voltar")}</Botao>
+                  <Botao
+                    variante="primario"
+                    disabled={titularesFora.length + reservasFora.length > 0}
+                    title={
+                      titularesFora.length + reservasFora.length > 0
+                        ? t("Tire os jogadores que não podem jogar antes de começar.")
+                        : undefined
+                    }
+                    onClick={() => {
+                      comemoracoes.entrarNoJogo(hoje);
+                      setJogo({
+                        opcoes: partidaDoCompromisso(c, mundo, hoje),
+                        x: hoje,
+                        antes: c,
+                        plantao: plantaoDoCompromisso(c, mundo, hoje),
+                      });
+                      setDia("jogo");
+                    }}
+                  >
+                    {t("Começar o jogo")}
+                  </Botao>
+                </div>
+              </div>
+              {titularesFora.length + reservasFora.length > 0 && (
+                <div
+                  role="alert"
+                  className="flex flex-col gap-2 rounded-md border border-[#ff8a7a]/50 bg-[#ff8a7a]/10 px-3 py-2 text-sm"
+                >
+                  <p className="font-bold text-[#ffb3a8]">
+                    {t("O jogo não pode começar com quem não tem condição de jogar.")}
+                  </p>
+                  <ul className="flex flex-col gap-0.5">
+                    {[...titularesFora, ...reservasFora].map((id) => (
+                      <li key={id}>
+                        {t("{jogador} ({motivo}) está {onde}.", {
+                          jogador: nomeDoJogador(id),
+                          motivo: avisosHoje.get(id) ?? t("indisponível"),
+                          onde: titularesFora.includes(id)
+                            ? t("entre os titulares")
+                            : t("no banco"),
+                        })}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="text-xs text-suave">
+                    {t(
+                      "Troque cada um na escalação abaixo ou deixe o jogo escolher os melhores disponíveis para essas vagas.",
+                    )}
+                  </p>
+                  <div>
+                    <Botao onClick={tirarIndisponiveis}>
+                      {t("Trocar pelos melhores disponíveis")}
+                    </Botao>
+                  </div>
+                </div>
+              )}
+              {opcoesHoje && <RelatorioDoAdversario opcoes={opcoesHoje} />}
+              <Tatica c={c} mudar={mudar} vagas={escalacaoHoje.vagas} />
+              <EditorEscalacao
+                jogadores={jogadoresHoje}
+                valor={escalacaoHoje}
+                onMudar={mudarEscalacaoHoje}
+                tamanhoBanco={bancoDeHoje}
+                {...(competicaoDeHoje ? { competicaoDoBanco: competicaoDeHoje.nome } : {})}
+                avisos={avisosHoje}
+                icones={iconesHoje}
+                historicoDe={historicoDe}
+                individuaisDe={(id) => c.individuais?.[id]}
+                onIndividuais={(id, ind) =>
+                  mudar((x) => ({ ...x, individuais: { ...x.individuais, [id]: ind } }))
+                }
+                indisponiveis={foraDeHoje}
+                guardadas={c.formacoesSalvas}
+                onGuardar={(f) =>
+                  mudar((x) => ({
+                    ...x,
+                    formacoesSalvas: [...x.formacoesSalvas.filter((g) => g.nome !== f.nome), f],
+                  }))
+                }
+              />
+              <Cobradores
+                jogadores={jogadoresHoje}
+                valor={selecaoHoje ? c.selecao?.cobradores : c.cobradores}
+                onMudar={(cobradores) =>
+                  mudar((x) =>
+                    selecaoHoje && x.selecao
+                      ? { ...x, selecao: { ...x.selecao, cobradores } }
+                      : { ...x, cobradores },
+                  )
+                }
+                capitao={
+                  selecaoHoje
+                    ? {
+                        atual: capitaoDaSelecao(c, mundo),
+                        onEscolher: (id: string) =>
+                          mudar((x) => escolherCapitaoDaSelecao(x, mundo, id)),
+                        lideranca: liderancaDe,
+                      }
+                    : {
+                        atual: capitaoDe(c, mundo),
+                        onEscolher: (id: string) => mudar((x) => escolherCapitao(x, mundo, id)),
+                        lideranca: liderancaDe,
+                      }
+                }
+              />
+            </section>
+          ) : (
+            <>
+              <section
+                className={
+                  abaVisivel === "inicio"
+                    ? ""
+                    : "rounded-xl border border-placar-borda bg-placar p-4"
+                }
+              >
+                {abaVisivel === null ? (
+                  <p className="text-sm text-suave">
+                    {t(
+                      "Sem clube: o {clube} agora é da CPU. Plantel, escalação, base, mercado e finanças voltam quando você assumir um clube.",
+                      { clube: mundo.clube(c.clube)?.nomeCurto ?? c.clube },
+                    )}
+                  </p>
+                ) : null}
+                {abaVisivel === "inicio" && (
+                  <Inicio
+                    c={c}
+                    montado={montado}
+                    avisos={avisos}
+                    entrosamento={
+                      semClube
+                        ? undefined
+                        : entrosamentoDoTime(c, escalacao.titulares, escalacao.formacao)
+                    }
+                    acao={acaoDoInicio}
+                    onJogos={() => setAba("jogos")}
+                    onEscalacao={() => setAba("escalacao")}
+                  />
                 )}
-              </p>
-            ) : null}
-            {abaVisivel === "inicio" && (
-              <Inicio
-                c={c}
-                montado={montado}
-                avisos={avisos}
-                onJogos={() => setAba("jogos")}
-                onEscalacao={() => setAba("escalacao")}
-              />
-            )}
-            {abaVisivel === "plantel" && (
-              <div className="flex flex-col gap-3">
-                <PlanoDeTreino c={c} mudar={mudar} />
-                <Plantel c={c} montado={montado} mudar={mudar} />
-              </div>
-            )}
-            {abaVisivel === "selecoes" && (
-              <div className="flex flex-col gap-5">
-                <MinhaSelecao c={c} montado={montado} mudar={mudar} />
-                <Selecoes c={c} montado={montado} />
-              </div>
-            )}
-            {abaVisivel === "base" && <Base c={c} montado={montado} mudar={mudar} />}
-            {abaVisivel === "mercado" && <Mercado c={c} montado={montado} mudar={mudar} />}
-            {abaVisivel === "financas" && <Financas c={c} montado={montado} mudar={mudar} />}
-            {abaVisivel === "escalacao" && parteDaEscalacao === "tatica" && (
-              <div className="flex flex-col gap-3">
-                <ParteDaEscalacao parte={parteDaEscalacao} onParte={setParteDaEscalacao} />
-                <TelaDeTatica c={c} mudar={mudar} vagas={escalacao.vagas} />
-              </div>
-            )}
-            {abaVisivel === "escalacao" && parteDaEscalacao === "escalacao" && (
-              <div className="flex flex-col gap-3">
-                <ParteDaEscalacao parte={parteDaEscalacao} onParte={setParteDaEscalacao} />
-                <BarraDeEntrosamento
-                  c={c}
-                  titulares={escalacao.titulares}
-                  formacao={escalacao.formacao}
-                />
-                <EditorEscalacao
-                  jogadores={jogadores}
-                  valor={escalacao}
-                  onMudar={mudarEscalacao}
-                  tamanhoBanco={bancoDoProximo}
-                  {...(competicaoDoProximo ? { competicaoDoBanco: competicaoDoProximo.nome } : {})}
-                  avisos={avisos}
-                  icones={icones}
-                  historicoDe={historicoDe}
-                  individuaisDe={(id) => c.individuais?.[id]}
-                  onIndividuais={(id, ind) =>
-                    mudar((x) => ({ ...x, individuais: { ...x.individuais, [id]: ind } }))
-                  }
-                  indisponiveis={foraDeHoje}
-                  guardadas={c.formacoesSalvas}
-                  onGuardar={(f) =>
-                    mudar((x) => ({
-                      ...x,
-                      formacoesSalvas: [...x.formacoesSalvas.filter((g) => g.nome !== f.nome), f],
-                    }))
-                  }
-                />
-                <Cobradores
-                  jogadores={jogadores}
-                  valor={c.cobradores}
-                  onMudar={(cobradores) => mudar((x) => ({ ...x, cobradores }))}
-                  capitao={{
-                    atual: capitaoDe(c, mundo),
-                    onEscolher: (id) => mudar((x) => escolherCapitao(x, mundo, id)),
-                    lideranca: liderancaDe,
-                  }}
-                />
-              </div>
-            )}
-            {abaVisivel === "calendario" && <Calendario c={c} montado={montado} mudar={mudar} />}
-            {abaVisivel === "jogos" && <Jogos c={c} montado={montado} mudar={mudar} />}
-            {abaVisivel === "competicoes" && <Competicoes c={c} montado={montado} />}
-            {abaVisivel === "premios" && (
-              <Premios
-                c={c}
-                montado={montado}
-                mudar={mudar}
-                onVerCerimonia={() => setReverCerimonia(true)}
-              />
-            )}
-          </section>
-        </>
-      )}
+                {abaVisivel === "plantel" && (
+                  <div className="flex flex-col gap-3">
+                    <PlanoDeTreino c={c} mudar={mudar} />
+                    <Plantel c={c} montado={montado} mudar={mudar} />
+                  </div>
+                )}
+                {abaVisivel === "selecoes" && (
+                  <div className="flex flex-col gap-5">
+                    <MinhaSelecao c={c} montado={montado} mudar={mudar} />
+                    <Selecoes c={c} montado={montado} />
+                  </div>
+                )}
+                {abaVisivel === "base" && <Base c={c} montado={montado} mudar={mudar} />}
+                {abaVisivel === "mercado" && <Mercado c={c} montado={montado} mudar={mudar} />}
+                {abaVisivel === "financas" && <Financas c={c} montado={montado} mudar={mudar} />}
+                {abaVisivel === "escalacao" && parteDaEscalacao === "tatica" && (
+                  <div className="flex flex-col gap-3">
+                    <ParteDaEscalacao parte={parteDaEscalacao} onParte={setParteDaEscalacao} />
+                    <TelaDeTatica c={c} mudar={mudar} vagas={escalacao.vagas} />
+                  </div>
+                )}
+                {abaVisivel === "escalacao" && parteDaEscalacao === "escalacao" && (
+                  <div className="flex flex-col gap-3">
+                    <ParteDaEscalacao parte={parteDaEscalacao} onParte={setParteDaEscalacao} />
+                    <BarraDeEntrosamento
+                      c={c}
+                      titulares={escalacao.titulares}
+                      formacao={escalacao.formacao}
+                    />
+                    <EditorEscalacao
+                      jogadores={jogadores}
+                      valor={escalacao}
+                      onMudar={mudarEscalacao}
+                      tamanhoBanco={bancoDoProximo}
+                      {...(competicaoDoProximo
+                        ? { competicaoDoBanco: competicaoDoProximo.nome }
+                        : {})}
+                      avisos={avisos}
+                      icones={icones}
+                      historicoDe={historicoDe}
+                      individuaisDe={(id) => c.individuais?.[id]}
+                      onIndividuais={(id, ind) =>
+                        mudar((x) => ({ ...x, individuais: { ...x.individuais, [id]: ind } }))
+                      }
+                      indisponiveis={foraDeHoje}
+                      guardadas={c.formacoesSalvas}
+                      onGuardar={(f) =>
+                        mudar((x) => ({
+                          ...x,
+                          formacoesSalvas: [
+                            ...x.formacoesSalvas.filter((g) => g.nome !== f.nome),
+                            f,
+                          ],
+                        }))
+                      }
+                    />
+                    <Cobradores
+                      jogadores={jogadores}
+                      valor={c.cobradores}
+                      onMudar={(cobradores) => mudar((x) => ({ ...x, cobradores }))}
+                      capitao={{
+                        atual: capitaoDe(c, mundo),
+                        onEscolher: (id) => mudar((x) => escolherCapitao(x, mundo, id)),
+                        lideranca: liderancaDe,
+                      }}
+                    />
+                  </div>
+                )}
+                {abaVisivel === "calendario" && (
+                  <Calendario c={c} montado={montado} mudar={mudar} />
+                )}
+                {abaVisivel === "jogos" && <Jogos c={c} montado={montado} mudar={mudar} />}
+                {abaVisivel === "competicoes" && <Competicoes c={c} montado={montado} />}
+                {abaVisivel === "premios" && (
+                  <Premios
+                    c={c}
+                    montado={montado}
+                    mudar={mudar}
+                    onVerCerimonia={() => setReverCerimonia(true)}
+                  />
+                )}
+              </section>
+            </>
+          )}
+        </main>
+      </div>
     </div>
   );
 }
@@ -833,19 +915,57 @@ function Moral({ valor }: { valor: number }) {
           : valor >= 25
             ? t("Abalado")
             : t("Em crise");
+  return <Medidor rotulo={t("Moral")} valor={valor} cor="#7ed37a" texto={texto} />;
+}
+
+/** Barrinha do topo (moral, torcida, diretoria): nome, situação em palavras e o valor na barra. */
+function Medidor({
+  rotulo,
+  valor,
+  cor,
+  texto,
+}: {
+  rotulo: string;
+  valor: number;
+  cor: string;
+  texto: string;
+}) {
   return (
     <div
-      className="w-32 text-sm"
-      title={t("Moral do time: {valor} de 100", { valor: Math.round(valor) })}
+      className="w-[8.75rem] text-sm"
+      title={t("{rotulo}: {valor} de 100", { rotulo, valor: Math.round(valor) })}
     >
-      <p className="text-xs text-suave">{t("Moral do time")}</p>
-      <p className="font-bold">{texto}</p>
-      <div className="mt-0.5 h-1.5 rounded-full bg-white/10">
-        <div className="h-full rounded-full bg-canarinho" style={{ width: `${valor}%` }} />
+      <p className="flex justify-between gap-1 text-xs text-suave">
+        {rotulo} <b className="text-cal">{texto}</b>
+      </p>
+      <div className="mt-1 h-1.5 rounded-full bg-placar-borda">
+        <div
+          className="h-full rounded-full"
+          style={{ width: `${Math.max(0, Math.min(100, valor))}%`, background: cor }}
+        />
       </div>
     </div>
   );
 }
+
+function textoDaTorcida(v: number): string {
+  return v >= 75
+    ? t("Empolgada")
+    : v >= 55
+      ? t("Apoiando")
+      : v >= 40
+        ? t("Dividida")
+        : v >= 25
+          ? t("Impaciente")
+          : t("Revoltada");
+}
+
+const NOME_DA_CONFIANCA: Record<ReturnType<typeof faixaDaConfianca>, string> = {
+  prestigiado: t("Prestigiado"),
+  estavel: t("Estável"),
+  pressionado: t("Pressionado"),
+  ameacado: t("Ameaçado"),
+};
 
 /** Escalação e tática, lado a lado na mesma aba. */
 function ParteDaEscalacao({
@@ -900,112 +1020,6 @@ function Tatica({
         <TelaDeTatica c={c} mudar={mudar} vagas={vagas} />
       </div>
     </details>
-  );
-}
-
-function Inicio({
-  c,
-  montado,
-  avisos,
-  onJogos,
-  onEscalacao,
-}: {
-  c: CarreiraT;
-  montado: MundoMontado;
-  avisos: ReadonlyMap<string, string>;
-  onJogos: () => void;
-  onEscalacao: () => void;
-}) {
-  const { mundo } = montado;
-  const proximo = proximoCompromisso(c);
-  const adv = proximo ? clubeOuSelecao(mundo, proximo.adversario) : undefined;
-  const ultimos = agendaCompleta(c)
-    .filter((x) => x.resultado)
-    .slice(-5)
-    .reverse();
-  return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
-      <div className="flex flex-col gap-4">
-        <QuadroDoTecnico c={c} montado={montado} />
-        <QuadroDaDiretoria c={c} montado={montado} />
-        <div className="rounded border border-placar-borda p-3">
-          <p className="text-xs font-bold text-suave">{t("Próximo jogo")}</p>
-          {proximo && adv ? (
-            <div className="mt-2 flex items-center gap-3">
-              <Escudo clube={adv} tamanho={44} />
-              <div>
-                <p className="font-placar text-2xl font-bold">{adv.nomeCurto}</p>
-                <p className="text-sm text-suave">
-                  {nomeDoCompromisso(c, montado.mundo, proximo)},{" "}
-                  {proximo.mando === "casa" ? t("em casa") : "fora"}, {dataCurta(proximo.data)}
-                  {proximo.data === c.data
-                    ? t(" (hoje)")
-                    : t(" (em {diasEntre} dias)", { diasEntre: diasEntre(c.data, proximo.data) })}
-                </p>
-              </div>
-            </div>
-          ) : (
-            <p className="mt-2 text-sm text-suave">
-              {t("Nenhum jogo marcado.")}
-              <button type="button" className="underline" onClick={onJogos}>
-                {t("Marque um amistoso")}
-              </button>
-              .
-            </p>
-          )}
-        </div>
-        <div className="rounded border border-placar-borda p-3">
-          <p className="text-xs font-bold text-suave">{t("Melhor poupar")}</p>
-          {avisos.size === 0 ? (
-            <p className="mt-1 text-sm text-suave">{t("Todo mundo descansado e de bem.")}</p>
-          ) : (
-            <ul className="mt-1 text-sm">
-              {[...avisos].map(([id, aviso]) => (
-                <li key={id} className="flex justify-between border-b border-white/5 py-0.5">
-                  <span>{mundo.jogador(id)?.nome}</span>
-                  <span className="text-[#ffc38a]">{aviso}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          {avisos.size > 0 && (
-            <button type="button" className="mt-1 text-xs underline" onClick={onEscalacao}>
-              {t("Revisar a escalação")}
-            </button>
-          )}
-        </div>
-        {ultimos.length > 0 && (
-          <div className="rounded border border-placar-borda p-3">
-            <p className="text-xs font-bold text-suave">{t("Últimos resultados")}</p>
-            <ul className="mt-1 text-sm">
-              {ultimos.map((x) => {
-                const r = x.resultado!;
-                const pro = x.mando === "casa" ? r.placar[0] : r.placar[1];
-                const contra = x.mando === "casa" ? r.placar[1] : r.placar[0];
-                const letra = pro > contra ? "V" : pro < contra ? "D" : "E";
-                return (
-                  <li key={x.id} className="flex gap-2 border-b border-white/5 py-0.5">
-                    <span
-                      className={`w-5 text-center font-bold ${letra === "V" ? "text-[#7ed37a]" : letra === "D" ? "text-[#ff6b5c]" : "text-suave"}`}
-                    >
-                      {letra}
-                    </span>
-                    <span className="flex-1">
-                      {clubeOuSelecao(mundo, x.adversario)?.nomeCurto} (
-                      {x.mando === "casa" ? "casa" : "fora"})
-                    </span>
-                    <span className="font-bold">
-                      {pro} x {contra}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        )}
-      </div>
-      <Jornal c={c} montado={montado} />
-    </div>
   );
 }
 

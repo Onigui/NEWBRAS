@@ -228,6 +228,7 @@ export {
   DA_IMPRENSA,
   OPCOES as OPCOES_DA_CONVERSA,
   posicaoAtualNaLiga,
+  situacaoNaLiga,
   promessaDe,
   responderColetiva,
   responderConversa,
