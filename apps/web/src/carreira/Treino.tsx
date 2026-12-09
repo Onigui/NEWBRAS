@@ -63,9 +63,12 @@ const INTENSIDADE: Record<IntensidadeDoTreino, { nome: string; dica: string }> =
 export function PlanoDeTreino({
   c,
   mudar,
+  onAssistir,
 }: {
   c: Carreira;
   mudar: (f: (c: Carreira) => Carreira) => void;
+  /** Abre o coletivo (titulares x reservas) no motor, só para assistir (16c). */
+  onAssistir?: (() => void) | undefined;
 }) {
   const plano = planoDe(c);
   const hoje = treinoDoDia(c, c.data);
@@ -87,6 +90,18 @@ export function PlanoDeTreino({
             intensidade: INTENSIDADE[hoje.intensidade].nome.toLowerCase(),
           })}
         </span>
+        {onAssistir && (
+          <button
+            type="button"
+            className="ml-auto rounded-md border border-placar-borda bg-aba px-3 py-1.5 text-xs font-bold hover:border-canarinho"
+            title={t(
+              "Titulares contra reservas, no motor do jogo. Só para assistir: o efeito do treino continua vindo do plano da semana.",
+            )}
+            onClick={onAssistir}
+          >
+            {t("Assistir a um coletivo")}
+          </button>
+        )}
       </div>
       {plano.automatico ? (
         <p className="text-xs text-suave">

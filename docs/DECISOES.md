@@ -2304,3 +2304,15 @@ Os rótulos não mudam (craque 86, estrela 88, lenda 90, gênio 92 e, nos jovens
   - Não sorteia nada: o teste confere que o jogo sai igual com e sem a opção, então o motor fica na mesma versão.
   - Só a partida que o técnico assiste liga a opção. As simulações dos outros jogos não gastam nada a mais.
 - **Leitura por jogador mais à vista (pedido do dono):** o seletor de jogador virou uma fileira de botões (time todo e cada um que entrou, com os minutos). Nas notas do fim do jogo, clicar no nome de um jogador abre os mapas dele direto.
+
+### Parte 7, primeira leva: linhas de entrosamento e coletivo para assistir
+
+- **Linhas de entrosamento no campo da escalação** (na aba e antes do jogo). Cada titular é ligado aos dois companheiros mais perto (até 32 m), sem repetir a dupla.
+  - A cor sai do entrosamento médio dos dois: verde de 70 para cima, amarela de 55 a 69, vermelha abaixo de 55.
+  - Passar o mouse mostra o número. As linhas somem enquanto um jogador é arrastado.
+  - Uma caixa liga e desliga as linhas, com a legenda das cores.
+- **Coletivo para assistir:** o botão "Assistir a um coletivo", no treino, abre titulares contra reservas no motor de verdade, em campo inteiro, com a tela da partida (ao vivo, pular, estatísticas, notas e mapas).
+  - Os reservas são escalados pelo jogo, na mesma formação, entre quem não é titular nem está lesionado ou suspenso.
+  - É só para assistir, sem mudar nada na carreira: o efeito do treino continua vindo do plano da semana.
+  - O rachão de 5 contra 5 e o 10 contra 10 em meio campo não dá para assistir, porque o motor joga em campo inteiro com 11 de cada lado. Assistível é o coletivo tático, 11 contra 11.
+- **Fica para a segunda leva:** assistir ao jogo da base no motor, com o resultado valendo na competição de base.
