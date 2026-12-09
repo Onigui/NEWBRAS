@@ -2266,3 +2266,16 @@ Os rótulos não mudam (craque 86, estrela 88, lenda 90, gênio 92 e, nos jovens
 - **Ouro de craque (86 e 87):** mais quente, com uma faixa de luz no alto, filete duplo e um brilho leve em volta.
 - **Ouro de estrela (88 e 89):** lâmina com listras finas, uma estrela grande ao fundo, filete duplo e brilho mais forte.
 - **Holográfica (90 ou mais, lenda e gênio):** ficou mais clara e com brilho azul em volta, para continuar sendo a carta mais especial.
+
+### Parte 4: a cena do sorteio e as cenas do calendário
+
+- **Sorteio no palco aprovado no modelo:** fundo azul com fachos de luz e piso de LED.
+  - À esquerda, os potes de vidro, um por rodada (nos grupos, o pote 1 é a primeira linha de cada grupo), com as bolinhas que faltam. O pote da vez fica com o contorno dourado.
+  - Sobre os potes, o papel da última bolinha: o escudo, o nome e o grupo, ou o confronto no mata-mata.
+  - À direita, os grupos ou os confrontos se preenchendo ("a sortear" até sair). O grupo ou o confronto do técnico ganha o contorno dourado assim que o time dele sai.
+  - No topo, "Pote 2 · bolinha 3 de 8" (ou "Bolinha 4 de 8" no mata-mata). Embaixo, a situação do técnico ("Seu time caiu no Grupo C", "Seu adversário: Flamengo").
+  - Botões: "Próxima bolinha", "Pular" (Esc) e "Continuar" no fim. As bolinhas continuam saindo sozinhas, e o time do técnico segura a tela um pouco mais. Com "menos movimento", aparece tudo de uma vez.
+- **Convocação e janela de transferências no mesmo palco,** com painéis de vidro e o botão dourado.
+  - Na convocação, cada seleção tem uma faixa nas duas cores dela e o escudo em relevo.
+  - Na abertura da janela, os três números em destaque.
+  - No último dia, o relógio 23:59 aceso e as maiores contratações com escudo.
