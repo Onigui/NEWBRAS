@@ -1,12 +1,14 @@
 /**
- * Carta do jogador (16c): o plantel em cartas, com o material pela força (holográfica para lenda e
- * gênio, ouro para craque e estrela, prata de 80 a 85, bronze abaixo de 80), luz, relevo e a camisa
- * do clube com o número. Clicar abre a ficha.
+ * Carta do jogador (16c): o plantel em cartas, com o material pela força (pedido do dono, 09/12):
+ * bronze até 69, prata de 70 a 79, ouro de 80 a 85, ouro de craque (86 e 87) e ouro de estrela
+ * (88 e 89) com acabamento a mais, e holográfica para lenda e gênio (90 ou mais). Luz, relevo e a
+ * camisa do clube com o número. Clicar abre a ficha.
  */
 import {
   camisasDoClube,
   DADOS_ESPECIALIDADE,
   FORCA_CRAQUE,
+  FORCA_ESTRELA,
   FORCA_LENDA,
   NOME_POSICAO,
   type Clube,
@@ -19,10 +21,13 @@ import { Camisa } from "../components/Camisa";
 import { NOME_DO_NIVEL } from "../components/EditorFormacao";
 import { especialidadesEmOrdem } from "../components/SeloDeEspecialidades";
 
-/** A partir de 80, a carta é de prata (abaixo de 86, onde começa o ouro). */
-const FORCA_PRATA = 80;
+/** Prata a partir de 70; ouro a partir de 80. */
+const FORCA_PRATA = 70;
+const FORCA_OURO = 80;
 
 interface Material {
+  /** Acabamento a mais do ouro de craque (faixa de luz e filete duplo) e de estrela (estrela ao fundo). */
+  marca?: "craque" | "estrela";
   fundo: string;
   brilho: string;
   tinta: string;
@@ -34,9 +39,9 @@ interface Material {
 }
 
 const HOLOGRAFICA: Material = {
-  fundo: "linear-gradient(160deg, #2b3a66 0%, #1c2547 55%, #121833 100%)",
+  fundo: "linear-gradient(160deg, #4b5fa6 0%, #2d3b78 50%, #18214c 100%)",
   brilho:
-    "conic-gradient(from 210deg at 70% 20%, rgba(159,243,255,0.45), rgba(227,181,255,0.35), rgba(255,229,138,0.4), rgba(159,243,255,0.45)), linear-gradient(115deg, rgba(255,255,255,0) 35%, rgba(255,255,255,0.35) 48%, rgba(255,255,255,0) 60%)",
+    "conic-gradient(from 210deg at 70% 20%, rgba(159,243,255,0.6), rgba(227,181,255,0.5), rgba(255,229,138,0.55), rgba(159,243,255,0.6)), linear-gradient(115deg, rgba(255,255,255,0) 35%, rgba(255,255,255,0.4) 48%, rgba(255,255,255,0) 60%)",
   tinta: "#ffffff",
   borda: "#9ff3ff",
   filete: "rgba(255,255,255,0.35)",
@@ -78,14 +83,36 @@ const BRONZE: Material = {
   barra: "#7ed37a",
 };
 
+/** Ouro de craque: mais quente e com uma faixa de luz no alto. */
+const OURO_CRAQUE: Material = {
+  ...OURO,
+  marca: "craque",
+  fundo: "linear-gradient(150deg, #fff0b0 0%, #f7cf45 30%, #e0a514 62%, #a97406 100%)",
+  borda: "#ffe58a",
+  filete: "rgba(42,29,2,0.4)",
+};
+/** Ouro de estrela: lâmina com listras finas, estrela ao fundo e brilho em volta. */
+const OURO_ESTRELA: Material = {
+  ...OURO,
+  marca: "estrela",
+  fundo:
+    "repeating-linear-gradient(135deg, rgba(255,255,255,0.10) 0 2px, rgba(255,255,255,0) 2px 7px), linear-gradient(150deg, #fff6cc 0%, #ffd84d 28%, #eab21a 60%, #9c6a04 100%)",
+  borda: "#fff2b3",
+  filete: "rgba(42,29,2,0.45)",
+};
+
 export function materialDaCarta(forca: number): Material {
   return forca >= FORCA_LENDA
     ? HOLOGRAFICA
-    : forca >= FORCA_CRAQUE
-      ? OURO
-      : forca >= FORCA_PRATA
-        ? PRATA
-        : BRONZE;
+    : forca >= FORCA_ESTRELA
+      ? OURO_ESTRELA
+      : forca >= FORCA_CRAQUE
+        ? OURO_CRAQUE
+        : forca >= FORCA_OURO
+          ? OURO
+          : forca >= FORCA_PRATA
+            ? PRATA
+            : BRONZE;
 }
 
 const NOME_DO_ROTULO: Record<RotuloDoJogador, string> = {
@@ -163,9 +190,35 @@ export function CartaDoJogador({
       style={{
         background: m.fundo,
         color: m.tinta,
-        boxShadow: `inset 0 1px 0 rgba(255,255,255,0.55), inset 0 -2px 0 rgba(0,0,0,0.25), 0 0 0 ${aberta ? "3px #ffffff" : `1px ${m.borda}`}, 0 16px 26px -10px rgba(0,0,0,0.75)`,
+        boxShadow: `inset 0 1px 0 rgba(255,255,255,0.55), inset 0 -2px 0 rgba(0,0,0,0.25), 0 0 0 ${aberta ? "3px #ffffff" : `${m.marca ? 2 : 1}px ${m.borda}`}, ${m === HOLOGRAFICA ? "0 0 24px rgba(159,243,255,0.5), " : m.marca === "estrela" ? "0 0 22px rgba(255,216,77,0.55), " : m.marca === "craque" ? "0 0 12px rgba(255,216,77,0.3), " : ""}0 16px 26px -10px rgba(0,0,0,0.75)`,
       }}
     >
+      {m.marca === "craque" && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-16"
+          style={{
+            background:
+              "linear-gradient(180deg, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0) 100%)",
+          }}
+        />
+      )}
+      {m.marca === "estrela" && (
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 100 100"
+          className="pointer-events-none absolute top-1/2 left-1/2 h-[150px] w-[150px] -translate-x-1/2 -translate-y-[58%]"
+        >
+          <path
+            d="M50 4 L61.8 36.2 L96 37.6 L69 58.8 L78.4 92 L50 72.8 L21.6 92 L31 58.8 L4 37.6 L38.2 36.2 Z"
+            fill="#ffffff"
+            fillOpacity="0.28"
+            stroke="#7a5203"
+            strokeOpacity="0.25"
+            strokeWidth="1.5"
+          />
+        </svg>
+      )}
       <span
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
@@ -176,6 +229,13 @@ export function CartaDoJogador({
         className="pointer-events-none absolute inset-2.5 rounded-[9px] border"
         style={{ borderColor: m.filete }}
       />
+      {m.marca && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-[13px] rounded-[7px] border"
+          style={{ borderColor: m.filete }}
+        />
+      )}
       <span className="relative flex items-start justify-between px-4 pt-4">
         <span className="flex flex-col leading-[0.88]">
           <span className="font-placar text-5xl font-black" style={{ textShadow: m.relevo }}>

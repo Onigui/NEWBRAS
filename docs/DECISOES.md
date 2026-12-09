@@ -2255,3 +2255,14 @@ O dono aprovou o modelo do canvas (página "Modelo final"):
   - A camisa do clube com o número, o nome, as duas melhores especialidades com o nível (sem especialidade: a idade e o potencial) e a barra de condição.
 - **Clicar abre a ficha ao lado,** como antes. A carta aberta ganha um contorno branco.
 - **Fica para depois:** arrastar a carta para a escalação. A escalação é outra aba, e o arrastar entra quando ela for revista, na parte 5.
+
+### Faixas das cartas revistas (pedido do dono, 09/12/2026)
+
+Os rótulos não mudam (craque 86, estrela 88, lenda 90, gênio 92 e, nos jovens, promessa, joia, fenômeno e prodígio). O que muda é o material da carta, porque prata com 85 de força ficava fraco:
+
+- **Bronze:** até 69.
+- **Prata:** de 70 a 79.
+- **Ouro:** de 80 a 85.
+- **Ouro de craque (86 e 87):** mais quente, com uma faixa de luz no alto, filete duplo e um brilho leve em volta.
+- **Ouro de estrela (88 e 89):** lâmina com listras finas, uma estrela grande ao fundo, filete duplo e brilho mais forte.
+- **Holográfica (90 ou mais, lenda e gênio):** ficou mais clara e com brilho azul em volta, para continuar sendo a carta mais especial.
