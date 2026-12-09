@@ -2303,3 +2303,4 @@ Os rótulos não mudam (craque 86, estrela 88, lenda 90, gênio 92 e, nos jovens
   - A opção nova `gravarMapas` guarda, a cada segundo, a célula do campo (12 × 8) de cada jogador em campo, e guarda cada passe com origem, destino e se deu certo.
   - Não sorteia nada: o teste confere que o jogo sai igual com e sem a opção, então o motor fica na mesma versão.
   - Só a partida que o técnico assiste liga a opção. As simulações dos outros jogos não gastam nada a mais.
+- **Leitura por jogador mais à vista (pedido do dono):** o seletor de jogador virou uma fileira de botões (time todo e cada um que entrou, com os minutos). Nas notas do fim do jogo, clicar no nome de um jogador abre os mapas dele direto.
