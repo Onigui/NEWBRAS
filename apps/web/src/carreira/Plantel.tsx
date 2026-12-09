@@ -45,6 +45,7 @@ import {
   forcasDaTemporadaAnterior,
   estadoDe,
   idadeEm,
+  especialidadesDoJogador,
   type Carreira,
   type EstadoJogador,
 } from "@newbras/engine";
@@ -58,6 +59,7 @@ import { t } from "@newbras/textos";
 import { CampoDeDinheiro } from "../components/CampoDeDinheiro";
 import { dinheiro } from "../moeda";
 import { Rotulo } from "../components/Rotulo";
+import { CartaDoJogador, type SeloDaCarta } from "./CartaDoJogador";
 
 type Coluna =
   | "numero"
@@ -75,6 +77,23 @@ type Coluna =
   | "entrosamento"
   | "contrato";
 const ORDEM_POSICAO = { G: 0, L: 1, Z: 2, M: 3, A: 4 } as const;
+
+/** Filtro por setor (16c): goleiros, defesa (laterais e zagueiros), meio e ataque. */
+type Setor = "todos" | "G" | "defesa" | "M" | "A";
+const NO_SETOR: Record<Setor, (p: Jogador["posicao"]) => boolean> = {
+  todos: () => true,
+  G: (p) => p === "G",
+  defesa: (p) => p === "L" || p === "Z",
+  M: (p) => p === "M",
+  A: (p) => p === "A",
+};
+const NOME_DO_SETOR: Record<Setor, string> = {
+  todos: t("Todos"),
+  G: t("Goleiros"),
+  defesa: t("Defesa"),
+  M: t("Meio"),
+  A: t("Ataque"),
+};
 
 interface Linha {
   j: Jogador;
@@ -117,7 +136,10 @@ export function Plantel({
     desc: false,
   });
   const [aberto, setAberto] = useState<string | null>(null);
+  const [vista, setVista] = useState<"cartas" | "lista">("cartas");
+  const [setor, setSetor] = useState<Setor>("todos");
   const capitao = capitaoDe(c, mundo);
+  const clube = mundo.clube(c.clube);
 
   const linhas: Linha[] = useMemo(() => {
     const convocados = convocadosDoClube(mundo, c.clube);
@@ -170,12 +192,15 @@ export function Plantel({
         return l.contrato?.fim ?? "9999";
     }
   };
-  const ordenadas = [...linhas].sort((a, b) => {
-    const va = valor(a);
-    const vb = valor(b);
-    const d = typeof va === "string" ? va.localeCompare(String(vb), "pt-BR") : va - (vb as number);
-    return ordem.desc ? -d : d;
-  });
+  const ordenadas = linhas
+    .filter((l) => NO_SETOR[setor](l.j.posicao))
+    .sort((a, b) => {
+      const va = valor(a);
+      const vb = valor(b);
+      const d =
+        typeof va === "string" ? va.localeCompare(String(vb), "pt-BR") : va - (vb as number);
+      return ordem.desc ? -d : d;
+    });
   const cab = (col: Coluna, nome: string, titulo?: string, direita = true) => (
     <th
       className={`py-1 pr-2 ${direita ? "text-right" : ""}`}
@@ -201,150 +226,259 @@ export function Plantel({
     </th>
   );
   const ficha = aberto ? linhas.find((l) => l.j.id === aberto) : undefined;
+  const media = linhas.length
+    ? Math.round(linhas.reduce((s, l) => s + l.j.forca, 0) / linhas.length)
+    : 0;
+  const selosDe = (l: Linha): SeloDaCarta[] => {
+    const selos: SeloDaCarta[] = [];
+    if (l.e.lesao && l.e.lesao.ate > c.data)
+      selos.push({
+        texto: t("Lesionado"),
+        tipo: "alerta",
+        dica: t("{lesao}, até {data}", {
+          lesao: t(l.e.lesao.nome),
+          data: dataCurta(l.e.lesao.ate),
+        }),
+      });
+    if (l.comASelecao) selos.push({ texto: t("Na seleção"), tipo: "aviso" });
+    if (l.j.base) selos.push({ texto: t("Da base"), tipo: "info" });
+    if (l.j.id === capitao) selos.push({ texto: t("Capitão"), tipo: "info" });
+    if (avisoPoupar(l.e)) selos.push({ texto: t("Poupar"), tipo: "aviso" });
+    if (sondagemDe(c, l.j.id)) selos.push({ texto: t("Sondado"), tipo: "aviso" });
+    return selos;
+  };
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[46rem] text-sm">
-          <thead className="text-left text-xs text-suave">
-            <tr className="border-b border-placar-borda">
-              {cab("numero", "Nº", t("Número da camisa"))}
-              {cab("nome", t("Jogador"), undefined, false)}
-              {cab("posicao", t("Posição"), undefined, false)}
-              {cab("idade", t("Idade"))}
-              {cab("forca", t("Força"))}
-              {cab("potencial", t("Pot."), t("Potencial: a maior força que ele pode atingir"))}
-              {cab("condicao", t("Condição"))}
-              {cab("jogos", "J", t("Jogos na carreira"))}
-              {cab("gols", "G", t("Gols"))}
-              {cab("assistencias", "A", t("Assistências"))}
-              {cab("media", t("Média"), t("Média das notas"))}
-              {cab("moral", t("Moral"), t("Moral do jogador"))}
-              {cab("entrosamento", t("Entr."), t("Entrosamento com o time (de 0 a 100)"))}
-              {cab("contrato", t("Contrato"), t("Fim do contrato"))}
-            </tr>
-          </thead>
-          <tbody>
-            {ordenadas.map((l) => {
-              const aviso = avisoPoupar(l.e);
-              return (
-                <tr
-                  key={l.j.id}
-                  className={`cursor-pointer border-b border-white/5 hover:bg-white/5 ${aberto === l.j.id ? "bg-canarinho/10" : ""}`}
-                  onClick={() => setAberto(aberto === l.j.id ? null : l.j.id)}
-                >
-                  <td className="py-1 pr-2 text-right text-suave">{l.j.numero ?? ""}</td>
-                  <td className="py-1 pr-2">
-                    <IconeHumor humor={l.e.humor} />
-                    {l.j.nome}
-                    {l.j.id === capitao && (
-                      <span
-                        className="ml-1 rounded-sm bg-canarinho px-1 text-[10px] font-bold text-placar"
-                        title={t("Capitão")}
-                      >
-                        C
-                      </span>
-                    )}
-                    <Rotulo rotulo={rotuloDoJogador(l.j, l.idade)} />
-                    {l.j.base && (
-                      <span
-                        className="ml-1 rounded-sm bg-[#7ed37a]/20 px-1 text-xs text-[#b9eab6]"
-                        title={t(
-                          "Chamado da base por um tempo, sem contrato. Devolva ou promova na aba Base.",
-                        )}
-                      >
-                        {t("da base")}
-                      </span>
-                    )}
-                    {l.e.lesao && l.e.lesao.ate > c.data && (
-                      <span
-                        className="ml-1 rounded-sm bg-[#ff6b5c]/25 px-1 text-xs text-[#ffb3a8]"
-                        title={t("{lesao}, até {data}", {
-                          lesao: t(l.e.lesao.nome),
-                          data: dataCurta(l.e.lesao.ate),
-                        })}
-                      >
-                        {t("lesionado")}
-                      </span>
-                    )}
-                    {l.selecao && (
-                      <span
-                        className={`ml-1 rounded-sm px-1 text-xs ${l.comASelecao ? "bg-[#7cc4f5]/25 text-[#bfe3fb]" : "bg-white/10 text-suave"}`}
-                        title={
-                          l.comASelecao
-                            ? t("Com a seleção ({selecao}) agora", { selecao: l.selecao })
-                            : t("Convocado para a seleção ({selecao})", { selecao: l.selecao })
-                        }
-                      >
-                        {l.comASelecao ? t("na seleção") : t("seleção")}
-                      </span>
-                    )}
-                    {aviso && <span className="ml-1 text-xs text-[#ffc38a]">{t("poupar")}</span>}
-                    {(() => {
-                      const s = sondagemDe(c, l.j.id);
-                      return s ? (
-                        <span
-                          className="ml-1 rounded-sm bg-[#ffa64d]/20 px-1 text-xs text-[#ffc38a]"
-                          title={t("Sondado pelo {clube}; espera a renovação até {prazo}", {
-                            clube: mundo.clube(s.clube)?.nomeCurto ?? s.clube,
-                            prazo: dataCurta(s.prazo),
-                          })}
-                        >
-                          {t("sondado")}
-                        </span>
-                      ) : null;
-                    })()}
-                  </td>
-                  <td className="py-1 pr-2 text-suave">
-                    {l.j.posicoesCampo?.slice(0, 2).join(", ") ?? NOME_POSICAO[l.j.posicao]}
-                  </td>
-                  <td className="py-1 pr-2 text-right">{l.idade}</td>
-                  <td className="py-1 pr-2 text-right font-bold">
-                    {l.j.forca}
-                    <Evolucao antes={l.antes} agora={l.j.forca} />
-                  </td>
-                  <td className="py-1 pr-2 text-right text-suave">{l.j.potencial}</td>
-                  <td className="w-28 py-1 pr-2">
-                    <Folego valor={l.e.condicao} />
-                  </td>
-                  <td className="py-1 pr-2 text-right">{l.e.jogos}</td>
-                  <td className="py-1 pr-2 text-right">{l.e.gols}</td>
-                  <td className="py-1 pr-2 text-right">{l.e.assistencias}</td>
-                  <td className="py-1 pr-2 text-right">
-                    {l.media !== null ? l.media.toFixed(1) : ""}
-                  </td>
-                  <td className={`py-1 pr-2 text-xs ${COR_DA_MORAL[faixaDaMoral(moralDe(l.e))]}`}>
-                    {NOME_DA_MORAL[faixaDaMoral(moralDe(l.e))]}
-                  </td>
-                  <td
-                    className={`py-1 pr-2 text-right tabular-nums ${entrosamentoDe(l.e) < 60 ? "text-[#ffc38a]" : ""}`}
-                  >
-                    {Math.round(entrosamentoDe(l.e))}
-                  </td>
-                  <td
-                    className={`py-1 pr-2 text-right ${l.contrato && diasEntre(c.data, l.contrato.fim) <= 180 ? "text-[#ffc38a]" : "text-suave"}`}
-                  >
-                    {l.contrato ? dataCurta(l.contrato.fim) : t("sem contrato")}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        <p className="mt-2 text-xs text-suave">
-          {t(
-            "{linhas} jogadores profissionais. Clique num jogador para ver a ficha. A condição se recupera a cada dia; o humor muda aos poucos, puxado pela moral, pelo cansaço e pelos jogos.",
-            { linhas: linhas.length },
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
+        <h2 className="font-placar text-5xl leading-[0.9] font-black">{t("Plantel")}</h2>
+        <span className="pb-1 text-sm text-suave">
+          {t("{n} profissionais · média {media} · clique num jogador para ver a ficha", {
+            n: linhas.length,
+            media,
+          })}
+        </span>
+        <div role="group" aria-label={t("Filtrar por setor")} className="flex flex-wrap gap-1.5">
+          {(Object.keys(NOME_DO_SETOR) as Setor[]).map((s) => (
+            <button
+              key={s}
+              type="button"
+              aria-pressed={setor === s}
+              onClick={() => setSetor(s)}
+              className={`rounded-full border px-3.5 py-1.5 text-sm ${
+                setor === s
+                  ? "border-canarinho bg-canarinho font-bold text-placar"
+                  : "border-placar-borda bg-fundo text-[#c9d4dc] hover:text-white"
+              }`}
+            >
+              {NOME_DO_SETOR[s]}
+            </button>
+          ))}
+        </div>
+        <div className="ml-auto flex items-center gap-2">
+          {vista === "cartas" && (
+            <select
+              aria-label={t("Ordenar por")}
+              className="rounded-md border border-placar-borda bg-fundo px-2 py-1.5 text-sm"
+              value={ordem.col}
+              onChange={(e) => {
+                const col = e.target.value as Coluna;
+                setOrdem({ col, desc: col !== "posicao" && col !== "nome" && col !== "numero" });
+              }}
+            >
+              <option value="posicao">{t("Por posição")}</option>
+              <option value="forca">{t("Por força")}</option>
+              <option value="potencial">{t("Por potencial")}</option>
+              <option value="idade">{t("Por idade")}</option>
+              <option value="condicao">{t("Por condição")}</option>
+              <option value="media">{t("Por média")}</option>
+            </select>
           )}
-        </p>
+          <div
+            role="group"
+            aria-label={t("Modo de ver")}
+            className="flex rounded-lg bg-fundo p-0.5"
+          >
+            {(
+              [
+                ["cartas", t("Cartas")],
+                ["lista", t("Lista")],
+              ] as const
+            ).map(([id, nome]) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={vista === id}
+                onClick={() => setVista(id)}
+                className={`rounded-md px-3 py-1.5 text-sm font-bold ${vista === id ? "bg-aba text-white" : "text-suave hover:text-white"}`}
+              >
+                {nome}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
-      {ficha ? (
-        <Ficha l={ficha} c={c} montado={montado} {...(mudar ? { mudar } : {})} />
-      ) : (
-        <p className="hidden text-sm text-suave xl:block">
-          {t("Clique num jogador para ver a ficha.")}
-        </p>
-      )}
+      <div className={`grid gap-4 ${ficha ? "xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]" : ""}`}>
+        {vista === "cartas" ? (
+          <div className="grid content-start gap-[18px] [grid-template-columns:repeat(auto-fill,minmax(170px,1fr))]">
+            {ordenadas.map((l) => (
+              <CartaDoJogador
+                key={l.j.id}
+                j={l.j}
+                clube={clube}
+                idade={l.idade}
+                condicao={l.e.condicao}
+                rotulo={rotuloDoJogador(l.j, l.idade)}
+                especialidades={especialidadesDoJogador(l.j, c.data)}
+                selos={selosDe(l)}
+                evolucao={l.antes !== undefined ? l.j.forca - l.antes : 0}
+                aberta={aberto === l.j.id}
+                onAbrir={() => setAberto(aberto === l.j.id ? null : l.j.id)}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[46rem] text-sm">
+              <thead className="text-left text-xs text-suave">
+                <tr className="border-b border-placar-borda">
+                  {cab("numero", "Nº", t("Número da camisa"))}
+                  {cab("nome", t("Jogador"), undefined, false)}
+                  {cab("posicao", t("Posição"), undefined, false)}
+                  {cab("idade", t("Idade"))}
+                  {cab("forca", t("Força"))}
+                  {cab("potencial", t("Pot."), t("Potencial: a maior força que ele pode atingir"))}
+                  {cab("condicao", t("Condição"))}
+                  {cab("jogos", "J", t("Jogos na carreira"))}
+                  {cab("gols", "G", t("Gols"))}
+                  {cab("assistencias", "A", t("Assistências"))}
+                  {cab("media", t("Média"), t("Média das notas"))}
+                  {cab("moral", t("Moral"), t("Moral do jogador"))}
+                  {cab("entrosamento", t("Entr."), t("Entrosamento com o time (de 0 a 100)"))}
+                  {cab("contrato", t("Contrato"), t("Fim do contrato"))}
+                </tr>
+              </thead>
+              <tbody>
+                {ordenadas.map((l) => {
+                  const aviso = avisoPoupar(l.e);
+                  return (
+                    <tr
+                      key={l.j.id}
+                      className={`cursor-pointer border-b border-white/5 hover:bg-white/5 ${aberto === l.j.id ? "bg-canarinho/10" : ""}`}
+                      onClick={() => setAberto(aberto === l.j.id ? null : l.j.id)}
+                    >
+                      <td className="py-1 pr-2 text-right text-suave">{l.j.numero ?? ""}</td>
+                      <td className="py-1 pr-2">
+                        <IconeHumor humor={l.e.humor} />
+                        {l.j.nome}
+                        {l.j.id === capitao && (
+                          <span
+                            className="ml-1 rounded-sm bg-canarinho px-1 text-[10px] font-bold text-placar"
+                            title={t("Capitão")}
+                          >
+                            C
+                          </span>
+                        )}
+                        <Rotulo rotulo={rotuloDoJogador(l.j, l.idade)} />
+                        {l.j.base && (
+                          <span
+                            className="ml-1 rounded-sm bg-[#7ed37a]/20 px-1 text-xs text-[#b9eab6]"
+                            title={t(
+                              "Chamado da base por um tempo, sem contrato. Devolva ou promova na aba Base.",
+                            )}
+                          >
+                            {t("da base")}
+                          </span>
+                        )}
+                        {l.e.lesao && l.e.lesao.ate > c.data && (
+                          <span
+                            className="ml-1 rounded-sm bg-[#ff6b5c]/25 px-1 text-xs text-[#ffb3a8]"
+                            title={t("{lesao}, até {data}", {
+                              lesao: t(l.e.lesao.nome),
+                              data: dataCurta(l.e.lesao.ate),
+                            })}
+                          >
+                            {t("lesionado")}
+                          </span>
+                        )}
+                        {l.selecao && (
+                          <span
+                            className={`ml-1 rounded-sm px-1 text-xs ${l.comASelecao ? "bg-[#7cc4f5]/25 text-[#bfe3fb]" : "bg-white/10 text-suave"}`}
+                            title={
+                              l.comASelecao
+                                ? t("Com a seleção ({selecao}) agora", { selecao: l.selecao })
+                                : t("Convocado para a seleção ({selecao})", { selecao: l.selecao })
+                            }
+                          >
+                            {l.comASelecao ? t("na seleção") : t("seleção")}
+                          </span>
+                        )}
+                        {aviso && (
+                          <span className="ml-1 text-xs text-[#ffc38a]">{t("poupar")}</span>
+                        )}
+                        {(() => {
+                          const s = sondagemDe(c, l.j.id);
+                          return s ? (
+                            <span
+                              className="ml-1 rounded-sm bg-[#ffa64d]/20 px-1 text-xs text-[#ffc38a]"
+                              title={t("Sondado pelo {clube}; espera a renovação até {prazo}", {
+                                clube: mundo.clube(s.clube)?.nomeCurto ?? s.clube,
+                                prazo: dataCurta(s.prazo),
+                              })}
+                            >
+                              {t("sondado")}
+                            </span>
+                          ) : null;
+                        })()}
+                      </td>
+                      <td className="py-1 pr-2 text-suave">
+                        {l.j.posicoesCampo?.slice(0, 2).join(", ") ?? NOME_POSICAO[l.j.posicao]}
+                      </td>
+                      <td className="py-1 pr-2 text-right">{l.idade}</td>
+                      <td className="py-1 pr-2 text-right font-bold">
+                        {l.j.forca}
+                        <Evolucao antes={l.antes} agora={l.j.forca} />
+                      </td>
+                      <td className="py-1 pr-2 text-right text-suave">{l.j.potencial}</td>
+                      <td className="w-28 py-1 pr-2">
+                        <Folego valor={l.e.condicao} />
+                      </td>
+                      <td className="py-1 pr-2 text-right">{l.e.jogos}</td>
+                      <td className="py-1 pr-2 text-right">{l.e.gols}</td>
+                      <td className="py-1 pr-2 text-right">{l.e.assistencias}</td>
+                      <td className="py-1 pr-2 text-right">
+                        {l.media !== null ? l.media.toFixed(1) : ""}
+                      </td>
+                      <td
+                        className={`py-1 pr-2 text-xs ${COR_DA_MORAL[faixaDaMoral(moralDe(l.e))]}`}
+                      >
+                        {NOME_DA_MORAL[faixaDaMoral(moralDe(l.e))]}
+                      </td>
+                      <td
+                        className={`py-1 pr-2 text-right tabular-nums ${entrosamentoDe(l.e) < 60 ? "text-[#ffc38a]" : ""}`}
+                      >
+                        {Math.round(entrosamentoDe(l.e))}
+                      </td>
+                      <td
+                        className={`py-1 pr-2 text-right ${l.contrato && diasEntre(c.data, l.contrato.fim) <= 180 ? "text-[#ffc38a]" : "text-suave"}`}
+                      >
+                        {l.contrato ? dataCurta(l.contrato.fim) : t("sem contrato")}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <p className="mt-2 text-xs text-suave">
+              {t(
+                "{linhas} jogadores profissionais. Clique num jogador para ver a ficha. A condição se recupera a cada dia; o humor muda aos poucos, puxado pela moral, pelo cansaço e pelos jogos.",
+                { linhas: linhas.length },
+              )}
+            </p>
+          </div>
+        )}
+        {ficha && <Ficha l={ficha} c={c} montado={montado} {...(mudar ? { mudar } : {})} />}
+      </div>
     </div>
   );
 }

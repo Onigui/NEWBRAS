@@ -329,3 +329,21 @@ body {
     transform: none;
   }
 }
+
+/* 16c: a carta do plantel inclina um pouco ao passar o mouse. */
+.carta {
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease;
+}
+.carta:hover {
+  transform: perspective(900px) rotateX(6deg) translateY(-6px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .carta {
+    transition: none;
+  }
+  .carta:hover {
+    transform: none;
+  }
+}

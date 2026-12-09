@@ -2236,3 +2236,22 @@ O dono aprovou o modelo do canvas (página "Modelo final"):
   - **As outras notícias** (agenda, prêmios, avisos) não têm corpo: a matéria mostra o título e as relacionadas.
 - **Os textos evitam artigo antes do nome do clube** ("Palmeiras venceu Remo"), porque "o" e "a" mudam de clube para clube e de seleção para seleção.
 - **Gols dos jogos oficiais:** antes só os amistosos guardavam os autores dos gols. Agora a carreira guarda os gols de cada jogo oficial do técnico do último ano (`golsDosJogos`), para a ficha e o texto. Os jogos de antes desta versão aparecem sem os autores. Nenhum resultado muda.
+
+### Parte 3: o plantel em cartas
+
+- **O plantel abre em cartas,** com a lista de antes a um clique ("Cartas" e "Lista"). Os filtros por setor (todos, goleiros, defesa, meio e ataque) valem nos dois modos. Nas cartas, a ordem vem por um seletor: posição, força, potencial, idade, condição ou média.
+- **O material da carta sai da força,** nas faixas que o dono definiu:
+  - holográfica: lenda e gênio (90 ou mais);
+  - ouro: craque e estrela (86 ou mais);
+  - prata: de 80 a 85;
+  - bronze: abaixo de 80.
+
+  Cada uma tem luz, brilho, filete interno e sombra; ao passar o mouse, a carta inclina um pouco (sem isso com "menos movimento").
+
+- **Na carta:**
+  - A força, a posição de campo e quanto subiu ou caiu desde a temporada anterior.
+  - O rótulo: craque, estrela, lenda ou gênio; nos jovens, promessa, joia, fenômeno ou prodígio.
+  - Até dois selos: lesionado, na seleção, da base, capitão, poupar ou sondado.
+  - A camisa do clube com o número, o nome, as duas melhores especialidades com o nível (sem especialidade: a idade e o potencial) e a barra de condição.
+- **Clicar abre a ficha ao lado,** como antes. A carta aberta ganha um contorno branco.
+- **Fica para depois:** arrastar a carta para a escalação. A escalação é outra aba, e o arrastar entra quando ela for revista, na parte 5.
