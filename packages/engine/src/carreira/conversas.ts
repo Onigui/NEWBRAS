@@ -1023,3 +1023,24 @@ export const promessaDe = (c: Carreira, id: string): Promessa | undefined =>
 
 /** Posição atual na liga (para a tela da diretoria). */
 export const posicaoAtualNaLiga = posicaoNaLiga;
+
+/** Situação de um clube qualquer na liga dele nesta temporada (para o Início da 16c). */
+export function situacaoNaLiga(
+  c: Carreira,
+  mundo: Pick<Mundo, "competicao">,
+  clube: string,
+): { competicao: string; posicao: number; pontos: number; jogos: number } | undefined {
+  for (const e of Object.values(c.competicoes.competicoes)) {
+    const comp = mundo.competicao(e.id);
+    if (comp?.tipo !== "liga" || !e.participantes.includes(clube)) continue;
+    const fase = e.fases[0];
+    for (let g = 0; g < (fase?.grupos?.length ?? 0); g++) {
+      const tabela = tabelaDoGrupo(comp, e, 0, g);
+      const i = tabela.findIndex((l) => l.clube === clube);
+      const linha = tabela[i];
+      if (linha)
+        return { competicao: comp.id, posicao: i + 1, pontos: linha.pontos, jogos: linha.jogos };
+    }
+  }
+  return undefined;
+}

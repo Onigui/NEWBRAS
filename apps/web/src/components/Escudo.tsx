@@ -18,10 +18,13 @@ export function Escudo({
   clube,
   tamanho = 48,
   className = "",
+  relevo = false,
 }: {
   clube: ClubeEscudo;
   tamanho?: number;
   className?: string;
+  /** Luz por cima e sombra embaixo, com o escudo saltando da tela (16c). */
+  relevo?: boolean;
 }) {
   const id = useId().replace(/:/g, "");
   const { forma, padrao, imagem } = escudoDoClube(clube);
@@ -63,7 +66,7 @@ export function Escudo({
       viewBox="0 0 100 120"
       width={tamanho}
       height={tamanho * 1.2}
-      className={className}
+      className={`${relevo ? "drop-shadow-[0_8px_8px_rgba(0,0,0,0.45)]" : ""} ${className}`}
       role="img"
       aria-label={t("Escudo {abreviacao}", { abreviacao: clube.abreviacao })}
     >
@@ -71,6 +74,13 @@ export function Escudo({
         <clipPath id={`e${id}`}>
           <path d={d} />
         </clipPath>
+        {relevo && (
+          <linearGradient id={`l${id}`} x1="0" y1="0" x2="0.4" y2="1">
+            <stop offset="0" stopColor="#ffffff" stopOpacity="0.28" />
+            <stop offset="0.45" stopColor="#ffffff" stopOpacity="0" />
+            <stop offset="1" stopColor="#000000" stopOpacity="0.28" />
+          </linearGradient>
+        )}
       </defs>
       <g clipPath={`url(#e${id})`}>
         <rect width="100" height="120" fill={primaria} />
@@ -87,6 +97,7 @@ export function Escudo({
         {padrao === "chevron" && (
           <path d="M0 24 L50 64 L100 24 V48 L50 88 L0 48 Z" fill={secundaria} />
         )}
+        {relevo && <rect width="100" height="120" fill={`url(#l${id})`} />}
       </g>
       <path d={d} fill="none" stroke={borda} strokeWidth="5" />
       <text

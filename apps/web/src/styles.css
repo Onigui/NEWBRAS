@@ -7,10 +7,14 @@
   --color-gramado: #2e6b3a;
   --color-faixa: #357742;
   --color-cal: #f1f4ec;
-  --color-placar: #1d2b3a;
-  --color-placar-borda: #34485d;
+  /* Revisão do visual (16c): fundo azul-noite, painéis e linhas mais escuros, canarinho de destaque. */
+  --color-fundo: #0c1620;
+  --color-topo: #16232f;
+  --color-aba: #22344a;
+  --color-placar: #131f2b;
+  --color-placar-borda: #263749;
   --color-canarinho: #f4c430;
-  --color-suave: #b9c7b5;
+  --color-suave: #9fb0bf;
 
   --font-placar: "Big Shoulders Display Variable", "Arial Narrow", sans-serif;
   --font-texto: "Atkinson Hyperlegible", system-ui, sans-serif;
@@ -24,7 +28,7 @@ body,
 
 body {
   margin: 0;
-  background: var(--color-gramado);
+  background: var(--color-fundo);
   color: var(--color-cal);
   font-family: var(--font-texto);
   -webkit-font-smoothing: antialiased;
@@ -305,5 +309,23 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .sorteio-sai {
     animation: none;
+  }
+}
+
+/* 16c: cartões que sobem um pouco ao passar o mouse (notícias, cartas). */
+.sobe {
+  transition:
+    transform 160ms ease,
+    border-color 160ms ease;
+}
+.sobe:hover {
+  transform: translateY(-3px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sobe {
+    transition: none;
+  }
+  .sobe:hover {
+    transform: none;
   }
 }

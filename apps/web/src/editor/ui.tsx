@@ -28,8 +28,9 @@ export function Campo({
 type Variante = "primario" | "secundario" | "perigo" | "discreto";
 
 const VARIANTES: Record<Variante, string> = {
-  primario: "bg-canarinho text-placar hover:brightness-110",
-  secundario: "border border-placar-borda bg-[#24364a] text-cal hover:border-canarinho",
+  primario:
+    "bg-gradient-to-b from-[#ffd95e] via-canarinho to-[#e0ac17] text-placar shadow-[0_3px_0_-1px_#9c7a0e] hover:brightness-110",
+  secundario: "border border-placar-borda bg-aba text-cal hover:border-canarinho",
   perigo: "border border-[#b4473d] bg-[#5a1f1b] text-[#ffd9d4] hover:bg-[#6e2620]",
   discreto: "text-suave hover:text-canarinho",
 };
@@ -44,7 +45,7 @@ export function Botao({
     <button
       type="button"
       {...resto}
-      className={`rounded-sm px-3 py-1.5 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTES[variante]} ${className}`}
+      className={`rounded-md px-3 py-1.5 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTES[variante]} ${className}`}
     >
       {children}
     </button>
