@@ -143,6 +143,11 @@ export interface OpcoesPartida {
   agregado?: readonly [number, number];
   /** Guarda a posição dos 22 e da bola a cada segundo, para o mini-campo. */
   gravarQuadros?: boolean;
+  /**
+   * Guarda o mapa de calor de cada jogador e os passes do jogo, para a tela depois do jogo (16c).
+   * Não sorteia nada: o resultado é o mesmo com ou sem.
+   */
+  gravarMapas?: boolean;
   /** Campo neutro: ninguém tem a vantagem de jogar em casa (finais, por exemplo). */
   neutro?: boolean;
   /** Máximo de substituições por time (padrão 5, em até 3 paradas fora do intervalo). */
@@ -291,6 +296,29 @@ export interface Quadro {
   posicoes: readonly number[];
 }
 
+/** Colunas e linhas do mapa de calor (o campo dividido em 12 × 8, atacando para a direita). */
+export const MAPA_COLUNAS = 12;
+export const MAPA_LINHAS = 8;
+
+/** Um passe do jogo (coordenadas do campo, atacando para a direita). */
+export interface PasseGravado {
+  t: number;
+  time: LadoCampo;
+  de: string;
+  para: string;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  certo: boolean;
+}
+
+export interface MapasDaPartida {
+  /** Segundos em cada célula do campo (linha a linha, 12 × 8), por jogador. */
+  calor: Readonly<Record<string, readonly number[]>>;
+  passes: readonly PasseGravado[];
+}
+
 export interface ResultadoPartida {
   placar: readonly [number, number];
   /** Placar da disputa de pênaltis, se houve. */
@@ -302,6 +330,8 @@ export interface ResultadoPartida {
   /** Titulares de cada vaga no início, na ordem das posições dos quadros. */
   vagas: Readonly<Record<LadoCampo, readonly string[]>>;
   quadros?: readonly Quadro[];
+  /** Mapas de calor e de passes, quando pedidos (`gravarMapas`). */
+  mapas?: MapasDaPartida;
   /** Duração em segundos de jogo, com acréscimos e prorrogação. */
   duracao: number;
 }

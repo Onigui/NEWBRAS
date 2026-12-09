@@ -2292,3 +2292,14 @@ Os rótulos não mudam (craque 86, estrela 88, lenda 90, gênio 92 e, nos jovens
 - **O que falta para fechar a 16c** (estava marcado para a tela nova):
   - **Parte 6:** a tela depois do jogo, com o mapa de calor e o de passes.
   - **Parte 7:** assistir aos coletivos e ao jogo de base no motor, e as linhas de entrosamento entre vizinhos no campo da escalação.
+
+### Parte 6: mapa de calor e mapa de passes depois do jogo
+
+- **No fim do jogo,** a aba "Jogo" ganha "Mapas", ao lado de lance a lance, estatísticas e notas:
+  - **Calor:** onde cada jogador passou o jogo. No time todo, os goleiros ficam de fora para não ficarem com o vermelho todo.
+  - **Passes:** de onde para onde, verde quando certo e vermelho quando errado, com a conta ("312 de 368 passes certos (85%)"). Escolhendo um jogador, aparecem só os passes dele, com seta.
+  - Dá para escolher o time e o jogador (time todo ou cada um que entrou, com os minutos). Sempre atacando para a direita, com os dois tempos juntos.
+- **Motor:**
+  - A opção nova `gravarMapas` guarda, a cada segundo, a célula do campo (12 × 8) de cada jogador em campo, e guarda cada passe com origem, destino e se deu certo.
+  - Não sorteia nada: o teste confere que o jogo sai igual com e sem a opção, então o motor fica na mesma versão.
+  - Só a partida que o técnico assiste liga a opção. As simulações dos outros jogos não gastam nada a mais.
