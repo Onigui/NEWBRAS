@@ -2164,3 +2164,19 @@ O dono aprovou o modo "hot seat" (2 a 4 técnicos no mesmo computador e no mesmo
 - **Disputa do 3º lugar** também na Copa América (02/07, véspera da final) e na Copa Africana (16/07, véspera da final).
 - **Amarelos nas copas de seleções:** depois das quartas, os amarelos zeram, como na Copa do Mundo. As suspensões que já valiam continuam, e no ida e volta zeram depois do jogo de volta.
 - Motor 0.81.0. Com isso, a 17l está completa. A próxima é a 16c, que começa com o modelo para o dono aprovar.
+
+## Pacote pessoal com os nomes reais (09/12/2026)
+
+Antes da troca pelo banco genérico, o dono pediu a lista completa com os nomes reais para uso só dele.
+
+- **O script:** `packages/banco/scripts/exportar-nomes-reais.ts` monta o banco e grava, numa pasta **fora do repositório** (ele se recusa a gravar dentro):
+  - um pacote do editor com clubes, estádios, cidades, jogadores reais, seleções, competições e o momento real;
+  - uma reserva com o banco inteiro;
+  - as planilhas do editor.
+
+  A planilha de consulta (clubes, competições, jogadores e técnicos) é montada à parte. Nada disso vai para o repositório.
+
+- **A primeira exportação** (banco 0.40.0: 3.711 clubes, 13.802 jogadores reais, 345 competições) está no computador do dono, em `Downloads/newbras-privado/nomes-reais/`. Conferido: o pacote aplicado sobre o banco passa na validação sem nenhum problema.
+- **Regra para o banco genérico (antes da Fase 18):**
+  - Clubes, jogadores, competições e técnicos **mantêm os mesmos ids**; só os nomes mudam. Assim o pacote pessoal (ou um da comunidade) devolve tudo ao importar.
+  - Na véspera da troca, o script roda de novo no último commit com nomes reais, para o pacote sair com o banco mais recente.
