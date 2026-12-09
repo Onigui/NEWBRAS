@@ -86,6 +86,8 @@ interface Props {
   competicaoDoBanco?: string;
   guardadas?: readonly FormacaoGuardada[];
   onGuardar?: (f: FormacaoGuardada) => void;
+  /** Entrosamento de cada jogador: liga as linhas entre vizinhos no campo (16c). */
+  entrosamentoDe?: (id: string) => number;
 }
 
 export function EditorEscalacao({
@@ -102,8 +104,10 @@ export function EditorEscalacao({
   competicaoDoBanco,
   guardadas = [],
   onGuardar,
+  entrosamentoDe,
 }: Props) {
   const [selecionada, setSelecionada] = useState<number | null>(null);
+  const [linhas, setLinhas] = useState(true);
   const [nomeGuardar, setNomeGuardar] = useState("");
   const porId = new Map(jogadores.map((j) => [j.id, j]));
   const ocupantes = valor.titulares.map((id) => porId.get(id) ?? null);
@@ -232,8 +236,22 @@ export function EditorEscalacao({
             })
           : t("Banco de até {n} reservas.", { n: tamanhoBanco })}
       </p>
+      {entrosamentoDe && (
+        <label className="flex flex-wrap items-center gap-2 text-xs text-suave">
+          <input type="checkbox" checked={linhas} onChange={(e) => setLinhas(e.target.checked)} />
+          {t("Linhas de entrosamento entre vizinhos")}
+          {linhas && (
+            <span className="flex gap-2">
+              <span className="text-[#7ed37a]">{t("verde: 70 ou mais")}</span>
+              <span className="text-canarinho">{t("amarela: 55 a 69")}</span>
+              <span className="text-[#ff8a7a]">{t("vermelha: abaixo de 55")}</span>
+            </span>
+          )}
+        </label>
+      )}
 
       <EditorFormacao
+        {...(entrosamentoDe && linhas ? { entrosamentoDe } : {})}
         vagas={valor.vagas}
         ocupantes={ocupantes}
         papeis={valor.papeis}

@@ -12,4 +12,5 @@ export * from "./coletiva";
 export * from "./imprensa";
 export * from "./jornal";
 export * from "./materia";
+export * from "./coletivo";
 export * from "./treino";

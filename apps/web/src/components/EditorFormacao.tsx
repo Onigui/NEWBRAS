@@ -87,7 +87,43 @@ export const nomeDoPapel = (p: PapelEmCampo) =>
     ? NOME_POSICAO_CAMPO[p.posicao]
     : `${NOME_POSICAO_CAMPO[p.posicao]}, ${DADOS_FUNCAO[p.funcao].nome.toLowerCase()}`;
 
+/** Abaixo disto o entrosamento da dupla aparece em amarelo; abaixo de 55, em vermelho (16c). */
+const DUPLA_BOA = 70;
+const DUPLA_FRACA = 55;
+
+/**
+ * Duplas vizinhas no campo (16c): cada jogador com os dois companheiros mais perto, até 32 m,
+ * sem repetir a dupla. Devolve as duas vagas e o entrosamento médio dos dois.
+ */
+export function duplasVizinhas(
+  vagas: readonly Vaga[],
+  ocupantes: readonly (JogadorPartida | null)[],
+  entrosamentoDe: (id: string) => number,
+): [number, number, number][] {
+  const vistas = new Set<string>();
+  const duplas: [number, number, number][] = [];
+  vagas.forEach((v, a) => {
+    const ja = ocupantes[a];
+    if (!ja) return;
+    const perto = vagas
+      .map((w, b) => ({ b, d: Math.hypot(w.x - v.x, w.y - v.y) }))
+      .filter(({ b, d }) => b !== a && ocupantes[b] && d <= 32)
+      .sort((x, y) => x.d - y.d)
+      .slice(0, 2);
+    for (const { b } of perto) {
+      const chave = a < b ? `${a}-${b}` : `${b}-${a}`;
+      if (vistas.has(chave)) continue;
+      vistas.add(chave);
+      const jb = ocupantes[b]!;
+      duplas.push([a, b, Math.round((entrosamentoDe(ja.id) + entrosamentoDe(jb.id)) / 2)]);
+    }
+  });
+  return duplas;
+}
+
 interface Props {
+  /** Entrosamento de cada jogador: com ele, o campo mostra as linhas entre vizinhos (16c). */
+  entrosamentoDe?: ((id: string) => number) | undefined;
   vagas: readonly Vaga[];
   /** Quem ocupa cada vaga (mesma ordem das vagas; null = vaga vazia). */
   ocupantes: readonly (JogadorPartida | null)[];
@@ -206,6 +242,7 @@ export function EditorFormacao({
   individuaisDe,
   onIndividuais,
   caber = false,
+  entrosamentoDe,
 }: Props) {
   const svg = useRef<SVGSVGElement>(null);
   const caixa = useRef<HTMLDivElement>(null);
@@ -483,6 +520,31 @@ export function EditorFormacao({
             <line x1={FAIXA_MEIO_ATAQUE.inicio} y1={0} x2={FAIXA_MEIO_ATAQUE.inicio} y2={68} />
             <line x1={FAIXA_MEIO_ATAQUE.fim} y1={0} x2={FAIXA_MEIO_ATAQUE.fim} y2={68} />
           </g>
+          {/* Linhas de entrosamento entre vizinhos (16c): verde, amarela ou vermelha. */}
+          {entrosamentoDe && arrastando === null && (
+            <g strokeLinecap="round" pointerEvents="none">
+              {duplasVizinhas(vagas, ocupantes, entrosamentoDe).map(([a, b, valor]) => {
+                const va = vagas[a]!;
+                const vb = vagas[b]!;
+                const cor =
+                  valor >= DUPLA_BOA ? "#7ed37a" : valor >= DUPLA_FRACA ? "#f4c430" : "#ff6b5c";
+                return (
+                  <line
+                    key={`${a}-${b}`}
+                    x1={va.x}
+                    y1={tela(va.y)}
+                    x2={vb.x}
+                    y2={tela(vb.y)}
+                    stroke={cor}
+                    strokeWidth={0.7}
+                    strokeOpacity={0.75}
+                  >
+                    <title>{t("Entrosamento da dupla: {valor}", { valor })}</title>
+                  </line>
+                );
+              })}
+            </g>
+          )}
           {vagas.map((v, i) => {
             const j = ocupantes[i] ?? null;
             const info = j ? papelENota(j, v, papeis[i]) : null;

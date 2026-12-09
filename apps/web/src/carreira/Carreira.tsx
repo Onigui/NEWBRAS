@@ -46,7 +46,9 @@ import {
   caixaDe,
   diretoriaDe,
   entrosamentoDoTime,
+  entrosamentoDe,
   faixaDaConfianca,
+  partidaDoColetivo,
 } from "@newbras/engine";
 import { dinheiro } from "../moeda";
 import { NOME_DO_ESTILO } from "../components/PainelDeTatica";
@@ -151,6 +153,7 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
   const abaVisivel: Aba | null = semClube && ABAS_DO_CLUBE.has(aba) ? null : aba;
   const [parteDaEscalacao, setParteDaEscalacao] = useState<"escalacao" | "tatica">("escalacao");
   const [dia, setDia] = useState<"hub" | "pre-jogo" | "jogo">("hub");
+  const [coletivo, setColetivo] = useState<OpcoesPartida | null>(null);
   const avanco = useAvanco(c, mundo, mudar);
   const comemoracoes = useComemoracoes(c, mundo);
   const telaDeComemoracao = comemoracoes.momento ? (
@@ -405,6 +408,22 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
     window.addEventListener("keydown", tecla);
     return () => window.removeEventListener("keydown", tecla);
   }, [tecla]);
+
+  // O coletivo do treino (16c): titulares contra reservas, só para assistir.
+  if (coletivo) {
+    const clubeDoColetivo = mundo.clube(c.clube);
+    return (
+      <div className="mx-auto flex min-h-dvh max-w-7xl flex-col gap-4 p-4 lg:p-6">
+        <AoVivo
+          opcoes={coletivo}
+          clubes={{ casa: clubeDoColetivo, fora: clubeDoColetivo }}
+          humano={null}
+          rotuloNovo={t("Voltar ao treino")}
+          onNovo={() => setColetivo(null)}
+        />
+      </div>
+    );
+  }
 
   if (dia === "jogo" && jogo) {
     const lado = jogo.x.mando === "casa" ? "casa" : "fora";
@@ -715,6 +734,7 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
                 icones={iconesHoje}
                 historicoDe={historicoDe}
                 individuaisDe={(id) => c.individuais?.[id]}
+                entrosamentoDe={(id) => entrosamentoDe(estadoDe(c, id))}
                 onIndividuais={(id, ind) =>
                   mudar((x) => ({ ...x, individuais: { ...x.individuais, [id]: ind } }))
                 }
@@ -787,7 +807,23 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
                 )}
                 {abaVisivel === "plantel" && (
                   <div className="flex flex-col gap-3">
-                    <PlanoDeTreino c={c} mudar={mudar} />
+                    <PlanoDeTreino
+                      c={c}
+                      mudar={mudar}
+                      onAssistir={
+                        partidaDoColetivo(c, mundo)
+                          ? () => {
+                              const o = partidaDoColetivo(c, mundo);
+                              if (o)
+                                setColetivo({
+                                  ...o,
+                                  casa: { ...o.casa, nome: t("Titulares") },
+                                  fora: { ...o.fora, nome: t("Reservas") },
+                                });
+                            }
+                          : undefined
+                      }
+                    />
                     <Plantel
                       c={c}
                       montado={montado}
@@ -832,6 +868,7 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
                       icones={icones}
                       historicoDe={historicoDe}
                       individuaisDe={(id) => c.individuais?.[id]}
+                      entrosamentoDe={(id) => entrosamentoDe(estadoDe(c, id))}
                       onIndividuais={(id, ind) =>
                         mudar((x) => ({ ...x, individuais: { ...x.individuais, [id]: ind } }))
                       }
