@@ -140,6 +140,8 @@ export function AoVivo({
   const [abaDoJogo, setAbaDoJogo] = useState<AbaDoJogo>("lances");
   const [abaDaRodada, setAbaDaRodada] = useState<AbaDoPlantao | undefined>(plantao?.abas[0]);
   const [notasDe, setNotasDe] = useState<LadoCampo>(humano ?? "casa");
+  // Jogador clicado nas notas: os mapas abrem nele (16c).
+  const [mapaDe, setMapaDe] = useState("");
   const fimDoJogo = !!estado.resultado;
   const abas: AbaPrincipal[] = [
     "aovivo",
@@ -586,14 +588,34 @@ export function AoVivo({
                   />
                 )}
                 {abaDoJogo === "mapas" && fim?.mapas && (
-                  <Mapas resultado={fim} times={times} porId={porId} inicial={humano ?? "casa"} />
+                  <Mapas
+                    key={mapaDe}
+                    resultado={fim}
+                    times={times}
+                    porId={porId}
+                    inicial={humano ?? "casa"}
+                    jogadorInicial={mapaDe}
+                  />
                 )}
                 {abaDoJogo === "estatisticas" && numerosDoJogo && (
                   <Estatisticas estatisticas={numerosDoJogo.estatisticas} semMoldura />
                 )}
                 {abaDoJogo === "notas" &&
                   (fim ? (
-                    <Notas resultado={fim} time={times[notasDe]} lado={notasDe} semMoldura />
+                    <Notas
+                      resultado={fim}
+                      time={times[notasDe]}
+                      lado={notasDe}
+                      semMoldura
+                      {...(fim.mapas
+                        ? {
+                            onMapas: (id: string) => {
+                              setMapaDe(id);
+                              setAbaDoJogo("mapas");
+                            },
+                          }
+                        : {})}
+                    />
                   ) : (
                     parcial && (
                       <>

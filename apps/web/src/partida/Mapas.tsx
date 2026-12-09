@@ -14,7 +14,6 @@ import {
 } from "@newbras/engine";
 import { t } from "@newbras/textos";
 import { MarcacoesCampo } from "../components/Pitch";
-import { estiloCampo } from "../editor/ui";
 
 const L = 105;
 const W = 68;
@@ -33,16 +32,21 @@ export function Mapas({
   times,
   porId,
   inicial,
+  jogadorInicial = "",
 }: {
   resultado: ResultadoPartida;
   times: Record<LadoCampo, TimePartida>;
   porId: ReadonlyMap<string, JogadorPartida>;
   inicial: LadoCampo;
+  /** Abre já nos mapas de um jogador (clicado nas notas). */
+  jogadorInicial?: string;
 }) {
   const mapas = resultado.mapas;
-  const [lado, setLado] = useState<LadoCampo>(inicial);
+  const [lado, setLado] = useState<LadoCampo>(
+    resultado.jogadores.find((e) => e.id === jogadorInicial)?.time ?? inicial,
+  );
   const [tipo, setTipo] = useState<"calor" | "passes">("calor");
-  const [jogador, setJogador] = useState<string>("");
+  const [jogador, setJogador] = useState<string>(jogadorInicial);
   const jogaram = useMemo(
     () =>
       resultado.jogadores
@@ -101,19 +105,31 @@ export function Mapas({
           ))}
         </span>
       </div>
-      <select
-        aria-label={t("Jogador")}
-        className={estiloCampo}
-        value={jogador}
-        onChange={(e) => setJogador(e.target.value)}
-      >
-        <option value="">{t("Time todo")}</option>
-        {jogaram.map((e) => (
-          <option key={e.id} value={e.id}>
-            {porId.get(e.id)?.nome ?? e.id} ({e.minutos}')
-          </option>
+      <div role="group" aria-label={t("Jogador")} className="flex flex-wrap gap-1.5">
+        {[
+          { id: "", nome: t("Time todo"), minutos: 0 },
+          ...jogaram.map((e) => ({
+            id: e.id,
+            nome: porId.get(e.id)?.nome ?? e.id,
+            minutos: e.minutos,
+          })),
+        ].map((x) => (
+          <button
+            key={x.id || "time"}
+            type="button"
+            aria-pressed={jogador === x.id}
+            onClick={() => setJogador(x.id)}
+            className={`rounded-lg border px-2.5 py-1 text-xs ${
+              jogador === x.id
+                ? "border-canarinho bg-canarinho font-bold text-placar"
+                : "border-placar-borda bg-fundo text-[#c9d4dc] hover:text-white"
+            }`}
+          >
+            {x.nome}
+            {x.id && <span className="ml-1 opacity-60">{x.minutos}'</span>}
+          </button>
         ))}
-      </select>
+      </div>
       <svg
         viewBox={`-3 -3 ${L + 6} ${W + 6}`}
         className="w-full rounded-lg"

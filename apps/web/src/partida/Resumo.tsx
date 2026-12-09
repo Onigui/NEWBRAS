@@ -182,11 +182,14 @@ export function Notas({
   time,
   lado,
   semMoldura = false,
+  onMapas,
 }: {
   resultado: ResultadoPartida;
   time: TimePartida;
   lado: LadoCampo;
   semMoldura?: boolean;
+  /** Abre os mapas do jogador (16c): o nome vira um botão. */
+  onMapas?: (id: string) => void;
 }) {
   const porId = new Map(time.jogadores.map((j) => [j.id, j]));
   const jogadores = resultado.jogadores.filter((j) => j.time === lado);
@@ -218,7 +221,18 @@ export function Notas({
               <tr key={j.id} className="border-b border-placar-borda/50">
                 <td className="py-1.5">
                   <IconeHumor humor={j.humor} />
-                  {dados?.nome}
+                  {onMapas ? (
+                    <button
+                      type="button"
+                      className="underline decoration-white/25 underline-offset-2 hover:text-canarinho"
+                      title={t("Ver os mapas de calor e de passes")}
+                      onClick={() => onMapas(j.id)}
+                    >
+                      {dados?.nome}
+                    </button>
+                  ) : (
+                    dados?.nome
+                  )}
                   {!j.titular && <span className="ml-1 text-xs text-suave">{t("entrou")}</span>}
                   {j.amarelos > 0 && <span className="ml-1 text-xs text-[#f5d020]">▮</span>}
                   {j.vermelho && <span className="ml-1 text-xs text-[#ff5b4a]">▮</span>}
