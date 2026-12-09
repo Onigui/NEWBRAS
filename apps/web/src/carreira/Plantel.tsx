@@ -60,6 +60,7 @@ import { CampoDeDinheiro } from "../components/CampoDeDinheiro";
 import { dinheiro } from "../moeda";
 import { Rotulo } from "../components/Rotulo";
 import { CartaDoJogador, type SeloDaCarta } from "./CartaDoJogador";
+import type { EscalacaoEditavel } from "../components/EditorEscalacao";
 
 type Coluna =
   | "numero"
@@ -121,14 +122,44 @@ export const NOME_DA_MORAL = {
   motivado: t("motivado"),
 } as const;
 
+/**
+ * Escala `entra` no lugar do titular da vaga `vaga` (16c, arrastar a carta): se ele já é titular,
+ * os dois trocam de vaga; se está no banco, o que sai vai para o lugar dele no banco; se está fora,
+ * o que sai fica fora.
+ */
+export function escalarNaVaga(
+  e: EscalacaoEditavel,
+  entra: string,
+  vaga: number,
+): EscalacaoEditavel {
+  const titulares = [...e.titulares];
+  const reservas = [...e.reservas];
+  const sai = titulares[vaga] ?? "";
+  if (sai === entra) return e;
+  const comoTitular = titulares.indexOf(entra);
+  const noBanco = reservas.indexOf(entra);
+  if (comoTitular >= 0) titulares[comoTitular] = sai;
+  else if (noBanco >= 0) {
+    if (sai) reservas[noBanco] = sai;
+    else reservas.splice(noBanco, 1);
+  }
+  titulares[vaga] = entra;
+  return { ...e, titulares, reservas };
+}
+
 export function Plantel({
   c,
   montado,
   mudar,
+  escalacao,
+  onEscalacao,
 }: {
   c: Carreira;
   montado: MundoMontado;
   mudar?: (f: (c: Carreira) => Carreira) => void;
+  /** A escalação do próximo jogo, para escalar arrastando a carta (16c). */
+  escalacao?: EscalacaoEditavel;
+  onEscalacao?: (e: EscalacaoEditavel) => void;
 }) {
   const { mundo } = montado;
   const [ordem, setOrdem] = useState<{ col: Coluna; desc: boolean }>({
@@ -138,6 +169,8 @@ export function Plantel({
   const [aberto, setAberto] = useState<string | null>(null);
   const [vista, setVista] = useState<"cartas" | "lista">("cartas");
   const [setor, setSetor] = useState<Setor>("todos");
+  const [arrastando, setArrastando] = useState<string | null>(null);
+  const [alvo, setAlvo] = useState<number | null>(null);
   const capitao = capitaoDe(c, mundo);
   const clube = mundo.clube(c.clube);
 
@@ -320,22 +353,91 @@ export function Plantel({
       </div>
       <div className={`grid gap-4 ${ficha ? "xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]" : ""}`}>
         {vista === "cartas" ? (
-          <div className="grid content-start gap-[18px] [grid-template-columns:repeat(auto-fill,minmax(170px,1fr))]">
-            {ordenadas.map((l) => (
-              <CartaDoJogador
-                key={l.j.id}
-                j={l.j}
-                clube={clube}
-                idade={l.idade}
-                condicao={l.e.condicao}
-                rotulo={rotuloDoJogador(l.j, l.idade)}
-                especialidades={especialidadesDoJogador(l.j, c.data)}
-                selos={selosDe(l)}
-                evolucao={l.antes !== undefined ? l.j.forca - l.antes : 0}
-                aberta={aberto === l.j.id}
-                onAbrir={() => setAberto(aberto === l.j.id ? null : l.j.id)}
-              />
-            ))}
+          <div className="flex flex-col gap-4">
+            {escalacao &&
+              onEscalacao &&
+              (arrastando ?? aberto) &&
+              (() => {
+                const quem = (arrastando ?? aberto)!;
+                const nomeDele = mundo.jogador(quem)?.nome ?? quem;
+                const titular = escalacao.titulares.indexOf(quem);
+                return (
+                  <section
+                    aria-label={t("Escalar {nome}", { nome: nomeDele })}
+                    className={`flex flex-col gap-2 rounded-xl border p-3 ${arrastando ? "border-canarinho bg-canarinho/10" : "border-placar-borda bg-fundo"}`}
+                  >
+                    <p className="text-sm">
+                      {titular >= 0
+                        ? t("{nome} é titular. Para trocar de vaga, escolha com quem:", {
+                            nome: nomeDele,
+                          })
+                        : arrastando
+                          ? t("Solte {nome} em cima de quem sai do time titular:", {
+                              nome: nomeDele,
+                            })
+                          : t("Escalar {nome} no lugar de:", { nome: nomeDele })}
+                    </p>
+                    <ul className="flex flex-wrap gap-1.5">
+                      {escalacao.titulares.map((id, k) => {
+                        if (id === quem) return null;
+                        const j = id ? mundo.jogador(id) : undefined;
+                        const pos = escalacao.papeis[k]?.posicao ?? j?.posicoesCampo?.[0] ?? "";
+                        return (
+                          <li key={k}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onEscalacao(escalarNaVaga(escalacao, quem, k));
+                                setArrastando(null);
+                              }}
+                              onDragOver={(e) => {
+                                e.preventDefault();
+                                setAlvo(k);
+                              }}
+                              onDragLeave={() => setAlvo((a) => (a === k ? null : a))}
+                              onDrop={(e) => {
+                                e.preventDefault();
+                                onEscalacao(escalarNaVaga(escalacao, quem, k));
+                                setArrastando(null);
+                                setAlvo(null);
+                              }}
+                              className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm ${alvo === k ? "border-canarinho bg-canarinho text-placar" : "border-placar-borda bg-placar hover:border-canarinho"}`}
+                            >
+                              <b className="font-placar text-base">{pos}</b>
+                              {j?.nome ?? t("Vaga vazia")}
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
+                );
+              })()}
+            <div className="grid content-start gap-[18px] [grid-template-columns:repeat(auto-fill,minmax(170px,1fr))]">
+              {ordenadas.map((l) => (
+                <CartaDoJogador
+                  key={l.j.id}
+                  j={l.j}
+                  clube={clube}
+                  idade={l.idade}
+                  condicao={l.e.condicao}
+                  rotulo={rotuloDoJogador(l.j, l.idade)}
+                  especialidades={especialidadesDoJogador(l.j, c.data)}
+                  selos={selosDe(l)}
+                  evolucao={l.antes !== undefined ? l.j.forca - l.antes : 0}
+                  aberta={aberto === l.j.id}
+                  onAbrir={() => setAberto(aberto === l.j.id ? null : l.j.id)}
+                  {...(escalacao && onEscalacao
+                    ? {
+                        onArrastar: (ativo: boolean) => {
+                          setArrastando(ativo ? l.j.id : null);
+                          if (!ativo) setAlvo(null);
+                        },
+                      }
+                    : {})}
+                />
+              ))}
+            </div>
           </div>
         ) : (
           <div className="overflow-x-auto">

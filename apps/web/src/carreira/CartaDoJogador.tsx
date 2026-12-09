@@ -151,6 +151,7 @@ export function CartaDoJogador({
   evolucao,
   aberta,
   onAbrir,
+  onArrastar,
 }: {
   j: Jogador;
   clube: Clube | undefined;
@@ -163,6 +164,8 @@ export function CartaDoJogador({
   evolucao: number;
   aberta: boolean;
   onAbrir: () => void;
+  /** Começou (true) ou terminou (false) de arrastar a carta, para escalar. */
+  onArrastar?: (ativo: boolean) => void;
 }) {
   const m = materialDaCarta(j.forca);
   const camisa = clube ? camisasDoClube(clube)[0] : undefined;
@@ -184,6 +187,13 @@ export function CartaDoJogador({
     <button
       type="button"
       onClick={onAbrir}
+      draggable={!!onArrastar}
+      onDragStart={(e) => {
+        e.dataTransfer.setData("text/plain", j.id);
+        e.dataTransfer.effectAllowed = "move";
+        onArrastar?.(true);
+      }}
+      onDragEnd={() => onArrastar?.(false)}
       aria-pressed={aberta}
       aria-label={rotuloAcessivel}
       className="carta relative flex min-h-[256px] flex-col overflow-hidden rounded-[14px] p-0 text-left"

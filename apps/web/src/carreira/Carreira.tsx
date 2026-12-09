@@ -788,7 +788,13 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
                 {abaVisivel === "plantel" && (
                   <div className="flex flex-col gap-3">
                     <PlanoDeTreino c={c} mudar={mudar} />
-                    <Plantel c={c} montado={montado} mudar={mudar} />
+                    <Plantel
+                      c={c}
+                      montado={montado}
+                      mudar={mudar}
+                      escalacao={escalacao}
+                      onEscalacao={mudarEscalacao}
+                    />
                   </div>
                 )}
                 {abaVisivel === "selecoes" && (

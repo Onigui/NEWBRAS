@@ -2279,3 +2279,16 @@ Os rótulos não mudam (craque 86, estrela 88, lenda 90, gênio 92 e, nos jovens
   - Na convocação, cada seleção tem uma faixa nas duas cores dela e o escudo em relevo.
   - Na abertura da janela, os três números em destaque.
   - No último dia, o relógio 23:59 aceso e as maiores contratações com escudo.
+
+### Parte 5: as outras telas e escalar pela carta
+
+- **Revisão das outras telas:** passei pelas outras abas (escalação, calendário, jogos, competições, seleções, base, mercado, finanças e prêmios). Elas já pegaram as cores novas pelas variáveis do tema da parte 1 (painéis, linhas, textos de apoio, botões) e ficaram coerentes, sem nada quebrado.
+- **Escalar pela carta:** no plantel em cartas, arrastar uma carta (ou clicar nela) abre, acima das cartas, a lista dos 11 titulares.
+  - Soltar a carta, ou clicar, num titular põe o jogador no lugar dele (`escalarNaVaga`):
+    - quem vem do banco troca de lugar com o titular;
+    - quem estava fora entra, e o titular fica fora;
+    - titular com titular troca de vaga.
+  - Clicar funciona do mesmo jeito que arrastar, então dá para escalar só com o teclado.
+- **O que falta para fechar a 16c** (estava marcado para a tela nova):
+  - **Parte 6:** a tela depois do jogo, com o mapa de calor e o de passes.
+  - **Parte 7:** assistir aos coletivos e ao jogo de base no motor, e as linhas de entrosamento entre vizinhos no campo da escalação.
