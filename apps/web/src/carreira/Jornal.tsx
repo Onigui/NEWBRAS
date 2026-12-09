@@ -18,6 +18,7 @@ import { locale, t } from "@newbras/textos";
 import { textoDoMotor } from "../moeda";
 import { Escudo } from "../components/Escudo";
 import type { MundoMontado } from "./useCarreira";
+import { MateriaAberta } from "./MateriaAberta";
 
 const EDITORIA: Record<Editoria, { nome: string; cor: string; fundo: string }> = {
   resultados: { nome: t("Resultados"), cor: "#7ed37a", fundo: "#0b4a2a" },
@@ -61,6 +62,7 @@ function Miniatura({ m, clube }: { m: Materia; clube: Clube | undefined }) {
   const tinta = corDeTexto(fundo);
   return (
     <div
+      aria-hidden="true"
       className="relative flex h-[108px] items-end overflow-hidden px-3.5 py-3"
       style={{ background: fundo, color: tinta }}
     >
@@ -105,12 +107,24 @@ function Miniatura({ m, clube }: { m: Materia; clube: Clube | undefined }) {
   );
 }
 
-function CartaoDaMateria({ m, clube }: { m: Materia; clube: Clube | undefined }) {
+function CartaoDaMateria({
+  m,
+  clube,
+  onAbrir,
+}: {
+  m: Materia;
+  clube: Clube | undefined;
+  onAbrir: () => void;
+}) {
   return (
-    <article className="sobe flex flex-col overflow-hidden rounded-xl border border-placar-borda bg-placar shadow-[0_10px_20px_-12px_rgba(0,0,0,0.7)] hover:border-canarinho">
+    <button
+      type="button"
+      onClick={onAbrir}
+      className="sobe flex flex-col overflow-hidden rounded-xl border border-placar-borda bg-placar text-left shadow-[0_10px_20px_-12px_rgba(0,0,0,0.7)] hover:border-canarinho"
+    >
       <Miniatura m={m} clube={clube} />
       <div className="flex flex-1 flex-col gap-2 px-3.5 pt-3 pb-3.5">
-        <h3 className="text-base leading-snug font-bold text-white">{texto(m.noticia)}</h3>
+        <span className="text-base leading-snug font-bold text-white">{texto(m.noticia)}</span>
         <span className="mt-auto flex items-center gap-2 text-xs text-suave">
           <span
             aria-hidden="true"
@@ -122,7 +136,7 @@ function CartaoDaMateria({ m, clube }: { m: Materia; clube: Clube | undefined })
           {m.veiculo}, {dataCurta(m.noticia.data)} {t("às {hora}", { hora: m.hora })}
         </span>
       </div>
-    </article>
+    </button>
   );
 }
 
@@ -131,6 +145,7 @@ export function Jornal({ c, montado }: { c: Carreira; montado: MundoMontado }) {
   const [aba, setAba] = useState<"jornal" | "rede">("jornal");
   const [filtro, setFiltro] = useState<Editoria | "">("");
   const [quantas, setQuantas] = useState(NA_GRADE);
+  const [aberta, setAberta] = useState<Materia | null>(null);
   const lista = useMemo(() => materias(c, mundo), [c, mundo]);
   const capa = useMemo(() => manchete(lista), [lista]);
   const posts = useMemo(() => postsDaRede(c, mundo, lista), [c, mundo, lista]);
@@ -144,6 +159,17 @@ export function Jornal({ c, montado }: { c: Carreira; montado: MundoMontado }) {
 
   return (
     <section aria-labelledby="t-noticias" className="flex flex-col gap-3.5">
+      {aberta && (
+        <MateriaAberta
+          c={c}
+          montado={montado}
+          m={aberta}
+          todas={lista}
+          editorias={EDITORIA}
+          onAbrir={setAberta}
+          onFechar={() => setAberta(null)}
+        />
+      )}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h2 id="t-noticias" className="font-placar text-3xl font-extrabold">
           {t("Principais notícias")}
@@ -198,6 +224,7 @@ export function Jornal({ c, montado }: { c: Carreira; montado: MundoMontado }) {
                   key={`${m.noticia.data}-${i}`}
                   m={m}
                   clube={m.clube ? mundo.clube(m.clube) : undefined}
+                  onAbrir={() => setAberta(m)}
                 />
               ))}
             </div>

@@ -379,6 +379,11 @@ export interface Carreira {
   premios?: Premios;
   /** Última data em que o técnico abriu cada aba (o que chegou depois vira aviso na aba). */
   vistas?: Record<string, string>;
+  /**
+   * Gols dos jogos oficiais do técnico (16c, para a matéria aberta), pela data e pelo id do
+   * compromisso ("2027-03-19|bra-serie-a#12"). Guarda só o último ano.
+   */
+  golsDosJogos?: Record<string, GolDoJogo[]>;
   /** Apoio da torcida, de 0 a 100 (sem o campo, 60). Etapa 15d. */
   torcida?: number;
   /** Capitão escolhido pelo técnico (sem o campo, o de mais liderança). */
@@ -602,12 +607,13 @@ export function avisoPoupar(e: Pick<EstadoJogador, "condicao" | "humor">): strin
 /** Jogos oficiais do time do técnico na temporada atual de cada competição. */
 export function compromissosOficiais(c: Carreira): Compromisso[] {
   return jogosDoClube(c.competicoes, c.clube).flatMap(({ competicao, indice, data }) => {
+    const id = `${competicao}#${indice}`;
     const j = c.competicoes.competicoes[competicao]?.jogos[indice];
     if (!j) return [];
     const casa = j.casa === c.clube;
     return [
       {
-        id: `${competicao}#${indice}`,
+        id,
         data,
         tipo: "oficial" as const,
         competicao,
@@ -622,13 +628,24 @@ export function compromissosOficiais(c: Carreira): Compromisso[] {
                 ...(j.penaltis
                   ? { penaltis: [j.penaltis[0], j.penaltis[1]] as [number, number] }
                   : {}),
-                gols: [],
+                gols: c.golsDosJogos?.[`${data}|${id}`] ?? [],
               },
             }
           : {}),
       },
     ];
   });
+}
+
+/** Guarda os gols de um jogo oficial do técnico, sem passar de um ano de histórico. */
+function comGolsDoJogo(
+  c: Carreira,
+  x: Compromisso,
+  gols: GolDoJogo[],
+): Record<string, GolDoJogo[]> {
+  const limite = somarDias(c.data, -400);
+  const antes = Object.entries(c.golsDosJogos ?? {}).filter(([k]) => k.slice(0, 10) >= limite);
+  return Object.fromEntries([...antes, [`${x.data}|${x.id}`, gols]]);
 }
 
 /** Amistosos e jogos oficiais, em ordem de data. */
@@ -1739,7 +1756,17 @@ function lancarJogo(c: Carreira, mundo: Mundo, x: Compromisso, r: ResultadoParti
       },
       ...noticias,
     ].slice(0, MAX_NOTICIAS);
-  return comSubidas({ ...c, jogadores, moral, competicoes, noticias }, subidas);
+  return comSubidas(
+    {
+      ...c,
+      jogadores,
+      moral,
+      competicoes,
+      noticias,
+      golsDosJogos: comGolsDoJogo(c, x, resultado.gols),
+    },
+    subidas,
+  );
 }
 
 /** Carreira salva numa versão anterior: completa o que falta (as competições, no formato 2). */

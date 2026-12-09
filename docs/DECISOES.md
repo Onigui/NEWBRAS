@@ -2219,3 +2219,20 @@ O dono aprovou o modelo do canvas (página "Modelo final"):
     - A rede também em cartões.
   - Embaixo, os quadros do técnico e da diretoria.
 - **Motor:** só uma leitura nova, `situacaoNaLiga` (posição, pontos e jogos de qualquer clube na liga dele). Não muda nenhum resultado.
+
+### Parte 2: a matéria aberta
+
+- **Clicar num cartão do jornal abre a matéria inteira:**
+  - Editoria e competição, o título, a abertura, o veículo e o horário.
+  - Uma figura: o placar com os escudos no jogo, ou os escudos de onde sai e para onde vai na transferência.
+  - O corpo e, ao lado, a ficha e as matérias relacionadas.
+  - Esc ou "Voltar às notícias" fecham. As relacionadas (mesmo clube ou mesma editoria) abrem no lugar.
+- **O corpo é escrito pelo motor a partir dos dados** (`corpoDaMateria`, só leitura):
+  - **Jogo do técnico:**
+    - A abertura muda com o resultado: vitória, virada, goleada, empate, 0 a 0, derrota ou goleada sofrida.
+    - Depois vêm a competição e o local, o nome do jogo (quem fez dois ou mais), o gol da vitória, os gols de cada lado, gol contra e pênaltis.
+    - Se é o jogo mais recente, entram também a posição na liga e o próximo jogo.
+  - **Transferência:** quem é (idade, posição, força e potencial), de onde vem e para onde vai, o valor e, na chegada, com quem disputa posição (na saída, o que fez pelo clube).
+  - **As outras notícias** (agenda, prêmios, avisos) não têm corpo: a matéria mostra o título e as relacionadas.
+- **Os textos evitam artigo antes do nome do clube** ("Palmeiras venceu Remo"), porque "o" e "a" mudam de clube para clube e de seleção para seleção.
+- **Gols dos jogos oficiais:** antes só os amistosos guardavam os autores dos gols. Agora a carreira guarda os gols de cada jogo oficial do técnico do último ano (`golsDosJogos`), para a ficha e o texto. Os jogos de antes desta versão aparecem sem os autores. Nenhum resultado muda.
