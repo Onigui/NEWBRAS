@@ -202,7 +202,8 @@ export class ControleAoVivo {
   private readonly nomes: ReadonlyMap<string, string>;
 
   constructor(opcoes: OpcoesPartida) {
-    this.partida = new Partida(opcoes);
+    // Os mapas de calor e de passes ficam para a tela depois do jogo (16c); não mudam o jogo.
+    this.partida = new Partida({ ...opcoes, gravarMapas: true });
     this.humanos = new Set(LADOS.filter((l) => !opcoes[l].cpu));
     this.nomes = new Map(
       LADOS.flatMap((l) => opcoes[l].jogadores.map((j) => [j.id, j.nome] as const)),

@@ -29,6 +29,7 @@ import { PainelDeTatica } from "../components/PainelDeTatica";
 import { MiniCampo, type CorTime } from "./MiniCampo";
 import { NotasAoVivo } from "./NotasAoVivo";
 import { Estatisticas, LanceALance, Notas, PRINCIPAIS } from "./Resumo";
+import { Mapas } from "./Mapas";
 
 import { useSonsDaPartida } from "../sons/useSonsDaPartida";
 import { DisputaDePenaltis } from "./DisputaDePenaltis";
@@ -68,7 +69,7 @@ const NOME_ABA: Record<AbaPrincipal, string> = {
   jogo: t("Jogo"),
   rodada: t("Rodada"),
 };
-type AbaDoJogo = "lances" | "estatisticas" | "notas";
+type AbaDoJogo = "lances" | "estatisticas" | "notas" | "mapas";
 
 interface Props {
   opcoes: OpcoesPartida;
@@ -542,6 +543,7 @@ export function AoVivo({
                     ["lances", t("Lance a lance")],
                     ["estatisticas", t("Estatísticas")],
                     ["notas", t("Notas")],
+                    ...(fim?.mapas ? ([["mapas", t("Mapas")]] as const) : []),
                   ] as const
                 ).map(([id, rotulo]) => (
                   <button
@@ -582,6 +584,9 @@ export function AoVivo({
                     altura=""
                     semMoldura
                   />
+                )}
+                {abaDoJogo === "mapas" && fim?.mapas && (
+                  <Mapas resultado={fim} times={times} porId={porId} inicial={humano ?? "casa"} />
                 )}
                 {abaDoJogo === "estatisticas" && numerosDoJogo && (
                   <Estatisticas estatisticas={numerosDoJogo.estatisticas} semMoldura />

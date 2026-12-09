@@ -66,6 +66,8 @@ import { FORMACOES, type Formacao, type Vaga } from "./formacoes";
 import {
   CHANCE_HUMOR,
   EFEITO_HUMOR,
+  MAPA_COLUNAS,
+  MAPA_LINHAS,
   type Cobradores,
   type Evento,
   type EstatisticasJogador,
@@ -74,6 +76,7 @@ import {
   type JogadorPartida,
   type LadoCampo,
   type OpcoesPartida,
+  type PasseGravado,
   type Periodo,
   type Quadro,
   type ResultadoPartida,
@@ -308,6 +311,9 @@ export class Partida {
   private readonly maxTrocas: number;
   private readonly eventosRegistrados: Evento[] = [];
   private readonly quadros: Quadro[] = [];
+  /** Mapas de calor (por jogador) e passes, com `gravarMapas` (16c). */
+  private readonly calor: Record<string, number[]> = {};
+  private readonly passesGravados: PasseGravado[] = [];
 
   /** Segundos de jogo desde o começo da partida. */
   private t = 0;
@@ -513,7 +519,10 @@ export class Partida {
    * quadros já registrados não são copiados um a um (não mudam).
    */
   prever(): Partida {
-    return clonarProfundo(this as Partida, new Set(["eventosRegistrados", "quadros"]));
+    return clonarProfundo(
+      this as Partida,
+      new Set(["eventosRegistrados", "quadros", "passesGravados"]),
+    );
   }
 
   get relogio(): { periodo: Periodo; minuto: number; acrescimo?: number } {
@@ -901,6 +910,7 @@ export class Partida {
     this.times[this.posse].est.posse++;
     if (this.s % 60 === 59) this.aCadaMinuto();
     if (this.opcoes.gravarQuadros) this.gravarQuadro();
+    if (this.opcoes.gravarMapas) this.gravarCalor();
     this.t++;
     this.s++;
     this.verificarFimDoPeriodo();
@@ -1889,7 +1899,9 @@ export class Partida {
     chance = limitar(chance, 0.3, 0.985);
     const duracao = Math.max(1, Math.round(escolha.dist / 16));
 
-    if (this.rng.chance(chance)) {
+    const certo = this.rng.chance(chance);
+    this.gravarPasse(dono, escolha.c, escolha.c.pos, certo);
+    if (certo) {
       time.est.passesCertos++;
       dono.est.passesCertos++;
       this.ultimoPasse = { de: dono, t: this.t };
@@ -2039,7 +2051,9 @@ export class Partida {
     );
     const direita = this.paraDireita(dono.lado);
     let alvo = lance.alvo;
-    if (!this.rng.chance(precisao)) {
+    const certo = this.rng.chance(precisao);
+    this.gravarPasse(dono, lance.receptor, lance.alvo, certo);
+    if (!certo) {
       // Passou da conta: a bola corre para o goleiro ou para fora.
       const q = noQuadro(alvo, direita);
       alvo = noQuadro(
@@ -3591,6 +3605,45 @@ export class Partida {
     this.quadros.push(this.montarQuadro());
   }
 
+  /** Um segundo no mapa de calor de cada um em campo (no quadro de quem ataca para a direita). */
+  private gravarCalor(): void {
+    for (const lado of LADOS_CAMPO) {
+      const direita = this.paraDireita(lado);
+      for (const a of this.emCampoDe(lado)) {
+        const q = noQuadro(a.pos, direita);
+        const col = Math.min(
+          MAPA_COLUNAS - 1,
+          Math.max(0, Math.floor((q.x / COMPRIMENTO) * MAPA_COLUNAS)),
+        );
+        const lin = Math.min(
+          MAPA_LINHAS - 1,
+          Math.max(0, Math.floor((q.y / LARGURA) * MAPA_LINHAS)),
+        );
+        const mapa = (this.calor[a.j.id] ??= new Array<number>(MAPA_COLUNAS * MAPA_LINHAS).fill(0));
+        mapa[lin * MAPA_COLUNAS + col]!++;
+      }
+    }
+  }
+
+  /** Guarda um passe (com `gravarMapas`), no quadro de quem passa. */
+  private gravarPasse(dono: Atleta, para: Atleta, alvo: Ponto, certo: boolean): void {
+    if (!this.opcoes.gravarMapas) return;
+    const direita = this.paraDireita(dono.lado);
+    const a = noQuadro(dono.pos, direita);
+    const b = noQuadro(alvo, direita);
+    this.passesGravados.push({
+      t: this.t,
+      time: dono.lado,
+      de: dono.j.id,
+      para: para.j.id,
+      x1: Math.round(a.x * 10) / 10,
+      y1: Math.round(a.y * 10) / 10,
+      x2: Math.round(b.x * 10) / 10,
+      y2: Math.round(b.y * 10) / 10,
+      certo,
+    });
+  }
+
   /**
    * Estatísticas e notas até o momento, sem mexer na partida: é o que a tela mostra durante o jogo
    * para o técnico ver quem está rendendo. A nota parcial considera o placar de agora.
@@ -3710,6 +3763,9 @@ export class Partida {
         fora: this.opcoes.fora.escalacao.titulares,
       },
       ...(this.opcoes.gravarQuadros ? { quadros: this.quadros } : {}),
+      ...(this.opcoes.gravarMapas
+        ? { mapas: { calor: this.calor, passes: this.passesGravados } }
+        : {}),
       duracao: this.t,
     };
   }
