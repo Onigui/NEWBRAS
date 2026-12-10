@@ -72,7 +72,7 @@ describe("sub-atributos na partida", () => {
   ];
   for (const [d, nome, medida, sentido] of casos)
     it(`${d} mexe em ${nome}`, { timeout: 60_000 }, () => {
-      const n = 40;
+      const n = 80;
       const normal = somaCasa(lote(null, 0, n), medida);
       const forte = somaCasa(lote(d, 25, n), medida);
       if (sentido === "sobe") expect(forte).toBeGreaterThan(normal);

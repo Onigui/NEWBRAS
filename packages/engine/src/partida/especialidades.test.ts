@@ -66,7 +66,16 @@ describe("especialidades na partida", () => {
 
   const casos: [Especialidade, string, (r: ResultadoPartida) => number, "sobe" | "desce"][] = [
     ["matador", "gols", (r) => r.placar[0], "sobe"],
-    ["interceptacao", "interceptações", (r) => r.estatisticas.casa.interceptacoes, "sobe"],
+    // A especialidade aumenta a chance de cortar o passe errado do adversário: mede-se a taxa
+    // (interceptações por passe errado dele), que não depende de quantos passes ele erra no jogo.
+    [
+      "interceptacao",
+      "interceptações por passe errado do adversário",
+      (r) =>
+        (1000 * r.estatisticas.casa.interceptacoes) /
+        Math.max(1, r.estatisticas.fora.passes - r.estatisticas.fora.passesCertos),
+      "sobe",
+    ],
     ["drible", "dribles certos", (r) => r.estatisticas.casa.driblesCertos, "sobe"],
     ["desarmador", "desarmes", (r) => r.estatisticas.casa.desarmes, "sobe"],
     ["paredao", "gols sofridos", (r) => r.placar[1], "desce"],
@@ -82,8 +91,9 @@ describe("especialidades na partida", () => {
   ];
   for (const [e, nome, medida, sentido] of casos)
     it(`${e} mexe em ${nome}`, { timeout: 120_000 }, () => {
-      // O goleiro decide poucos lances por jogo: precisa de mais jogos para aparecer.
-      const n = e === "paredao" ? 200 : 40;
+      // O goleiro decide poucos lances por jogo, e a interceptação mexe só no passe errado: os dois
+      // precisam de mais jogos para o efeito aparecer acima do acaso.
+      const n = e === "paredao" || e === "interceptacao" ? 200 : 80;
       const sem = soma(lote([], [], n), medida);
       const comEsp = soma(lote([e], [], n), medida);
       if (sentido === "sobe") expect(comEsp).toBeGreaterThan(sem);
