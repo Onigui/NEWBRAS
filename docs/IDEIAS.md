@@ -38,17 +38,17 @@ Onde ficaram (revisão de 10/12/2026): o modo Jornada virou o modo história (17
 
 ## Depois do lançamento (aprovado em 10/12/2026)
 
-| Item                                                                            | Tipo                    |
-| ------------------------------------------------------------------------------- | ----------------------- |
-| Vários técnicos no mesmo computador                                             | Grátis, v1.1            |
-| Liga online entre amigos, com o salvamento compartilhado entre o PC e o celular | Grátis, v1.2            |
-| Atualização da temporada, sempre com os mesmos ids                              | Grátis, uma vez por ano |
-| Modo dirigente (o jogador é o presidente do clube)                              | DLC                     |
-| Futebol feminino                                                                | DLC                     |
-| Futsal e society, com o campo reduzido da 17m                                   | DLC                     |
-| Novas histórias e desafios                                                      | DLC pequena             |
-| Estilos visuais (cartas, estádios, camisas)                                     | DLC pequena             |
-| Modo jogador                                                                    | DLC, mais adiante       |
+| Item                                                                                                                                 | Tipo                    |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------- |
+| Vários técnicos no mesmo computador                                                                                                  | Grátis, v1.1            |
+| Modo online: o time do modo história, partidas ranqueadas, ligas, copas e amistosos; salvamento compartilhado entre o PC e o celular | Grátis, v1.2            |
+| Atualização da temporada, sempre com os mesmos ids                                                                                   | Grátis, uma vez por ano |
+| Modo dirigente (o jogador é o presidente do clube)                                                                                   | DLC                     |
+| Futebol feminino                                                                                                                     | DLC                     |
+| Futsal e society, com o campo reduzido da 17m                                                                                        | DLC                     |
+| Novas histórias e desafios                                                                                                           | DLC pequena             |
+| Estilos visuais (cartas, estádios, camisas)                                                                                          | DLC pequena             |
+| Modo jogador                                                                                                                         | DLC, mais adiante       |
 
 Os consumíveis pagos (30/11) saíram do plano: no lugar deles ficam os estilos visuais e as DLCs.
 

@@ -32,6 +32,7 @@ import {
 import { diasEntre, somarDias } from "./datas";
 import { tabelaDoGrupo } from "../competicoes/competicao";
 import { moralDe } from "../elenco/vida";
+import { fatorDaAmbicao, fatorDeQuererSair, personalidadeDe } from "../elenco/personalidade";
 import { idadeEm } from "../evolucao";
 import { Rng } from "../rng";
 import { demitir, mexerNaReputacao } from "./tecnico";
@@ -684,13 +685,14 @@ export function conversasDepoisDoJogo(
       const machucado = lesionado(e, x.data);
       const moral = moralDe(e);
       const jogou = jogaram.get(j.id);
+      const jeito = personalidadeDe(j);
       if (moral < 25 && !(out.aVenda ?? []).includes(j.id))
-        candidatos.push({ id: j.id, tipo: "quer-sair", peso: 0.3 });
+        candidatos.push({ id: j.id, tipo: "quer-sair", peso: 0.3 * fatorDeQuererSair(jeito) });
       const promessa =
         idadeEm(j.nascimento, x.data) <= 22 && j.potencial >= j.forca + 6 && e.semJogar >= 4;
       const esquecido = j.forca >= titularMedio - 3 && e.semJogar >= 6;
       if ((promessa || esquecido) && !machucado)
-        candidatos.push({ id: j.id, tipo: "quer-jogar", peso: 0.4 });
+        candidatos.push({ id: j.id, tipo: "quer-jogar", peso: 0.4 * fatorDaAmbicao(jeito) });
       const condicaoAntes = estadoDe(antes, j.id).condicao;
       if (jogou && jogou.minutos >= 60 && condicaoAntes < 70 && !machucado)
         candidatos.push({ id: j.id, tipo: "cansado", peso: 0.35 });
@@ -698,7 +700,7 @@ export function conversasDepoisDoJogo(
       // Etapa 15d: aumento, posição e braçadeira.
       const titular = principais.has(j.id);
       if (moral >= 30 && pedeAumento(out, mundo, j, titular))
-        candidatos.push({ id: j.id, tipo: "pede-aumento", peso: 0.25 });
+        candidatos.push({ id: j.id, tipo: "pede-aumento", peso: 0.25 * fatorDaAmbicao(jeito) });
       if ((out.foraDaPosicao?.[j.id] ?? 0) >= 3)
         candidatos.push({ id: j.id, tipo: "posicao", peso: 0.4 });
       if (
@@ -757,9 +759,15 @@ export function conversasDepoisDoJogo(
       const grupo = elenco
         .slice(0, 18)
         .filter((j) => livre(j.id) && !lesionado(estadoDe(out, j.id), x.data));
-      const a = [...grupo].sort(
-        (p, q) => moralDe(estadoDe(out, p.id)) - moralDe(estadoDe(out, q.id)),
-      )[0];
+      // Entre os 4 de moral mais baixa, puxa a briga o de temperamento mais quente.
+      const a = [...grupo]
+        .sort((p, q) => moralDe(estadoDe(out, p.id)) - moralDe(estadoDe(out, q.id)))
+        .slice(0, 4)
+        .sort(
+          (p, q) =>
+            personalidadeDe(q).temperamento - personalidadeDe(p).temperamento ||
+            p.id.localeCompare(q.id),
+        )[0];
       const outros = grupo.filter((j) => j !== a);
       const b = outros.length ? outros[rng.int(0, outros.length - 1)] : undefined;
       if (a && b) {

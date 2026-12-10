@@ -2,6 +2,7 @@
  * A vida do elenco do técnico (etapa 12b): lesões (no jogo e no treino), moral de cada jogador,
  * contratos (aviso, renovação e saída quando acabam) e o peso dos minutos jogados na evolução.
  */
+import { fatorDoProfissionalismo, personalidadeDe } from "./personalidade";
 import type { Contrato } from "@newbras/data";
 import { ehCraque } from "@newbras/data";
 import { marcar, t } from "@newbras/textos";
@@ -300,7 +301,7 @@ export function diaDoElenco(
     // Quem treinou ganha entrosamento e, se for jovem, um pouco de força (entra na virada).
     if (!ferias && !lesionado(e, data)) {
       const entrosamento = Math.min(100, entrosamentoDe(e) + entrosamentoDoTreino(treino));
-      const ganho = evolucaoDoTreino(treino, j, data);
+      const ganho = evolucaoDoTreino(treino, j, data) * fatorDoProfissionalismo(personalidadeDe(j));
       e = {
         ...e,
         entrosamento: Math.round(entrosamento * 100) / 100,

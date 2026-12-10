@@ -2593,3 +2593,34 @@ Ideia do dono, avaliada e ajustada junto. Substitui e amplia a v1.2 ("liga onlin
   - o registro das conquistas da campanha (são elas que abrem os degraus);
   - a troca obrigatória de nome, cores e escudo ao levar o time;
   - a exportação do "time da campanha" com o histórico de evolução de cada jogador, para o servidor conferir.
+
+### Ajustes do dono no desenho do online (10/12/2026)
+
+- **O truque do banco fraco não pode funcionar.** No FIFA, jogadores montavam 11 titulares muito fortes, mais uns 3 reservas bons, e enchiam o banco com os piores jogadores do jogo. O sistema tirava a média do elenco inteiro, o time parecia mediano e caía contra times bem mais fracos. Aqui, a força que decide a divisão nunca é uma média do elenco:
+  - **Conta só o que pode entrar em campo.** A força do time é a dos 11 melhores do elenco (os mais fortes, não os escalados) e a dos 16 melhores (os 11 mais as 5 substituições). Os demais não entram na conta, nem para baixar nem para subir. Encher o banco de jogadores fracos não muda nada.
+  - **Teto por jogador:** nenhum jogador acima do teto da divisão, por mais fraco que seja o resto.
+  - **Teto dos 11 melhores e teto dos 16 melhores,** no lugar de "média dos titulares" e "elenco inteiro".
+  - **A conta é feita na hora da partida,** com os relacionados daquele jogo. Só quem está na lista pode entrar, e a lista passa pelas mesmas travas.
+  - **Os resultados também empurram:** quem vence demais sobe rápido, por acesso antecipado e pela pontuação de técnico. A força define o piso da divisão, e os resultados levam para cima de quem estiver ganhando de times mais fracos.
+- **O editor só trava o time da história:**
+  - No salvamento do modo história, só o clube da campanha (a Serena e o elenco dela, com tudo que entra nela depois) fica fora do editor e dos pacotes.
+  - Todo o resto se edita normalmente, com nomes reais, escudos e elencos da comunidade, para dar imersão.
+  - O pacote aplicado num salvamento da história pula o clube da campanha.
+  - Se alguém enfraquecer os rivais para passar a campanha mais fácil, ou deixar um jogador de outro clube fortíssimo para contratar depois, as travas da divisão continuam valendo no online. O jogador forte demais só leva o time para uma divisão mais alta.
+
+## 17n, primeira parte: a personalidade dos jogadores (10/12/2026)
+
+- **Quatro traços de 1 a 20:** ambição, lealdade, profissionalismo e temperamento, ao lado da liderança e da frieza que já existiam.
+  - Saem do id: o mesmo jogador tem a mesma personalidade em qualquer carreira.
+  - A estrela e quem tem potencial alto (ou muito acima da força) tendem a ser mais ambiciosos, e o ambicioso tende a ser um pouco menos leal.
+  - A média de cada traço fica perto de 10.
+- **Onde pesa, só no clube do técnico (o resto do mundo não muda):**
+  - **Profissionalismo:** o treino rende de 75% (1) a 125% (20) do normal para o jovem.
+  - **Ambição e lealdade:** a chance de pedir para sair (com a moral baixa) vai de 0,3 a 1,7 vez a de hoje, subindo com a ambição e caindo com a lealdade. A ambição também aumenta a chance de cobrar minutos e de pedir aumento (de 0,6 a 1,4 vez).
+  - **Temperamento:** entre os 4 de moral mais baixa, quem puxa a briga no vestiário é o mais esquentado.
+- **Na tela:**
+  - Na ficha do jogador e na do garoto da base, os quatro traços aparecem em barras, sem o número: baixa, média ou alta (no temperamento, calmo, normal ou quente).
+  - Os destaques ficam em selos: profissional exemplar, ambicioso, leal ao clube, esquentado, tranquilo e os outros, ou "Equilibrado" quando nada se destaca.
+  - O verso da carta ganha a linha "Jeito", com os dois destaques mais fortes.
+- **Para as próximas partes:** o relatório do olheiro vai mostrar o temperamento e o jeito do garoto, e a 17i usa a ambição do Teozinho.
+- **Motor 0.83.0.**
