@@ -59,6 +59,7 @@ import type { MundoMontado } from "./useCarreira";
 import { Rotulo } from "../components/Rotulo";
 import { CartaDoJogador, type SeloDaCarta } from "./CartaDoJogador";
 import { alturaCurta, peCurto } from "./Detalhes";
+import { PersonalidadeDoJogador, resumoDaPersonalidade } from "./PersonalidadeDoJogador";
 import { Janela } from "../opcoes/Janela";
 
 const botao =
@@ -223,6 +224,7 @@ export function Base({
                 ...(j.pe ? [[t("Pé"), peCurto(j)] as const] : []),
                 [t("Potencial"), t("{faixa} (estimado)", { faixa: textoDaFaixa })],
                 [t("Origem"), origemDe(b)],
+                [t("Jeito"), resumoDaPersonalidade(j)],
                 [
                   t("Situação"),
                   chamados.includes(j.id)
@@ -452,6 +454,7 @@ export function Base({
                       </dd>
                     </div>
                   </dl>
+                  <PersonalidadeDoJogador j={j} />
                   <div className="flex flex-wrap gap-1.5">
                     {botaoDeFoco(b)}
                     {acoesDe(b)}

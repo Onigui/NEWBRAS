@@ -60,6 +60,7 @@ import { t } from "@newbras/textos";
 import { CampoDeDinheiro } from "../components/CampoDeDinheiro";
 import { dinheiro } from "../moeda";
 import { Rotulo } from "../components/Rotulo";
+import { PersonalidadeDoJogador, resumoDaPersonalidade } from "./PersonalidadeDoJogador";
 import { CartaDoJogador, type SeloDaCarta, type VersoDaCarta } from "./CartaDoJogador";
 import type { EscalacaoEditavel } from "../components/EditorEscalacao";
 
@@ -278,6 +279,7 @@ export function Plantel({
         : []),
       [t("Valor"), dinheiro(valorDeMercado(l.j, c.data, l.contrato))],
       [t("Moral"), NOME_DA_MORAL[faixaDaMoral(moralDe(l.e))]],
+      [t("Jeito"), resumoDaPersonalidade(l.j)],
     ],
     numeros: [
       [t("Jogos"), String(l.e.jogos)],
@@ -661,6 +663,7 @@ function Ficha({
         </div>
       </div>
       <AtributosDaFicha j={j} data={c.data} />
+      <PersonalidadeDoJogador j={j} />
       <div>
         <p className="mb-1 text-xs font-bold text-suave">
           {t("Nota em cada posição {naturais}", {
