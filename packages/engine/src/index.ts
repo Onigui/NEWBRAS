@@ -15,7 +15,7 @@ export {
 export { convocar, TAMANHO_DA_CONVOCACAO, VAGAS_DA_CONVOCACAO } from "./selecoes/convocacao";
 
 /** Versão do motor. Muda quando o resultado de uma mesma semente pode mudar. */
-export const ENGINE_VERSION = "0.83.0";
+export const ENGINE_VERSION = "0.84.0";
 export {
   CHANCE_DE_AMISTOSO,
   diasDosAmistosos,
@@ -82,6 +82,7 @@ export {
   reduzirBase,
   vagasNaBase,
   contratarOlheiro,
+  contextoDoOlheiro,
   contratarProspecto,
   demitirOlheiro,
   descartarRelatorio,
@@ -166,6 +167,26 @@ export {
   type JogoDaBase,
   type TipoDeCompeticaoDaBase,
 } from "./elenco/competicoesDaBase";
+export {
+  bateComOPerfil,
+  faixaVista,
+  familiaDoOlheiro,
+  FEITOS_PARA_CONHECER,
+  impressaoPelo,
+  OBSERVACOES_MAXIMAS,
+  perfilDoOlheiro,
+  quemLembra,
+  vistaDoRelatorio,
+  type ConfiancaDoOlheiro,
+  type ContextoDoOlheiro,
+  type EspecialidadeDoOlheiro,
+  type ImpressaoDoOlheiro,
+  type JeitoDoOlheiro,
+  type NotaVista,
+  type PerfilDaMissao,
+  type PerfilDoOlheiro,
+  type VistaDoRelatorio,
+} from "./elenco/olheiros";
 export {
   destaquesDaPersonalidade,
   fatorDoProfissionalismo,

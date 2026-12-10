@@ -29,6 +29,15 @@ import { gerarNome } from "../gerador/nomes";
 import { Rng } from "../rng";
 import { completar, forcaNaIdade, type Geracao } from "./evolucao";
 import { diaDasCompeticoesDaBase, type CompeticaoDaBase } from "./competicoesDaBase";
+import {
+  bateComOPerfil,
+  faixaVista,
+  familiaDoOlheiro,
+  OBSERVACOES_MAXIMAS,
+  perfilDoOlheiro,
+  type ContextoDoOlheiro,
+  type PerfilDaMissao,
+} from "./olheiros";
 
 /** Até tantos jogadores na base na estrutura padrão (nível 2); cada nível soma ou tira 3 vagas. */
 export const BASE_MAXIMA = BASE_DO_BANCO;
@@ -72,7 +81,16 @@ export interface Olheiro {
   nivel: number;
   /** Salário por mês (pesa no caixa na Fase 14). */
   salario: number;
-  missao?: { pais: string; ate: string };
+  missao?: {
+    pais: string;
+    ate: string;
+    /** Missão por perfil (17n): só manda garotos que batem com ele. */
+    perfil?: PerfilDaMissao;
+    /** Acompanhar um garoto de um relatório anterior (17n): o id do relatório. */
+    alvo?: string;
+  };
+  /** Garotos dos relatórios dele que vieram para a base (o técnico vai conhecendo o jeito dele). */
+  feitos?: number;
 }
 
 export interface Relatorio {
@@ -82,8 +100,22 @@ export interface Relatorio {
   pais: string;
   jogador: Jogador;
   potencialReal: number;
-  /** Faixa de potencial que o olheiro viu (o de verdade está dentro). */
+  /** Faixa de potencial do primeiro relatório (a de agora sai de `faixaVista`). */
   faixa: readonly [number, number];
+  /** Jogos em que o olheiro viu o garoto (17n): o relatório cresce com eles. */
+  observacoes?: number;
+  /** A última vez que o olheiro viu o garoto (o relatório vale 45 dias a partir daí). */
+  ultima?: string;
+}
+
+/** O que o olheiro sabe para avaliar um garoto daquele país. */
+export function contextoDoOlheiro(mundo: Mundo, o: Olheiro, pais: string): ContextoDoOlheiro {
+  const perfil = perfilDoOlheiro(o);
+  return {
+    nivel: o.nivel,
+    perfil,
+    conheceARegiao: mundo.pais(pais)?.confederacao === perfil.regiao,
+  };
 }
 
 export interface EstadoDaBase {
@@ -309,15 +341,28 @@ export function enviarOlheiro(
   id: string,
   pais: string,
   meses: number,
+  opcoes: { perfil?: PerfilDaMissao; alvo?: string } = {},
 ): Carreira {
   const base = baseDe(c, mundo);
-  if (!mundo.pais(pais)) return c;
+  const alvo = opcoes.alvo ? base.relatorios.find((r) => r.id === opcoes.alvo) : undefined;
+  const destino = alvo?.pais ?? pais;
+  if (!mundo.pais(destino)) return c;
   const ate = somarDias(c.data, Math.round(meses * 30.4));
+  const perfil =
+    opcoes.perfil && Object.values(opcoes.perfil).some((v) => v !== undefined)
+      ? opcoes.perfil
+      : undefined;
+  const missao = {
+    pais: destino,
+    ate,
+    ...(perfil && !alvo ? { perfil } : {}),
+    ...(alvo ? { alvo: alvo.id } : {}),
+  };
   return {
     ...c,
     base: {
       ...base,
-      olheiros: base.olheiros.map((o) => (o.id === id ? { ...o, missao: { pais, ate } } : o)),
+      olheiros: base.olheiros.map((o) => (o.id === id ? { ...o, missao } : o)),
     },
   };
 }
@@ -347,20 +392,31 @@ function prospecto(
   const rng = new Rng(`${c.semente}:prospecto:${id}`);
   // Países de nível 1 (os grandes do futebol) têm mais talento.
   const forte = 4 - Math.min(3, p?.nivel ?? 3);
-  const nivel = 50 + 3 * o.nivel + 3 * forte + rng.int(-3, 3);
+  const ctx = contextoDoOlheiro(mundo, o, pais);
+  // Na região que conhece, ele acha garotos um pouco melhores.
+  const nivel = 50 + 3 * o.nivel + 3 * forte + (ctx.conheceARegiao ? 2 : 0) + rng.int(-3, 3);
+  const perfil = o.missao?.perfil;
+  const posicao =
+    perfil?.posicao ??
+    rng.weighted<Posicao>(["G", "Z", "L", "M", "A"], (x) => {
+      const peso = x === "G" ? 1 : x === "M" ? 3 : 2;
+      // Ele procura mais na posição que conhece.
+      return familiaDoOlheiro(x) === ctx.perfil.especialidade ? peso * 1.6 : peso;
+    });
+  const idadeMaxima = Math.max(15, Math.min(17, perfil?.idadeMaxima ?? 17));
   const entrada = gerarJogador(rng, {
     id,
     nacionalidade: pais,
     grupoNomes: p?.grupoNomes ?? "pt-br",
-    posicao: rng.weighted<Posicao>(["G", "Z", "L", "M", "A"], (x) =>
-      x === "G" ? 1 : x === "M" ? 3 : 2,
-    ),
+    posicao,
     nivel,
     hoje: data,
-    idade: rng.int(15, 17),
+    idade: rng.int(15, idadeMaxima),
   });
   const j = completar(entrada);
   const potencialReal = j.potencial;
+  const observacoes = 1 + (o.nivel >= 4 ? 1 : 0) + (ctx.conheceARegiao ? 1 : 0);
+  const r = { id, jogador: j, potencialReal, observacoes };
   return {
     id,
     data,
@@ -368,7 +424,9 @@ function prospecto(
     pais,
     jogador: { ...j, clube: c.clube, base: true },
     potencialReal,
-    faixa: faixaDoOlheiro(rng, potencialReal, o.nivel),
+    faixa: faixaVista(r, ctx),
+    observacoes,
+    ultima: data,
   };
 }
 
@@ -388,6 +446,9 @@ export function contratarProspecto(c: Carreira, mundo: Mundo, relatorio: string)
         { j: r.jogador, potencialReal: r.potencialReal, entrada: c.data, origem: "olheiro" },
       ],
       relatorios: base.relatorios.filter((x) => x.id !== relatorio),
+      olheiros: base.olheiros.map((o) =>
+        o.id === r.olheiro ? { ...o, feitos: (o.feitos ?? 0) + 1 } : o,
+      ),
     },
   };
 }
@@ -589,7 +650,9 @@ export function diaDaBase(
     return { base: c.base, noticias: [] };
   let base = baseDe(c, mundo);
   const noticias: Noticia[] = [];
-  const relatorios = base.relatorios.filter((r) => somarDias(r.data, DIAS_DO_RELATORIO) > data);
+  const relatorios = base.relatorios.filter(
+    (r) => somarDias(r.ultima ?? r.data, DIAS_DO_RELATORIO) > data,
+  );
   const olheiros = base.olheiros.map((o) => {
     if (!o.missao) return o;
     if (o.missao.ate <= data) {
@@ -606,10 +669,60 @@ export function diaDaBase(
     }
     const dia = Number(data.slice(8, 10));
     if (dia % 10 === 0) {
+      const missao = o.missao;
+      // Acompanhar um garoto: mais dois jogos vistos, sem procurar outros.
+      const alvo = missao.alvo ? relatorios.findIndex((r) => r.id === missao.alvo) : -1;
+      if (alvo >= 0) {
+        const r = relatorios[alvo]!;
+        const observacoes = Math.min(OBSERVACOES_MAXIMAS, (r.observacoes ?? 1) + 2);
+        relatorios[alvo] = { ...r, observacoes, ultima: data };
+        noticias.push({
+          data,
+          tipo: "elenco",
+          ...marcar("O olheiro {olheiro} viu {jogador} de novo: {n} jogos observados.", {
+            olheiro: o.nome,
+            jogador: r.jogador.nome,
+            n: observacoes,
+          }),
+        });
+        return o;
+      }
+      // Na viagem, ele continua vendo os garotos que já mandou daquele país.
+      for (let k = 0; k < relatorios.length; k++) {
+        const r = relatorios[k]!;
+        if (r.olheiro === o.id && r.pais === missao.pais)
+          relatorios[k] = {
+            ...r,
+            observacoes: Math.min(OBSERVACOES_MAXIMAS, (r.observacoes ?? 1) + 1),
+            ultima: data,
+          };
+      }
       const rng = new Rng(`${c.semente}:missao:${o.id}:${data}`);
       // Olheiro melhor manda mais nomes; às vezes a viagem não rende.
-      const n = rng.chance(0.25) ? 0 : 1 + (o.nivel >= 4 && rng.chance(0.5) ? 1 : 0);
-      for (let i = 0; i < n; i++) relatorios.push(prospecto(c, mundo, o, o.missao.pais, data, i));
+      const tentativas = rng.chance(0.25) ? 0 : 1 + (o.nivel >= 4 && rng.chance(0.5) ? 1 : 0);
+      let n = 0;
+      for (let i = 0; i < tentativas; i++) {
+        const novo = prospecto(c, mundo, o, missao.pais, data, i);
+        const idade = idadeEm(novo.jogador.nascimento, data);
+        if (!bateComOPerfil(missao.perfil, novo.jogador.posicao, idade, novo.faixa)) continue;
+        relatorios.push(novo);
+        n++;
+        // O olheiro liga quando acha algo especial.
+        if ((novo.faixa[0] + novo.faixa[1]) / 2 >= 84)
+          noticias.push({
+            data,
+            tipo: "elenco",
+            ...marcar(
+              'O olheiro {olheiro} ligou: "Chefe, vi um garoto diferente em {pais}. {jogador}, {idade} anos. Vale a pena olhar."',
+              {
+                olheiro: o.nome,
+                pais: mundo.pais(missao.pais)?.nome ?? missao.pais,
+                jogador: novo.jogador.nome,
+                idade,
+              },
+            ),
+          });
+      }
       if (n)
         noticias.push({
           data,

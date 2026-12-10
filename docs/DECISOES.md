@@ -2624,3 +2624,45 @@ Ideia do dono, avaliada e ajustada junto. Substitui e amplia a v1.2 ("liga onlin
   - O verso da carta ganha a linha "Jeito", com os dois destaques mais fortes.
 - **Para as próximas partes:** o relatório do olheiro vai mostrar o temperamento e o jeito do garoto, e a 17i usa a ambição do Teozinho.
 - **Motor 0.83.0.**
+
+## 17n, segunda parte: o olheiro como pessoa e o relatório em camadas (10/12/2026)
+
+- **O olheiro como pessoa** (`perfilDoOlheiro`, sai do id; vale também para os olheiros que já estavam contratados):
+  - **Idade:** de 32 a 64 anos.
+  - **Especialidade** (goleiros, defensores, meio-campistas ou atacantes): na posição dele, a margem de erro cai para 60%, e ele procura mais garotos nela.
+  - **Região que conhece** (uma confederação): nela ele erra 20% menos, acha garotos um pouco melhores e já chega com mais jogos vistos.
+  - **Jeito de avaliar:** otimista (+2 no potencial), realista ou exigente (−2). O técnico descobre o jeito depois de aprovar 3 garotos dos relatórios dele, e a tela passa a dizer "costuma exagerar", "costuma acertar a mão" ou "costuma ser duro".
+- **Missões:**
+  - Por país, como antes. Na viagem, ele continua vendo os garotos que já mandou daquele país (um jogo a mais a cada 10 dias).
+  - Por perfil (posição, idade máxima e potencial mínimo): só manda os garotos que batem com o que ele viu.
+  - Acompanhar um garoto: o botão "Acompanhar" no relatório manda o olheiro (se estiver livre) por um mês só atrás dele, com 2 jogos a mais a cada 10 dias.
+- **O relatório cresce em camadas,** com os jogos vistos (de 1 a 10):
+  - 1 ou 2 jogos: a primeira impressão;
+  - 3 ou mais: as 6 notas do cartão com a margem do olheiro e o físico;
+  - 5 ou mais: as especialidades e o jeito do garoto (a personalidade da primeira parte).
+- **O texto do olheiro sai dos dados:**
+  - a impressão (fora de série, muito promissor, promissor, jogador de elenco, comum);
+  - o forte e o fraco pelas notas que ele viu;
+  - quem do elenco o garoto lembra (mesma família de posição, notas com o mesmo formato);
+  - a confiança dele no que viu.
+- **O erro:**
+  - Cai com o nível e com a raiz dos jogos vistos.
+  - O olheiro de 1 ou 2 estrelas às vezes erra feio (de 7 a 11 pontos), e aí o potencial de verdade pode ficar fora da faixa.
+  - A faixa nunca fica mais estreita que a dúvida que sobra: no mínimo 4 pontos para cada lado no de 1 estrela, 2 no de 3 e 1 nos de 4 e 5, e uma vez e meia o erro típico daquele relatório.
+- **O olheiro liga** quando acha um garoto que ele vê com potencial de 84 ou mais: "Chefe, vi um garoto diferente…".
+- **O relatório vale 45 dias desde a última vez** que o olheiro viu o garoto (antes, desde o primeiro relatório).
+- **Na tela, no visual novo:**
+  - **Relatórios em cartões:**
+    - a impressão no alto;
+    - a faixa de potencial numa medalha no material das cartas (bronze, prata ou ouro pela estimativa);
+    - uma barra de 10 marcas com os jogos vistos e a camada atual;
+    - a fala do olheiro, as notas em pastilhas e selos de físico, jeito e especialidades;
+    - os botões "Trazer para a base", "Acompanhar" e "Descartar".
+  - **Olheiros:**
+    - avatar com as iniciais no material do nível;
+    - estrelas cheias e apagadas;
+    - selos de idade, especialidade e região;
+    - o jeito de avaliar quando já se conhece;
+    - a missão com a marca verde;
+    - o formulário com o tipo da missão (talentos ou perfil).
+- **Motor 0.84.0.** Ficam para a terceira parte: o período de testes, os outros clubes interessados e o custo de formação. A quarta parte é a comissão técnica.

@@ -133,8 +133,9 @@ describe("categoria de base", () => {
     expect(relatorios).toBeGreaterThan(0);
     const r = c.base!.relatorios[0] ?? c.base!.relatorios.at(-1);
     if (r) {
-      expect(r.faixa[0]).toBeLessThanOrEqual(r.potencialReal);
-      expect(r.faixa[1]).toBeGreaterThanOrEqual(r.potencialReal);
+      // O olheiro pode errar (17n), mas não muito longe do potencial de verdade.
+      expect(Math.abs((r.faixa[0] + r.faixa[1]) / 2 - r.potencialReal)).toBeLessThanOrEqual(14);
+      expect(r.observacoes).toBeGreaterThanOrEqual(1);
       const antes = baseDe(c, m).jogadores.length;
       c = contratarProspecto(c, m, r.id);
       expect(baseDe(c, m).jogadores.length).toBe(antes + 1);
