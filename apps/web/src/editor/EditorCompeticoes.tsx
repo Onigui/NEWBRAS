@@ -18,6 +18,7 @@ import {
   type Problema,
 } from "@newbras/data";
 import { t } from "@newbras/textos";
+import { CampoNumerico } from "../components/CampoNumerico";
 import { Escudo } from "../components/Escudo";
 import { normalizar, type Indices } from "./indices";
 import { Botao, Campo, ListaProblemas, estiloCampo } from "./ui";
@@ -125,13 +126,7 @@ interface MovimentoEditado {
 function FaseForm({ fase, onMudar }: { fase: Fase; onMudar: (f: Fase) => void }) {
   const numero = (rotulo: string, valor: number, mudar: (n: number) => void, min = 0) => (
     <Campo rotulo={rotulo} className="w-36">
-      <input
-        type="number"
-        min={min}
-        className={estiloCampo}
-        value={valor}
-        onChange={(e) => mudar(Math.max(min, Number(e.target.value) || min))}
-      />
+      <CampoNumerico min={min} className={estiloCampo} valor={valor} onMudar={mudar} />
     </Campo>
   );
   const marca = (rotulo: string, valor: boolean, mudar: (b: boolean) => void) => (

@@ -29,6 +29,7 @@ import { DETALHE } from "../carreira/Detalhes";
 import { idade, nascimentoParaIdade } from "./datas";
 import { Botao, Campo, Dialogo, ListaProblemas, estiloCampo } from "./ui";
 import { t } from "@newbras/textos";
+import { CampoNumerico } from "../components/CampoNumerico";
 
 const estiloAtributo = `${estiloCampo.replace("w-full", "w-[4.5rem]")} shrink-0 py-1 text-right`;
 
@@ -390,14 +391,13 @@ export function FormJogador({ jogador, novo, paises, dataReferencia, onSalvar, o
                         {NOME_CARACTERISTICA[a]}
                       </span>
                       {filhos.length === 1 ? (
-                        <input
+                        <CampoNumerico
                           className={estiloAtributo}
-                          type="number"
                           min={1}
                           max={100}
-                          value={valor}
-                          aria-label={NOME_CARACTERISTICA[a]}
-                          onChange={(e) => mudarAtributo(a, e.target.value)}
+                          valor={valor}
+                          rotulo={NOME_CARACTERISTICA[a]}
+                          onMudar={(n) => mudarAtributo(a, String(n))}
                         />
                       ) : (
                         <span className="tabular-nums">{valor}</span>
@@ -411,14 +411,13 @@ export function FormJogador({ jogador, novo, paises, dataReferencia, onSalvar, o
                           title={DETALHE[d].mede}
                         >
                           <span className="min-w-0 flex-1 truncate">{DETALHE[d].nome}</span>
-                          <input
+                          <CampoNumerico
                             className={`${estiloAtributo} ${j.detalhes?.[d] === undefined ? "text-suave" : ""}`}
-                            type="number"
                             min={1}
                             max={100}
-                            value={detalhes[d] ?? valor}
-                            aria-label={DETALHE[d].nome}
-                            onChange={(e) => mudarDetalhe(a, d, e.target.value)}
+                            valor={detalhes[d] ?? valor}
+                            rotulo={DETALHE[d].nome}
+                            onMudar={(n) => mudarDetalhe(a, d, String(n))}
                           />
                         </label>
                       ))}
