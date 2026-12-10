@@ -152,6 +152,7 @@ export function CartaDoJogador({
   aberta,
   onAbrir,
   onArrastar,
+  linha,
 }: {
   j: Jogador;
   clube: Clube | undefined;
@@ -166,14 +167,18 @@ export function CartaDoJogador({
   onAbrir: () => void;
   /** Começou (true) ou terminou (false) de arrastar a carta, para escalar. */
   onArrastar?: (ativo: boolean) => void;
+  /** Linha de baixo no lugar das especialidades (na base: idade e o potencial estimado). */
+  linha?: string;
 }) {
   const m = materialDaCarta(j.forca);
   const camisa = clube ? camisasDoClube(clube)[0] : undefined;
   const pos = j.posicoesCampo?.[0] ?? NOME_POSICAO[j.posicao];
   const melhores = especialidadesEmOrdem(especialidades).slice(0, 2);
-  const linhaDeBaixo = melhores.length
-    ? melhores.map(([e, n]) => `${DADOS_ESPECIALIDADE[e].nome} ${NOME_DO_NIVEL[n]}`).join(" · ")
-    : t("{idade} anos · potencial {potencial}", { idade, potencial: j.potencial });
+  const linhaDeBaixo = linha
+    ? linha
+    : melhores.length
+      ? melhores.map(([e, n]) => `${DADOS_ESPECIALIDADE[e].nome} ${NOME_DO_NIVEL[n]}`).join(" · ")
+      : t("{idade} anos · potencial {potencial}", { idade, potencial: j.potencial });
   const rotuloAcessivel = [
     j.nome,
     pos,

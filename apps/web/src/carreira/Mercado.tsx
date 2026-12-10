@@ -51,6 +51,7 @@ import {
 } from "@newbras/engine";
 import { t } from "@newbras/textos";
 import { CampoDeDinheiro } from "../components/CampoDeDinheiro";
+import { CampoNumerico } from "../components/CampoNumerico";
 import { dinheiro } from "../moeda";
 import { Campo, estiloCampo } from "../editor/ui";
 import { SeloDeEspecialidades } from "../components/SeloDeEspecialidades";
@@ -668,19 +669,23 @@ export function Mercado({
             </select>
           </Campo>
           <Campo rotulo={t("Força mínima")}>
-            <input
-              type="number"
+            <CampoNumerico
               className={`${estiloCampo} w-20!`}
-              value={filtro.forcaMin}
-              onChange={(e) => setFiltro({ ...filtro, forcaMin: Number(e.target.value) })}
+              rotulo={t("Força mínima")}
+              min={1}
+              max={99}
+              valor={filtro.forcaMin}
+              onMudar={(n) => setFiltro({ ...filtro, forcaMin: n })}
             />
           </Campo>
           <Campo rotulo={t("Idade máxima")}>
-            <input
-              type="number"
+            <CampoNumerico
               className={`${estiloCampo} w-20!`}
-              value={filtro.idadeMax}
-              onChange={(e) => setFiltro({ ...filtro, idadeMax: Number(e.target.value) })}
+              rotulo={t("Idade máxima")}
+              min={1}
+              max={99}
+              valor={filtro.idadeMax}
+              onMudar={(n) => setFiltro({ ...filtro, idadeMax: n })}
             />
           </Campo>
           <Campo rotulo={t("Valor máximo (0 = qualquer)")}>

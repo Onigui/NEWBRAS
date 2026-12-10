@@ -21,6 +21,7 @@ import {
   FORMACOES,
 } from "@newbras/engine";
 import { t } from "@newbras/textos";
+import { CampoNumerico } from "../components/CampoNumerico";
 import { MarcacoesCampo } from "../components/Pitch";
 import { NOME_DO_ESTILO, PainelDeTatica } from "../components/PainelDeTatica";
 import { Botao } from "../editor/ui";
@@ -164,15 +165,12 @@ function EditorDeGatilhos({ planos, onMudar }: { planos: Planos; onMudar: (p: Pl
             ))}
           </select>
           <span>{t("a partir dos")}</span>
-          <input
-            type="number"
+          <CampoNumerico
             min={1}
             max={120}
             className="w-16 rounded border border-placar-borda bg-placar px-1.5 py-0.5"
-            value={g.aPartirDe}
-            onChange={(e) =>
-              mudarGatilho(i, { aPartirDe: Math.max(1, Math.min(120, Number(e.target.value))) })
-            }
+            valor={g.aPartirDe}
+            onMudar={(n) => mudarGatilho(i, { aPartirDe: Math.round(n) })}
           />
           <span>{t("minutos")}</span>
           <label className="flex items-center gap-1">

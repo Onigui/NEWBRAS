@@ -4,7 +4,7 @@
  * dele em cada posição.
  */
 import { entrosamentoDe } from "@newbras/engine";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   melhorPapel,
   NOME_POSICAO,
@@ -50,6 +50,7 @@ import {
   type EstadoJogador,
 } from "@newbras/engine";
 import { Folego } from "../components/EditorEscalacao";
+import { Janela } from "../opcoes/Janela";
 import { AtributosDaFicha, textoDaAltura, textoDoPe } from "./Detalhes";
 import { estiloCampo } from "../editor/ui";
 import { corDaNotaNaVaga } from "../components/EditorFormacao";
@@ -281,6 +282,65 @@ export function Plantel({
     return selos;
   };
 
+  // Escalar pela carta (16c): a lista dos titulares para trocar, ao arrastar ou na ficha.
+  const painelDeEscalar = (quem: string) => {
+    if (!escalacao || !onEscalacao) return null;
+    const nomeDele = mundo.jogador(quem)?.nome ?? quem;
+    const titular = escalacao.titulares.indexOf(quem);
+    return (
+      <section
+        aria-label={t("Escalar {nome}", { nome: nomeDele })}
+        className={`flex flex-col gap-2 rounded-xl border p-3 ${arrastando ? "border-canarinho bg-canarinho/10" : "border-placar-borda bg-fundo"}`}
+      >
+        <p className="text-sm">
+          {titular >= 0
+            ? t("{nome} é titular. Para trocar de vaga, escolha com quem:", {
+                nome: nomeDele,
+              })
+            : arrastando
+              ? t("Solte {nome} em cima de quem sai do time titular:", {
+                  nome: nomeDele,
+                })
+              : t("Escalar {nome} no lugar de:", { nome: nomeDele })}
+        </p>
+        <ul className="flex flex-wrap gap-1.5">
+          {escalacao.titulares.map((id, k) => {
+            if (id === quem) return null;
+            const j = id ? mundo.jogador(id) : undefined;
+            const pos = escalacao.papeis[k]?.posicao ?? j?.posicoesCampo?.[0] ?? "";
+            return (
+              <li key={k}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onEscalacao(escalarNaVaga(escalacao, quem, k));
+                    setArrastando(null);
+                  }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setAlvo(k);
+                  }}
+                  onDragLeave={() => setAlvo((a) => (a === k ? null : a))}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    onEscalacao(escalarNaVaga(escalacao, quem, k));
+                    setArrastando(null);
+                    setAlvo(null);
+                  }}
+                  className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm ${alvo === k ? "border-canarinho bg-canarinho text-placar" : "border-placar-borda bg-placar hover:border-canarinho"}`}
+                >
+                  <b className="font-placar text-base">{pos}</b>
+                  {j?.nome ?? t("Vaga vazia")}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    );
+  };
+  const fecharFicha = useCallback(() => setAberto(null), []);
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
@@ -351,68 +411,10 @@ export function Plantel({
           </div>
         </div>
       </div>
-      <div className={`grid gap-4 ${ficha ? "xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]" : ""}`}>
+      <div className="grid gap-4">
         {vista === "cartas" ? (
           <div className="flex flex-col gap-4">
-            {escalacao &&
-              onEscalacao &&
-              (arrastando ?? aberto) &&
-              (() => {
-                const quem = (arrastando ?? aberto)!;
-                const nomeDele = mundo.jogador(quem)?.nome ?? quem;
-                const titular = escalacao.titulares.indexOf(quem);
-                return (
-                  <section
-                    aria-label={t("Escalar {nome}", { nome: nomeDele })}
-                    className={`flex flex-col gap-2 rounded-xl border p-3 ${arrastando ? "border-canarinho bg-canarinho/10" : "border-placar-borda bg-fundo"}`}
-                  >
-                    <p className="text-sm">
-                      {titular >= 0
-                        ? t("{nome} é titular. Para trocar de vaga, escolha com quem:", {
-                            nome: nomeDele,
-                          })
-                        : arrastando
-                          ? t("Solte {nome} em cima de quem sai do time titular:", {
-                              nome: nomeDele,
-                            })
-                          : t("Escalar {nome} no lugar de:", { nome: nomeDele })}
-                    </p>
-                    <ul className="flex flex-wrap gap-1.5">
-                      {escalacao.titulares.map((id, k) => {
-                        if (id === quem) return null;
-                        const j = id ? mundo.jogador(id) : undefined;
-                        const pos = escalacao.papeis[k]?.posicao ?? j?.posicoesCampo?.[0] ?? "";
-                        return (
-                          <li key={k}>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                onEscalacao(escalarNaVaga(escalacao, quem, k));
-                                setArrastando(null);
-                              }}
-                              onDragOver={(e) => {
-                                e.preventDefault();
-                                setAlvo(k);
-                              }}
-                              onDragLeave={() => setAlvo((a) => (a === k ? null : a))}
-                              onDrop={(e) => {
-                                e.preventDefault();
-                                onEscalacao(escalarNaVaga(escalacao, quem, k));
-                                setArrastando(null);
-                                setAlvo(null);
-                              }}
-                              className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm ${alvo === k ? "border-canarinho bg-canarinho text-placar" : "border-placar-borda bg-placar hover:border-canarinho"}`}
-                            >
-                              <b className="font-placar text-base">{pos}</b>
-                              {j?.nome ?? t("Vaga vazia")}
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </section>
-                );
-              })()}
+            {arrastando && painelDeEscalar(arrastando)}
             <div className="grid content-start gap-[18px] [grid-template-columns:repeat(auto-fill,minmax(170px,1fr))]">
               {ordenadas.map((l) => (
                 <CartaDoJogador
@@ -579,7 +581,14 @@ export function Plantel({
             </p>
           </div>
         )}
-        {ficha && <Ficha l={ficha} c={c} montado={montado} {...(mudar ? { mudar } : {})} />}
+        {ficha && (
+          <Janela titulo={ficha.j.nome} onFechar={fecharFicha}>
+            <div className="flex flex-col gap-4">
+              {painelDeEscalar(ficha.j.id)}
+              <Ficha l={ficha} c={c} montado={montado} {...(mudar ? { mudar } : {})} />
+            </div>
+          </Janela>
+        )}
       </div>
     </div>
   );

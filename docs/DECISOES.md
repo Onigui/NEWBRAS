@@ -2393,3 +2393,42 @@ O dono quer planejar os rachões no motor, com 8 contra 8 no lugar do 10 contra 
   - O que cada formato mais treina continua como no plano: o 5 contra 5 puxa passe curto e decisão rápida; o 8 contra 8, transição; o 11 contra 11, a parte tática.
 
   Os números serão acertados na etapa, com os testes de equilíbrio.
+
+## Pedidos do dono depois da 16c (10/12/2026)
+
+- **Bug dos números (correção):** em todo campo de dinheiro (proposta, empréstimo, salário, filtro do mercado), o número digitado virava outro. A cada tecla, o campo redesenhava com o valor que voltava da conversão da moeda (reais → euros arredondados → reais). Ao digitar "3", podia aparecer outro número.
+  - O campo novo (`CampoNumerico`) mostra exatamente o que é digitado enquanto está em uso e só ajusta aos limites quando perde o foco ou com Enter.
+  - O de dinheiro continua mostrando o valor como foi digitado enquanto o guardado for o que ele virou em euros: sem o "3.500.002" da volta da conversão.
+  - Os campos que travavam no mínimo a cada tecla também usam o campo novo: força mínima e idade máxima no mercado, minuto do plano de jogo, atributos no editor e números das fases no editor de competições.
+- **Ficha do plantel em janela:** clicar numa carta (ou numa linha da lista) abre a ficha por cima da tela, como na escalação, em vez de dividir a tela.
+  - A troca com os titulares ("escalar no lugar de") aparece no alto da ficha.
+  - Ao arrastar uma carta, a lista dos titulares continua aparecendo acima das cartas.
+  - As janelas do jogo ganharam o fundo e os cantos do visual novo.
+- **A base em cartas,** como o plantel, com "Cartas" e "Lista".
+  - A carta do garoto mostra a idade e o potencial estimado pelo técnico da base (a faixa, nunca o número de verdade), o rótulo da joia e os selos "No profissional" e "Em foco".
+  - Clicar abre a ficha do garoto em janela, com posição, idade, força, potencial estimado, origem, especialidades e os botões (focar, promover, chamar ou devolver, dispensar).
+
+## Olheiros "vivos": a etapa 17n (pedido do dono, 10/12/2026)
+
+Hoje o olheiro é mandado a um país, manda até 2 relatórios a cada 10 dias e o relatório traz a força, uma faixa de potencial (mais estreita quanto melhor o olheiro) e as especialidades. O dono quer algo mais vivo, com mais informação e mais realismo nos relatórios, respeitando o nível do olheiro. Não havia plano para isso além da 12c, então vira a 17n:
+
+- **O olheiro como pessoa:**
+  - Nome, idade e nível.
+  - Uma especialidade (goleiros, defensores, meio-campistas ou atacantes): mais certeiro nessa posição.
+  - Regiões que conhece (melhor nelas).
+  - Um jeito de avaliar (otimista, realista ou exigente), que puxa a nota um pouco para cima ou para baixo, e o técnico aprende isso com o tempo.
+- **Missões:**
+  - Por país ou região, como hoje.
+  - Por perfil: posição, idade e potencial mínimo.
+  - Observar um garoto específico de um relatório anterior.
+- **Relatório em camadas, pelo nível e pelo tempo de observação:**
+  - O primeiro é curto (posição, idade, uma impressão).
+  - Com mais jogos vistos, chegam atributos por grupo, depois os atributos de verdade (com erro de ± conforme o nível), o físico (altura, pé bom), o temperamento e o potencial em faixa.
+  - O texto do olheiro sai dos dados: pontos fortes, pontos fracos, estilo ("meia de passe, lembra fulano do seu elenco") e a confiança dele no que viu.
+  - Um olheiro de 1 estrela erra mais, às vezes muito: a joia que ele não viu, o garoto que ele exagerou.
+- **Aprovação mais real:**
+  - Convidar para um período de testes de uma semana, com o garoto treinando com a base e uma nota por treino.
+  - O garoto pode ter outros clubes interessados (às vezes some se o técnico demora).
+  - Aprovar tem um custo de formação.
+- **Conversas e notícias:** o olheiro liga quando acha algo especial ("Chefe, vi um garoto diferente no Paraguai"), e a joia aprovada vira notícia.
+- **Ordem:** a 17n vem antes da 17m. São telas e regras que o técnico usa todo dia, e a 17m mexe no motor.
