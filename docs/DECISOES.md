@@ -2544,3 +2544,52 @@ O dono esperava que a revisão do visual da 16c também cobrisse o mini-campo da
   - o mesmo salvamento no PC e no celular;
   - a liga online entre amigos.
 - **A conversa sobre o servidor** (onde fica e quanto custa) acontece antes da v1.2. Não muda nada no plano até o lançamento.
+
+### 16c, parte 8, feita: fichas com volume e campo novo (aprovado pelo dono, 10/12/2026)
+
+- **Fichas (`FichaDoJogador`):** sombra no gramado, base mais escura, face com luz de cima à esquerda, borda na cor de contraste do time e número ou sigla em relevo. Quem está com a bola, ou sendo arrastado na escalação, ganha a borda branca mais grossa. A bola também tem sombra e volume.
+- **Campo (`MarcacoesCampo`):**
+  - grama em 12 listras, com textura leve, luz de cima e bordas mais escuras;
+  - linhas com brilho suave e os arcos de escanteio;
+  - gols com rede e traves;
+  - uma pista escura em volta, como num estádio.
+- **Onde vale:** no mini-campo da partida, na escalação (titulares, banco e o jogador arrastado), na tela de tática, nos mapas e no campo do menu inicial, porque todos usam o mesmo desenho.
+- **Nada muda** no motor, no arrastar, nas notas, no humor, na condição, nas especialidades, no entrosamento nem no "menos movimento".
+- **Com isso, a 16c fecha de novo.** A próxima etapa é a 17n.
+
+## Modo online: o desenho aprovado (dono, 10/12/2026)
+
+Ideia do dono, avaliada e ajustada junto. Substitui e amplia a v1.2 ("liga online entre amigos"). Até lá nada é antecipado, só os ganchos da 17i (abaixo).
+
+- **O time do modo história vai para o online.** É o time do salvamento, como está, e cada jogador entra com um time diferente.
+  - Ao entrar, o jogador troca, obrigatoriamente, o nome, as cores e o escudo; é assim que os times se distinguem lá dentro.
+  - O editor fica travado para os times da história em qualquer momento: nada de mexer em forças, atributos ou qualquer coisa que dê vantagem.
+- **A porta abre em degraus pela história**, cedo, mas com uma barreira:
+  - o primeiro degrau é a primeira conquista da campanha (o primeiro título ou o primeiro acesso) e libera as divisões de baixo, com times fracos jogando entre si desde o começo;
+  - cada etapa vencida na história libera divisões mais altas;
+  - terminar a campanha libera a elite e o selo de campeão da história.
+- **Trava contra trapaça em níveis.** O arquivo do salvamento pode ser editado fora do jogo, então travar o editor não basta. O servidor avalia todos os jogadores do elenco, não só os titulares, para ninguém escapar trocando jogadores inflados durante o jogo. Cada divisão tem as suas travas:
+  - um teto para cada jogador;
+  - um teto da média dos titulares;
+  - um teto do elenco inteiro.
+
+  Além das travas, o servidor confere se os dados fazem sentido (idade, potencial, histórico de evolução). Quem passar do teto só joga numa divisão mais alta.
+
+- **Partidas oficiais, que valem pontos no ranking:**
+  - **Procura de adversário na hora:** o jogo acha alguém da mesma divisão e de pontuação parecida que esteja online, sem horário marcado. Os dois precisam estar online.
+  - **Ligas e copas de temporada,** com jogos em horário marcado. Quem estiver online assiste e mexe no time ao vivo; quem não estiver deixa o plano de jogo pronto (escalação, táticas e planos A, B e C com gatilhos), e o auxiliar executa.
+- **Amistosos:** contra um amigo ou um adversário sorteado, sem valer pontos.
+- **A partida:** sempre 10 minutos, sem acelerar nem desacelerar. O modo de ver (mini-campo, clássico, por lances, 2.5D) muda só a tela. O servidor simula com o mesmo motor do jogo (é determinístico e roda sem tela), e os dois só assistem e mandam comandos. O resultado não sai do computador de ninguém.
+- **Rankings:**
+  - pontuação de técnico (como no xadrez), geral e por país;
+  - divisões com acesso e rebaixamento a cada temporada online (de 4 a 6 semanas);
+  - Hall da Fama de cada temporada.
+- **O time evolui no online,** com envelhecimento, evolução pelos jogos, aposentadoria e base, e reforços vindos de uma nova campanha entre as temporadas. O dono gostou e quer ver se funciona sem quebrar nada. O desenho fino (ritmo da evolução e como isso convive com as travas das divisões) é feito e testado antes da v1.2.
+- **Recompensas só visuais:** estilos de carta, troféus na sala de troféus, molduras de escudo e o selo da divisão. Nada dá força.
+- **Mercado entre humanos:** fica para uma segunda fase, para não atrair golpe e trapaça logo de início.
+- **Servidor e custos:** login pela conta da Steam, banco de dados e máquinas para simular os jogos. A conversa sobre onde hospedar e quanto custa acontece antes da v1.2. O online fica grátis enquanto o custo for pequeno; se crescer, quem paga são as DLCs e os estilos visuais, nunca vantagem.
+- **Ganchos que a 17i já nasce com eles:**
+  - o editor travado nos salvamentos do modo história;
+  - o registro das conquistas da campanha (são elas que abrem os degraus);
+  - a troca obrigatória de nome, cores e escudo ao levar o time;
+  - a exportação do "time da campanha" com o histórico de evolução de cada jogador, para o servidor conferir.
