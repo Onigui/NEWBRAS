@@ -43,7 +43,7 @@ import {
   type Posicao,
 } from "@newbras/data";
 import { PainelDeAtributos } from "../carreira/Detalhes";
-import { MarcacoesCampo } from "./Pitch";
+import { FichaDoJogador, MarcacoesCampo } from "./Pitch";
 import { HUMOR } from "../partida/Resumo";
 import { t } from "@newbras/textos";
 
@@ -608,21 +608,15 @@ export function EditorFormacao({
                   className="hidden group-focus-visible:block"
                 />
                 {alvo === i && <Anel />}
-                <circle
+                <FichaDoJogador
                   r={2.8}
-                  fill={COR[familia]}
-                  stroke={arrastando === i ? "#ffffff" : "var(--color-placar)"}
-                  strokeWidth={0.5}
+                  cor={COR[familia]}
+                  borda="var(--color-placar)"
+                  texto="var(--color-placar)"
+                  rotulo={sigla}
+                  tamanhoDoRotulo={sigla.length > 2 ? 1.8 : 2.2}
+                  realce={arrastando === i}
                 />
-                <text
-                  y={0.8}
-                  textAnchor="middle"
-                  fontSize={sigla.length > 2 ? 1.8 : 2.2}
-                  fontWeight={800}
-                  fill="var(--color-placar)"
-                >
-                  {sigla}
-                </text>
                 {j && machucados?.has(j.id) && (
                   <g transform="translate(-3.6 -3.6)">
                     <title>{t("Machucado")}</title>
@@ -738,21 +732,14 @@ export function EditorFormacao({
                       <circle r={3.6} fill="none" stroke="#ffffff" strokeWidth={0.45} />
                     )}
                     {alvoReserva === j.id && <Anel r={4} />}
-                    <circle
+                    <FichaDoJogador
                       r={2.5}
-                      fill={COR[j.posicao]}
-                      stroke="var(--color-placar)"
-                      strokeWidth={0.5}
+                      cor={COR[j.posicao]}
+                      borda="var(--color-placar)"
+                      texto="var(--color-placar)"
+                      rotulo={melhorPosicao(j)}
+                      tamanhoDoRotulo={melhorPosicao(j).length > 2 ? 1.5 : 1.9}
                     />
-                    <text
-                      y={0.7}
-                      textAnchor="middle"
-                      fontSize={melhorPosicao(j).length > 2 ? 1.5 : 1.9}
-                      fontWeight={800}
-                      fill="var(--color-placar)"
-                    >
-                      {melhorPosicao(j)}
-                    </text>
                     <g transform="translate(1.9 -3.5)">
                       <rect
                         x={-0.2}
@@ -795,16 +782,15 @@ export function EditorFormacao({
               const j = lugares.find((l) => l.jogador.id === doBanco.id)?.jogador;
               return j ? (
                 <g transform={`translate(${doBanco.x} ${doBanco.y})`} pointerEvents="none">
-                  <circle r={2.8} fill={COR[j.posicao]} stroke="#ffffff" strokeWidth={0.5} />
-                  <text
-                    y={0.8}
-                    textAnchor="middle"
-                    fontSize={melhorPosicao(j).length > 2 ? 1.8 : 2.2}
-                    fontWeight={800}
-                    fill="var(--color-placar)"
-                  >
-                    {melhorPosicao(j)}
-                  </text>
+                  <FichaDoJogador
+                    r={2.8}
+                    cor={COR[j.posicao]}
+                    borda="#ffffff"
+                    texto="var(--color-placar)"
+                    rotulo={melhorPosicao(j)}
+                    tamanhoDoRotulo={melhorPosicao(j).length > 2 ? 1.8 : 2.2}
+                    realce
+                  />
                   <text
                     y={5.5}
                     textAnchor="middle"
@@ -826,16 +812,15 @@ export function EditorFormacao({
               const j = ocupantes[arrastando];
               return j ? (
                 <g transform={`translate(${fantasma.x} ${fantasma.y})`} pointerEvents="none">
-                  <circle r={2.8} fill={COR[j.posicao]} stroke="#ffffff" strokeWidth={0.5} />
-                  <text
-                    y={0.8}
-                    textAnchor="middle"
-                    fontSize={melhorPosicao(j).length > 2 ? 1.8 : 2.2}
-                    fontWeight={800}
-                    fill="var(--color-placar)"
-                  >
-                    {melhorPosicao(j)}
-                  </text>
+                  <FichaDoJogador
+                    r={2.8}
+                    cor={COR[j.posicao]}
+                    borda="#ffffff"
+                    texto="var(--color-placar)"
+                    rotulo={melhorPosicao(j)}
+                    tamanhoDoRotulo={melhorPosicao(j).length > 2 ? 1.8 : 2.2}
+                    realce
+                  />
                   <text
                     y={5.5}
                     textAnchor="middle"

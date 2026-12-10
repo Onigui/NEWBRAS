@@ -4,7 +4,7 @@
  * igual ao editor de formação.
  */
 import type { Evento } from "@newbras/engine";
-import { MarcacoesCampo } from "../components/Pitch";
+import { FichaDoJogador, MarcacoesCampo } from "../components/Pitch";
 import type { Instantaneo } from "./usePartidaAoVivo";
 import { t } from "@newbras/textos";
 
@@ -113,19 +113,23 @@ export function MiniCampo({
         const comBola = atual.dono === i;
         return (
           <g key={i} transform={`translate(${x} ${tela(y)})`}>
-            <circle
-              r={comBola ? 2.2 : 1.9}
-              fill={cor.fundo}
-              stroke={comBola ? "#ffffff" : "var(--color-placar)"}
-              strokeWidth={comBola ? 0.6 : 0.35}
+            <FichaDoJogador
+              r={comBola ? 2.2 : 1.95}
+              cor={cor.fundo}
+              borda={cor.texto}
+              texto={cor.texto}
+              rotulo={numeros[i]}
+              tamanhoDoRotulo={1.9}
+              realce={comBola}
             />
-            <text y={0.75} textAnchor="middle" fontSize={1.9} fontWeight={800} fill={cor.texto}>
-              {numeros[i] ?? ""}
-            </text>
           </g>
         );
       })}
-      <circle cx={bx} cy={tela(by)} r={0.9} fill="#ffffff" stroke="#111b26" strokeWidth={0.35} />
+      <g transform={`translate(${bx} ${tela(by)})`}>
+        <ellipse cx={0.35} cy={0.7} rx={0.95} ry={0.6} fill="#000000" opacity={0.35} />
+        <circle r={0.9} fill="#ffffff" stroke="#111b26" strokeWidth={0.3} />
+        <circle r={0.9} fill="url(#ficha-luz)" />
+      </g>
       {especial &&
         (() => {
           // Entra crescendo no primeiro quarto do anúncio (parado com "menos movimento").
