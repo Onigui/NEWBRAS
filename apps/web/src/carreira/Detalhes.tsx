@@ -19,7 +19,7 @@ import { detalhesDoJogador } from "@newbras/engine";
 import { t } from "@newbras/textos";
 
 /** Sigla e nome de cada nota do cartão. */
-const NOTA: Record<NotaDoCartao, { sigla: string; nome: string }> = {
+export const NOTA: Record<NotaDoCartao, { sigla: string; nome: string }> = {
   VEL: { sigla: t("VEL"), nome: t("Velocidade") },
   FIN: { sigla: t("FIN"), nome: t("Finalização") },
   PAS: { sigla: t("PAS"), nome: t("Passe") },
@@ -96,6 +96,19 @@ export function textoDoPe(j: Jogador): string {
   return j.pernaRuim !== undefined
     ? t(", {pe} (perna ruim {nota})", { pe, nota: j.pernaRuim })
     : t(", {pe}", { pe });
+}
+
+/** Altura curta para a carta: "1,85 m" ou "~1,85 m" (estimada). */
+export function alturaCurta(j: Jogador): string {
+  const { cm, estimada } = alturaDoJogador(j);
+  return `${estimada ? "~" : ""}${(cm / 100).toFixed(2).replace(".", ",")} m`;
+}
+
+/** Pé curto para a carta: "Destro (4/5)", com a nota da perna ruim; "?" sem o pé. */
+export function peCurto(j: Jogador): string {
+  if (!j.pe) return "?";
+  const pe = { D: t("Destro"), E: t("Canhoto"), A: t("Ambidestro") }[j.pe];
+  return j.pernaRuim !== undefined ? t("{pe} ({nota}/5)", { pe, nota: j.pernaRuim }) : pe;
 }
 
 /** Cor pela escala do NewBras (mediana do banco perto de 45; 76 já é dos 2% melhores). */

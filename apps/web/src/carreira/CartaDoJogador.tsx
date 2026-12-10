@@ -3,6 +3,10 @@
  * bronze até 69, prata de 70 a 79, ouro de 80 a 85, ouro de craque (86 e 87) e ouro de estrela
  * (88 e 89) com acabamento a mais, e holográfica para lenda e gênio (90 ou mais). Luz, relevo e a
  * camisa do clube com o número. Clicar abre a ficha.
+ *
+ * Mais larga (pedido do dono, 10/12), com as 6 notas do cartão na frente. O botão de virar, no
+ * canto de baixo, mostra o verso com o resumo (idade, país, altura, pé, contrato, valor, números
+ * da carreira e especialidades); clicar no resto da carta, de frente ou de costas, abre a ficha.
  */
 import {
   camisasDoClube,
@@ -14,12 +18,18 @@ import {
   type Clube,
   type Jogador,
   type RotuloDoJogador,
+  NOTAS_GOLEIRO,
+  NOTAS_LINHA,
+  notasDoCartao,
 } from "@newbras/data";
 import type { Especialidades } from "@newbras/data";
+import { detalhesDoJogador } from "@newbras/engine";
 import { t } from "@newbras/textos";
+import { useState } from "react";
 import { Camisa } from "../components/Camisa";
 import { NOME_DO_NIVEL } from "../components/EditorFormacao";
 import { especialidadesEmOrdem } from "../components/SeloDeEspecialidades";
+import { NOTA } from "./Detalhes";
 
 /** Prata a partir de 70; ouro a partir de 80. */
 const FORCA_PRATA = 70;
@@ -140,6 +150,14 @@ const COR_DO_SELO: Record<SeloDaCarta["tipo"], { fundo: string; tinta: string }>
   info: { fundo: "#0c1620", tinta: "#7ed37a" },
 };
 
+/** O que vai no verso da carta (quem chama monta: a base mostra a estimativa, não o potencial). */
+export interface VersoDaCarta {
+  /** Linhas de ficha: rótulo e valor. */
+  linhas: readonly (readonly [string, string])[];
+  /** Números em destaque (jogos, gols...), rótulo e valor. */
+  numeros?: readonly (readonly [string, string])[];
+}
+
 export function CartaDoJogador({
   j,
   clube,
@@ -153,6 +171,8 @@ export function CartaDoJogador({
   onAbrir,
   onArrastar,
   linha,
+  data,
+  verso,
 }: {
   j: Jogador;
   clube: Clube | undefined;
@@ -169,11 +189,19 @@ export function CartaDoJogador({
   onArrastar?: (ativo: boolean) => void;
   /** Linha de baixo no lugar das especialidades (na base: idade e o potencial estimado). */
   linha?: string;
+  /** Data do jogo, para as notas do cartão. */
+  data: string;
+  /** Sem verso, a carta não vira. */
+  verso?: VersoDaCarta;
 }) {
+  const [virada, setVirada] = useState(false);
+  const notas = notasDoCartao(j.posicao, detalhesDoJogador(j, data));
+  const siglas = j.posicao === "G" ? NOTAS_GOLEIRO : NOTAS_LINHA;
+  const todas = especialidadesEmOrdem(especialidades);
   const m = materialDaCarta(j.forca);
   const camisa = clube ? camisasDoClube(clube)[0] : undefined;
   const pos = j.posicoesCampo?.[0] ?? NOME_POSICAO[j.posicao];
-  const melhores = especialidadesEmOrdem(especialidades).slice(0, 2);
+  const melhores = todas.slice(0, 2);
   const linhaDeBaixo = linha
     ? linha
     : melhores.length
@@ -189,124 +217,256 @@ export function CartaDoJogador({
     .filter(Boolean)
     .join(", ");
   return (
-    <button
-      type="button"
-      onClick={onAbrir}
-      draggable={!!onArrastar}
-      onDragStart={(e) => {
-        e.dataTransfer.setData("text/plain", j.id);
-        e.dataTransfer.effectAllowed = "move";
-        onArrastar?.(true);
-      }}
-      onDragEnd={() => onArrastar?.(false)}
-      aria-pressed={aberta}
-      aria-label={rotuloAcessivel}
-      className="carta relative flex min-h-[256px] flex-col overflow-hidden rounded-[14px] p-0 text-left"
-      style={{
-        background: m.fundo,
-        color: m.tinta,
-        boxShadow: `inset 0 1px 0 rgba(255,255,255,0.55), inset 0 -2px 0 rgba(0,0,0,0.25), 0 0 0 ${aberta ? "3px #ffffff" : `${m.marca ? 2 : 1}px ${m.borda}`}, ${m === HOLOGRAFICA ? "0 0 24px rgba(159,243,255,0.5), " : m.marca === "estrela" ? "0 0 22px rgba(255,216,77,0.55), " : m.marca === "craque" ? "0 0 12px rgba(255,216,77,0.3), " : ""}0 16px 26px -10px rgba(0,0,0,0.75)`,
-      }}
+    <div
+      className="carta relative"
+      style={{ perspective: "1200px" }}
+      data-virada={virada || undefined}
     >
-      {m.marca === "craque" && (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-16"
-          style={{
-            background:
-              "linear-gradient(180deg, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0) 100%)",
+      <div
+        className="relative h-full transition-transform duration-500 motion-reduce:transition-none"
+        style={{ transformStyle: "preserve-3d", transform: virada ? "rotateY(180deg)" : "none" }}
+      >
+        <button
+          type="button"
+          onClick={onAbrir}
+          draggable={!!onArrastar}
+          onDragStart={(e) => {
+            e.dataTransfer.setData("text/plain", j.id);
+            e.dataTransfer.effectAllowed = "move";
+            onArrastar?.(true);
           }}
-        />
-      )}
-      {m.marca === "estrela" && (
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 100 100"
-          className="pointer-events-none absolute top-1/2 left-1/2 h-[150px] w-[150px] -translate-x-1/2 -translate-y-[58%]"
+          onDragEnd={() => onArrastar?.(false)}
+          aria-pressed={aberta}
+          aria-label={rotuloAcessivel}
+          aria-hidden={virada}
+          tabIndex={virada ? -1 : 0}
+          className="relative flex h-full min-h-[296px] w-full flex-col overflow-hidden rounded-[14px] p-0 text-left"
+          style={{
+            background: m.fundo,
+            color: m.tinta,
+            backfaceVisibility: "hidden",
+            boxShadow: `inset 0 1px 0 rgba(255,255,255,0.55), inset 0 -2px 0 rgba(0,0,0,0.25), 0 0 0 ${aberta ? "3px #ffffff" : `${m.marca ? 2 : 1}px ${m.borda}`}, ${m === HOLOGRAFICA ? "0 0 24px rgba(159,243,255,0.5), " : m.marca === "estrela" ? "0 0 22px rgba(255,216,77,0.55), " : m.marca === "craque" ? "0 0 12px rgba(255,216,77,0.3), " : ""}0 16px 26px -10px rgba(0,0,0,0.75)`,
+          }}
         >
-          <path
-            d="M50 4 L61.8 36.2 L96 37.6 L69 58.8 L78.4 92 L50 72.8 L21.6 92 L31 58.8 L4 37.6 L38.2 36.2 Z"
-            fill="#ffffff"
-            fillOpacity="0.28"
-            stroke="#7a5203"
-            strokeOpacity="0.25"
-            strokeWidth="1.5"
+          {m.marca === "craque" && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-16"
+              style={{
+                background:
+                  "linear-gradient(180deg, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0) 100%)",
+              }}
+            />
+          )}
+          {m.marca === "estrela" && (
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 100 100"
+              className="pointer-events-none absolute top-1/2 left-1/2 h-[150px] w-[150px] -translate-x-1/2 -translate-y-[58%]"
+            >
+              <path
+                d="M50 4 L61.8 36.2 L96 37.6 L69 58.8 L78.4 92 L50 72.8 L21.6 92 L31 58.8 L4 37.6 L38.2 36.2 Z"
+                fill="#ffffff"
+                fillOpacity="0.28"
+                stroke="#7a5203"
+                strokeOpacity="0.25"
+                strokeWidth="1.5"
+              />
+            </svg>
+          )}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0"
+            style={{ background: m.brilho }}
           />
-        </svg>
-      )}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
-        style={{ background: m.brilho }}
-      />
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-2.5 rounded-[9px] border"
-        style={{ borderColor: m.filete }}
-      />
-      {m.marca && (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-[13px] rounded-[7px] border"
-          style={{ borderColor: m.filete }}
-        />
-      )}
-      <span className="relative flex items-start justify-between px-4 pt-4">
-        <span className="flex flex-col leading-[0.88]">
-          <span className="font-placar text-5xl font-black" style={{ textShadow: m.relevo }}>
-            {j.forca}
-          </span>
-          <span className="font-placar text-xl font-extrabold">
-            {pos}
-            {evolucao !== 0 && (
-              <span className="ml-1 text-xs font-bold" title={t("Desde a temporada anterior")}>
-                {evolucao > 0 ? `+${evolucao}` : evolucao}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-2.5 rounded-[9px] border"
+            style={{ borderColor: m.filete }}
+          />
+          {m.marca && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-[13px] rounded-[7px] border"
+              style={{ borderColor: m.filete }}
+            />
+          )}
+          <span className="relative flex items-start justify-between px-4 pt-4">
+            <span className="flex flex-col leading-[0.88]">
+              <span className="font-placar text-5xl font-black" style={{ textShadow: m.relevo }}>
+                {j.forca}
               </span>
+              <span className="font-placar text-xl font-extrabold">
+                {pos}
+                {evolucao !== 0 && (
+                  <span className="ml-1 text-xs font-bold" title={t("Desde a temporada anterior")}>
+                    {evolucao > 0 ? `+${evolucao}` : evolucao}
+                  </span>
+                )}
+              </span>
+            </span>
+            <span className="flex flex-col items-end gap-1">
+              {rotulo && (
+                <span
+                  className="rounded-[5px] bg-[#0c1620]/90 px-2 py-0.5 text-xs font-bold"
+                  style={{ color: PELA_FORCA.has(rotulo) ? "#ffe58a" : "#9ff3ff" }}
+                >
+                  {NOME_DO_ROTULO[rotulo]}
+                </span>
+              )}
+              {selos.slice(0, 2).map((s) => (
+                <span
+                  key={s.texto}
+                  title={s.dica}
+                  className="rounded-[5px] px-1.5 py-px text-[11px] font-bold"
+                  style={{
+                    background: COR_DO_SELO[s.tipo].fundo,
+                    color: COR_DO_SELO[s.tipo].tinta,
+                  }}
+                >
+                  {s.texto}
+                </span>
+              ))}
+            </span>
+          </span>
+          <span
+            aria-hidden="true"
+            className="relative flex flex-1 items-center justify-center py-0.5 drop-shadow-[0_8px_6px_rgba(0,0,0,0.35)]"
+          >
+            {camisa && (
+              <Camisa camisa={camisa} {...(j.numero ? { numero: j.numero } : {})} tamanho={64} />
             )}
           </span>
-        </span>
-        <span className="flex flex-col items-end gap-1">
-          {rotulo && (
+          <span className="relative flex flex-col gap-1.5 px-4 pb-4">
+            <span className="font-placar text-[23px] leading-none font-black">{j.nome}</span>
+            <span className="truncate text-xs opacity-85">{linhaDeBaixo}</span>
             <span
-              className="rounded-[5px] bg-[#0c1620]/90 px-2 py-0.5 text-xs font-bold"
-              style={{ color: PELA_FORCA.has(rotulo) ? "#ffe58a" : "#9ff3ff" }}
+              className="grid grid-cols-3 gap-x-2 border-t pt-1.5"
+              style={{ borderColor: m.filete }}
+              aria-hidden="true"
             >
-              {NOME_DO_ROTULO[rotulo]}
+              {siglas.map((n) => (
+                <span key={n} className="flex items-baseline gap-1" title={NOTA[n].nome}>
+                  <span className="font-placar text-lg leading-none font-black">{notas[n]}</span>
+                  <span className="text-[10px] font-bold opacity-80">{NOTA[n].sigla}</span>
+                </span>
+              ))}
             </span>
-          )}
-          {selos.slice(0, 2).map((s) => (
             <span
-              key={s.texto}
-              title={s.dica}
-              className="rounded-[5px] px-1.5 py-px text-[11px] font-bold"
-              style={{ background: COR_DO_SELO[s.tipo].fundo, color: COR_DO_SELO[s.tipo].tinta }}
+              className={`flex items-center gap-2 text-[11px] opacity-85 ${verso ? "pr-8" : ""}`}
             >
-              {s.texto}
+              <span className="block h-[5px] flex-1 rounded" style={{ background: m.trilho }}>
+                <span
+                  className="block h-[5px] rounded"
+                  style={{ width: `${Math.round(condicao)}%`, background: m.barra }}
+                />
+              </span>
+              {Math.round(condicao)}%
             </span>
-          ))}
-        </span>
-      </span>
-      <span
-        aria-hidden="true"
-        className="relative flex flex-1 items-center justify-center py-1.5 drop-shadow-[0_8px_6px_rgba(0,0,0,0.35)]"
-      >
-        {camisa && (
-          <Camisa camisa={camisa} {...(j.numero ? { numero: j.numero } : {})} tamanho={84} />
-        )}
-      </span>
-      <span className="relative flex flex-col gap-1.5 px-4 pb-4">
-        <span className="font-placar text-[23px] leading-none font-black">{j.nome}</span>
-        <span className="truncate text-xs opacity-85">{linhaDeBaixo}</span>
-        <span className="flex items-center gap-2 text-[11px] opacity-85">
-          <span className="block h-[5px] flex-1 rounded" style={{ background: m.trilho }}>
-            <span
-              className="block h-[5px] rounded"
-              style={{ width: `${Math.round(condicao)}%`, background: m.barra }}
-            />
           </span>
-          {Math.round(condicao)}%
-        </span>
-      </span>
-    </button>
+        </button>
+        {verso && (
+          <button
+            type="button"
+            onClick={onAbrir}
+            aria-hidden={!virada}
+            tabIndex={virada ? 0 : -1}
+            aria-label={t("Resumo de {nome}. Abrir a ficha", { nome: j.nome })}
+            className="absolute inset-0 flex flex-col gap-2 overflow-hidden rounded-[14px] p-3.5 text-left"
+            style={{
+              background: m.fundo,
+              color: m.tinta,
+              backfaceVisibility: "hidden",
+              transform: "rotateY(180deg)",
+              boxShadow: `0 0 0 ${m.marca ? 2 : 1}px ${m.borda}, 0 16px 26px -10px rgba(0,0,0,0.75)`,
+            }}
+          >
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0"
+              style={{ background: m.brilho, opacity: 0.6 }}
+            />
+            <span
+              className="relative flex items-baseline gap-2 border-b pb-1.5"
+              style={{ borderColor: m.filete }}
+            >
+              <span className="font-placar text-2xl leading-none font-black">{j.forca}</span>
+              <span className="font-placar text-sm font-extrabold">{pos}</span>
+              <span className="ml-auto truncate font-placar text-base leading-none font-black">
+                {j.nome}
+              </span>
+            </span>
+            <dl className="relative grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-[11px] leading-tight">
+              {verso.linhas.map(([r, v]) => (
+                <span key={r} className="contents">
+                  <dt className="opacity-75">{r}</dt>
+                  <dd className="truncate text-right font-bold">{v}</dd>
+                </span>
+              ))}
+            </dl>
+            {verso.numeros && verso.numeros.length > 0 && (
+              <span
+                className="relative grid gap-1 border-t pt-1.5 text-center"
+                style={{
+                  borderColor: m.filete,
+                  gridTemplateColumns: `repeat(${verso.numeros.length}, minmax(0, 1fr))`,
+                }}
+              >
+                {verso.numeros.map(([r, v]) => (
+                  <span key={r} className="flex flex-col">
+                    <span className="font-placar text-base leading-none font-black">{v}</span>
+                    <span className="text-[9px] font-bold opacity-75">{r}</span>
+                  </span>
+                ))}
+              </span>
+            )}
+            <span className="relative mt-auto flex flex-wrap gap-1 pr-8">
+              {todas.length ? (
+                todas.slice(0, 4).map(([e, n]) => (
+                  <span
+                    key={e}
+                    className="rounded-[4px] bg-[#0c1620]/85 px-1.5 py-px text-[10px] font-bold text-[#e8eef3]"
+                  >
+                    {DADOS_ESPECIALIDADE[e].nome} {NOME_DO_NIVEL[n]}
+                  </span>
+                ))
+              ) : (
+                <span className="text-[10px] opacity-75">{t("Sem especialidades")}</span>
+              )}
+            </span>
+          </button>
+        )}
+      </div>
+      {verso && (
+        <button
+          type="button"
+          onClick={() => setVirada((v) => !v)}
+          aria-pressed={virada}
+          title={virada ? t("Ver a frente da carta") : t("Ver o resumo no verso")}
+          aria-label={
+            virada
+              ? t("Ver a frente da carta de {nome}", { nome: j.nome })
+              : t("Virar a carta de {nome}", { nome: j.nome })
+          }
+          className="absolute right-2.5 bottom-2.5 z-10 grid h-7 w-7 place-items-center rounded-full border border-white/40 bg-[#0c1620]/85 text-[#e8eef3] shadow hover:bg-[#0c1620]"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            className="h-4 w-4"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M3 12a9 9 0 0 1 15.5-6.2L21 8" />
+            <path d="M21 3v5h-5" />
+            <path d="M21 12a9 9 0 0 1-15.5 6.2L3 16" />
+            <path d="M3 21v-5h5" />
+          </svg>
+        </button>
+      )}
+    </div>
   );
 }

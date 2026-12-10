@@ -2432,3 +2432,11 @@ Hoje o olheiro é mandado a um país, manda até 2 relatórios a cada 10 dias e 
   - Aprovar tem um custo de formação.
 - **Conversas e notícias:** o olheiro liga quando acha algo especial ("Chefe, vi um garoto diferente no Paraguai"), e a joia aprovada vira notícia.
 - **Ordem:** a 17n vem antes da 17m. São telas e regras que o técnico usa todo dia, e a 17m mexe no motor.
+
+## Cartas mais largas e com verso (pedido do dono, 10/12/2026)
+
+- **Mais largas:** a carta passou de 170 px para 224 a 248 px de largura e ficou um pouco mais baixa, com a camisa menor. Na frente entram as 6 notas do cartão (VEL, FIN, PAS, DRI, DEF, FÍS; no goleiro, as de goleiro), como nas cartas do FIFA.
+- **O verso,** como no Ultimate Team. Um botão redondo no canto de baixo vira a carta com uma animação (sem animação para quem pede menos movimento).
+  - No plantel, o verso mostra idade, país, altura, pé (com a nota da perna ruim), contrato, salário, valor de mercado e moral, além dos números da carreira (jogos, gols, assistências e média) e até 4 especialidades.
+  - Na base, mostra idade, país, altura, pé, potencial estimado (só a faixa do técnico da base), origem e situação.
+  - Clicar no resto da carta, de frente ou de costas, continua abrindo a ficha em janela. Só o botão vira a carta.

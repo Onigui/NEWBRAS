@@ -58,6 +58,7 @@ import { SeloDeEspecialidades } from "../components/SeloDeEspecialidades";
 import type { MundoMontado } from "./useCarreira";
 import { Rotulo } from "../components/Rotulo";
 import { CartaDoJogador, type SeloDaCarta } from "./CartaDoJogador";
+import { alturaCurta, peCurto } from "./Detalhes";
 import { Janela } from "../opcoes/Janela";
 
 const botao =
@@ -190,11 +191,12 @@ export function Base({
   const [abertoNaBase, setAbertoNaBase] = useState<string | null>(null);
   const fecharGaroto = useCallback(() => setAbertoNaBase(null), []);
   const cartas = (lista: JogadorDaBase[]) => (
-    <div className="grid max-w-6xl gap-[18px] [grid-template-columns:repeat(auto-fill,minmax(170px,1fr))]">
+    <div className="grid max-w-6xl gap-[18px] [grid-template-columns:repeat(auto-fill,minmax(224px,248px))]">
       {lista.map((b) => {
         const j = jogadorDaBaseNaData(b, c.data);
         const idade = idadeEm(j.nascimento, c.data);
         const faixa = faixaNaBase(c, mundo, b);
+        const textoDaFaixa = faixa[0] === faixa[1] ? String(faixa[0]) : `${faixa[0]}–${faixa[1]}`;
         const selos: SeloDaCarta[] = [];
         if (chamados.includes(j.id)) selos.push({ texto: t("No profissional"), tipo: "info" });
         if (foco.includes(j.id)) selos.push({ texto: t("Em foco"), tipo: "aviso" });
@@ -211,10 +213,30 @@ export function Base({
             evolucao={0}
             aberta={abertoNaBase === j.id}
             onAbrir={() => setAbertoNaBase(j.id)}
-            linha={t("{idade} anos · potencial {faixa}", {
-              idade,
-              faixa: faixa[0] === faixa[1] ? faixa[0] : `${faixa[0]}–${faixa[1]}`,
-            })}
+            data={c.data}
+            linha={t("{idade} anos · potencial {faixa}", { idade, faixa: textoDaFaixa })}
+            verso={{
+              linhas: [
+                [t("Idade"), t("{n} anos", { n: idade })],
+                [t("País"), mundo.pais(j.nacionalidade)?.nome ?? j.nacionalidade],
+                [t("Altura"), alturaCurta(j)],
+                ...(j.pe ? [[t("Pé"), peCurto(j)] as const] : []),
+                [t("Potencial"), t("{faixa} (estimado)", { faixa: textoDaFaixa })],
+                [t("Origem"), origemDe(b)],
+                [
+                  t("Situação"),
+                  chamados.includes(j.id)
+                    ? t("no profissional")
+                    : foco.includes(j.id)
+                      ? t("em foco")
+                      : t("na base"),
+                ],
+              ],
+              numeros: [
+                [t("Força"), String(j.forca)],
+                [t("Potencial"), textoDaFaixa],
+              ],
+            }}
           />
         );
       })}
