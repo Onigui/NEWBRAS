@@ -4,6 +4,8 @@ import { novaCarreira, type Mundo } from "../carreira/carreira";
 import { somarDias } from "../carreira/datas";
 import { baseDe } from "./base";
 import { diaDasCompeticoesDaBase, tabelaDaBase, timeDaBase } from "./competicoesDaBase";
+import { partidaDaBase, proximoJogoDaBase, registrarJogoDaBase } from "./jogoDaBaseNoMotor";
+import { simularPartida } from "../partida/motor";
 
 const BRASIL = {
   codigo: "BRA",
@@ -113,5 +115,37 @@ describe("competições de base (17j)", () => {
     expect(copa.jogos).toHaveLength(15);
     expect(copa.campeao).toBeDefined();
     expect(copa.jogos.every((j) => !j.neutro)).toBe(true);
+  });
+});
+
+describe("jogo da base no motor (16c)", () => {
+  it("o jogo de amanhã sai no motor, vale na competição e o dia não simula de novo", () => {
+    const m = mundo();
+    let c = novaCarreira(m, {
+      id: "c",
+      semente: "s",
+      tecnico: "T",
+      clube: "c0",
+      referencia: "2026-12-01",
+      versaoBanco: "0",
+    });
+    let base = baseDe(c, m);
+    for (let d = 0; d < 330 && !proximoJogoDaBase({ ...c, base }, m); d++) {
+      const data = somarDias(c.data, 1);
+      base = diaDasCompeticoesDaBase({ ...c, base }, m, base, data).base;
+      c = { ...c, base, data };
+    }
+    expect(proximoJogoDaBase(c, m)).toBeDefined();
+    const partida = partidaDaBase(c, m)!;
+    expect(partida.opcoes.casa.jogadores.length).toBeGreaterThanOrEqual(14);
+    expect(partida.opcoes.fora.jogadores.length).toBeGreaterThanOrEqual(14);
+    const r = simularPartida(partida.opcoes);
+    const depois = registrarJogoDaBase(c, m, partida.competicao, partida.indice, r);
+    const comp = depois.base!.competicoes!.find((x) => x.id === partida.competicao)!;
+    expect(comp.jogos[partida.indice]!.placar).toEqual(r.placar);
+    const amanha = somarDias(c.data, 1);
+    const dia = diaDasCompeticoesDaBase(depois, m, depois.base!, amanha);
+    const igual = dia.base.competicoes!.find((x) => x.id === partida.competicao)!;
+    expect(igual.jogos[partida.indice]!.placar).toEqual(r.placar);
   });
 });

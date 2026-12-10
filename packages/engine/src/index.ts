@@ -166,6 +166,7 @@ export {
   type JogoDaBase,
   type TipoDeCompeticaoDaBase,
 } from "./elenco/competicoesDaBase";
+export { partidaDaBase, proximoJogoDaBase, registrarJogoDaBase } from "./elenco/jogoDaBaseNoMotor";
 export { cacheDoAmistoso, responderConvite, type ConviteDeAmistoso } from "./financas/amistosos";
 export {
   aceitarConvite,

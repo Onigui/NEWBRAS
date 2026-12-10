@@ -28,6 +28,7 @@ import {
   reduzirBase,
   vagasNaBase,
   nomeDaCompeticaoDaBase,
+  proximoJogoDaBase,
   tabelaDaBase,
   type CompeticaoDaBase,
   type FaseDaBase,
@@ -52,7 +53,7 @@ import {
 } from "@newbras/engine";
 import { t } from "@newbras/textos";
 import { dinheiro } from "../moeda";
-import { estiloCampo } from "../editor/ui";
+import { Botao, estiloCampo } from "../editor/ui";
 import { SeloDeEspecialidades } from "../components/SeloDeEspecialidades";
 import type { MundoMontado } from "./useCarreira";
 import { Rotulo } from "../components/Rotulo";
@@ -66,10 +67,13 @@ export function Base({
   c,
   montado,
   mudar,
+  onAssistirJogo,
 }: {
   c: Carreira;
   montado: MundoMontado;
   mudar: (f: (c: Carreira) => Carreira) => void;
+  /** Abre o próximo jogo da base no motor (16c). */
+  onAssistirJogo?: () => void;
 }) {
   const { mundo } = montado;
   const base = baseDe(c, mundo);
@@ -337,7 +341,7 @@ export function Base({
         )}
       </section>
 
-      <CompeticoesDaBase c={c} montado={montado} />
+      <CompeticoesDaBase c={c} montado={montado} onAssistirJogo={onAssistirJogo} />
 
       <section>
         <h2 className="mb-1 font-placar text-2xl font-bold">
@@ -539,8 +543,17 @@ const NOME_DA_FASE: Record<FaseDaBase, string> = {
 };
 
 /** As competições de base da temporada: tabela, jogos do time do técnico e artilharia. */
-function CompeticoesDaBase({ c, montado }: { c: Carreira; montado: MundoMontado }) {
+function CompeticoesDaBase({
+  c,
+  montado,
+  onAssistirJogo,
+}: {
+  c: Carreira;
+  montado: MundoMontado;
+  onAssistirJogo?: (() => void) | undefined;
+}) {
   const { mundo } = montado;
+  const proximo = proximoJogoDaBase(c, mundo);
   const todas = baseDe(c, mundo).competicoes ?? [];
   // A mais recente de cada tipo.
   const atuais = (["liga-sub20", "liga-sub17", "copinha", "copa-sub20"] as const)
@@ -552,6 +565,24 @@ function CompeticoesDaBase({ c, montado }: { c: Carreira; montado: MundoMontado 
   return (
     <section>
       <h2 className="mb-1 font-placar text-2xl font-bold">{t("Competições de base")}</h2>
+      {proximo && onAssistirJogo && (
+        <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-canarinho/50 bg-canarinho/10 p-3 text-sm">
+          <span>
+            {t("{quando}: {competicao}, {casa} x {fora}.", {
+              quando: proximo.jogo.data === c.data ? t("Hoje") : t("Amanhã"),
+              competicao: t(nomeDaCompeticaoDaBase(mundo, c, proximo.comp.tipo)),
+              casa: nome(proximo.jogo.casa),
+              fora: nome(proximo.jogo.fora),
+            })}{" "}
+            <span className="text-suave">
+              {t("Se não assistir, o jogo é simulado quando o dia passar.")}
+            </span>
+          </span>
+          <Botao variante="primario" className="ml-auto" onClick={onAssistirJogo}>
+            {t("Assistir no motor")}
+          </Botao>
+        </div>
+      )}
       <p className="mb-2 max-w-3xl text-xs text-suave">
         {t(
           "A liga nacional sub-20 e a sub-17 (turno único, semifinal e final) e uma copa: no Brasil, a Copinha em janeiro; nos outros países, a copa nacional sub-20. A base joga com os garotos da categoria (os do sub-17 também jogam no sub-20) e completa o time com garotos sem ficha. Gol conta para a evolução.",
