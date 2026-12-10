@@ -2,6 +2,8 @@
 
 Documento vivo com os detalhes: [NewBras — Plano e Cronograma](https://claude.ai/artifact/1pWmj5R5pvgSiqD5saRDTD). Este arquivo espelha o status de cada fase.
 
+**Plano aprovado (10/12/2026):** antes de cada etapa e ao fechar cada uma, releia a revisão geral ([NewBras: revisão geral e próximos passos](https://claude.ai/artifact/TV8ZehSiB5y1mcgf6ZGhK6), espelhada na seção "Revisão geral e nova ordem até o lançamento" do `docs/DECISOES.md`) e confira se nada se perdeu: a ordem até o lançamento, o que cada etapa leva, as pendências e as ideias aprovadas. O dono quer seguir exatamente esse plano; qualquer mudança na ordem passa por ele e fica registrada nos dois lugares.
+
 Marcos: **A** amistoso jogável (Fase 7), **B** mundo completo com ligas, copas e seleções (Fase 11), **C** v1.0 cópia completa (Fase 16).
 
 | Fase                                       | Entregas principais                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Tamanho   | Status       |
