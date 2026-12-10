@@ -541,7 +541,10 @@ describe("cobradores escolhidos pelo técnico", () => {
       if (disputa.length && !saiu) expect(disputa[0]!.jogador).toBe(goleiro);
       r.eventos.forEach((e, k) => {
         if (e.tipo !== "penalti" || e.time !== "casa") return;
-        const chute = r.eventos.slice(k + 1).find((x) => x.time === "casa" && x.jogador);
+        // As substituições da parada (antes da cobrança) não contam: o lance seguinte é o chute.
+        const chute = r.eventos
+          .slice(k + 1)
+          .find((x) => x.time === "casa" && x.jogador && x.tipo !== "substituicao");
         penaltis++;
         if (chute?.jogador === goleiro) doGoleiro++;
       });

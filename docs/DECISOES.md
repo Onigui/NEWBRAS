@@ -2316,3 +2316,41 @@ Os rótulos não mudam (craque 86, estrela 88, lenda 90, gênio 92 e, nos jovens
   - É só para assistir, sem mudar nada na carreira: o efeito do treino continua vindo do plano da semana.
   - O rachão de 5 contra 5 e o 10 contra 10 em meio campo não dá para assistir, porque o motor joga em campo inteiro com 11 de cada lado. Assistível é o coletivo tático, 11 contra 11.
 - **Fica para a segunda leva:** assistir ao jogo da base no motor, com o resultado valendo na competição de base.
+
+## Instruções conferidas pelos mapas e reforçadas (10/12/2026)
+
+O dono perguntou se os mapas mostram o que acontece de verdade e se dava para conferir com eles se as instruções de time e as individuais funcionam.
+
+- **Os mapas são fiéis:** o calor é a posição de cada jogador a cada segundo de jogo, e cada passe é registrado no momento em que o motor decide.
+- **A conferência:** 24 jogos por variação, sempre o mesmo confronto, mudando só uma instrução.
+  - **Todas mexiam no time, e sempre no sentido certo.** Várias, porém, mexiam pouco demais para o técnico notar. O peso tinha sido acertado com cautela na 17c:
+    - linha e bloco: 4 m entre adiantada e recuada;
+    - largura: menos de 1 m;
+    - passe direto: não alongava o passe;
+    - passe individual arriscado ou seguro: não mudava o comprimento do passe;
+    - ficar aberto: 2 m;
+    - não voltar para marcar: 1 m.
+  - **O avanço do lateral** já funcionava bem: 9 m entre pisar na área e ficar atrás.
+- **Reforço com cuidado** (motor 0.82.0):
+  - **Linha e bloco:** a linha de defesa vai de 27 m (recuada com bloco baixo) a 38 m (adiantada com bloco alto); antes ia de 31 a 34 m.
+  - **Custo da linha e do bloco:** a pressão alta passou a cansar mais, e a linha adiantada toma mais bola nas costas, como no futebol de verdade.
+  - **Largura:** os abertos abrem ou fecham o dobro.
+  - **Passe:** o passe direto (do time ou individual) alonga o passe, e o curto encurta.
+  - **Individuais:** ficar aberto chega a 4 m, e fechar por dentro aperta mais. Quem não volta para marcar fica mais à frente esperando o contra-ataque.
+- **Para não quebrar o jogo:**
+  - **Calibração:** o teste de 600 jogos continua dentro das metas do futebol real (gols, chutes, posse, faltas, cartões).
+  - **Equilíbrio entre os estilos** (lote grande, `docs/EQUILIBRIO.md`): nenhum passa de 55%. Vão de 41% (segurar o resultado) a 52% (pressão alta); antes iam de 40% a 50%.
+  - **Contragolpe para a pressão alta:** ela tem confronto ruim contra a posse de bola (35%).
+- **Testes ajustados:**
+  - O de pênalti não confunde mais a substituição feita antes da cobrança com o chute.
+  - Os de interceptação (sub-atributo e especialidade) usam mais jogos, porque o efeito, pequeno de propósito, se perdia no acaso. Na especialidade, a medida passou a ser a taxa: interceptações por passe errado do adversário.
+
+## Partidas de 5 contra 5 e 10 contra 10: o que precisaria (resposta ao dono)
+
+- **Hoje,** o motor assume 11 de cada lado (as formações têm 11 vagas) e o campo de 105 × 68 m (áreas, linhas, impedimento, posições de cada função). As regras de banco e substituição também são as do jogo de 11.
+- **Para o rachão sem quebrar o jogo,** o tamanho do campo e o número de jogadores viram opções da partida, com o padrão de 105 × 68 e 11, para nada mudar nos jogos normais. Isso pede:
+  - formações de 5 e de 10;
+  - medidas do campo relativas ao tamanho (hoje são números fixos);
+  - regras próprias: sem impedimento no 5 contra 5, gol pequeno, sem goleiro ou com goleiro-linha, tempo curto;
+  - a tela do campo desenhada no tamanho certo.
+- **Custo:** uma etapa média. As medidas do campo aparecem em muitos pontos do motor, e todos teriam de ser conferidos e testados. Como o dono não acha necessário, fica registrado como possível, sem fase marcada.

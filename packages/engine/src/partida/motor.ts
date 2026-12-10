@@ -1361,13 +1361,13 @@ export class Partida {
           // Instruções individuais: aberto ou por dentro, mais atrás ou pisando na área, voltar ou
           // ficar na frente.
           if (atacando && !goleiro) {
-            if (a.ind.posicao === 1 && Math.abs(vaga.y - MEIO_Y) > 4)
-              y += Math.sign(vaga.y - MEIO_Y) * 5;
-            else if (a.ind.posicao === -1) y += (MEIO_Y - y) * 0.4;
+            if (a.ind.posicao === 1)
+              y += (Math.sign(vaga.y - MEIO_Y) || (a.j.lado === "E" ? 1 : -1)) * 9;
+            else if (a.ind.posicao === -1) y += (MEIO_Y - y) * 0.55;
             if (a.ind.avanco) x += a.ind.avanco * 5;
             if (a.ind.avanco === 1 && bx > 72) x = Math.max(x, Math.min(bx + 6, 91));
           }
-          if (!atacando && !goleiro && a.ind.voltar === false) x = Math.max(x, 60);
+          if (!atacando && !goleiro && a.ind.voltar === false) x = Math.max(x, 66);
           // Três na frente: os atacantes mais adiantados não voltam, esperando o contra-ataque.
           if (!atacando && perfil.especial.has("tres-na-frente") && vaga.posicao === "A")
             x = Math.max(x, 62 - (avancoBase - perfil.avancoDefendendo));
@@ -1776,10 +1776,15 @@ export class Partida {
           avanco /
             (perfil.escalaDoAvanco *
               (q.x > 70 ? 1.8 : 1) *
-              (dono.ind.passe === 1 ? 0.85 : dono.ind.passe === -1 ? 1.15 : 1)),
+              (dono.ind.passe === 1 ? 0.7 : dono.ind.passe === -1 ? 1.35 : 1)),
         );
       if (avanco > 15) nota *= perfil.profundidade ** 0.8 * (recuperou === 1 ? 1.3 : 1);
-      if (dist > 30) nota *= 0.6 * this.puxa(dono, "lancador") * perfil.lancamento;
+      if (dist > 30)
+        nota *=
+          0.6 *
+          this.puxa(dono, "lancador") *
+          perfil.lancamento *
+          (dono.ind.passe === 1 ? 1.5 : dono.ind.passe === -1 ? 0.5 : 1);
       // Instruções especiais: toque curto, pivô e inversão de jogo.
       if (perfil.especial.has("toque-curto")) nota *= dist < 15 ? 1.3 : dist > 30 ? 0.7 : 1;
       if (perfil.especial.has("pivo") && c === pivo && dist > 18 && rq.x > 55) nota *= 1.6;
@@ -1806,7 +1811,7 @@ export class Partida {
         (1 - risco) **
         (perfil.expoenteDoRisco *
           (recuperou === -1 ? 1.2 : 1) *
-          (dono.ind.passe === -1 ? 1.35 : dono.ind.passe === 1 ? 0.7 : 1) *
+          (dono.ind.passe === -1 ? 1.6 : dono.ind.passe === 1 ? 0.55 : 1) *
           leitura);
       opcoes.push({ c, rq, dist, linha, livre, nota });
     }

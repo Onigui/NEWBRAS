@@ -368,10 +368,12 @@ export function perfilDaTatica(t: Tatica): PerfilTatico {
   const fatorBote = i.bote === 1 ? 1.12 : i.bote === -1 ? 0.88 : 1;
   const faltaBote = i.bote === 1 ? 1.35 : i.bote === -1 ? 0.72 : 1;
   return {
-    avancoAtacando: 9 + 1.5 * i.bloco + 0.5 * i.ritmo,
-    avancoDefendendo: -5 + 1.5 * i.bloco,
-    linha: 2.5 * i.linha,
-    largura: 3.5 * i.largura,
+    // Reforçados na 16c (os mapas mostraram que mal mexiam no time): bloco e linha mudam a
+    // altura do time em uns 8 m de um extremo ao outro, e a largura abre ou fecha os abertos.
+    avancoAtacando: 9 + 2.5 * i.bloco + 0.5 * i.ritmo,
+    avancoDefendendo: -5 + 3 * i.bloco,
+    linha: 4.5 * i.linha,
+    largura: 7 * i.largura,
     fecharMeio: i.fechar === "meio" ? 0.17 : i.fechar === "pontas" ? 0.04 : 0.12,
     naBola: i.pressao === "leve" ? 1 : 2,
     colado: i.pressao === "leve" ? 0.55 : i.pressao === "pesada" ? 0.7 : 0.8,
@@ -382,10 +384,10 @@ export function perfilDaTatica(t: Tatica): PerfilTatico {
     boteCartao: (i.pressao === "leve" ? 0.8 : i.pressao === "pesada" ? 1.15 : 1.5) * faltaBote,
     desgaste:
       (1 +
-        0.08 * i.bloco +
+        0.11 * i.bloco +
         0.06 * i.ritmo +
         0.04 * Math.max(0, i.aoPerder) +
-        0.02 * i.linha +
+        0.04 * i.linha +
         0.03 * Math.max(0, i.largura)) *
       (i.pressao === "leve" ? 1 : i.pressao === "pesada" ? 1.08 : 1.18),
     passeExtra: i.ritmo === -1 ? 0.4 : i.ritmo === 1 ? -0.3 : 0,
@@ -395,13 +397,13 @@ export function perfilDaTatica(t: Tatica): PerfilTatico {
       (i.atacarPor === "laterais" ? 1.4 : i.atacarPor === "meio" ? 0.85 : 1) *
       (1 + 0.2 * i.largura),
     chuteDeFora: i.ultimoTerco === 1 ? 1.8 : i.ultimoTerco === -1 ? 0.65 : 1,
-    escalaDoAvanco: 26 - 3 * i.passe - (i.ritmo === 1 ? 3 : i.ritmo === -1 ? -1.5 : 0),
-    expoenteDoRisco: 4 - 0.6 * i.passe,
+    escalaDoAvanco: 26 - 6 * i.passe - (i.ritmo === 1 ? 3 : i.ritmo === -1 ? -1.5 : 0),
+    expoenteDoRisco: 4 - 0.9 * i.passe,
     segurancaDoCurto: i.passe === -1 ? 0.035 : i.passe === 1 ? -0.01 : 0,
     precisao: i.ritmo === 1 ? -0.012 : i.ritmo === -1 ? 0.015 : 0,
     segurancaNaSaida: i.saida === -1 ? 0.025 : 0,
     profundidade: i.passe === 1 ? 1.3 : i.passe === -1 ? 0.6 : 1,
-    lancamento: i.passe === 1 ? 1.2 : i.passe === -1 ? 0.6 : 1,
+    lancamento: i.passe === 1 ? 1.7 : i.passe === -1 ? 0.45 : 1,
     saidaCurta: i.saida === -1 ? 1.2 : i.saida === 1 ? 0.7 : 1,
     saidaLonga: i.saida === -1 ? 0.65 : i.saida === 1 ? 1.6 : 1,
     setor: i.atacarPor,
@@ -415,7 +417,7 @@ export function perfilDaTatica(t: Tatica): PerfilTatico {
       (i.linha === -1 ? 0.2 : 0) +
       (i.fechar === "meio" ? 0.15 : 0),
     viradaDaLinha:
-      (i.linha === 1 ? 0.2 : i.linha === -1 ? -0.15 : 0) +
+      (i.linha === 1 ? 0.3 : i.linha === -1 ? -0.15 : 0) +
       (t.especiais.semBola.includes("impedimento") ? 0.1 : 0),
     especial: new Set([...t.especiais.comBola, ...t.especiais.semBola]),
   };
