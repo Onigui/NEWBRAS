@@ -51,7 +51,7 @@ import {
 } from "@newbras/engine";
 import { Folego } from "../components/EditorEscalacao";
 import { Janela } from "../opcoes/Janela";
-import { AtributosDaFicha, textoDaAltura, textoDoPe } from "./Detalhes";
+import { alturaCurta, AtributosDaFicha, peCurto, textoDaAltura, textoDoPe } from "./Detalhes";
 import { estiloCampo } from "../editor/ui";
 import { corDaNotaNaVaga } from "../components/EditorFormacao";
 import { HUMOR, IconeHumor } from "../partida/Resumo";
@@ -60,7 +60,7 @@ import { t } from "@newbras/textos";
 import { CampoDeDinheiro } from "../components/CampoDeDinheiro";
 import { dinheiro } from "../moeda";
 import { Rotulo } from "../components/Rotulo";
-import { CartaDoJogador, type SeloDaCarta } from "./CartaDoJogador";
+import { CartaDoJogador, type SeloDaCarta, type VersoDaCarta } from "./CartaDoJogador";
 import type { EscalacaoEditavel } from "../components/EditorEscalacao";
 
 type Coluna =
@@ -263,6 +263,29 @@ export function Plantel({
   const media = linhas.length
     ? Math.round(linhas.reduce((s, l) => s + l.j.forca, 0) / linhas.length)
     : 0;
+  const versoDe = (l: Linha): VersoDaCarta => ({
+    linhas: [
+      [t("Idade"), t("{n} anos", { n: l.idade })],
+      [t("País"), mundo.pais(l.j.nacionalidade)?.nome ?? l.j.nacionalidade],
+      [t("Altura"), alturaCurta(l.j)],
+      ...(l.j.pe ? [[t("Pé"), peCurto(l.j)] as const] : []),
+      [
+        t("Contrato"),
+        l.contrato ? t("até {data}", { data: dataCurta(l.contrato.fim) }) : t("sem contrato"),
+      ],
+      ...(l.contrato
+        ? [[t("Salário"), t("{valor}/mês", { valor: dinheiro(l.contrato.salario) })] as const]
+        : []),
+      [t("Valor"), dinheiro(valorDeMercado(l.j, c.data, l.contrato))],
+      [t("Moral"), NOME_DA_MORAL[faixaDaMoral(moralDe(l.e))]],
+    ],
+    numeros: [
+      [t("Jogos"), String(l.e.jogos)],
+      [t("Gols"), String(l.e.gols)],
+      [t("Assist."), String(l.e.assistencias)],
+      [t("Média"), l.media !== null ? l.media.toFixed(1) : "–"],
+    ],
+  });
   const selosDe = (l: Linha): SeloDaCarta[] => {
     const selos: SeloDaCarta[] = [];
     if (l.e.lesao && l.e.lesao.ate > c.data)
@@ -415,7 +438,7 @@ export function Plantel({
         {vista === "cartas" ? (
           <div className="flex flex-col gap-4">
             {arrastando && painelDeEscalar(arrastando)}
-            <div className="grid content-start gap-[18px] [grid-template-columns:repeat(auto-fill,minmax(170px,1fr))]">
+            <div className="grid content-start gap-[18px] [grid-template-columns:repeat(auto-fill,minmax(224px,248px))]">
               {ordenadas.map((l) => (
                 <CartaDoJogador
                   key={l.j.id}
@@ -427,6 +450,8 @@ export function Plantel({
                   especialidades={especialidadesDoJogador(l.j, c.data)}
                   selos={selosDe(l)}
                   evolucao={l.antes !== undefined ? l.j.forca - l.antes : 0}
+                  data={c.data}
+                  verso={versoDe(l)}
                   aberta={aberto === l.j.id}
                   onAbrir={() => setAberto(aberto === l.j.id ? null : l.j.id)}
                   {...(escalacao && onEscalacao
