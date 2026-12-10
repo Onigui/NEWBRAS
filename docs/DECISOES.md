@@ -2440,3 +2440,107 @@ Hoje o olheiro é mandado a um país, manda até 2 relatórios a cada 10 dias e 
   - No plantel, o verso mostra idade, país, altura, pé (com a nota da perna ruim), contrato, salário, valor de mercado e moral, além dos números da carreira (jogos, gols, assistências e média) e até 4 especialidades.
   - Na base, mostra idade, país, altura, pé, potencial estimado (só a faixa do técnico da base), origem e situação.
   - Clicar no resto da carta, de frente ou de costas, continua abrindo a ficha em janela. Só o botão vira a carta.
+
+## Revisão geral e nova ordem até o lançamento (aprovada pelo dono, 10/12/2026)
+
+O dono pediu uma releitura de tudo (DECISOES, IDEIAS, PARIDADE e cronograma), uma revisão crítica do jogo, ideias novas e um plano para depois do lançamento. O documento da revisão é o [NewBras: revisão geral e próximos passos](https://claude.ai/artifact/TV8ZehSiB5y1mcgf6ZGhK6). O dono aprovou tudo como proposto.
+
+**Pendências achadas e onde entram:**
+
+- **17o (lote de pendências):**
+  - ranking da Fifa nos potes dos sorteios de seleções e no peso dos convites (estava "para quando os sorteios forem revistos", e a 17k refez só a cena);
+  - boatos com o nome do técnico (a partir dos convites que a CPU já calcula) e boatos das negociações entre clubes da CPU, dias antes de fecharem (estavam "para quando o mercado aquecido for revisto");
+  - marcar individual um adversário escolhido no pré-jogo, pelo relatório do adversário (estava na proposta de táticas, T2b);
+  - narração com 4 a 8 variações por lance, pelo contexto (virada, gol no fim, golaço de fora, cabeçada), sem mexer na semente e antes das traduções;
+  - seleção da rodada de cada liga pelas notas, com carta especial "em alta" por uma semana e um pouco de moral.
+- **Sem fase:** a OFC Professional League. Cabe num pacote de dados futuro.
+- **Na 17i:** a sala de troféus (citada nas cenas da 17i, mas inexistente), junto dos desafios e do cartão da temporada que já estavam lá.
+- **Na Fase 18:** a Oficina da Steam para os pacotes da comunidade, depois do parecer do advogado.
+- **Na v1.2:** o mesmo salvamento no PC e no celular (precisa de servidor próprio), junto da liga online.
+
+**Ideias novas para o lançamento:**
+
+- **Na 17n:**
+  - a personalidade dos jogadores: ambição, lealdade, profissionalismo e temperamento, ao lado da liderança e da frieza que já existem. Entra no relatório do olheiro e no pedido de saída, e a 17i usa a ambição do Teozinho;
+  - a comissão técnica: auxiliar, preparador físico, fisioterapeuta, analista, técnico da base e olheiros, com nível e salário.
+- **Na 17i:** o empresário dos jogadores (comissão, pressão por clubes maiores, renovação).
+- **Na 16f:** os níveis de dificuldade (receita, exigência da diretoria, esperteza da CPU no mercado).
+
+**A revisão crítica e o que entra por causa dela:**
+
+- **Fechar a publicação aberta e o repositório antes da página da Steam.** Hoje o jogo inteiro se joga de graça em onigui.github.io/NEWBRAS.
+- **16g, teste fechado:** de 5 a 10 pessoas jogando 3 temporadas, com um formulário de problemas, antes da Fase 18.
+- **A vitrine vem antes:** nome definitivo, página "em breve" na Steam com as capturas da 2.5D e lista de desejos meses antes do lançamento; depois, demo para um Next Fest.
+- **Na 16f:**
+  - **Desempenho com metas:** uma temporada simulada passou de uns 10 s (26/11) para 42 s no mesmo teste, e o salvamento tem 6,8 MB.
+  - **Leitura e cores:** opção de tamanho do texto, mínimo de 12 px no que se lê, e ícone ou padrão junto de toda cor.
+  - **Salvamentos antigos:** um salvamento de cada versão publicada, com um teste que confere que todos abrem.
+  - **Economia:** medir clubes pequeno, médio e grande por 5 temporadas. No teste automático, o caixa do técnico chegou a 361 milhões de euros em um ano.
+- **Na 16d, primeiro:** a análise depois do jogo ("por que perdi").
+- **Na arte feita com IA:** um guia de estilo fixo antes de gerar as peças, declarar o uso de IA na página da Steam e pensar num artista para a cápsula da loja.
+- **Nomes genéricos:** bem feitos e reconhecíveis, e um botão "usar pacote de dados" no novo jogo.
+- **A lista da v1.0 congela depois da 17i.** O que surgir depois vai para as atualizações.
+
+**Nova ordem até o lançamento:**
+
+1. 16c, parte 8: a partida em 2D e a escalação com o visual novo (pedido do dono, abaixo).
+2. 17n: olheiros vivos, personalidade dos jogadores e comissão técnica.
+3. 17o: o lote de pendências.
+4. 17m: coletivos no motor (5 contra 5, 8 contra 8 e 11 contra 11).
+5. Partida em 2.5D:
+   - a demo com dois estilos;
+   - o guia de estilo e a arte com o ChatGPT ou o Gemini;
+   - clima e gramado, entrada em campo e intervalo, replay do gol e as cenas com gente (pênaltis com arte).
+6. Vitrine (parte da Fase 18 adiantada): nome, fim da publicação aberta, repositório fechado e a página "em breve".
+7. 17i: modo história, com desafios, cartão da temporada, sala de troféus e empresário. Aqui a lista da v1.0 congela.
+8. 16d: tutorial.
+9. 16e: traduções.
+10. 16f: acabamento (fecha o Marco C).
+11. 16g: teste fechado.
+12. Fase 18: banco genérico com os mesmos ids (e o pacote pessoal gerado de novo na véspera), parecer do advogado, fonte dos elencos, preço, trailer, Tauri, Steam Cloud, conquistas, Steam Deck, Oficina e o lançamento. Depois, Android e iPhone.
+
+Isso troca a ordem de 03/12, em que a 17i vinha depois da 16f. Tutorial, traduções e acabamento passam para depois do modo história para não serem feitos duas vezes.
+
+**Depois do lançamento:**
+
+- **Atualizações grátis:**
+  - v1.1: vários técnicos no mesmo computador;
+  - v1.2: liga online entre amigos, com o salvamento compartilhado entre o PC e o celular;
+  - uma atualização da temporada por ano, sempre com os mesmos ids.
+- **DLCs (todas no plano; a ordem é decidida depois do lançamento):**
+  - modo dirigente (o jogador é o presidente);
+  - futebol feminino;
+  - futsal e society (com o campo reduzido da 17m);
+  - novas histórias e desafios;
+  - estilos visuais;
+  - mais para frente, o modo jogador.
+- **Consumíveis pagos:** a ideia de 30/11 sai. Num jogo pago de um jogador só, item que encurta o caminho costuma virar avaliação negativa na Steam. No lugar dela ficam os estilos visuais e as DLCs.
+
+## A partida em 2D e a escalação com o visual novo: 16c, parte 8 (pedido do dono, 10/12/2026)
+
+O dono esperava que a revisão do visual da 16c também cobrisse o mini-campo da partida e o campo da escalação. Os dois não estão feios, mas não têm nada do relevo, da luz e do material das cartas e do Início. Não é a partida em 2.5D: é o mesmo campo visto de cima, com as mesmas funções e o mesmo jeito de ler o jogo, redesenhado no estilo novo.
+
+- **Jogadores:** a bolinha lisa vira uma ficha com volume, como um botão de futebol de mesa visto de cima:
+  - degradê radial com luz de um lado e sombra projetada no gramado;
+  - borda na segunda cor do clube e número em relevo;
+  - o goleiro com a cor própria;
+  - o jogador com a bola em destaque.
+- **Campo:** grama listrada com textura leve e luz vinda de cima, linhas com brilho suave, gols com rede, sombra nas bordas e uma moldura como a de um estádio.
+- **Bola:** com volume e sombra.
+- **Escalação:** as mesmas fichas e o mesmo campo, com o relevo do visual novo nas vagas, nas linhas de entrosamento e no banco.
+- **Continua tudo igual:** o motor, os eventos, o arrastar, as cores de nota, o rastro da bola e o "menos movimento".
+- **Antes de aplicar:** um modelo para o dono aprovar, como foi feito com o resto da 16c.
+
+## Servidores e salvamento na nuvem depois do lançamento (resposta ao dono, 10/12/2026)
+
+- **v1.0 (Steam, offline):** não precisa de servidor nosso. Tudo é da Steam, sem custo mensal:
+  - a Steam Cloud guarda os salvamentos (nós só definimos o espaço por jogador);
+  - a Oficina e as conquistas também ficam com a Steam.
+  - O custo é a taxa de US$ 100 por jogo, devolvida depois de US$ 1.000 em vendas.
+- **Android e iPhone:**
+  - as próprias lojas guardam os salvamentos de cada aparelho;
+  - as taxas são a do Google, única, e a da Apple, anual (já anotadas no IDEIAS).
+- **Precisa de servidor nosso, na v1.2 em diante:**
+  - o mesmo salvamento no PC e no celular;
+  - a liga online entre amigos.
+- **A conversa sobre o servidor** (onde fica e quanto custa) acontece antes da v1.2. Não muda nada no plano até o lançamento.
