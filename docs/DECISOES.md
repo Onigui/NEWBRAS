@@ -2354,3 +2354,42 @@ O dono perguntou se os mapas mostram o que acontece de verdade e se dava para co
   - regras próprias: sem impedimento no 5 contra 5, gol pequeno, sem goleiro ou com goleiro-linha, tempo curto;
   - a tela do campo desenhada no tamanho certo.
 - **Custo:** uma etapa média. As medidas do campo aparecem em muitos pontos do motor, e todos teriam de ser conferidos e testados. Como o dono não acha necessário, fica registrado como possível, sem fase marcada.
+
+### Parte 7, segunda leva: o jogo da base no motor (fecha a 16c)
+
+- **Na aba Base:** quando o time de base do técnico joga hoje ou amanhã, aparece o aviso com a competição e o confronto, e o botão "Assistir no motor".
+  - O jogo abre na tela da partida, com os nomes "Palmeiras sub-20" e os escudos, e todas as abas (ao vivo, estatísticas, notas e mapas).
+  - O resultado vale na competição: placar, pênaltis no mata-mata, artilharia, o empurrão na evolução de quem marcou e a notícia do mata-mata.
+  - Sem assistir, nada muda: o jogo é simulado quando o dia passa, como antes. Depois de assistido, o dia não simula de novo.
+- **Os times:**
+  - Os garotos com ficha entram como são (força do dia, atributos, especialidades).
+  - As vagas que faltam e o adversário são garotos gerados na força da categoria, com nomes do país. O banco não tem as bases dos outros clubes.
+  - Os dois times jogam sozinhos (o técnico assiste, sem mexer).
+- **Motor:**
+  - O que conta o jogo do técnico (artilharia, empurrão e notícia) saiu para uma função só, usada pelo jogo simulado e pelo assistido. Nenhum resultado muda.
+  - A competição com todos os jogos lançados e sem a fase seguinte passa a fechar a rodada no dia seguinte (caso do jogo assistido que fecha a rodada).
+- **Com isso, a 16c está completa.**
+
+## Coletivos em campo reduzido: 5 contra 5, 8 contra 8 e 11 contra 11 (pedido do dono, 10/12/2026)
+
+O dono quer planejar os rachões no motor, com 8 contra 8 no lugar do 10 contra 10, para testar o elenco de várias formas e conhecer melhor cada jogador.
+
+- **Vira a etapa 17m,** depois da 16c e antes da partida em 2.5D. O desenho da partida em 2.5D já vai precisar de campos de tamanhos diferentes, então a 17m prepara o terreno.
+- **O plano, sem quebrar nada:**
+  1. Tamanho do campo e número de jogadores viram opções da partida. O padrão continua 105 × 68 m e 11 de cada lado, e o teste de calibração confere que os jogos normais saem iguais.
+  2. As medidas fixas do motor (áreas, linhas, impedimento, posições das funções) passam a sair do tamanho do campo.
+  3. Campos e regras de cada formato:
+     - 5 contra 5: campo de uns 40 × 25 m, gol pequeno, sem impedimento, goleiro-linha;
+     - 8 contra 8: uns 70 × 50 m, gol normal, com goleiro e impedimento;
+     - 11 contra 11: o campo inteiro.
+
+     Tempo curto em todos (2 × 10 a 2 × 20 minutos).
+
+  4. Formações de 5 e de 8 (e as do 11 que já existem).
+  5. O campo da tela e os mapas desenhados no tamanho certo.
+- **No treino:** os dias de rachão do plano da semana passam a ser jogados no motor (sem precisar assistir) e podem ser assistidos.
+  - O relatório do treino mostra quem se destacou em cada formato.
+  - Quem vai bem ganha um pouco de moral.
+  - O que cada formato mais treina continua como no plano: o 5 contra 5 puxa passe curto e decisão rápida; o 8 contra 8, transição; o 11 contra 11, a parte tática.
+
+  Os números serão acertados na etapa, com os testes de equilíbrio.

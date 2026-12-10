@@ -49,6 +49,8 @@ import {
   entrosamentoDe,
   faixaDaConfianca,
   partidaDoColetivo,
+  partidaDaBase,
+  registrarJogoDaBase,
 } from "@newbras/engine";
 import { dinheiro } from "../moeda";
 import { NOME_DO_ESTILO } from "../components/PainelDeTatica";
@@ -154,6 +156,7 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
   const [parteDaEscalacao, setParteDaEscalacao] = useState<"escalacao" | "tatica">("escalacao");
   const [dia, setDia] = useState<"hub" | "pre-jogo" | "jogo">("hub");
   const [coletivo, setColetivo] = useState<OpcoesPartida | null>(null);
+  const [jogoDaBase, setJogoDaBase] = useState<ReturnType<typeof partidaDaBase> | null>(null);
   const avanco = useAvanco(c, mundo, mudar);
   const comemoracoes = useComemoracoes(c, mundo);
   const telaDeComemoracao = comemoracoes.momento ? (
@@ -408,6 +411,28 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
     window.addEventListener("keydown", tecla);
     return () => window.removeEventListener("keydown", tecla);
   }, [tecla]);
+
+  // O jogo da base no motor (16c): o resultado vale na competição de base.
+  if (jogoDaBase) {
+    const id = (x: string) => x.replace(/-base$/, "");
+    return (
+      <div className="mx-auto flex min-h-dvh max-w-7xl flex-col gap-4 p-4 lg:p-6">
+        <AoVivo
+          opcoes={jogoDaBase.opcoes}
+          clubes={{
+            casa: mundo.clube(id(jogoDaBase.opcoes.casa.id)),
+            fora: mundo.clube(id(jogoDaBase.opcoes.fora.id)),
+          }}
+          humano={null}
+          rotuloNovo={t("Voltar à base")}
+          onTerminou={(r) =>
+            mudar((x) => registrarJogoDaBase(x, mundo, jogoDaBase.competicao, jogoDaBase.indice, r))
+          }
+          onNovo={() => setJogoDaBase(null)}
+        />
+      </div>
+    );
+  }
 
   // O coletivo do treino (16c): titulares contra reservas, só para assistir.
   if (coletivo) {
@@ -839,7 +864,26 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
                     <Selecoes c={c} montado={montado} />
                   </div>
                 )}
-                {abaVisivel === "base" && <Base c={c} montado={montado} mudar={mudar} />}
+                {abaVisivel === "base" && (
+                  <Base
+                    c={c}
+                    montado={montado}
+                    mudar={mudar}
+                    onAssistirJogo={() => {
+                      const p = partidaDaBase(c, mundo);
+                      if (!p) return;
+                      const categoria = p.sub17 ? t("sub-17") : t("sub-20");
+                      setJogoDaBase({
+                        ...p,
+                        opcoes: {
+                          ...p.opcoes,
+                          casa: { ...p.opcoes.casa, nome: `${p.opcoes.casa.nome} ${categoria}` },
+                          fora: { ...p.opcoes.fora, nome: `${p.opcoes.fora.nome} ${categoria}` },
+                        },
+                      });
+                    }}
+                  />
+                )}
                 {abaVisivel === "mercado" && <Mercado c={c} montado={montado} mudar={mudar} />}
                 {abaVisivel === "financas" && <Financas c={c} montado={montado} mudar={mudar} />}
                 {abaVisivel === "escalacao" && parteDaEscalacao === "tatica" && (

@@ -24,7 +24,13 @@ import { todosContraTodos } from "../competicoes/rodadas";
 import { ordenarTabela, type LinhaTabela } from "../competicoes/tabela";
 import { idadeEm } from "../evolucao";
 import { Rng } from "../rng";
-import { categoriaDaBase, jogadorDaBaseNaData, nivelDaBase, type EstadoDaBase } from "./base";
+import {
+  categoriaDaBase,
+  jogadorDaBaseNaData,
+  nivelDaBase,
+  type EstadoDaBase,
+  type JogadorDaBase,
+} from "./base";
 
 export type TipoDeCompeticaoDaBase = "liga-sub20" | "liga-sub17" | "copinha" | "copa-sub20";
 export type FaseDaBase = "liga" | "32" | "oitavas" | "quartas" | "semifinal" | "final";
@@ -76,7 +82,7 @@ export const categoriaDoTipo = (tipo: TipoDeCompeticaoDaBase): "sub-17" | "sub-2
   tipo === "liga-sub17" ? "sub-17" : "sub-20";
 
 /** Força de um time de base da CPU: pelo nível do clube, com a variação da safra (± 3). */
-function forcaDaCpu(
+export function forcaDaCpu(
   c: Carreira,
   mundo: Mundo,
   clube: string,
@@ -90,7 +96,60 @@ function forcaDaCpu(
   );
 }
 
-type NoJogo = Pick<Jogador, "id" | "nome" | "posicao" | "forca" | "atributos">;
+export type NoJogo = Pick<Jogador, "id" | "nome" | "posicao" | "forca" | "atributos">;
+
+/**
+ * Conta o jogo do técnico: artilharia, o empurrão de quem marcou, a notícia do mata-mata e os
+ * nomes de quem fez os gols. Serve ao jogo simulado no dia e ao assistido no motor (16c).
+ */
+export function contarJogoDoTecnico(
+  c: Carreira,
+  mundo: Mundo,
+  nome: ReturnType<typeof nomeDaCompeticaoDaBase>,
+  jogo: JogoDaBase,
+  eu: 0 | 1,
+  autores: readonly Pick<NoJogo, "id" | "nome">[],
+  artilheiros: Record<string, number>,
+  jogadores: readonly JogadorDaBase[],
+  noticias: Noticia[],
+  data: string,
+): { jogo: JogoDaBase; jogadores: JogadorDaBase[] } {
+  const ele = 1 - eu;
+  const placar = jogo.placar ?? [0, 0];
+  for (const a of autores) artilheiros[a.id] = (artilheiros[a.id] ?? 0) + 1;
+  let novos = [...jogadores];
+  if (autores.length)
+    novos = novos.map((b) => {
+      const n = autores.filter((a) => a.id === b.j.id).length;
+      return n ? { ...b, extra: (b.extra ?? 0) + n * EXTRA_POR_GOL } : b;
+    });
+  if (jogo.fase !== "liga") {
+    const adversario = mundo.clube(eu === 0 ? jogo.fora : jogo.casa)?.nomeCurto ?? "";
+    const ganhou = vencedor(jogo) === c.clube;
+    const texto = `${placar[eu]} x ${placar[ele]}${
+      jogo.penaltis ? ` (${jogo.penaltis[eu]} x ${jogo.penaltis[ele]} nos pênaltis)` : ""
+    }`;
+    noticias.push({
+      data,
+      tipo: "elenco",
+      ...(ganhou
+        ? marcar("{competicao}: a base vence o {adversario} por {placar} e avança.", {
+            competicao: nome,
+            adversario,
+            placar: texto,
+          })
+        : marcar("{competicao}: a base cai diante do {adversario}, {placar}.", {
+            competicao: nome,
+            adversario,
+            placar: texto,
+          })),
+    });
+  }
+  return {
+    jogo: { ...jogo, ...(autores.length ? { gols: autores.map((a) => a.nome) } : {}) },
+    jogadores: novos,
+  };
+}
 
 /**
  * O time de base do técnico no jogo: os garotos da categoria (no sub-20, todos) e, para fechar 1
@@ -382,7 +441,10 @@ export function diaDasCompeticoesDaBase(
   }
   let jogadores = base.jogadores;
   competicoes = competicoes.map((comp) => {
-    if (!comp.jogos.some((j) => j.data <= data && !j.placar)) return comp;
+    // Também passa a competição com tudo jogado e sem a fase seguinte (o jogo da base assistido no
+    // motor fecha a rodada antes do dia).
+    const fechada = !comp.campeao && !comp.jogos.some((j) => !j.placar);
+    if (!fechada && !comp.jogos.some((j) => j.data <= data && !j.placar)) return comp;
     const nome = nomeDaCompeticaoDaBase(mundo, c, comp.tipo);
     const artilheiros = { ...comp.artilheiros };
     const jogos = comp.jogos.map((j, i) => {
@@ -404,39 +466,23 @@ export function diaDasCompeticoesDaBase(
       };
       if (meu < 0) return jogo;
       const eu = meu === 0 ? 0 : 1;
-      const ele = 1 - eu;
       const autores = autoresDosGols(rng, time, r.placar[eu])
         .map((g) => time.find((x) => x.id === g.jogador))
         .filter((x): x is NoJogo => !!x && !x.id.startsWith("sem-ficha-"));
-      for (const a of autores) artilheiros[a.id] = (artilheiros[a.id] ?? 0) + 1;
-      if (autores.length)
-        jogadores = jogadores.map((b) => {
-          const n = autores.filter((a) => a.id === b.j.id).length;
-          return n ? { ...b, extra: (b.extra ?? 0) + n * EXTRA_POR_GOL } : b;
-        });
-      if (mata) {
-        const adversario = mundo.clube(eu === 0 ? j.fora : j.casa)?.nomeCurto ?? "";
-        const ganhou = vencedor(jogo) === c.clube;
-        const placar = `${r.placar[eu]} x ${r.placar[ele]}${
-          r.penaltis ? ` (${r.penaltis[eu]} x ${r.penaltis[ele]} nos pênaltis)` : ""
-        }`;
-        noticias.push({
-          data,
-          tipo: "elenco",
-          ...(ganhou
-            ? marcar("{competicao}: a base vence o {adversario} por {placar} e avança.", {
-                competicao: nome,
-                adversario,
-                placar,
-              })
-            : marcar("{competicao}: a base cai diante do {adversario}, {placar}.", {
-                competicao: nome,
-                adversario,
-                placar,
-              })),
-        });
-      }
-      return { ...jogo, ...(autores.length ? { gols: autores.map((a) => a.nome) } : {}) };
+      const contado = contarJogoDoTecnico(
+        c,
+        mundo,
+        nome,
+        jogo,
+        eu,
+        autores,
+        artilheiros,
+        jogadores,
+        noticias,
+        data,
+      );
+      jogadores = contado.jogadores;
+      return contado.jogo;
     });
     const feita = proximaFase({ ...comp, jogos, artilheiros });
     // Fim da fase de liga: a posição do time do técnico.
