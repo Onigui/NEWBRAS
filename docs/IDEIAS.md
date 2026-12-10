@@ -34,6 +34,24 @@ Banco de ideias para o jogo ir além do Brasfoot. Todas foram aprovadas pelo don
 | Arrastar para trocar                 | Na escalação, arrastar um jogador sobre outro troca os dois de lugar (titular com titular, como tirar um atacante da ponta e pôr no centro, titular com reserva e reserva com quem está fora da lista), sem selecionar e depois descer até as opções | 16 (revisão visual) |
 | Ações flutuantes no jogador          | Clicar num jogador abre um menu flutuante ali mesmo com o que dá para fazer (trocar de vaga, mudar a função, substituir, ver a ficha), no lugar do quadro preto em volta e da lista lá embaixo                                                       | 16 (revisão visual) |
 
+Onde ficaram (revisão de 10/12/2026): o modo Jornada virou o modo história (17i), com os desafios e o cartão da temporada; o clima e o gramado vão com a partida em 2.5D; arrastar para trocar e as ações flutuantes foram feitos.
+
+## Depois do lançamento (aprovado em 10/12/2026)
+
+| Item                                                                            | Tipo                    |
+| ------------------------------------------------------------------------------- | ----------------------- |
+| Vários técnicos no mesmo computador                                             | Grátis, v1.1            |
+| Liga online entre amigos, com o salvamento compartilhado entre o PC e o celular | Grátis, v1.2            |
+| Atualização da temporada, sempre com os mesmos ids                              | Grátis, uma vez por ano |
+| Modo dirigente (o jogador é o presidente do clube)                              | DLC                     |
+| Futebol feminino                                                                | DLC                     |
+| Futsal e society, com o campo reduzido da 17m                                   | DLC                     |
+| Novas histórias e desafios                                                      | DLC pequena             |
+| Estilos visuais (cartas, estádios, camisas)                                     | DLC pequena             |
+| Modo jogador                                                                    | DLC, mais adiante       |
+
+Os consumíveis pagos (30/11) saíram do plano: no lugar deles ficam os estilos visuais e as DLCs.
+
 ## Pesquisa: licenças de nomes reais (25/11/2026)
 
 Resumo para a decisão do fim do projeto (não é parecer jurídico; vale consultar um advogado antes do lançamento):
