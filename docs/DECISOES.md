@@ -2713,3 +2713,9 @@ O dono mandou capturas de várias telas que a 16c não tinha refeito: Escalaçã
   - as competições de base têm abas por torneio, tabela com escudos e as 4 primeiras marcadas, e os jogos num bloco ao lado;
   - a estrutura mostra nível, vagas e custo em números grandes, com os botões de obra e redução;
   - os botões pequenos de Base, Mercado e Finanças passam a usar `BOTAO_PEQUENO`, no mesmo estilo do botão secundário.
+- **9f, Mercado:**
+  - no alto, o caixa em número grande e a janela com uma marca verde (aberta) ou cinza (fechada);
+  - quatro abas: Buscar jogadores, Propostas e leilões (com o número de pendências), Seu elenco no mercado (à venda, oferecidos por empréstimo, empréstimos e pré-contratos, com o número de itens) e Transferências;
+  - a busca fica num painel, com "Buscar" em ouro;
+  - a lista de resultados ganha a tabela nova, com a força em destaque, o escudo do clube e os botões no padrão novo (o modo aberto fica marcado em ouro);
+  - propostas, leilões e o elenco no mercado viram blocos.
