@@ -77,7 +77,6 @@ import { Conversas } from "./Conversas";
 import { Inicio, type AcaoDoInicio } from "./Inicio";
 import { BarraDeEntrosamento, PlanoDeTreino } from "./Treino";
 import { PainelDeEmprego } from "./Tecnico";
-import { MinhaSelecao } from "./MinhaSelecao";
 import { reservasDaCompeticao } from "@newbras/data";
 import { PainelDoAvanco, useAvanco } from "./Avanco";
 import { avisosDasAbas, type AvisoDaAba } from "./avisosDasAbas";
@@ -859,12 +858,7 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
                     />
                   </div>
                 )}
-                {abaVisivel === "selecoes" && (
-                  <div className="flex flex-col gap-5">
-                    <MinhaSelecao c={c} montado={montado} mudar={mudar} />
-                    <Selecoes c={c} montado={montado} />
-                  </div>
-                )}
+                {abaVisivel === "selecoes" && <Selecoes c={c} montado={montado} mudar={mudar} />}
                 {abaVisivel === "base" && (
                   <Base
                     c={c}
@@ -1064,7 +1058,13 @@ const NOME_DA_CONFIANCA: Record<ReturnType<typeof faixaDaConfianca>, string> = {
 type ParteEscalacao = "escalacao" | "tatica" | "bolas";
 
 /** Abas que já montam os próprios painéis (16c, parte 9): sem a moldura de fora. */
-const ABAS_NO_VISUAL_NOVO = new Set<string>(["inicio", "calendario", "jogos"]);
+const ABAS_NO_VISUAL_NOVO = new Set<string>([
+  "inicio",
+  "calendario",
+  "jogos",
+  "competicoes",
+  "selecoes",
+]);
 
 function ParteDaEscalacao({
   parte,

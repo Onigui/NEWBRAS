@@ -25,6 +25,7 @@ import {
 import { t } from "@newbras/textos";
 import { textoDoMotor } from "../moeda";
 import { Escudo } from "../components/Escudo";
+import { BLOCO, PAINEL } from "../components/Painel";
 import { Botao, Campo, estiloCampo } from "../editor/ui";
 import type { MundoMontado } from "./useCarreira";
 
@@ -65,7 +66,7 @@ export function MinhaSelecao({
   const cor = s.confianca >= 60 ? "#7ed37a" : s.confianca >= 35 ? "#f4e04d" : "#ff8a7a";
 
   return (
-    <section className="flex flex-col gap-3 rounded-md border border-placar-borda p-3">
+    <section className={`flex flex-col gap-3 p-4 md:p-5 ${PAINEL}`}>
       <div className="flex flex-wrap items-center gap-3">
         {selecao && <Escudo clube={selecao} tamanho={36} />}
         <div className="min-w-0 flex-1">
@@ -83,9 +84,9 @@ export function MinhaSelecao({
             })}
           </p>
         </div>
-        <div className="text-sm">
-          <p className="text-xs text-suave">{t("Confiança da federação")}</p>
-          <p className="font-bold" style={{ color: cor }}>
+        <div className={`px-4 py-2 text-sm ${BLOCO}`}>
+          <p className="text-[12px] text-suave">{t("Confiança da federação")}</p>
+          <p className="font-placar text-2xl leading-none font-bold" style={{ color: cor }}>
             {Math.round(s.confianca)}
           </p>
         </div>
@@ -104,9 +105,9 @@ export function MinhaSelecao({
         )}
       </p>
       {proximos.length > 0 && (
-        <ul className="flex flex-col gap-0.5 text-sm">
+        <ul className="flex flex-col gap-1 text-sm">
           {proximos.map((x) => (
-            <li key={x.id}>
+            <li key={x.id} className={`px-3 py-1.5 ${BLOCO}`}>
               {dataCurta(x.data)} · {nomeDoCompromisso(c, mundo, x)} ·{" "}
               {x.mando === "casa" ? t("contra") : t("na casa de")}{" "}
               {clubeOuSelecao(mundo, x.adversario)?.nomeCurto ?? x.adversario}
@@ -230,9 +231,9 @@ export function MinhaSelecao({
           </ul>
         </div>
       ) : (
-        <ul className="grid gap-x-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid gap-1.5 text-sm sm:grid-cols-2 lg:grid-cols-3">
           {convocacao.map((j) => (
-            <li key={j.id} className="truncate">
+            <li key={j.id} className={`truncate px-3 py-1.5 ${BLOCO}`}>
               <span className="inline-block w-7 text-right font-bold">{j.forca}</span> {j.nome}{" "}
               <span className="text-xs text-suave">
                 {NOME_POSICAO[j.posicao]}, {mundo.clube(j.clube ?? "")?.nomeCurto ?? ""}

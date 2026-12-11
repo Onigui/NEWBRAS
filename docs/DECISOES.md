@@ -2693,3 +2693,16 @@ O dono mandou capturas de várias telas que a 16c não tinha refeito: Escalaçã
   - os dias ficam em blocos arredondados (temporada mais clara, férias mais escura), com o hoje brilhando em ouro;
   - o jogo aparece com o escudo, o "@" quando é fora e o placar colorido;
   - o dia escolhido abre num painel ao lado, com o "Marcar amistoso".
+- **9c, Competições:**
+  - as suas competições viram abas no alto, com país e competição ao lado;
+  - o cabeçalho tem o nome grande e a temporada em ouro;
+  - cada tabela fica num painel, com escudos, a linha do clube em destaque, a barra da zona e a legenda em selos;
+  - o mata-mata vira cartões de confronto, com o vencedor em ouro e o seu confronto marcado;
+  - a rodada tem botões redondos, escudos e o placar em pastilha;
+  - artilharia e assistências mostram o líder em ouro;
+  - os campeões anteriores aparecem com o escudo.
+- **9d, Seleções:**
+  - três abas: "Minha seleção" (só para quem comanda uma), "Convocados do clube" (com o número de convocados) e "Seleções do mundo";
+  - clicar na seleção de um convocado abre ela na terceira aba;
+  - jogos e convocação viram painéis, com o resultado em bolinha colorida;
+  - "Minha seleção" ganha o painel novo, a confiança da federação em destaque e a convocação em blocos.

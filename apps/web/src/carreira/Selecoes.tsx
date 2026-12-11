@@ -17,13 +17,25 @@ import {
   type JogoDeSelecao,
 } from "@newbras/engine";
 import { Campo, estiloCampo } from "../editor/ui";
+import { Painel, SubAbas, TABELA } from "../components/Painel";
+import { MinhaSelecao } from "./MinhaSelecao";
 import type { MundoMontado } from "./useCarreira";
 import { t } from "@newbras/textos";
 
 const PROXIMOS = 6;
 const RESULTADOS = 12;
 
-export function Selecoes({ c, montado }: { c: Carreira; montado: MundoMontado }) {
+type ParteDasSelecoes = "minha" | "convocados" | "mundo";
+
+export function Selecoes({
+  c,
+  montado,
+  mudar,
+}: {
+  c: Carreira;
+  montado: MundoMontado;
+  mudar: (f: (c: Carreira) => Carreira) => void;
+}) {
   const { mundo } = montado;
   const clube = mundo.clube(c.clube);
   const convocados = useMemo(() => convocadosDoClube(mundo, c.clube), [mundo, c.clube]);
@@ -38,6 +50,7 @@ export function Selecoes({ c, montado }: { c: Carreira; montado: MundoMontado })
   const [selecao, setSelecao] = useState(
     clube && mundo.pais(clube.pais) ? clube.pais : (selecoes[0] ?? "BRA"),
   );
+  const [parte, setParte] = useState<ParteDasSelecoes>(c.selecao ? "minha" : "convocados");
   const jogos = useMemo(() => jogosDaSelecao(c, mundo, selecao), [c, mundo, selecao]);
   const proximos = jogos.filter((j) => !j.placar && j.data >= c.data).slice(0, PROXIMOS);
   const resultados = jogos
@@ -45,137 +58,156 @@ export function Selecoes({ c, montado }: { c: Carreira; montado: MundoMontado })
     .slice(-RESULTADOS)
     .reverse();
   const convocacao = mundo.elenco(selecao);
+  const abas = [
+    ...(c.selecao ? [{ id: "minha" as const, nome: t("Minha seleção") }] : []),
+    { id: "convocados" as const, nome: t("Convocados do clube"), marca: convocados.size },
+    { id: "mundo" as const, nome: t("Seleções do mundo") },
+  ];
+  const atual = parte === "minha" && !c.selecao ? "convocados" : parte;
 
   return (
-    <div className="flex flex-col gap-5">
-      <section>
-        <h2 className="mb-2 font-placar text-2xl font-bold">
-          {t("Convocados do {clube}", { clube: clube?.nomeCurto ?? c.clube })}
-        </h2>
-        {convocados.size ? (
-          <table className="w-full max-w-3xl text-sm">
-            <thead className="text-left text-xs text-suave">
-              <tr>
-                <th className="py-1 pr-2">{t("Jogador")}</th>
-                <th className="py-1 pr-2">{t("Seleção")}</th>
-                <th className="py-1 pr-2">{t("Agora")}</th>
-                <th className="py-1 pr-2 text-right">{t("Jogos")}</th>
-                <th className="py-1 pr-2 text-right">{t("Gols")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[...convocados].map(([id, pais]) => {
-                const e = estadoDe(c, id);
-                return (
-                  <tr key={id} className="border-b border-white/5">
-                    <td className="py-1 pr-2">{mundo.jogador(id)?.nome ?? id}</td>
-                    <td className="py-1 pr-2">
-                      <button
-                        type="button"
-                        className="underline decoration-white/30 hover:text-canarinho"
-                        onClick={() => setSelecao(pais)}
-                      >
-                        {nome(pais)}
-                      </button>
-                    </td>
-                    <td className="py-1 pr-2 text-suave">
-                      {fora.has(id) ? t("com a seleção") : t("no clube")}
-                    </td>
-                    <td className="py-1 pr-2 text-right">{e.selecao?.jogos ?? 0}</td>
-                    <td className="py-1 pr-2 text-right">{e.selecao?.gols ?? 0}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        ) : (
-          <p className="text-sm text-suave">{t("Nenhum jogador do clube está numa convocação.")}</p>
-        )}
-        <p className="mt-2 max-w-3xl text-xs text-suave">
-          {t(
+    <div className="flex flex-col gap-4">
+      <SubAbas rotulo={t("Seleções")} atual={atual} onMudar={setParte} abas={abas} />
+
+      {atual === "minha" && <MinhaSelecao c={c} montado={montado} mudar={mudar} />}
+
+      {atual === "convocados" && (
+        <Painel
+          titulo={t("Convocados do {clube}", { clube: clube?.nomeCurto ?? c.clube })}
+          descricao={t(
             "Nas datas FIFA os convocados se apresentam à seleção; fora delas, saem 3 dias antes de cada jogo e ficam durante os torneios. Quem joga pela seleção volta cansado.",
           )}
-        </p>
-      </section>
-
-      <section className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-end gap-3">
-          <h2 className="font-placar text-2xl font-bold">{nome(selecao)}</h2>
-          <Campo rotulo={t("Seleção")}>
-            <select
-              className={estiloCampo}
-              value={selecao}
-              onChange={(e) => setSelecao(e.target.value)}
-            >
-              {selecoes.map((p) => (
-                <option key={p} value={p}>
-                  {nome(p)}
-                </option>
-              ))}
-            </select>
-          </Campo>
-        </div>
-        <div className="grid gap-5 lg:grid-cols-2">
-          <div className="flex flex-col gap-4">
-            <ListaDeJogos
-              titulo={t("Próximos jogos")}
-              vazio={t("Nenhum jogo marcado. Os amistosos saem na véspera de cada data FIFA.")}
-              jogos={proximos}
-              selecao={selecao}
-              montado={montado}
-            />
-            <ListaDeJogos
-              titulo={t("Resultados")}
-              vazio={t("Ainda sem jogos nesta carreira.")}
-              jogos={resultados}
-              selecao={selecao}
-              montado={montado}
-            />
-          </div>
-          <div>
-            <h3 className="mb-1 text-sm font-bold text-suave">
-              {t("Convocação ({n})", { n: convocacao.length })}
-            </h3>
-            <table className="w-full text-sm">
-              <thead className="text-left text-xs text-suave">
+        >
+          {convocados.size ? (
+            <table className={`${TABELA.tabela} max-w-4xl`}>
+              <thead>
                 <tr>
-                  <th className="py-1 pr-2">{t("Pos.")}</th>
-                  <th className="py-1 pr-2">{t("Jogador")}</th>
-                  <th className="py-1 pr-2 text-right">{t("Idade")}</th>
-                  <th className="py-1 pr-2 text-right">{t("Força")}</th>
-                  <th className="py-1 pr-2">{t("Clube")}</th>
+                  <th className={TABELA.cabeca}>{t("Jogador")}</th>
+                  <th className={TABELA.cabeca}>{t("Seleção")}</th>
+                  <th className={TABELA.cabeca}>{t("Agora")}</th>
+                  <th className={TABELA.cabecaNum}>{t("Jogos")}</th>
+                  <th className={TABELA.cabecaNum}>{t("Gols")}</th>
                 </tr>
               </thead>
               <tbody>
-                {convocacao.map((j) => {
-                  const nosso = j.clube === c.clube;
+                {[...convocados].map(([id, pais]) => {
+                  const e = estadoDe(c, id);
+                  const comSelecao = fora.has(id);
                   return (
-                    <tr
-                      key={j.id}
-                      className={`border-b border-white/5 ${nosso ? "bg-canarinho/10" : ""}`}
-                    >
-                      <td className="py-0.5 pr-2 text-xs font-bold text-suave">
-                        {NOME_POSICAO[j.posicao]}
+                    <tr key={id} className={TABELA.linha}>
+                      <td className={`${TABELA.celula} font-bold`}>
+                        {mundo.jogador(id)?.nome ?? id}
                       </td>
-                      <td className="py-0.5 pr-2">{j.nome}</td>
-                      <td className="py-0.5 pr-2 text-right">{idadeEm(j.nascimento, c.data)}</td>
-                      <td className="py-0.5 pr-2 text-right font-bold">{j.forca}</td>
-                      <td className="py-0.5 pr-2 text-suave">
-                        {j.clube ? (mundo.clube(j.clube)?.nomeCurto ?? j.clube) : "—"}
+                      <td className={TABELA.celula}>
+                        <button
+                          type="button"
+                          className="underline decoration-white/30 hover:text-canarinho"
+                          onClick={() => {
+                            setSelecao(pais);
+                            setParte("mundo");
+                          }}
+                        >
+                          {nome(pais)}
+                        </button>
                       </td>
+                      <td className={TABELA.celula}>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${comSelecao ? "bg-[#9b8cff]/25 text-[#cfc6ff]" : "bg-white/5 text-suave"}`}
+                        >
+                          {comSelecao ? t("com a seleção") : t("no clube")}
+                        </span>
+                      </td>
+                      <td className={TABELA.celulaNum}>{e.selecao?.jogos ?? 0}</td>
+                      <td className={TABELA.celulaNum}>{e.selecao?.gols ?? 0}</td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
-            <p className="mt-1 text-xs text-suave">
-              {t(
+          ) : (
+            <p className="text-sm text-suave">
+              {t("Nenhum jogador do clube está numa convocação.")}
+            </p>
+          )}
+        </Painel>
+      )}
+
+      {atual === "mundo" && (
+        <>
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <h2 className="font-placar text-4xl leading-none font-bold">{nome(selecao)}</h2>
+            <Campo rotulo={t("Seleção")} className="w-64">
+              <select
+                className={estiloCampo}
+                value={selecao}
+                onChange={(e) => setSelecao(e.target.value)}
+              >
+                {selecoes.map((p) => (
+                  <option key={p} value={p}>
+                    {nome(p)}
+                  </option>
+                ))}
+              </select>
+            </Campo>
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="flex flex-col gap-4">
+              <ListaDeJogos
+                titulo={t("Próximos jogos")}
+                vazio={t("Nenhum jogo marcado. Os amistosos saem na véspera de cada data FIFA.")}
+                jogos={proximos}
+                selecao={selecao}
+                montado={montado}
+              />
+              <ListaDeJogos
+                titulo={t("Resultados")}
+                vazio={t("Ainda sem jogos nesta carreira.")}
+                jogos={resultados}
+                selecao={selecao}
+                montado={montado}
+              />
+            </div>
+            <Painel
+              titulo={t("Convocação ({n})", { n: convocacao.length })}
+              descricao={t(
                 "Os 26 melhores do país, em qualquer clube do mundo: 3 goleiros, 5 zagueiros, 4 laterais, 8 meias e 6 atacantes.",
               )}
-            </p>
+            >
+              <table className={TABELA.tabela}>
+                <thead>
+                  <tr>
+                    <th className={TABELA.cabeca}>{t("Pos.")}</th>
+                    <th className={TABELA.cabeca}>{t("Jogador")}</th>
+                    <th className={TABELA.cabecaNum}>{t("Idade")}</th>
+                    <th className={TABELA.cabecaNum}>{t("Força")}</th>
+                    <th className={TABELA.cabeca}>{t("Clube")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {convocacao.map((j) => {
+                    const nosso = j.clube === c.clube;
+                    return (
+                      <tr key={j.id} className={`${TABELA.linha} ${nosso ? TABELA.destaque : ""}`}>
+                        <td className={`${TABELA.celula} text-xs font-bold text-suave`}>
+                          {NOME_POSICAO[j.posicao]}
+                        </td>
+                        <td className={TABELA.celula}>{j.nome}</td>
+                        <td className={TABELA.celulaNum}>{idadeEm(j.nascimento, c.data)}</td>
+                        <td className={`${TABELA.celulaNum} font-placar text-base font-bold`}>
+                          {j.forca}
+                        </td>
+                        <td className={`${TABELA.celula} text-suave`}>
+                          {j.clube ? (mundo.clube(j.clube)?.nomeCurto ?? j.clube) : "—"}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </Painel>
           </div>
-        </div>
-      </section>
+        </>
+      )}
     </div>
   );
 }
@@ -196,8 +228,7 @@ function ListaDeJogos({
   const { mundo } = montado;
   const nome = (pais: string) => mundo.pais(pais)?.nome ?? pais;
   return (
-    <div>
-      <h3 className="mb-1 text-sm font-bold text-suave">{titulo}</h3>
+    <Painel titulo={titulo}>
       {jogos.length ? (
         <ul className="flex flex-col text-sm">
           {jogos.map((j, i) => {
@@ -219,9 +250,11 @@ function ListaDeJogos({
             return (
               <li
                 key={`${j.data}-${j.casa}-${j.fora}-${i}`}
-                className="flex items-center gap-2 border-b border-white/5 py-1"
+                className="flex items-center gap-2 border-t border-white/5 py-1.5 first:border-t-0"
               >
-                <span className="w-12 shrink-0 text-xs text-suave">{dataCurta(j.data)}</span>
+                <span className="w-20 shrink-0 text-xs text-suave tabular-nums">
+                  {dataCurta(j.data)}
+                </span>
                 <span className="w-36 shrink-0 truncate text-xs text-suave">
                   {comp ? nomeCurtoDaCompeticao(comp) : t("Amistoso")}
                 </span>
@@ -240,7 +273,7 @@ function ListaDeJogos({
                 </span>
                 {resultado && (
                   <span
-                    className={`w-5 shrink-0 rounded-sm text-center text-xs font-bold ${resultado === "V" ? "bg-[#7ed37a]/30" : resultado === "D" ? "bg-[#ff6b5c]/30" : "bg-white/10"}`}
+                    className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold ${resultado === "V" ? "bg-[#1f4a2a] text-[#9be59a]" : resultado === "D" ? "bg-[#4a1f1f] text-[#ffaaa0]" : "bg-white/10"}`}
                   >
                     {resultado === "V" ? t("V") : resultado === "D" ? t("D") : t("E")}
                   </span>
@@ -252,6 +285,6 @@ function ListaDeJogos({
       ) : (
         <p className="text-sm text-suave">{vazio}</p>
       )}
-    </div>
+    </Painel>
   );
 }

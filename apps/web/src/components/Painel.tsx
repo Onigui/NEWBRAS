@@ -69,7 +69,7 @@ export function SubAbas<T extends string>({
     <div
       role="tablist"
       aria-label={rotulo}
-      className={`inline-flex max-w-full flex-wrap gap-1 rounded-xl border border-placar-borda bg-placar p-1 ${className}`}
+      className={`inline-flex max-w-full flex-wrap gap-1 self-start rounded-xl border border-placar-borda bg-placar p-1 ${className}`}
     >
       {abas.map((a) => {
         const ativa = a.id === atual;
