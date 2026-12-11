@@ -24,6 +24,12 @@ import { marcar } from "@newbras/textos";
 import type { Carreira, Compromisso, Mundo, Noticia } from "../carreira/carreira";
 import { contratoDe } from "../elenco/vida";
 import { custoMensalDaBase, nivelDaBase } from "../elenco/base";
+import {
+  folhaDaComissao,
+  rescisaoDaComissao,
+  trocarNaComissao,
+  type FuncaoDaComissao,
+} from "../elenco/comissao";
 import { salarioBase } from "../gerador/jogador";
 import { tabelaDoGrupo } from "../competicoes/competicao";
 import { caixaDe } from "../mercado/comum";
@@ -64,7 +70,8 @@ export type CategoriaFinanceira =
   | "naming"
   | "eventos"
   | "obras"
-  | "amistosos";
+  | "amistosos"
+  | "comissao";
 
 /** Receitas e despesas do clube do técnico num mês (receita positiva, despesa negativa). */
 export interface MesFinanceiro {
@@ -172,8 +179,22 @@ export function orcamentoMensal(
     estrutura: -arredondar(r * 0.2),
     manutencao: -manutencaoMensal(mundo, c.clube, c.estadio?.capacidade),
     ...(olheiros ? { olheiros: -olheiros } : {}),
+    comissao: -folhaDaComissao(c, mundo),
     base: -custoMensalDaBase(nivelDaBase(c, mundo)),
   };
+}
+
+/** Troca alguém da comissão técnica (17n), pagando a rescisão de quem sai (precisa de caixa). */
+export function contratarParaAComissao(
+  c: Carreira,
+  mundo: Mundo,
+  f: FuncaoDaComissao,
+  candidato: string,
+): Carreira {
+  if (caixaDe(c, mundo) < rescisaoDaComissao(c, mundo, f)) return c;
+  const r = trocarNaComissao(c, mundo, f, candidato);
+  if (r.carreira === c) return c;
+  return r.rescisao ? lancar(r.carreira, mundo, c.data, { comissao: -r.rescisao }) : r.carreira;
 }
 
 /** Lança valores no caixa e no extrato do mês. */

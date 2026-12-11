@@ -3,6 +3,12 @@
  * contratos (aviso, renovação e saída quando acabam) e o peso dos minutos jogados na evolução.
  */
 import { fatorDoProfissionalismo, personalidadeDe } from "./personalidade";
+import {
+  fatorDoAuxiliar,
+  fatorDoFisioterapeuta,
+  fatorDoPreparador,
+  nivelNaComissao,
+} from "./comissao";
 import type { Contrato } from "@newbras/data";
 import { ehCraque } from "@newbras/data";
 import { marcar, t } from "@newbras/textos";
@@ -67,6 +73,7 @@ export function depoisDoJogo(
   const pro = nosso === "casa" ? r.placar[0] : r.placar[1];
   const contra = nosso === "casa" ? r.placar[1] : r.placar[0];
   const rng = new Rng(`${antes.semente}:lesoes:${x.id}`);
+  const fisio = fatorDoFisioterapeuta(nivelNaComissao(antes, mundo, "fisioterapeuta"));
   const jogadores = { ...depois.jogadores };
   const noticias: Noticia[] = [];
   const titulares = new Set(r.vagas[nosso]);
@@ -109,6 +116,7 @@ export function depoisDoJogo(
         antes.data,
         causas.get(j.id) ?? "cansaco",
         idadeEm(j.nascimento, antes.data),
+        fisio,
       );
       noticias.push({
         data: antes.data,
@@ -268,6 +276,10 @@ export function diaDoElenco(
   const saidas: string[] = [];
   // O treino do dia (17j): risco de lesão, entrosamento e evolução dos jovens.
   const treino = treinoDoDia(c, data);
+  // A comissão técnica (17n): preparador, fisioterapeuta e auxiliar.
+  const preparador = fatorDoPreparador(nivelNaComissao(c, mundo, "preparador"));
+  const fisio = fatorDoFisioterapeuta(nivelNaComissao(c, mundo, "fisioterapeuta"));
+  const auxiliar = fatorDoAuxiliar(nivelNaComissao(c, mundo, "auxiliar"));
   for (const j of mundo.elenco(c.clube)) {
     let e = novos[j.id] ?? estadoDe(c, j.id);
     // Volta de lesão (a lesão fica guardada: logo depois da volta, o risco de recaída é maior).
@@ -284,9 +296,10 @@ export function diaDoElenco(
       CHANCE_LESAO_TREINO *
       (1 + (100 - e.condicao) / 50) *
       riscoDeLesao(j, data, c.semente, e.lesao) *
-      fatorDeLesaoNoTreino(treino);
+      fatorDeLesaoNoTreino(treino) *
+      preparador;
     if (!ferias && !lesionado(e, data) && rng.chance(chance)) {
-      const lesao = sortearLesao(rng, data, "treino", idadeEm(j.nascimento, data));
+      const lesao = sortearLesao(rng, data, "treino", idadeEm(j.nascimento, data), fisio);
       e = { ...e, lesao };
       noticias.push({
         data,
@@ -300,8 +313,12 @@ export function diaDoElenco(
     }
     // Quem treinou ganha entrosamento e, se for jovem, um pouco de força (entra na virada).
     if (!ferias && !lesionado(e, data)) {
-      const entrosamento = Math.min(100, entrosamentoDe(e) + entrosamentoDoTreino(treino));
-      const ganho = evolucaoDoTreino(treino, j, data) * fatorDoProfissionalismo(personalidadeDe(j));
+      const entrosamento = Math.min(
+        100,
+        entrosamentoDe(e) + entrosamentoDoTreino(treino) * auxiliar,
+      );
+      const ganho =
+        evolucaoDoTreino(treino, j, data) * fatorDoProfissionalismo(personalidadeDe(j)) * auxiliar;
       e = {
         ...e,
         entrosamento: Math.round(entrosamento * 100) / 100,

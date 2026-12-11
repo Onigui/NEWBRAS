@@ -228,11 +228,19 @@ export interface RelatorioDoAdversario {
   cuidados: string[];
   /** Especiais que ele deve usar. */
   especiais: string[];
+  /** Nível do analista que fez o relatório (17n): de 1 a 5, quanto maior, mais ele revela. */
+  nivel: number;
+  /** O jogador mais perigoso deles (analista de nível 4 ou mais). */
+  craque?: { nome: string; posicao: JogadorPartida["posicao"]; forca: number };
+  /** A formação provável deles (analista de nível 5). */
+  formacao?: string;
 }
 
 export function relatorioDoAdversario(
   nosso: TimePartida,
   deles: TimePartida & { tecnico?: PerfilDoTecnico },
+  /** Nível do analista de desempenho (17n); 3 é o relatório de antes. */
+  nivel = 3,
 ): RelatorioDoAdversario {
   const nossaLeitura = lerAdversario(nosso, deles);
   const leituraDeles = lerAdversario(deles, nosso);
@@ -240,13 +248,29 @@ export function relatorioDoAdversario(
     ? taticaDaCpu(deles.tecnico, leituraDeles)
     : normalizarTatica(deles.tatica);
   const base = deles.tecnico ? estiloDoJogo(deles.tecnico, leituraDeles) : tatica.estilo;
+  // O analista fraco vê menos: um ponto fraco, sem os especiais nem os ajustes.
+  const titulares = new Set(deles.escalacao.titulares);
+  const emCampo = deles.jogadores.filter((j) => titulares.has(j.id));
+  const craque = [...(emCampo.length ? emCampo : deles.jogadores)].sort(
+    (a, b) => b.forca - a.forca,
+  )[0];
   return {
     estiloProvavel: base,
-    ajustado: tatica.estilo !== base,
-    pontosFracos: nossaLeitura.fraquezas.slice(0, 2).map((f) => TEXTO_DA_FRAQUEZA[f]),
-    cuidados: nossaLeitura.ameacas.slice(0, 2).map((a) => TEXTO_DA_AMEACA[a]),
-    especiais: [...tatica.especiais.comBola, ...tatica.especiais.semBola].filter((e) =>
-      temEspecial(tatica, e),
-    ),
+    ajustado: nivel >= 3 && tatica.estilo !== base,
+    pontosFracos: nossaLeitura.fraquezas
+      .slice(0, nivel >= 3 ? 2 : 1)
+      .map((f) => TEXTO_DA_FRAQUEZA[f]),
+    cuidados: nossaLeitura.ameacas.slice(0, nivel >= 2 ? 2 : 1).map((a) => TEXTO_DA_AMEACA[a]),
+    especiais:
+      nivel >= 2
+        ? [...tatica.especiais.comBola, ...tatica.especiais.semBola].filter((e) =>
+            temEspecial(tatica, e),
+          )
+        : [],
+    nivel,
+    ...(nivel >= 4 && craque
+      ? { craque: { nome: craque.nome, posicao: craque.posicao, forca: craque.forca } }
+      : {}),
+    ...(nivel >= 5 ? { formacao: deles.escalacao.formacao } : {}),
   };
 }

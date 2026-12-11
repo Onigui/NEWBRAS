@@ -30,6 +30,7 @@ import { Rng } from "../rng";
 import { completar, forcaNaIdade, type Geracao } from "./evolucao";
 import { diaDasCompeticoesDaBase, type CompeticaoDaBase } from "./competicoesDaBase";
 import { personalidadeDe } from "./personalidade";
+import { extraDoTecnicoDaBase, nivelNaComissao } from "./comissao";
 import {
   bateComOPerfil,
   faixaVista,
@@ -275,7 +276,8 @@ export function faixaNaBase(
   b: JogadorDaBase,
 ): readonly [number, number] {
   if (b.origem === "renascido") return [b.potencialReal, b.potencialReal];
-  const nivel = nivelDaBase(c, mundo);
+  // Quem avalia é o técnico da base (17n): o nível dele estreita a faixa.
+  const nivel = nivelNaComissao(c, mundo, "tecnicoDaBase");
   return faixaDoOlheiro(
     new Rng(`${c.semente}:faixa-base:${b.j.id}:${nivel}`),
     b.potencialReal,
@@ -878,9 +880,11 @@ export function diaDaBase(
   }
   // Evolução além da curva: a estrutura e o treino das joias em foco.
   const foco = new Set(focoDaBase({ ...c, base }, mundo));
+  const doTecnico = extraDoTecnicoDaBase(nivelNaComissao(c, mundo, "tecnicoDaBase"));
   let jogadores = base.jogadores.map((b) => {
     const ritmo =
       EXTRA_DA_ESTRUTURA * (estrutura - 3) +
+      doTecnico +
       (foco.has(b.j.id) ? EXTRA_DO_FOCO : 0) +
       ((base.chamados ?? []).includes(b.j.id) ? EXTRA_DO_CHAMADO : 0);
     if (!ritmo) return b;

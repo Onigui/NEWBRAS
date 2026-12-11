@@ -3,7 +3,8 @@
  * pontos fracos e dois cuidados, tirados da mesma leitura que a CPU faz.
  */
 import { useMemo } from "react";
-import { relatorioDoAdversario, type OpcoesPartida } from "@newbras/engine";
+import { NOME_POSICAO } from "@newbras/data";
+import { relatorioDoAdversario, type MembroDaComissao, type OpcoesPartida } from "@newbras/engine";
 import { t } from "@newbras/textos";
 import { NOME_DO_ESTILO } from "../components/PainelDeTatica";
 
@@ -13,17 +14,34 @@ const NOME_DA_ESPECIAL: Record<string, string> = {
   "marcar-o-craque": t("Marcar o craque"),
 };
 
-export function RelatorioDoAdversario({ opcoes }: { opcoes: OpcoesPartida }) {
+export function RelatorioDoAdversario({
+  opcoes,
+  analista,
+}: {
+  opcoes: OpcoesPartida;
+  /** O analista de desempenho (17n): o nível dele decide quanto o relatório revela. */
+  analista?: MembroDaComissao;
+}) {
+  const nivel = analista?.nivel ?? 3;
   const relatorio = useMemo(() => {
     const nosso = opcoes.casa.cpu ? opcoes.fora : opcoes.casa;
     const deles = opcoes.casa.cpu ? opcoes.casa : opcoes.fora;
-    return { nome: deles.nome, ...relatorioDoAdversario(nosso, deles) };
-  }, [opcoes]);
+    return { nome: deles.nome, ...relatorioDoAdversario(nosso, deles, nivel) };
+  }, [opcoes, nivel]);
   return (
     <section className="flex flex-col gap-2 rounded-md border-2 border-placar-borda bg-placar p-3 text-sm">
       <h3 className="font-bold">
         {t("Relatório do adversário: {time}", { time: relatorio.nome })}
       </h3>
+      {analista && (
+        <p className="text-xs text-suave">
+          {t("Feito por {nome}, analista de nível {nivel}.", {
+            nome: analista.nome,
+            nivel: analista.nivel,
+          })}{" "}
+          {nivel < 5 && t("Um analista melhor revela mais.")}
+        </p>
+      )}
       <p>
         {t("Estilo provável:")}{" "}
         <strong className="text-canarinho">{NOME_DO_ESTILO[relatorio.estiloProvavel]}</strong>
@@ -37,6 +55,27 @@ export function RelatorioDoAdversario({ opcoes }: { opcoes: OpcoesPartida }) {
           </span>
         )}
       </p>
+      {(relatorio.craque || relatorio.formacao) && (
+        <p>
+          {relatorio.formacao && (
+            <>
+              {t("Formação provável:")}{" "}
+              <strong className="text-canarinho">
+                {relatorio.formacao === "personalizada" ? t("personalizada") : relatorio.formacao}
+              </strong>{" "}
+            </>
+          )}
+          {relatorio.craque && (
+            <>
+              {t("Mais perigoso:")}{" "}
+              <strong className="text-canarinho">
+                {relatorio.craque.nome} ({NOME_POSICAO[relatorio.craque.posicao]},{" "}
+                {relatorio.craque.forca})
+              </strong>
+            </>
+          )}
+        </p>
+      )}
       <div className="grid gap-2 sm:grid-cols-2">
         <div>
           <p className="text-xs font-bold text-[#8fd18f]">{t("Pontos fracos")}</p>

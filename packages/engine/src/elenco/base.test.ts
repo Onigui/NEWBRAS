@@ -30,6 +30,17 @@ import {
   type Relatorio,
 } from "./base";
 import { aprovarProspecto, custoDeFormacao, impedimentoDaAprovacao } from "./formacao";
+import {
+  candidatosDaComissao,
+  comissaoDe,
+  fatorDoAuxiliar,
+  fatorDoFisioterapeuta,
+  fatorDoPreparador,
+  folhaDaComissao,
+  FUNCOES_DA_COMISSAO,
+  rescisaoDaComissao,
+} from "./comissao";
+import { contratarParaAComissao } from "../financas/financas";
 import { mundoNaData } from "./mundo";
 import { melhorarBase } from "../financas/estruturaDaBase";
 import { caixaDe } from "../mercado/comum";
@@ -192,6 +203,8 @@ describe("estrutura da base (17j)", () => {
     expect(focoDaBase(c, m).length).toBe(2);
     c = mudarFocoDaBase(c, m, "quase20");
     expect(focoDaBase(c, m)).toEqual(["garoto"]);
+    // Técnico da base no nível neutro (17n): só a estrutura e o foco pesam aqui.
+    c = { ...c, comissao: { tecnicoDaBase: { ...comissaoDe(c, m).tecnicoDaBase, nivel: 3 } } };
     // Um ano com o garoto em foco: ganha força além da curva.
     let atual = c;
     for (let d = 0; d < 365; d += 1) {
@@ -319,5 +332,35 @@ describe("chamados da base (pedido do dono)", () => {
     expect(sobraram).toBeLessThan(40);
     expect(sobraram).toBeGreaterThan(0);
     expect(d.base!.relatorios.some((x) => x.id === "disputado-0")).toBe(true);
+  });
+
+  it("17n: a comissão técnica nasce do clube, troca pagando a rescisão e pesa na folha", () => {
+    const m = mundo();
+    const c = nova(m);
+    const comissao = comissaoDe(c, m);
+    expect(comissaoDe(c, m)).toEqual(comissao);
+    for (const f of FUNCOES_DA_COMISSAO) {
+      expect(comissao[f].nivel).toBeGreaterThanOrEqual(1);
+      expect(comissao[f].nivel).toBeLessThanOrEqual(5);
+      expect(comissao[f].salario).toBeGreaterThan(0);
+    }
+    expect(folhaDaComissao(c, m)).toBe(
+      FUNCOES_DA_COMISSAO.reduce((s, f) => s + comissao[f].salario, 0),
+    );
+    // O nível 3 não muda nada; acima dele ajuda.
+    expect(fatorDoPreparador(3)).toBe(1);
+    expect(fatorDoPreparador(5)).toBeLessThan(1);
+    expect(fatorDoFisioterapeuta(5)).toBeLessThan(fatorDoFisioterapeuta(1));
+    expect(fatorDoAuxiliar(5)).toBeGreaterThan(fatorDoAuxiliar(1));
+    const candidato = candidatosDaComissao(c, m, "preparador")[0]!;
+    const rescisao = rescisaoDaComissao(c, m, "preparador");
+    const caixa = caixaDe(c, m);
+    const depois = contratarParaAComissao(c, m, "preparador", candidato.id);
+    expect(comissaoDe(depois, m).preparador.nome).toBe(candidato.nome);
+    expect(caixaDe(depois, m)).toBe(caixa - rescisao);
+    // Sem caixa para a rescisão, não troca.
+    expect(
+      contratarParaAComissao({ ...c, caixa: rescisao - 1 }, m, "preparador", candidato.id).comissao,
+    ).toBeUndefined();
   });
 });

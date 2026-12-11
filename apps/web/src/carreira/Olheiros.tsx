@@ -53,7 +53,7 @@ const CARTAO =
 const estrelas = (n: number) => "★".repeat(n) + "☆".repeat(5 - n);
 
 /** As 5 estrelas do nível: as cheias em ouro, as vazias apagadas. */
-function Estrelas({ n }: { n: number }) {
+export function Estrelas({ n }: { n: number }) {
   return (
     <span role="img" aria-label={t("Nível {n} de 5", { n })} className="tracking-tight">
       <span className="text-canarinho">{"★".repeat(n)}</span>
@@ -151,7 +151,7 @@ function Medalha({ forca, children }: { forca: number; children: React.ReactNode
 }
 
 /** Avatar do olheiro: as iniciais numa ficha no material do nível dele. */
-function AvatarDoOlheiro({ o }: { o: Olheiro }) {
+export function AvatarDoOlheiro({ o }: { o: Pick<Olheiro, "nome" | "nivel"> }) {
   const m = materialDaCarta([58, 66, 74, 82, 88][o.nivel - 1] ?? 70);
   const iniciais = o.nome
     .split(" ")

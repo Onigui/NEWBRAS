@@ -68,4 +68,16 @@ describe("técnico da CPU que lê o adversário (17c)", () => {
     expect(r.estiloProvavel).toBe("retranca");
     expect(r.pontosFracos).toContain(TEXTO_DA_FRAQUEZA["zaga-lenta"]);
   });
+
+  it("o analista (17n) revela mais com o nível: craque no 4, formação no 5", () => {
+    const deles = { ...zagaLenta, tecnico: { estilo: "retranca" as const, flexibilidade: 0 } };
+    const fraco = relatorioDoAdversario(ataqueRapido, deles, 1);
+    const bom = relatorioDoAdversario(ataqueRapido, deles, 5);
+    expect(fraco.pontosFracos.length).toBeLessThanOrEqual(1);
+    expect(fraco.especiais).toEqual([]);
+    expect(fraco.craque).toBeUndefined();
+    expect(bom.craque?.nome).toBeTruthy();
+    expect(bom.formacao).toBe(zagaLenta.escalacao.formacao);
+    expect(relatorioDoAdversario(ataqueRapido, deles, 3).craque).toBeUndefined();
+  });
 });

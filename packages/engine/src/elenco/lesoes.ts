@@ -113,10 +113,20 @@ export function riscoDeLesao(
 }
 
 /** Sorteia a lesão pela causa; veteranos demoram mais para voltar. */
-export function sortearLesao(rng: Rng, data: string, causa: CausaDaLesao, idade = 25): Lesao {
+export function sortearLesao(
+  rng: Rng,
+  data: string,
+  causa: CausaDaLesao,
+  idade = 25,
+  /** Multiplicador dos dias fora (o fisioterapeuta do clube do técnico, 17n). */
+  fatorDosDias = 1,
+): Lesao {
   const tipo = rng.weighted(TIPOS_DE_LESAO, (x) => x.peso[causa]);
   const base = rng.int(tipo.dias[0], tipo.dias[1]);
-  const dias = Math.round(base * (1 + 0.02 * Math.max(0, idade - IDADE_DO_RISCO)));
+  const dias = Math.max(
+    1,
+    Math.round(base * (1 + 0.02 * Math.max(0, idade - IDADE_DO_RISCO)) * fatorDosDias),
+  );
   return { nome: tipo.nome, ate: somarDias(data, dias), dias };
 }
 
