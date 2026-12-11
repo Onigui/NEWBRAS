@@ -2706,3 +2706,10 @@ O dono mandou capturas de várias telas que a 16c não tinha refeito: Escalaçã
   - clicar na seleção de um convocado abre ela na terceira aba;
   - jogos e convocação viram painéis, com o resultado em bolinha colorida;
   - "Minha seleção" ganha o painel novo, a confiança da federação em destaque e a convocação em blocos.
+- **9e, Base:**
+  - quatro abas: Garotos (com o número de garotos), Competições, Olheiros (com o número de relatórios) e Estrutura;
+  - o aviso do jogo da base de hoje ou de amanhã, com "Assistir no motor", fica no alto, fora das abas, para não passar despercebido;
+  - os garotos ficam num painel, com "Cartas" e "Lista" no trilho de abas;
+  - as competições de base têm abas por torneio, tabela com escudos e as 4 primeiras marcadas, e os jogos num bloco ao lado;
+  - a estrutura mostra nível, vagas e custo em números grandes, com os botões de obra e redução;
+  - os botões pequenos de Base, Mercado e Finanças passam a usar `BOTAO_PEQUENO`, no mesmo estilo do botão secundário.

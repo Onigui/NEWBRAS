@@ -50,6 +50,7 @@ import {
   type TipoTransferencia,
 } from "@newbras/engine";
 import { t } from "@newbras/textos";
+import { BOTAO_PEQUENO } from "../components/Painel";
 import { CampoDeDinheiro } from "../components/CampoDeDinheiro";
 import { CampoNumerico } from "../components/CampoNumerico";
 import { dinheiro } from "../moeda";
@@ -58,8 +59,7 @@ import { SeloDeEspecialidades } from "../components/SeloDeEspecialidades";
 import type { MundoMontado } from "./useCarreira";
 import { Rotulo } from "../components/Rotulo";
 
-const botao =
-  "rounded border border-placar-borda px-2 py-0.5 text-xs hover:border-canarinho hover:text-canarinho disabled:opacity-40";
+const botao = BOTAO_PEQUENO;
 const LIMITE = 60;
 
 function textoDoResultado(r: ResultadoProposta): string {

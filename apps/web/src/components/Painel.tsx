@@ -9,6 +9,10 @@ import type { ReactNode } from "react";
 export const PAINEL =
   "rounded-2xl border border-placar-borda bg-gradient-to-b from-topo to-placar shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_16px_28px_-14px_rgba(0,0,0,0.7)]";
 
+/** Botão pequeno das listas e tabelas, no mesmo estilo do botão secundário. */
+export const BOTAO_PEQUENO =
+  "rounded-md border border-placar-borda bg-aba px-2.5 py-1 text-xs font-bold text-cal transition hover:border-canarinho disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-placar-borda";
+
 /** Um bloco dentro do painel (sem sombra), para agrupar coisas parecidas. */
 export const BLOCO = "rounded-xl border border-white/5 bg-fundo/50";
 
