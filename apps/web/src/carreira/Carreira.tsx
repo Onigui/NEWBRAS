@@ -82,6 +82,7 @@ import { reservasDaCompeticao } from "@newbras/data";
 import { PainelDoAvanco, useAvanco } from "./Avanco";
 import { avisosDasAbas, type AvisoDaAba } from "./avisosDasAbas";
 import { Cobradores } from "./Cobradores";
+import { SubAbas } from "../components/Painel";
 import { CenaDoCalendario } from "./CenasDoCalendario";
 import { CenaDoSorteio } from "./CenaDoSorteio";
 import { Comemoracao } from "./Comemoracao";
@@ -153,7 +154,7 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
   // Sem clube esperando convites (17j): as abas do clube antigo ficam fechadas.
   const semClube = !!c.perfil?.demitido?.esperando;
   const abaVisivel: Aba | null = semClube && ABAS_DO_CLUBE.has(aba) ? null : aba;
-  const [parteDaEscalacao, setParteDaEscalacao] = useState<"escalacao" | "tatica">("escalacao");
+  const [parteDaEscalacao, setParteDaEscalacao] = useState<ParteEscalacao>("escalacao");
   const [dia, setDia] = useState<"hub" | "pre-jogo" | "jogo">("hub");
   const [coletivo, setColetivo] = useState<OpcoesPartida | null>(null);
   const [jogoDaBase, setJogoDaBase] = useState<ReturnType<typeof partidaDaBase> | null>(null);
@@ -802,7 +803,7 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
             <>
               <section
                 className={
-                  abaVisivel === "inicio"
+                  abaVisivel && ABAS_NO_VISUAL_NOVO.has(abaVisivel)
                     ? ""
                     : "rounded-xl border border-placar-borda bg-placar p-4"
                 }
@@ -928,6 +929,11 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
                         }))
                       }
                     />
+                  </div>
+                )}
+                {abaVisivel === "escalacao" && parteDaEscalacao === "bolas" && (
+                  <div className="flex flex-col gap-3">
+                    <ParteDaEscalacao parte={parteDaEscalacao} onParte={setParteDaEscalacao} />
                     <Cobradores
                       jogadores={jogadores}
                       valor={c.cobradores}
@@ -1055,35 +1061,29 @@ const NOME_DA_CONFIANCA: Record<ReturnType<typeof faixaDaConfianca>, string> = {
 };
 
 /** Escalação e tática, lado a lado na mesma aba. */
+type ParteEscalacao = "escalacao" | "tatica" | "bolas";
+
+/** Abas que já montam os próprios painéis (16c, parte 9): sem a moldura de fora. */
+const ABAS_NO_VISUAL_NOVO = new Set<string>(["inicio", "calendario", "jogos"]);
+
 function ParteDaEscalacao({
   parte,
   onParte,
 }: {
-  parte: "escalacao" | "tatica";
-  onParte: (p: "escalacao" | "tatica") => void;
+  parte: ParteEscalacao;
+  onParte: (p: ParteEscalacao) => void;
 }) {
   return (
-    <div className="flex gap-1" role="tablist" aria-label={t("Escalação e tática")}>
-      {(
-        [
-          ["escalacao", t("Escalação")],
-          ["tatica", t("Tática")],
-        ] as const
-      ).map(([id, nome]) => (
-        <button
-          key={id}
-          type="button"
-          role="tab"
-          aria-selected={parte === id}
-          onClick={() => onParte(id)}
-          className={`rounded px-3 py-1.5 text-sm font-bold ${
-            parte === id ? "bg-canarinho text-placar" : "bg-white/10 hover:bg-white/20"
-          }`}
-        >
-          {nome}
-        </button>
-      ))}
-    </div>
+    <SubAbas
+      rotulo={t("Escalação e tática")}
+      atual={parte}
+      onMudar={onParte}
+      abas={[
+        { id: "escalacao", nome: t("Escalação") },
+        { id: "tatica", nome: t("Tática") },
+        { id: "bolas", nome: t("Capitão e bolas paradas") },
+      ]}
+    />
   );
 }
 
