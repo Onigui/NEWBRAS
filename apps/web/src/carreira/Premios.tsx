@@ -22,6 +22,7 @@ import {
 } from "@newbras/engine";
 import { t } from "@newbras/textos";
 import { Escudo } from "../components/Escudo";
+import { BLOCO, BOTAO_PEQUENO, Painel, SubAbas, TABELA } from "../components/Painel";
 import { dinheiro } from "../moeda";
 import { Campo, estiloCampo } from "../editor/ui";
 import { EdicaoDoMelhorDoMundo, VotosDoMundo } from "./MelhorDoMundo";
@@ -46,8 +47,7 @@ const NOME_POSICAO: Record<Posicao, string> = {
   A: t("Atacante"),
 };
 
-const aba = (ativa: boolean) =>
-  `rounded px-2 py-0.5 text-xs ${ativa ? "bg-canarinho font-bold text-black" : "border border-placar-borda hover:border-canarinho"}`;
+type Parte = "temporada" | "mundo" | "rankings" | "fifa" | "recordes";
 
 export function Premios({
   c,
@@ -61,8 +61,10 @@ export function Premios({
   onVerCerimonia: () => void;
 }) {
   const edicao = c.premios?.edicao;
+  const [parte, setParte] = useState<Parte>("temporada");
+  const temFifa = Object.keys(c.rankingFifa?.pontos ?? {}).length > 0;
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       {edicao && (
         <EdicaoDoMelhorDoMundo
           c={c}
@@ -73,11 +75,23 @@ export function Premios({
           votar={votarNoMelhorDoMundo}
         />
       )}
-      <RecordesDaCarreira c={c} montado={montado} />
-      <Rankings c={c} montado={montado} />
-      <RankingDaFifa c={c} montado={montado} />
-      <PremiosDasLigas c={c} montado={montado} />
-      <MelhoresDoMundo c={c} montado={montado} />
+      <SubAbas
+        rotulo={t("Partes dos prêmios")}
+        atual={parte}
+        onMudar={setParte}
+        abas={[
+          { id: "temporada", nome: t("Prêmios da temporada") },
+          { id: "mundo", nome: t("Melhor do mundo") },
+          { id: "rankings", nome: t("Rankings") },
+          ...(temFifa ? [{ id: "fifa" as const, nome: t("Ranking da Fifa") }] : []),
+          { id: "recordes", nome: t("Recordes") },
+        ]}
+      />
+      {parte === "temporada" && <PremiosDasLigas c={c} montado={montado} />}
+      {parte === "mundo" && <MelhoresDoMundo c={c} montado={montado} />}
+      {parte === "rankings" && <Rankings c={c} montado={montado} />}
+      {parte === "fifa" && <RankingDaFifa c={c} montado={montado} />}
+      {parte === "recordes" && <RecordesDaCarreira c={c} montado={montado} />}
     </div>
   );
 }
@@ -115,19 +129,30 @@ function Rankings({ c, montado }: { c: Carreira; montado: MundoMontado }) {
   const visiveisTec = linhasTec.map((l, i) => ({ ...nomes[i]!, pos: l.pos }));
   const visiveisClu = comPosicao(listaClu, posClu).map((l) => ({ ...l.x, pos: l.pos }));
   return (
-    <section className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="mr-2 font-bold">{t("Rankings")}</h2>
-        <button
-          type="button"
-          className={aba(tipo === "tecnicos")}
-          onClick={() => setTipo("tecnicos")}
-        >
-          {t("Técnicos")}
-        </button>
-        <button type="button" className={aba(tipo === "clubes")} onClick={() => setTipo("clubes")}>
-          {t("Clubes")}
-        </button>
+    <Painel
+      titulo={t("Rankings")}
+      descricao={
+        tipo === "tecnicos"
+          ? t(
+              "Pela reputação: o tamanho do clube, os títulos e as campanhas. Você está em {n}º lugar.",
+              { n: posTec + 1 },
+            )
+          : t(
+              "Pontos das últimas 5 temporadas: liga (pela força dela), copas, continentais e mundiais. Antes da carreira, vale o tamanho do clube. O seu está em {n}º lugar.",
+              { n: posClu + 1 },
+            )
+      }
+    >
+      <div className="flex flex-wrap items-end gap-3">
+        <SubAbas
+          rotulo={t("Ranking de")}
+          atual={tipo}
+          onMudar={setTipo}
+          abas={[
+            { id: "tecnicos", nome: t("Técnicos") },
+            { id: "clubes", nome: t("Clubes") },
+          ]}
+        />
         <Campo rotulo={t("Onde")}>
           <select className={estiloCampo} value={pais} onChange={(e) => setPais(e.target.value)}>
             <option value="">{t("Mundo")}</option>
@@ -144,24 +169,15 @@ function Rankings({ c, montado }: { c: Carreira; montado: MundoMontado }) {
           </select>
         </Campo>
       </div>
-      <p className="text-xs text-suave">
-        {tipo === "tecnicos"
-          ? t(
-              "Pela reputação: o tamanho do clube, os títulos e as campanhas. Você está em {n}º lugar.",
-              { n: posTec + 1 },
-            )
-          : t(
-              "Pontos das últimas 5 temporadas: liga (pela força dela), copas, continentais e mundiais. Antes da carreira, vale o tamanho do clube. O seu está em {n}º lugar.",
-              { n: posClu + 1 },
-            )}
-      </p>
-      <table className="w-full max-w-2xl text-sm">
-        <thead className="text-left text-xs text-suave">
+      <table className={TABELA.tabela}>
+        <thead>
           <tr>
-            <th className="w-10">#</th>
-            <th>{tipo === "tecnicos" ? t("Técnico") : t("Clube")}</th>
-            {tipo === "tecnicos" && <th>{t("Clube")}</th>}
-            <th className="text-right">{tipo === "tecnicos" ? t("Reputação") : t("Pontos")}</th>
+            <th className={`${TABELA.cabeca} w-12`}>#</th>
+            <th className={TABELA.cabeca}>{tipo === "tecnicos" ? t("Técnico") : t("Clube")}</th>
+            {tipo === "tecnicos" && <th className={TABELA.cabeca}>{t("Clube")}</th>}
+            <th className={TABELA.cabecaNum}>
+              {tipo === "tecnicos" ? t("Reputação") : t("Pontos")}
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -171,17 +187,19 @@ function Rankings({ c, montado }: { c: Carreira; montado: MundoMontado }) {
                 return (
                   <tr
                     key={`${x.clube}:${x.humano}`}
-                    className={x.humano ? "bg-canarinho/10 font-bold text-canarinho" : ""}
+                    className={`${TABELA.linha} ${x.humano ? `${TABELA.destaque} text-canarinho` : ""}`}
                   >
-                    <td>{x.pos}º</td>
-                    <td>{x.humano ? t("{nome} (você)", { nome: x.nome }) : x.nome}</td>
-                    <td>
+                    <td className={`${TABELA.celula} tabular-nums`}>{x.pos}º</td>
+                    <td className={TABELA.celula}>
+                      {x.humano ? t("{nome} (você)", { nome: x.nome }) : x.nome}
+                    </td>
+                    <td className={TABELA.celula}>
                       <span className="flex items-center gap-1.5">
                         {clube && <Escudo clube={clube} tamanho={16} />}
                         {clube?.nomeCurto ?? x.clube}
                       </span>
                     </td>
-                    <td className="text-right tabular-nums">
+                    <td className={TABELA.celulaNum}>
                       {x.reputacao.toFixed(0)}{" "}
                       <span className="text-xs font-normal text-suave">
                         {NOME_DA_FAIXA[faixaDaReputacao(x.reputacao)]}
@@ -195,22 +213,22 @@ function Rankings({ c, montado }: { c: Carreira; montado: MundoMontado }) {
                 return (
                   <tr
                     key={x.id}
-                    className={x.id === c.clube ? "bg-canarinho/10 font-bold text-canarinho" : ""}
+                    className={`${TABELA.linha} ${x.id === c.clube ? `${TABELA.destaque} text-canarinho` : ""}`}
                   >
-                    <td>{x.pos}º</td>
-                    <td>
+                    <td className={`${TABELA.celula} tabular-nums`}>{x.pos}º</td>
+                    <td className={TABELA.celula}>
                       <span className="flex items-center gap-1.5">
                         {clube && <Escudo clube={clube} tamanho={16} />}
                         {clube?.nome ?? x.id}
                       </span>
                     </td>
-                    <td className="text-right tabular-nums">{x.pontos.toFixed(1)}</td>
+                    <td className={TABELA.celulaNum}>{x.pontos.toFixed(1)}</td>
                   </tr>
                 );
               })}
         </tbody>
       </table>
-    </section>
+    </Painel>
   );
 }
 
@@ -238,9 +256,8 @@ function PremiosDasLigas({ c, montado }: { c: Carreira; montado: MundoMontado })
   const [indice, setIndice] = useState(0);
   const p = temporadas[Math.min(indice, temporadas.length - 1)];
   return (
-    <section className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="mr-2 font-bold">{t("Prêmios da temporada")}</h2>
+    <Painel titulo={t("Prêmios da temporada")}>
+      <div className="flex flex-wrap items-end gap-3">
         {opcoes.length > 0 && (
           <>
             <Campo rotulo={t("Liga")}>
@@ -286,7 +303,7 @@ function PremiosDasLigas({ c, montado }: { c: Carreira; montado: MundoMontado })
       ) : (
         <PremiosDeUmaLiga c={c} montado={montado} p={p} />
       )}
-    </section>
+    </Painel>
   );
 }
 
@@ -314,7 +331,7 @@ function PremiosDeUmaLiga({
   const tecnico = p.tecnico ? montado.mundo.clube(p.tecnico.clube) : undefined;
   return (
     <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
-      <dl className="flex flex-col gap-2 rounded border border-placar-borda p-3 text-sm">
+      <dl className={`flex flex-col gap-3 p-4 text-sm ${BLOCO}`}>
         {montado.mundo.clube(p.tabela[0] ?? "") && (
           <div>
             <dt className="text-xs text-canarinho">{t("Campeão")}</dt>
@@ -372,8 +389,10 @@ function PremiosDeUmaLiga({
           </div>
         )}
       </dl>
-      <div className="rounded border border-placar-borda p-3 text-sm">
-        <p className="mb-2 text-xs text-suave">{t("Bola de Prata: a seleção da temporada")}</p>
+      <div className={`p-4 text-sm ${BLOCO}`}>
+        <h3 className="mb-2 font-placar text-lg font-bold">
+          {t("Bola de Prata: a seleção da temporada")}
+        </h3>
         {!p.selecao.length && (
           <p className="text-xs text-suave">
             {t("Temporada antes da carreira: ficam o campeão, a tabela e o artilheiro de verdade.")}
@@ -405,10 +424,10 @@ function MelhoresDoMundo({ c, montado }: { c: Carreira; montado: MundoMontado })
   const [indice, setIndice] = useState(0);
   const ano = anos[Math.min(indice, anos.length - 1)];
   return (
-    <section className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="mr-2 font-bold">{t("Melhor do mundo")}</h2>
-        {anos.length > 1 && (
+    <Painel
+      titulo={t("Melhor do mundo")}
+      acao={
+        anos.length > 1 && (
           <Campo rotulo={t("Ano")}>
             <select
               className={estiloCampo}
@@ -422,8 +441,9 @@ function MelhoresDoMundo({ c, montado }: { c: Carreira; montado: MundoMontado })
               ))}
             </select>
           </Campo>
-        )}
-      </div>
+        )
+      }
+    >
       {!ano ? (
         <p className="text-sm text-suave">
           {t(
@@ -441,9 +461,9 @@ function MelhoresDoMundo({ c, montado }: { c: Carreira; montado: MundoMontado })
               {ano.revelacao && t("Revelação do ano: {nome}.", { nome: ano.revelacao.nome })}
             </p>
           )}
-          <ol className="grid max-w-4xl gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+          <ol className={`grid gap-x-6 gap-y-1 p-3 text-sm sm:grid-cols-2 ${BLOCO}`}>
             {ano.ranking.map((x, i) => (
-              <li key={x.jogador} className="flex items-center gap-2">
+              <li key={x.jogador} className="flex items-center gap-2 py-0.5">
                 <span className={`w-8 tabular-nums ${i === 0 ? "font-bold text-canarinho" : ""}`}>
                   {i + 1}º
                 </span>
@@ -459,7 +479,7 @@ function MelhoresDoMundo({ c, montado }: { c: Carreira; montado: MundoMontado })
           <VotosDoMundo ano={ano} montado={montado} />
         </>
       )}
-    </section>
+    </Painel>
   );
 }
 
@@ -483,25 +503,24 @@ function RankingDaFifa({ c, montado }: { c: Carreira; montado: MundoMontado }) {
     ? lista
     : [...lista.slice(0, MOSTRAR), ...lista.slice(MOSTRAR).filter((x) => minhas.has(x.pais))];
   return (
-    <section className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="mr-2 font-bold">{t("Ranking da Fifa")}</h2>
-        <button type="button" className={aba(todas)} onClick={() => setTodas((x) => !x)}>
+    <Painel
+      titulo={t("Ranking da Fifa")}
+      descricao={t(
+        "Começa com os pontos oficiais e anda a cada jogo de seleção, pela fórmula da Fifa: amistoso pesa pouco, Copa do Mundo pesa muito, e ganhar de quem está acima vale mais. A seta compara com o começo do mês.",
+      )}
+      acao={
+        <button type="button" className={BOTAO_PEQUENO} onClick={() => setTodas((x) => !x)}>
           {todas ? t("Só as primeiras") : t("Todas as seleções")}
         </button>
-      </div>
-      <p className="text-xs text-suave">
-        {t(
-          "Começa com os pontos oficiais e anda a cada jogo de seleção, pela fórmula da Fifa: amistoso pesa pouco, Copa do Mundo pesa muito, e ganhar de quem está acima vale mais. A seta compara com o começo do mês.",
-        )}
-      </p>
-      <table className="w-full max-w-xl text-sm">
-        <thead className="text-left text-xs text-suave">
+      }
+    >
+      <table className={TABELA.tabela}>
+        <thead>
           <tr>
-            <th className="w-10">#</th>
-            <th className="w-12" />
-            <th>{t("Seleção")}</th>
-            <th className="text-right">{t("Pontos")}</th>
+            <th className={`${TABELA.cabeca} w-12`}>#</th>
+            <th className={`${TABELA.cabeca} w-12`} />
+            <th className={TABELA.cabeca}>{t("Seleção")}</th>
+            <th className={TABELA.cabecaNum}>{t("Pontos")}</th>
           </tr>
         </thead>
         <tbody>
@@ -511,10 +530,10 @@ function RankingDaFifa({ c, montado }: { c: Carreira; montado: MundoMontado }) {
             return (
               <tr
                 key={x.pais}
-                className={minhas.has(x.pais) ? "bg-canarinho/10 font-bold text-canarinho" : ""}
+                className={`${TABELA.linha} ${minhas.has(x.pais) ? `${TABELA.destaque} text-canarinho` : ""}`}
               >
-                <td>{x.pos}º</td>
-                <td className="text-xs tabular-nums">
+                <td className={`${TABELA.celula} tabular-nums`}>{x.pos}º</td>
+                <td className={`${TABELA.celula} text-xs tabular-nums`}>
                   {mudou > 0 ? (
                     <span className="text-[#5fd38a]">▲{mudou}</span>
                   ) : mudou < 0 ? (
@@ -523,14 +542,14 @@ function RankingDaFifa({ c, montado }: { c: Carreira; montado: MundoMontado }) {
                     <span className="text-suave">=</span>
                   )}
                 </td>
-                <td>{mundo.pais(x.pais)?.nome ?? x.pais}</td>
-                <td className="text-right tabular-nums">{x.pontos.toFixed(2)}</td>
+                <td className={TABELA.celula}>{mundo.pais(x.pais)?.nome ?? x.pais}</td>
+                <td className={TABELA.celulaNum}>{x.pontos.toFixed(2)}</td>
               </tr>
             );
           })}
         </tbody>
       </table>
-    </section>
+    </Painel>
   );
 }
 
@@ -554,7 +573,7 @@ function RecordesDaCarreira({ c, montado }: { c: Carreira; montado: MundoMontado
     ? Math.round(((time.vitorias * 3 + time.empates) / (time.jogos * 3)) * 100)
     : 0;
   const linha = (rotulo: string, valor: string) => (
-    <div className="flex justify-between gap-4 border-b border-white/5 py-0.5">
+    <div className="flex justify-between gap-4 border-t border-white/5 py-1.5 first:border-t-0">
       <span className="text-suave">{rotulo}</span>
       <span className="text-right">{valor}</span>
     </div>
@@ -567,29 +586,25 @@ function RecordesDaCarreira({ c, montado }: { c: Carreira; montado: MundoMontado
   const artilheiros = [...jogadores].sort((a, b) => b[1].gols - a[1].gols).slice(0, 5);
   const maisJogos = [...jogadores].sort((a, b) => b[1].jogos - a[1].jogos).slice(0, 5);
   return (
-    <section className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="mr-2 font-bold">{t("Recordes")}</h2>
-        <button
-          type="button"
-          className={aba(qual === "tecnico")}
-          onClick={() => setQual("tecnico")}
-        >
-          {t("Técnico")}
-        </button>
-        {chaves.map((k) => (
-          <button key={k} type="button" className={aba(qual === k)} onClick={() => setQual(k)}>
-            {nome(k)}
-          </button>
-        ))}
-      </div>
+    <Painel titulo={t("Recordes")}>
+      {chaves.length > 0 && (
+        <SubAbas
+          rotulo={t("Recordes de")}
+          atual={qual}
+          onMudar={setQual}
+          abas={[
+            { id: "tecnico", nome: t("Técnico") },
+            ...chaves.map((k) => ({ id: k, nome: nome(k) })),
+          ]}
+        />
+      )}
       {!time.jogos ? (
         <p className="text-sm text-suave">
           {t("Os recordes começam a contar no primeiro jogo oficial.")}
         </p>
       ) : (
-        <div className="grid max-w-5xl gap-6 text-sm md:grid-cols-2">
-          <div>
+        <div className="grid items-start gap-4 text-sm md:grid-cols-2">
+          <div className={`px-4 py-2 ${BLOCO}`}>
             {linha(
               t("Jogos"),
               t("{j} ({v} V, {e} E, {d} D)", {
@@ -634,8 +649,8 @@ function RecordesDaCarreira({ c, montado }: { c: Carreira; montado: MundoMontado
           </div>
           {jogadores.length > 0 && (
             <div className="grid grid-cols-2 gap-4">
-              <div>
-                <h3 className="mb-1 font-bold">{t("Artilheiros")}</h3>
+              <div className={`p-4 ${BLOCO}`}>
+                <h3 className="mb-1 font-placar text-lg font-bold">{t("Artilheiros")}</h3>
                 <ol className="list-decimal pl-5">
                   {artilheiros.map(([id, j]) => (
                     <li key={id}>
@@ -644,8 +659,8 @@ function RecordesDaCarreira({ c, montado }: { c: Carreira; montado: MundoMontado
                   ))}
                 </ol>
               </div>
-              <div>
-                <h3 className="mb-1 font-bold">{t("Mais jogos")}</h3>
+              <div className={`p-4 ${BLOCO}`}>
+                <h3 className="mb-1 font-placar text-lg font-bold">{t("Mais jogos")}</h3>
                 <ol className="list-decimal pl-5">
                   {maisJogos.map(([id, j]) => (
                     <li key={id}>
@@ -658,6 +673,6 @@ function RecordesDaCarreira({ c, montado }: { c: Carreira; montado: MundoMontado
           )}
         </div>
       )}
-    </section>
+    </Painel>
   );
 }
