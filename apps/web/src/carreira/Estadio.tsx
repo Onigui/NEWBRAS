@@ -38,10 +38,10 @@ import { dinheiro } from "../moeda";
 
 const numero = (v: number) => Math.round(v).toLocaleString(locale());
 import { estiloCampo } from "../editor/ui";
+import { BLOCO, BOTAO_PEQUENO, Painel, TABELA } from "../components/Painel";
 import type { MundoMontado } from "./useCarreira";
 
-const botao =
-  "rounded border border-placar-borda px-2 py-0.5 text-xs hover:border-canarinho hover:text-canarinho disabled:opacity-40";
+const botao = BOTAO_PEQUENO;
 
 const NOME_DO_SETOR: Record<Setor, string> = {
   popular: t("Popular"),
@@ -88,9 +88,8 @@ export function PainelDoEstadio({
   const limiteArena = limiteDoFinanciamento(orcArena.custo);
 
   return (
-    <section className="flex flex-col gap-4">
-      <div>
-        <h2 className="mb-1 font-placar text-xl font-bold">{t("Estádio")}</h2>
+    <Painel titulo={t("Estádio")}>
+      <div className="-mt-2">
         <p className="text-sm">
           {t("{estadio}: {capacidade} lugares.", {
             estadio: nomeDoEstadio(c, mundo),
@@ -114,25 +113,25 @@ export function PainelDoEstadio({
         )}
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <div>
-          <h3 className="mb-1 font-bold">{t("Ingressos")}</h3>
-          <table className="w-full max-w-lg text-sm">
-            <thead className="text-left text-xs text-suave">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <div className={`p-3 ${BLOCO}`}>
+          <h3 className="mb-1 font-placar text-lg font-bold">{t("Ingressos")}</h3>
+          <table className={TABELA.tabela}>
+            <thead>
               <tr>
-                <th className="py-1 pr-2">{t("Setor")}</th>
-                <th className="py-1 pr-2 text-right">{t("Preço justo")}</th>
-                <th className="py-1 pr-2 text-right">{t("Preço")}</th>
-                <th className="py-1 pr-2 text-right">{t("Público")}</th>
-                <th className="py-1 text-right">{t("Renda")}</th>
+                <th className={TABELA.cabeca}>{t("Setor")}</th>
+                <th className={TABELA.cabecaNum}>{t("Preço justo")}</th>
+                <th className={TABELA.cabecaNum}>{t("Preço")}</th>
+                <th className={TABELA.cabecaNum}>{t("Público")}</th>
+                <th className={TABELA.cabecaNum}>{t("Renda")}</th>
               </tr>
             </thead>
             <tbody>
               {SETORES.map((s) => (
-                <tr key={s} className="border-b border-white/5">
-                  <td className="py-1 pr-2">{NOME_DO_SETOR[s]}</td>
-                  <td className="py-1 pr-2 text-right text-suave">{dinheiro(justos[s])}</td>
-                  <td className="py-1 pr-2 text-right">
+                <tr key={s} className={TABELA.linha}>
+                  <td className={TABELA.celula}>{NOME_DO_SETOR[s]}</td>
+                  <td className={`${TABELA.celulaNum} text-suave`}>{dinheiro(justos[s])}</td>
+                  <td className={TABELA.celulaNum}>
                     <CampoDeDinheiro
                       min={1}
                       max={teto[s]}
@@ -141,22 +140,22 @@ export function PainelDoEstadio({
                       onMudar={(v) => setRascunho({ ...rascunho, [s]: v })}
                     />
                   </td>
-                  <td className="py-1 pr-2 text-right">{numero(previsto.porSetor[s].publico)}</td>
-                  <td className="py-1 text-right">{dinheiro(previsto.porSetor[s].renda)}</td>
+                  <td className={TABELA.celulaNum}>{numero(previsto.porSetor[s].publico)}</td>
+                  <td className={TABELA.celulaNum}>{dinheiro(previsto.porSetor[s].renda)}</td>
                 </tr>
               ))}
               <tr className="font-bold">
-                <td className="py-1 pr-2" colSpan={3}>
+                <td className={TABELA.celula} colSpan={3}>
                   {t("Previsão por jogo (com {socios} sócios)", {
                     socios: numero(previsto.socios),
                   })}
                 </td>
-                <td className="py-1 pr-2 text-right">{numero(previsto.publico)}</td>
-                <td className="py-1 text-right">{dinheiro(previsto.renda)}</td>
+                <td className={`${TABELA.celulaNum} text-canarinho`}>{numero(previsto.publico)}</td>
+                <td className={`${TABELA.celulaNum} text-canarinho`}>{dinheiro(previsto.renda)}</td>
               </tr>
             </tbody>
           </table>
-          <div className="mt-1 flex flex-wrap items-center gap-2">
+          <div className="mt-2 flex flex-wrap items-center gap-2">
             <button
               type="button"
               className={botao}
@@ -190,8 +189,8 @@ export function PainelDoEstadio({
         </div>
 
         <div className="flex flex-col gap-4">
-          <div>
-            <h3 className="mb-1 font-bold">{t("Sócio-torcedor")}</h3>
+          <div className={`p-3 ${BLOCO}`}>
+            <h3 className="mb-1 font-placar text-lg font-bold">{t("Sócio-torcedor")}</h3>
             <p className="text-sm">
               {t("{socios} sócios pagando {mensalidade} por mês (justo: {justa}).", {
                 socios: numero(e.socios ?? sociosEsperados(c, mundo, mensalidade)),
@@ -221,8 +220,8 @@ export function PainelDoEstadio({
             </div>
           </div>
 
-          <div>
-            <h3 className="mb-1 font-bold">{t("Obras")}</h3>
+          <div className={`p-3 ${BLOCO}`}>
+            <h3 className="mb-1 font-placar text-lg font-bold">{t("Obras")}</h3>
             {e.obra ? (
               <p className="text-sm">
                 {t(
@@ -274,8 +273,8 @@ export function PainelDoEstadio({
             </p>
           </div>
 
-          <div>
-            <h3 className="mb-1 font-bold">{t("Arena nova")}</h3>
+          <div className={`p-3 ${BLOCO}`}>
+            <h3 className="mb-1 font-placar text-lg font-bold">{t("Arena nova")}</h3>
             {e.arena ? (
               <p className="text-sm">
                 {t(
@@ -401,7 +400,7 @@ export function PainelDoEstadio({
           </div>
 
           {e.ofertaDeNome && (
-            <div className="rounded border border-placar-borda p-2 text-sm">
+            <div className="rounded-xl border border-canarinho/30 bg-canarinho/5 p-3 text-sm">
               <p>
                 {t(
                   "A {marca} quer dar nome ao estádio ({nome}): {valor} por ano, por {anos} anos. Responda até {ate}.",
@@ -434,7 +433,10 @@ export function PainelDoEstadio({
           )}
 
           {(e.eventos ?? []).map((ev) => (
-            <div key={ev.id} className="rounded border border-placar-borda p-2 text-sm">
+            <div
+              key={ev.id}
+              className="rounded-xl border border-canarinho/30 bg-canarinho/5 p-3 text-sm"
+            >
               <p>
                 {ev.tipo === "aluguel"
                   ? t(
@@ -480,6 +482,6 @@ export function PainelDoEstadio({
           )}
         </div>
       </div>
-    </section>
+    </Painel>
   );
 }

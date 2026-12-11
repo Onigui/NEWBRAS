@@ -2719,3 +2719,15 @@ O dono mandou capturas de várias telas que a 16c não tinha refeito: Escalaçã
   - a busca fica num painel, com "Buscar" em ouro;
   - a lista de resultados ganha a tabela nova, com a força em destaque, o escudo do clube e os botões no padrão novo (o modo aberto fica marcado em ouro);
   - propostas, leilões e o elenco no mercado viram blocos.
+- **9g, Finanças:**
+  - no alto, quatro números: caixa, receita anual, folha por mês e saldo fixo do mês (verde ou vermelho);
+  - o aviso de crise fica logo abaixo, fora das abas;
+  - quatro abas: Resumo do mês ("Todo mês" e os maiores salários lado a lado), Estádio e ingressos, Banco (com o número de empréstimos) e Extrato;
+  - o painel do estádio vira blocos: ingressos com a tabela nova e a previsão em ouro; sócio-torcedor, obras e arena nova em blocos próprios; as ofertas de nome e de eventos ficam destacadas em ouro;
+  - o extrato tinha uma coluna por categoria e não cabia na tela. Agora mostra uma linha por mês (entradas, saídas, vendas, compras e saldo); clicar no mês abre o detalhe por categoria.
+- **9h, Prêmios:**
+  - cinco abas: Prêmios da temporada, Melhor do mundo, Rankings, Ranking da Fifa (só aparece quando existe) e Recordes;
+  - a edição do Melhor do Mundo em andamento (votação, cerimônia) fica acima das abas, no painel novo;
+  - técnicos/clubes e os times dos recordes viram abas internas;
+  - os rankings usam a tabela nova, com a linha do técnico em ouro;
+  - campeão, Bola de Ouro e a seleção da temporada ficam em blocos.

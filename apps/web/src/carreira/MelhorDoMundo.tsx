@@ -15,6 +15,7 @@ import {
 import { t } from "@newbras/textos";
 import { Escudo } from "../components/Escudo";
 import { usePreferencias } from "../opcoes/preferencias";
+import { BOTAO_PEQUENO, PAINEL } from "../components/Painel";
 import type { MundoMontado } from "./useCarreira";
 
 const chip = (ativa: boolean) =>
@@ -74,7 +75,7 @@ export function EdicaoDoMelhorDoMundo({
     { rotulo: t("Cerimônia"), data: edicao.cerimonia?.data, feita: !!edicao.cerimonia },
   ];
   return (
-    <section className="flex flex-col gap-3 rounded-md border border-placar-borda bg-black/15 p-3">
+    <section className={`flex flex-col gap-3 p-4 md:p-5 ${PAINEL}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="font-placar text-2xl font-bold">
           {t("Melhor do mundo {ano}", { ano: edicao.ano })}
@@ -119,7 +120,7 @@ export function EdicaoDoMelhorDoMundo({
       )}
 
       {edicao.vazada && !edicao.cerimonia && (
-        <div className="rounded border border-dashed border-[#7cc4f5]/60 p-2">
+        <div className="rounded-xl border border-dashed border-[#7cc4f5]/60 p-3">
           <p className="mb-1 text-sm font-bold text-[#7cc4f5]">
             {t("Boato: a ordem que o {veiculo} diz ter ({data})", {
               veiculo: edicao.vazada.veiculo,
@@ -197,11 +198,7 @@ function Votacao({
             c: nome(voto[2] ?? ""),
           })}
         </span>
-        <button
-          type="button"
-          className="rounded border border-placar-borda px-2 py-0.5 text-xs hover:border-canarinho"
-          onClick={() => setEditando(true)}
-        >
+        <button type="button" className={BOTAO_PEQUENO} onClick={() => setEditando(true)}>
           {t("Trocar o voto")}
         </button>
       </div>
@@ -209,7 +206,7 @@ function Votacao({
   const alternar = (id: string) =>
     setEscolha((e) => (e.includes(id) ? e.filter((x) => x !== id) : e.length < 3 ? [...e, id] : e));
   return (
-    <div className="flex flex-col gap-2 rounded border border-canarinho/50 bg-canarinho/5 p-2">
+    <div className="flex flex-col gap-2 rounded-xl border border-canarinho/40 bg-canarinho/5 p-3">
       <p className="text-sm font-bold">{t("Seu voto no melhor do mundo")}</p>
       <p className="text-xs text-suave">
         {t(

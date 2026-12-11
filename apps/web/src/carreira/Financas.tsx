@@ -3,7 +3,7 @@
  * manutenção e olheiros), estádio (preço, público e renda por jogo), extrato mês a mês com a
  * bilheteria, as premiações e as transferências, e a folha salarial.
  */
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import {
   caixaDe,
   contratoDe,
@@ -24,10 +24,10 @@ import { locale, t } from "@newbras/textos";
 import { CampoDeDinheiro } from "../components/CampoDeDinheiro";
 import { dinheiro } from "../moeda";
 import { NOME_POSICAO } from "@newbras/data";
-import { estiloCampo } from "../editor/ui";
+import { Botao, estiloCampo } from "../editor/ui";
 import { PainelDoEstadio } from "./Estadio";
 
-import { BOTAO_PEQUENO } from "../components/Painel";
+import { BLOCO, BOTAO_PEQUENO, Numero, Painel, SubAbas, TABELA } from "../components/Painel";
 const botao = BOTAO_PEQUENO;
 import type { MundoMontado } from "./useCarreira";
 
@@ -96,6 +96,8 @@ export function Financas({
   const oferta = ofertaDeCredito(c, mundo);
   const [valor, setValor] = useState(0);
   const [prazo, setPrazo] = useState<number>(24);
+  const [mesAberto, setMesAberto] = useState("");
+  const [parte, setParte] = useState<"resumo" | "estadio" | "banco" | "extrato">("resumo");
   const caixa = caixaDe(c, mundo);
   const receita = receitaAnual(mundo, c.clube);
   const orcamento = orcamentoMensal(c, mundo);
@@ -119,21 +121,20 @@ export function Financas({
     .slice(0, 10);
 
   return (
-    <div className="flex flex-col gap-6">
-      <section className="flex flex-wrap items-baseline gap-x-8 gap-y-1">
-        <h2 className="font-placar text-2xl font-bold">
-          {t("Caixa: {valor}", { valor: dinheiro(caixa) })}
-        </h2>
-        <p className="text-suave">
-          {t("Receita anual estimada: {valor}. Folha salarial: {folha} por mês.", {
-            valor: dinheiro(receita),
-            folha: dinheiro(folha),
-          })}
-        </p>
-      </section>
+    <div className="flex flex-col gap-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Numero rotulo={t("Caixa")} valor={dinheiro(caixa)} tom={caixa < 0 ? "ruim" : undefined} />
+        <Numero rotulo={t("Receita anual estimada")} valor={dinheiro(receita)} />
+        <Numero rotulo={t("Folha salarial por mês")} valor={dinheiro(folha)} />
+        <Numero
+          rotulo={t("Saldo fixo do mês")}
+          valor={`${saldoFixo > 0 ? "+" : ""}${dinheiro(saldoFixo)}`}
+          tom={saldoFixo < 0 ? "ruim" : saldoFixo > 0 ? "bom" : undefined}
+        />
+      </div>
 
       {(crise.mesesAtrasados > 0 || proibido) && (
-        <section className="rounded-md border border-[#ff8a7a]/50 bg-[#ff8a7a]/10 px-3 py-2 text-sm text-[#ffb3a8]">
+        <section className="rounded-2xl border border-[#ff8a7a]/50 bg-[#ff8a7a]/10 px-4 py-3 text-sm text-[#ffb3a8]">
           <h2 className="font-placar text-xl font-bold">{t("Crise")}</h2>
           {crise.mesesAtrasados > 0 && (
             <p>
@@ -159,228 +160,267 @@ export function Financas({
         </section>
       )}
 
-      <section className="grid gap-5 lg:grid-cols-2">
-        <div>
-          <h2 className="mb-2 font-placar text-xl font-bold">{t("Todo mês")}</h2>
-          <table className="w-full max-w-md text-sm">
-            <tbody>
-              {[...RECEITAS, ...DESPESAS]
-                .filter((k) => orcamento[k] !== undefined)
-                .map((k) => (
-                  <tr key={k} className="border-b border-white/5">
-                    <td className="py-1 pr-2">{NOME[k]}</td>
-                    <td className="py-1 text-right">
-                      <Valor v={orcamento[k] ?? 0} />
+      <SubAbas
+        rotulo={t("Partes das finanças")}
+        atual={parte}
+        onMudar={setParte}
+        abas={[
+          { id: "resumo", nome: t("Resumo do mês") },
+          { id: "estadio", nome: t("Estádio e ingressos") },
+          { id: "banco", nome: t("Banco"), marca: (c.emprestimosBancarios ?? []).length },
+          { id: "extrato", nome: t("Extrato") },
+        ]}
+      />
+
+      {parte === "resumo" && (
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          <Painel
+            titulo={t("Todo mês")}
+            descricao={t(
+              "Entra e sai todo dia 1. A bilheteria entra a cada jogo em casa; título e vice dão premiação.",
+            )}
+          >
+            <table className={TABELA.tabela}>
+              <tbody>
+                {[...RECEITAS, ...DESPESAS]
+                  .filter((k) => orcamento[k] !== undefined)
+                  .map((k) => (
+                    <tr key={k} className={TABELA.linha}>
+                      <td className={TABELA.celula}>{NOME[k]}</td>
+                      <td className={TABELA.celulaNum}>
+                        <Valor v={orcamento[k] ?? 0} />
+                      </td>
+                    </tr>
+                  ))}
+                <tr className="font-bold">
+                  <td className={TABELA.celula}>{t("Saldo fixo do mês")}</td>
+                  <td className={TABELA.celulaNum}>
+                    <Valor v={saldoFixo} />
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </Painel>
+          <Painel titulo={t("Maiores salários")}>
+            <table className={TABELA.tabela}>
+              <tbody>
+                {salarios.map(({ j, salario }) => (
+                  <tr key={j.id} className={TABELA.linha}>
+                    <td className={`${TABELA.celula} w-12 text-xs font-bold text-suave`}>
+                      {NOME_POSICAO[j.posicao]}
+                    </td>
+                    <td className={TABELA.celula}>{j.nome}</td>
+                    <td className={TABELA.celulaNum}>{dinheiro(salario)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Painel>
+        </div>
+      )}
+
+      {parte === "estadio" && <PainelDoEstadio c={c} montado={montado} mudar={mudar} />}
+
+      {parte === "banco" && (
+        <Painel titulo={t("Banco")}>
+          {oferta.tipo === "ok" ? (
+            <div className="flex flex-col gap-1 text-sm">
+              <p>
+                {t("Crédito disponível: até {limite}, com juros de {taxa}% ao mês.", {
+                  limite: dinheiro(oferta.limite),
+                  taxa: Math.round(oferta.taxa * 1000) / 10,
+                })}
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <CampoDeDinheiro
+                  className={`${estiloCampo} w-40!`}
+                  valor={valor}
+                  min={0}
+                  max={oferta.limite}
+                  onMudar={setValor}
+                />
+                <select
+                  className={`${estiloCampo} w-36!`}
+                  value={prazo}
+                  onChange={(e) => setPrazo(Number(e.target.value))}
+                >
+                  {PRAZOS_DO_EMPRESTIMO.map((p) => (
+                    <option key={p} value={p}>
+                      {t("{n} meses", { n: p })}
+                    </option>
+                  ))}
+                </select>
+                {valor > 0 && valor <= oferta.limite && (
+                  <span className="text-xs text-suave">
+                    {t("Parcela de {parcela} por mês (total de {total}).", {
+                      parcela: dinheiro(parcelaDoEmprestimo(valor, oferta.taxa, prazo)),
+                      total: dinheiro(parcelaDoEmprestimo(valor, oferta.taxa, prazo) * prazo),
+                    })}
+                  </span>
+                )}
+                <Botao
+                  variante="primario"
+                  disabled={valor <= 0 || valor > oferta.limite}
+                  onClick={() => {
+                    mudar((x) => pegarEmprestimoBancario(x, mundo, valor, prazo).carreira);
+                    setValor(0);
+                  }}
+                >
+                  {t("Pegar empréstimo")}
+                </Botao>
+              </div>
+              <p className="text-xs text-suave">
+                {t(
+                  "A parcela sai todo dia 1, depois dos salários. Parcela sem caixa atrasa com multa de 2%; três atrasos e o crédito acaba.",
+                )}
+              </p>
+            </div>
+          ) : (
+            <p className="text-sm text-[#ffc38a]">
+              {oferta.motivo === "inadimplente"
+                ? t("Crédito negado: o clube atrasou parcelas demais.")
+                : oferta.motivo === "divida"
+                  ? t("Crédito negado: a dívida já passa da receita de um ano.")
+                  : t("Crédito esgotado: o clube já deve ao banco o máximo que ele empresta.")}
+            </p>
+          )}
+          {(c.emprestimosBancarios ?? []).length > 0 && (
+            <table className={`mt-3 ${TABELA.tabela}`}>
+              <thead>
+                <tr>
+                  <th className={TABELA.cabeca}>{t("Início")}</th>
+                  <th className={TABELA.cabecaNum}>{t("Valor")}</th>
+                  <th className={TABELA.cabecaNum}>{t("Saldo")}</th>
+                  <th className={TABELA.cabecaNum}>{t("Parcela")}</th>
+                  <th className={TABELA.cabecaNum}>{t("Restam")}</th>
+                  <th className={TABELA.cabeca} />
+                </tr>
+              </thead>
+              <tbody>
+                {(c.emprestimosBancarios ?? []).map((e) => (
+                  <tr key={e.id} className={TABELA.linha}>
+                    <td className={TABELA.celula}>{e.inicio.split("-").reverse().join("/")}</td>
+                    <td className={TABELA.celulaNum}>{dinheiro(e.valor)}</td>
+                    <td className={TABELA.celulaNum}>{dinheiro(e.saldo)}</td>
+                    <td className={TABELA.celulaNum}>{dinheiro(e.parcela)}</td>
+                    <td className={TABELA.celulaNum}>
+                      {e.restantes}
+                      {e.atrasos ? (
+                        <span className="ml-1 text-xs text-[#ff8a7a]">
+                          {t("({n} atrasos)", { n: e.atrasos })}
+                        </span>
+                      ) : null}
+                    </td>
+                    <td className={TABELA.celulaNum}>
+                      <button
+                        type="button"
+                        className={botao}
+                        disabled={caixa < e.saldo}
+                        onClick={() => mudar((x) => quitarEmprestimo(x, mundo, e.id))}
+                      >
+                        {t("Quitar")}
+                      </button>
                     </td>
                   </tr>
                 ))}
-              <tr className="font-bold">
-                <td className="py-1 pr-2">{t("Saldo fixo do mês")}</td>
-                <td className="py-1 text-right">
-                  <Valor v={saldoFixo} />
-                </td>
-              </tr>
-            </tbody>
-          </table>
-          <p className="mt-1 max-w-md text-xs text-suave">
-            {t(
-              "Entra e sai todo dia 1. A bilheteria entra a cada jogo em casa; título e vice dão premiação.",
-            )}
-          </p>
-        </div>
-      </section>
+              </tbody>
+            </table>
+          )}
+        </Painel>
+      )}
 
-      <PainelDoEstadio c={c} montado={montado} mudar={mudar} />
-
-      <section>
-        <h2 className="mb-2 font-placar text-xl font-bold">{t("Banco")}</h2>
-        {oferta.tipo === "ok" ? (
-          <div className="flex flex-col gap-1 text-sm">
-            <p>
-              {t("Crédito disponível: até {limite}, com juros de {taxa}% ao mês.", {
-                limite: dinheiro(oferta.limite),
-                taxa: Math.round(oferta.taxa * 1000) / 10,
-              })}
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <CampoDeDinheiro
-                className={`${estiloCampo} w-40!`}
-                valor={valor}
-                min={0}
-                max={oferta.limite}
-                onMudar={setValor}
-              />
-              <select
-                className={`${estiloCampo} w-36!`}
-                value={prazo}
-                onChange={(e) => setPrazo(Number(e.target.value))}
-              >
-                {PRAZOS_DO_EMPRESTIMO.map((p) => (
-                  <option key={p} value={p}>
-                    {t("{n} meses", { n: p })}
-                  </option>
-                ))}
-              </select>
-              {valor > 0 && valor <= oferta.limite && (
-                <span className="text-xs text-suave">
-                  {t("Parcela de {parcela} por mês (total de {total}).", {
-                    parcela: dinheiro(parcelaDoEmprestimo(valor, oferta.taxa, prazo)),
-                    total: dinheiro(parcelaDoEmprestimo(valor, oferta.taxa, prazo) * prazo),
-                  })}
-                </span>
-              )}
-              <button
-                type="button"
-                className={botao}
-                disabled={valor <= 0 || valor > oferta.limite}
-                onClick={() => {
-                  mudar((x) => pegarEmprestimoBancario(x, mundo, valor, prazo).carreira);
-                  setValor(0);
-                }}
-              >
-                {t("Pegar empréstimo")}
-              </button>
-            </div>
-            <p className="text-xs text-suave">
-              {t(
-                "A parcela sai todo dia 1, depois dos salários. Parcela sem caixa atrasa com multa de 2%; três atrasos e o crédito acaba.",
-              )}
-            </p>
-          </div>
-        ) : (
-          <p className="text-sm text-[#ffc38a]">
-            {oferta.motivo === "inadimplente"
-              ? t("Crédito negado: o clube atrasou parcelas demais.")
-              : oferta.motivo === "divida"
-                ? t("Crédito negado: a dívida já passa da receita de um ano.")
-                : t("Crédito esgotado: o clube já deve ao banco o máximo que ele empresta.")}
-          </p>
-        )}
-        {(c.emprestimosBancarios ?? []).length > 0 && (
-          <table className="mt-2 w-full max-w-2xl text-sm">
-            <thead className="text-left text-xs text-suave">
-              <tr>
-                <th className="py-1 pr-2">{t("Início")}</th>
-                <th className="py-1 pr-2 text-right">{t("Valor")}</th>
-                <th className="py-1 pr-2 text-right">{t("Saldo")}</th>
-                <th className="py-1 pr-2 text-right">{t("Parcela")}</th>
-                <th className="py-1 pr-2 text-right">{t("Restam")}</th>
-                <th className="py-1" />
-              </tr>
-            </thead>
-            <tbody>
-              {(c.emprestimosBancarios ?? []).map((e) => (
-                <tr key={e.id} className="border-b border-white/5">
-                  <td className="py-1 pr-2">{e.inicio.split("-").reverse().join("/")}</td>
-                  <td className="py-1 pr-2 text-right">{dinheiro(e.valor)}</td>
-                  <td className="py-1 pr-2 text-right">{dinheiro(e.saldo)}</td>
-                  <td className="py-1 pr-2 text-right">{dinheiro(e.parcela)}</td>
-                  <td className="py-1 pr-2 text-right">
-                    {e.restantes}
-                    {e.atrasos ? (
-                      <span className="ml-1 text-xs text-[#ff8a7a]">
-                        {t("({n} atrasos)", { n: e.atrasos })}
-                      </span>
-                    ) : null}
-                  </td>
-                  <td className="py-1 text-right">
-                    <button
-                      type="button"
-                      className={botao}
-                      disabled={caixa < e.saldo}
-                      onClick={() => mudar((x) => quitarEmprestimo(x, mundo, e.id))}
-                    >
-                      {t("Quitar")}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
-
-      <section>
-        <h2 className="mb-2 font-placar text-xl font-bold">{t("Extrato")}</h2>
-        {meses.length ? (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="text-left text-xs text-suave">
+      {parte === "extrato" && (
+        <Painel
+          titulo={t("Extrato")}
+          descricao={t(
+            "Os últimos 12 meses, do mais recente ao mais antigo. Clique num mês para ver o detalhe.",
+          )}
+        >
+          {meses.length ? (
+            <table className={TABELA.tabela}>
+              <thead>
                 <tr>
-                  <th className="py-1 pr-3">{t("Mês")}</th>
-                  {[...RECEITAS, ...DESPESAS].map((k) => (
-                    <th key={k} className="py-1 pr-3 text-right">
-                      {NOME[k]}
-                    </th>
-                  ))}
-                  <th className="py-1 pr-3 text-right">{t("Vendas")}</th>
-                  <th className="py-1 pr-3 text-right">{t("Compras")}</th>
-                  <th className="py-1 text-right">{t("Saldo")}</th>
+                  <th className={TABELA.cabeca}>{t("Mês")}</th>
+                  <th className={TABELA.cabecaNum}>{t("Entradas")}</th>
+                  <th className={TABELA.cabecaNum}>{t("Saídas")}</th>
+                  <th className={TABELA.cabecaNum}>{t("Vendas")}</th>
+                  <th className={TABELA.cabecaNum}>{t("Compras")}</th>
+                  <th className={TABELA.cabecaNum}>{t("Saldo")}</th>
                 </tr>
               </thead>
               <tbody>
                 {meses.map((m) => {
                   const tr = transferenciasDoMes(m.mes);
-                  const saldo =
-                    Object.values(m.valores).reduce((s, v) => s + (v ?? 0), 0) +
-                    tr.vendas -
-                    tr.compras;
+                  const valores = Object.values(m.valores).map((v) => v ?? 0);
+                  const entradas = valores.filter((v) => v > 0).reduce((x, v) => x + v, 0);
+                  const saidas = valores.filter((v) => v < 0).reduce((x, v) => x + v, 0);
+                  const saldo = entradas + saidas + tr.vendas - tr.compras;
+                  const aberto = mesAberto === m.mes;
+                  const itens = [...RECEITAS, ...DESPESAS].filter((k) => m.valores[k]);
                   return (
-                    <tr key={m.mes} className="border-b border-white/5">
-                      <td className="py-1 pr-3 whitespace-nowrap">
-                        {m.mes.slice(5)}/{m.mes.slice(0, 4)}
-                        {m.jogosEmCasa ? (
-                          <span className="ml-1 text-xs text-suave">
-                            {t("({n} em casa, {publico} pagantes)", {
-                              n: m.jogosEmCasa,
-                              publico: Math.round(m.publico ?? 0).toLocaleString(locale()),
-                            })}
+                    <Fragment key={m.mes}>
+                      <tr
+                        className={`${TABELA.linha} cursor-pointer ${aberto ? "bg-white/[0.04]" : ""}`}
+                        onClick={() => setMesAberto(aberto ? "" : m.mes)}
+                      >
+                        <td className={`${TABELA.celula} whitespace-nowrap`}>
+                          <span className="mr-1.5 inline-block w-3 text-suave">
+                            {aberto ? "▾" : "▸"}
                           </span>
-                        ) : null}
-                      </td>
-                      {[...RECEITAS, ...DESPESAS].map((k) => (
-                        <td key={k} className="py-1 pr-3 text-right">
-                          {m.valores[k] ? <Valor v={m.valores[k] ?? 0} /> : "—"}
+                          <b>
+                            {m.mes.slice(5)}/{m.mes.slice(0, 4)}
+                          </b>
+                          {m.jogosEmCasa ? (
+                            <span className="ml-2 text-xs text-suave">
+                              {t("({n} em casa, {publico} pagantes)", {
+                                n: m.jogosEmCasa,
+                                publico: Math.round(m.publico ?? 0).toLocaleString(locale()),
+                              })}
+                            </span>
+                          ) : null}
                         </td>
-                      ))}
-                      <td className="py-1 pr-3 text-right">
-                        {tr.vendas ? <Valor v={tr.vendas} /> : "—"}
-                      </td>
-                      <td className="py-1 pr-3 text-right">
-                        {tr.compras ? <Valor v={-tr.compras} /> : "—"}
-                      </td>
-                      <td className="py-1 text-right font-bold">
-                        <Valor v={saldo} />
-                      </td>
-                    </tr>
+                        <td className={TABELA.celulaNum}>
+                          {entradas ? <Valor v={entradas} /> : "—"}
+                        </td>
+                        <td className={TABELA.celulaNum}>{saidas ? <Valor v={saidas} /> : "—"}</td>
+                        <td className={TABELA.celulaNum}>
+                          {tr.vendas ? <Valor v={tr.vendas} /> : "—"}
+                        </td>
+                        <td className={TABELA.celulaNum}>
+                          {tr.compras ? <Valor v={-tr.compras} /> : "—"}
+                        </td>
+                        <td className={`${TABELA.celulaNum} font-bold`}>
+                          <Valor v={saldo} />
+                        </td>
+                      </tr>
+                      {aberto && (
+                        <tr>
+                          <td colSpan={6} className="px-2 pb-3">
+                            <div
+                              className={`grid gap-x-6 gap-y-1 p-3 text-sm sm:grid-cols-2 lg:grid-cols-3 ${BLOCO}`}
+                            >
+                              {itens.map((k) => (
+                                <div key={k} className="flex justify-between gap-3 py-0.5">
+                                  <span className="text-suave">{NOME[k]}</span>
+                                  <Valor v={m.valores[k] ?? 0} />
+                                </div>
+                              ))}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
                   );
                 })}
               </tbody>
             </table>
-          </div>
-        ) : (
-          <p className="text-sm text-suave">
-            {t("O extrato começa no primeiro jogo em casa ou no primeiro dia do mês.")}
-          </p>
-        )}
-      </section>
-
-      <section>
-        <h2 className="mb-2 font-placar text-xl font-bold">{t("Maiores salários")}</h2>
-        <table className="w-full max-w-lg text-sm">
-          <tbody>
-            {salarios.map(({ j, salario }) => (
-              <tr key={j.id} className="border-b border-white/5">
-                <td className="py-1 pr-2 text-xs font-bold text-suave">
-                  {NOME_POSICAO[j.posicao]}
-                </td>
-                <td className="py-1 pr-2">{j.nome}</td>
-                <td className="py-1 text-right">{dinheiro(salario)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
+          ) : (
+            <p className="text-sm text-suave">
+              {t("O extrato começa no primeiro jogo em casa ou no primeiro dia do mês.")}
+            </p>
+          )}
+        </Painel>
+      )}
     </div>
   );
 }

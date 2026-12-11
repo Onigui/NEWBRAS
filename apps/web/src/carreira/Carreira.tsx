@@ -1066,6 +1066,8 @@ const ABAS_NO_VISUAL_NOVO = new Set<string>([
   "selecoes",
   "base",
   "mercado",
+  "financas",
+  "premios",
 ]);
 
 function ParteDaEscalacao({
