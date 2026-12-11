@@ -659,7 +659,7 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
           </aside>
         )}
         <main className="flex min-w-0 flex-1 flex-col gap-4 p-4 lg:p-6">
-          <PainelDoAvanco c={c} avanco={avanco} />
+          <PainelDoAvanco c={c} mundo={mundo} avanco={avanco} />
           <PainelDeEmprego c={c} montado={montado} mudar={mudar} />
           {!semClube && <Sondagens c={c} montado={montado} mudar={mudar} />}
           {!semClube && <Conversas c={c} montado={montado} mudar={mudar} />}

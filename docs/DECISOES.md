@@ -2753,3 +2753,13 @@ O dono mandou capturas de várias telas que a 16c não tinha refeito: Escalaçã
 - **Notícias:** a joia aprovada (estimativa de 80 ou mais) vira notícia ("Joia na base: o clube acertou com…"); os outros garotos saem numa nota curta com o custo.
 - **Na tela:** números com casa decimal (as médias) aparecem no formato do idioma (7,2).
 - **Motor 0.85.0.** A quarta parte é a comissão técnica.
+
+## 16c, parte 9: o avanço do calendário em pop-up (pedido do dono, 11/12/2026)
+
+O painel do avanço (as datas passando até o jogo) ainda estava no visual antigo, no alto da página. O dono pediu um pop-up na página toda, que vire a animação dominante, para ter atenção total quando algo aparece. Como é correção do que já existe, entra agora.
+
+- **Página toda:** o fundo escurece e desfoca o jogo. No centro, a folha do calendário grande (o dia em letras de placar, o dia da semana numa faixa dourada) vira a cada dia, com a barra do tempo embaixo.
+- **O próximo jogo:** escudo, adversário, competição e quantos dias faltam. Embaixo, uma régua com os dias até o jogo: os que passaram em ouro claro, o de hoje com contorno e o do jogo com a bola. Se o jogo estiver longe, a régua mostra as últimas duas semanas.
+- **Os controles:** "Parar aqui" grande. Parado, aparecem "Continuar avançando" e "Voltar ao jogo". A velocidade virou um seletor (lenta, normal, rápida), e "Pular tudo até o jogo" mantém a confirmação. Esc para o avanço; parado, Esc volta ao jogo.
+- **Quando algo pede resposta** (proposta, conversa, decisão, dia do jogo), o avanço para e o motivo aparece num quadro dourado em destaque, com "Ver agora" (ou "Ir para o jogo") e "Continuar avançando". Quando o próprio técnico para, ou no "Avançar um dia", o aviso fica discreto.
+- **As novidades** chegam numa coluna ao lado, em blocos com a data.
