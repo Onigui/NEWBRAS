@@ -81,7 +81,7 @@ import { reservasDaCompeticao } from "@newbras/data";
 import { PainelDoAvanco, useAvanco } from "./Avanco";
 import { avisosDasAbas, type AvisoDaAba } from "./avisosDasAbas";
 import { Cobradores } from "./Cobradores";
-import { SubAbas } from "../components/Painel";
+import { PAINEL, SubAbas } from "../components/Painel";
 import { CenaDoCalendario } from "./CenasDoCalendario";
 import { CenaDoSorteio } from "./CenaDoSorteio";
 import { Comemoracao } from "./Comemoracao";
@@ -802,9 +802,7 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
             <>
               <section
                 className={
-                  abaVisivel && ABAS_NO_VISUAL_NOVO.has(abaVisivel)
-                    ? ""
-                    : "rounded-xl border border-placar-borda bg-placar p-4"
+                  abaVisivel && ABAS_NO_VISUAL_NOVO.has(abaVisivel) ? "" : `${PAINEL} p-4 md:p-5`
                 }
               >
                 {abaVisivel === null ? (
