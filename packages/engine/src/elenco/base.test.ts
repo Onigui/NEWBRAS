@@ -23,7 +23,13 @@ import {
   olheirosDisponiveis,
   podePromover,
   promover,
+  convidarParaTeste,
+  DIAS_DE_TESTE,
+  emTeste,
+  mediaDoTeste,
+  type Relatorio,
 } from "./base";
+import { aprovarProspecto, custoDeFormacao, impedimentoDaAprovacao } from "./formacao";
 import { mundoNaData } from "./mundo";
 import { melhorarBase } from "../financas/estruturaDaBase";
 import { caixaDe } from "../mercado/comum";
@@ -237,5 +243,81 @@ describe("chamados da base (pedido do dono)", () => {
         .elenco("clube")
         .filter((j) => j.id === "quase20"),
     ).toHaveLength(1);
+  });
+
+  it("17n: período de testes, outros clubes de olho e custo de formação", () => {
+    const m = mundo();
+    let c = nova(m);
+    const o = olheirosDisponiveis(c, m)[0]!;
+    c = contratarOlheiro(c, m, o.id);
+    c = enviarOlheiro(c, m, o.id, "BRA", 3);
+    const avancar = (dias: number) => {
+      for (let d = 0; d < dias; d++) {
+        const data = somarDias(c.data, 1);
+        const r = diaDaBase({ ...c, data }, m, data, false);
+        c = { ...c, data, ...(r.base ? { base: r.base } : {}) };
+      }
+    };
+    while (!c.base?.relatorios.length) avancar(1);
+    const r = c.base.relatorios[0]!;
+    // O teste: uma nota por dia, sete dias; no fim, três jogos a mais no relatório.
+    c = convidarParaTeste(c, m, r.id);
+    expect(emTeste(c.base!.relatorios.find((x) => x.id === r.id)!)).toBe(true);
+    expect(convidarParaTeste(c, m, r.id)).toBe(c);
+    avancar(DIAS_DE_TESTE);
+    const testado = c.base!.relatorios.find((x) => x.id === r.id)!;
+    expect(testado.teste?.notas).toHaveLength(DIAS_DE_TESTE);
+    expect(emTeste(testado)).toBe(false);
+    expect(testado.observacoes).toBeGreaterThan(r.observacoes ?? 1);
+    const media = mediaDoTeste(testado)!;
+    expect(media).toBeGreaterThanOrEqual(1);
+    expect(media).toBeLessThanOrEqual(10);
+    // O custo de formação sobe com a estimativa e com a disputa.
+    const caro: Relatorio = { ...testado, faixa: [84, 90] };
+    expect(custoDeFormacao(m, caro, c.data)).toBeGreaterThan(custoDeFormacao(m, testado, c.data));
+    expect(custoDeFormacao(m, { ...testado, interessados: 2 }, c.data)).toBeGreaterThan(
+      custoDeFormacao(m, testado, c.data),
+    );
+    // Sem caixa, não traz; com caixa, traz, paga e dá notícia.
+    const custo = custoDeFormacao(m, testado, c.data);
+    expect(impedimentoDaAprovacao({ ...c, caixa: custo - 1 }, m, r.id)).toBe("sem-caixa");
+    const caixa = caixaDe(c, m);
+    const antes = baseDe(c, m).jogadores.length;
+    const depois = aprovarProspecto(c, m, r.id);
+    expect(baseDe(depois, m).jogadores.length).toBe(antes + 1);
+    expect(caixaDe(depois, m)).toBe(caixa - custo);
+    expect(depois.noticias[0]?.params?.custo).toBe(custo);
+  });
+
+  it("17n: com outros clubes de olho, o garoto às vezes acerta com outro", () => {
+    const m = mundo();
+    let c = nova(m);
+    c = contratarOlheiro(c, m, olheirosDisponiveis(c, m)[0]!.id);
+    c = enviarOlheiro(c, m, c.base!.olheiros[0]!.id, "BRA", 1);
+    while (!c.base?.relatorios.length) {
+      const data = somarDias(c.data, 1);
+      const r = diaDaBase({ ...c, data }, m, data, false);
+      c = { ...c, data, ...(r.base ? { base: r.base } : {}) };
+    }
+    const modelo = c.base.relatorios[0]!;
+    const disputados = Array.from({ length: 40 }, (_, i) => ({
+      ...modelo,
+      id: `disputado-${i}`,
+      ultima: c.data,
+      interessados: 3,
+    }));
+    // Um deles em teste: ninguém leva enquanto ele treina com a base.
+    disputados[0] = { ...disputados[0]!, teste: { inicio: c.data, notas: [] } };
+    const base = { ...c.base, olheiros: [], relatorios: disputados };
+    let d: Carreira = { ...c, base };
+    for (let i = 0; i < 30; i++) {
+      const data = somarDias(d.data, 1);
+      const r = diaDaBase({ ...d, data }, m, data, false);
+      d = { ...d, data, ...(r.base ? { base: r.base } : {}) };
+    }
+    const sobraram = d.base!.relatorios.length;
+    expect(sobraram).toBeLessThan(40);
+    expect(sobraram).toBeGreaterThan(0);
+    expect(d.base!.relatorios.some((x) => x.id === "disputado-0")).toBe(true);
   });
 });

@@ -29,6 +29,7 @@ import { gerarNome } from "../gerador/nomes";
 import { Rng } from "../rng";
 import { completar, forcaNaIdade, type Geracao } from "./evolucao";
 import { diaDasCompeticoesDaBase, type CompeticaoDaBase } from "./competicoesDaBase";
+import { personalidadeDe } from "./personalidade";
 import {
   bateComOPerfil,
   faixaVista,
@@ -59,6 +60,12 @@ export const OLHEIROS_MAXIMO = 3;
 export const MESES_DE_MISSAO = [1, 2, 3, 6] as const;
 /** O relatório some depois desses dias sem resposta. */
 const DIAS_DO_RELATORIO = 45;
+/** Dias do período de testes (17n): uma nota por dia de treino com a base. */
+export const DIAS_DE_TESTE = 7;
+/** Garotos em teste ao mesmo tempo. */
+export const TESTES_MAXIMO = 3;
+/** No teste, o técnico vê o garoto de perto: o relatório ganha esses jogos observados. */
+const JOGOS_DO_TESTE = 3;
 /** Elenco profissional máximo (o mesmo do banco). */
 const ELENCO_MAXIMO = 30;
 
@@ -106,6 +113,37 @@ export interface Relatorio {
   observacoes?: number;
   /** A última vez que o olheiro viu o garoto (o relatório vale 45 dias a partir daí). */
   ultima?: string;
+  /** Outros clubes de olho no garoto (17n): com eles, ele pode acertar com outro clube. */
+  interessados?: number;
+  /** Período de testes (17n): uma nota por dia de treino com a base. */
+  teste?: { inicio: string; notas: number[] };
+}
+
+/** O garoto está no período de testes (ninguém leva enquanto isso). */
+export const emTeste = (r: Pick<Relatorio, "teste">) =>
+  !!r.teste && r.teste.notas.length < DIAS_DE_TESTE;
+
+/** Média das notas do teste (sem notas, indefinida). */
+export function mediaDoTeste(r: Pick<Relatorio, "teste">): number | undefined {
+  const n = r.teste?.notas ?? [];
+  return n.length ? Math.round((n.reduce((a, b) => a + b, 0) / n.length) * 10) / 10 : undefined;
+}
+
+/** Quanto o talento de verdade chama a atenção dos outros clubes (de 0,04 a 0,7). */
+const atracao = (potencialReal: number) => Math.max(0.04, Math.min(0.7, (potencialReal - 68) / 30));
+
+/** A nota de um dia de treino no teste: talento, força, profissionalismo e o acaso do dia. */
+function notaDoTreino(c: Carreira, r: Relatorio, data: string, estrutura: number): number {
+  const rng = new Rng(`${c.semente}:teste:${r.id}:${data}`);
+  const jeito = personalidadeDe(r.jogador);
+  const v =
+    5.5 +
+    (r.potencialReal - 72) / 5 +
+    (r.jogador.forca - 60) / 20 +
+    (jeito.profissionalismo - 10) / 12 +
+    // Estrutura melhor, avaliação mais limpa.
+    rng.normal(0, 1.3 - 0.15 * (estrutura - 1));
+  return Math.max(1, Math.min(10, Math.round(v * 2) / 2));
 }
 
 /** O que o olheiro sabe para avaliar um garoto daquele país. */
@@ -417,6 +455,10 @@ function prospecto(
   const potencialReal = j.potencial;
   const observacoes = 1 + (o.nivel >= 4 ? 1 : 0) + (ctx.conheceARegiao ? 1 : 0);
   const r = { id, jogador: j, potencialReal, observacoes };
+  // Outros clubes de olho: quanto mais talento de verdade, mais gente vê.
+  const interesse = new Rng(`${c.semente}:interesse:${id}`);
+  const chance = atracao(potencialReal);
+  const interessados = [0, 1, 2].filter(() => interesse.chance(chance)).length;
   return {
     id,
     data,
@@ -427,6 +469,7 @@ function prospecto(
     faixa: faixaVista(r, ctx),
     observacoes,
     ultima: data,
+    ...(interessados ? { interessados } : {}),
   };
 }
 
@@ -448,6 +491,30 @@ export function contratarProspecto(c: Carreira, mundo: Mundo, relatorio: string)
       relatorios: base.relatorios.filter((x) => x.id !== relatorio),
       olheiros: base.olheiros.map((o) =>
         o.id === r.olheiro ? { ...o, feitos: (o.feitos ?? 0) + 1 } : o,
+      ),
+    },
+  };
+}
+
+/** Chama o garoto do relatório para uma semana de testes com a base (17n). */
+export function convidarParaTeste(c: Carreira, mundo: Mundo, relatorio: string): Carreira {
+  const base = baseDe(c, mundo);
+  const r = base.relatorios.find((x) => x.id === relatorio);
+  if (!r || r.teste || base.relatorios.filter(emTeste).length >= TESTES_MAXIMO) return c;
+  const noticia: Noticia = {
+    data: c.data,
+    tipo: "elenco",
+    ...marcar("{jogador} chegou para uma semana de testes com a base.", {
+      jogador: r.jogador.nome,
+    }),
+  };
+  return {
+    ...c,
+    noticias: [noticia, ...c.noticias],
+    base: {
+      ...base,
+      relatorios: base.relatorios.map((x) =>
+        x.id === relatorio ? { ...x, teste: { inicio: c.data, notas: [] } } : x,
       ),
     },
   };
@@ -650,9 +717,68 @@ export function diaDaBase(
     return { base: c.base, noticias: [] };
   let base = baseDe(c, mundo);
   const noticias: Noticia[] = [];
-  const relatorios = base.relatorios.filter(
-    (r) => somarDias(r.ultima ?? r.data, DIAS_DO_RELATORIO) > data,
-  );
+  const estruturaHoje = nivelDaBase({ ...c, base }, mundo);
+  const relatorios: Relatorio[] = [];
+  for (const r of base.relatorios) {
+    // O período de testes: uma nota por dia; no fim, o técnico conhece melhor o garoto.
+    if (emTeste(r)) {
+      const notas = [...r.teste!.notas, notaDoTreino(c, r, data, estruturaHoje)];
+      const fim = notas.length >= DIAS_DE_TESTE;
+      const novo: Relatorio = {
+        ...r,
+        teste: { ...r.teste!, notas },
+        ...(fim
+          ? {
+              observacoes: Math.min(OBSERVACOES_MAXIMAS, (r.observacoes ?? 1) + JOGOS_DO_TESTE),
+              ultima: data,
+            }
+          : {}),
+      };
+      if (fim)
+        noticias.push({
+          data,
+          tipo: "elenco",
+          ...marcar(
+            "Fim do teste de {jogador}: média {media} nos treinos. Aprove ou dispense na aba Base.",
+            { jogador: r.jogador.nome, media: mediaDoTeste(novo) ?? 0 },
+          ),
+        });
+      relatorios.push(novo);
+      continue;
+    }
+    if (somarDias(r.ultima ?? r.data, DIAS_DO_RELATORIO) <= data) continue;
+    // A cada 10 dias, os outros clubes: chega mais um de olho, ou um deles leva o garoto.
+    if (Number(data.slice(8, 10)) % 10 === 0) {
+      const rng = new Rng(`${c.semente}:interesse:${r.id}:${data}`);
+      const n = r.interessados ?? 0;
+      if (n && rng.chance(0.06 * n)) {
+        noticias.push({
+          data,
+          tipo: "elenco",
+          ...marcar("Demorou demais: {jogador} ({pais}) acertou com outro clube.", {
+            jogador: r.jogador.nome,
+            pais: mundo.pais(r.pais)?.nome ?? r.pais,
+          }),
+        });
+        continue;
+      }
+      if (n < 3 && rng.chance(0.12 * atracao(r.potencialReal))) {
+        const estimado = (r.faixa[0] + r.faixa[1]) / 2;
+        if (estimado >= 75 && n + 1 >= 2)
+          noticias.push({
+            data,
+            tipo: "elenco",
+            ...marcar("Mais um clube de olho em {jogador}: agora são {n}. Decida logo.", {
+              jogador: r.jogador.nome,
+              n: n + 1,
+            }),
+          });
+        relatorios.push({ ...r, interessados: n + 1 });
+        continue;
+      }
+    }
+    relatorios.push(r);
+  }
   const olheiros = base.olheiros.map((o) => {
     if (!o.missao) return o;
     if (o.missao.ate <= data) {

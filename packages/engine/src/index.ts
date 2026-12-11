@@ -15,7 +15,7 @@ export {
 export { convocar, TAMANHO_DA_CONVOCACAO, VAGAS_DA_CONVOCACAO } from "./selecoes/convocacao";
 
 /** Versão do motor. Muda quando o resultado de uma mesma semente pode mudar. */
-export const ENGINE_VERSION = "0.84.0";
+export const ENGINE_VERSION = "0.85.0";
 export {
   CHANCE_DE_AMISTOSO,
   diasDosAmistosos,
@@ -84,6 +84,11 @@ export {
   contratarOlheiro,
   contextoDoOlheiro,
   contratarProspecto,
+  convidarParaTeste,
+  DIAS_DE_TESTE,
+  emTeste,
+  mediaDoTeste,
+  TESTES_MAXIMO,
   demitirOlheiro,
   descartarRelatorio,
   dispensarDaBase,
@@ -102,6 +107,7 @@ export {
   type Olheiro,
   type Relatorio,
 } from "./elenco/base";
+export { aprovarProspecto, custoDeFormacao, impedimentoDaAprovacao } from "./elenco/formacao";
 export {
   aceitaOClube,
   aceitarProposta,

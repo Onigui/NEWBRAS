@@ -2734,3 +2734,22 @@ O dono mandou capturas de várias telas que a 16c não tinha refeito: Escalaçã
 - **9i, Plantel e moldura:**
   - o treino do Plantel vira um bloco: título no estilo do placar, o botão do coletivo no padrão novo e a semana em sete quadros (hoje em ouro), em vez de uma fileira de etiquetas apertadas;
   - as telas que ainda usavam a moldura antiga (Plantel, Escalação e as telas raras) passam a usar o painel novo, com degradê e relevo.
+
+## 17n, terceira parte: período de testes, outros clubes e custo de formação (11/12/2026)
+
+- **Período de testes:** o botão "Chamar para testes" traz o garoto do relatório para uma semana de treino com a base, até 3 garotos ao mesmo tempo.
+  - Cada dia sai uma nota de 1 a 10 (de meio em meio ponto). Ela vem do talento de verdade, da força, do profissionalismo (17n, primeira parte) e do acaso do dia; com a estrutura da base melhor, o acaso pesa menos.
+  - No fim, a notícia traz a média, e o relatório ganha 3 jogos observados (o técnico viu de perto).
+  - Enquanto está no teste, nenhum outro clube leva o garoto, e o relatório não vence.
+- **Outros clubes de olho:**
+  - O relatório já chega com 0 a 3 clubes interessados. Quanto mais talento de verdade, mais chance de interessados, de 4% a 70% para cada um dos 3.
+  - A cada 10 dias, cada clube de olho dá 6% de chance de o garoto acertar com outro clube ("Demorou demais…"). Se ele não sair, pode chegar mais um interessado. Quando um garoto estimado em 75 ou mais passa a ter 2 interessados ou mais, sai um aviso.
+  - O cartão mostra "N clubes de olho" em vermelho.
+- **Custo de formação:** trazer para a base paga ao clube do garoto, em euros.
+  - O preço é de 20 mil vezes 2 elevado a (estimativa do primeiro relatório − 65) ÷ 5, sem olhar o potencial de verdade.
+  - Ele é multiplicado pelo país (1,5 no nível 1, 1 no 2 e 0,6 nos outros), pela idade (0,8 aos 15, 1 aos 16 e 1,2 aos 17) e por 1 + 0,25 por clube de olho.
+  - O valor fica entre 5 mil e 3 milhões e entra no extrato como "base".
+  - O botão mostra o preço ("Trazer por R$ …") e fica bloqueado sem caixa ou sem vaga.
+- **Notícias:** a joia aprovada (estimativa de 80 ou mais) vira notícia ("Joia na base: o clube acertou com…"); os outros garotos saem numa nota curta com o custo.
+- **Na tela:** números com casa decimal (as médias) aparecem no formato do idioma (7,2).
+- **Motor 0.85.0.** A quarta parte é a comissão técnica.

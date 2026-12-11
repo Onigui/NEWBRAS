@@ -57,7 +57,14 @@ export function comDinheiro(
   return Object.fromEntries(
     Object.entries(params ?? {}).map(([k, v]) => [
       k,
-      typeof v === "number" && DE_DINHEIRO.test(k) ? dinheiro(v) : v,
+      typeof v !== "number"
+        ? v
+        : DE_DINHEIRO.test(k)
+          ? dinheiro(v)
+          : // Número com casa decimal (média de notas): no formato do idioma.
+            Number.isInteger(v)
+            ? v
+            : v.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
     ]),
   );
 }

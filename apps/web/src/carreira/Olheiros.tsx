@@ -9,7 +9,14 @@ import {
   baseDe,
   contextoDoOlheiro,
   contratarOlheiro,
-  contratarProspecto,
+  aprovarProspecto,
+  convidarParaTeste,
+  custoDeFormacao,
+  DIAS_DE_TESTE,
+  emTeste,
+  impedimentoDaAprovacao,
+  mediaDoTeste,
+  TESTES_MAXIMO,
   demitirOlheiro,
   descartarRelatorio,
   enviarOlheiro,
@@ -32,7 +39,7 @@ import {
   type PerfilDaMissao,
   type Relatorio,
 } from "@newbras/engine";
-import { t } from "@newbras/textos";
+import { locale, t } from "@newbras/textos";
 import { dinheiro } from "../moeda";
 import { Botao, estiloCampo } from "../editor/ui";
 import { materialDaCarta } from "./CartaDoJogador";
@@ -210,6 +217,9 @@ export function RelatoriosDosOlheiros({
       <p className="mb-2 max-w-3xl text-xs text-suave">
         {t(
           "Cada relatório cresce com os jogos que o olheiro vê: primeiro a impressão, a partir de 3 jogos as notas e o físico, a partir de 5 as especialidades e o jeito do garoto. Olheiro bom erra pouco; o de 1 ou 2 estrelas às vezes erra feio. Relatório sem novidade some em 45 dias.",
+        )}{" "}
+        {t(
+          "Chame o garoto para uma semana de testes para vê-lo treinar com a base. Se outros clubes estiverem de olho, ele pode acertar com um deles enquanto você decide. Trazer para a base paga o custo de formação ao clube dele.",
         )}
       </p>
       {base.relatorios.length ? (
@@ -221,6 +231,11 @@ export function RelatoriosDosOlheiros({
             const idade = idadeEm(r.jogador.nascimento, c.data);
             const lembra = quemLembra(r.jogador, v.notas, elenco, c.data);
             const livre = base.olheiros.some((x) => x.id === o.id) && !o.missao;
+            const custo = custoDeFormacao(mundo, r, c.data);
+            const impedimento = impedimentoDaAprovacao(c, mundo, r.id);
+            const testando = emTeste(r);
+            const testesCheios = base.relatorios.filter(emTeste).length >= TESTES_MAXIMO;
+            const media = mediaDoTeste(r);
             const frase = [
               IMPRESSAO[v.impressao],
               v.fortes.length === 2 && v.fraca
@@ -260,6 +275,19 @@ export function RelatoriosDosOlheiros({
                         pais: mundo.pais(r.pais)?.nome ?? r.pais,
                       })}
                     </p>
+                    {(r.interessados ?? 0) > 0 && !testando && (
+                      <p
+                        className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-[#ff8a7a]/40 bg-[#ff8a7a]/10 px-2 py-0.5 text-[11px] font-bold text-[#ffb3a8]"
+                        title={t(
+                          "Outros clubes estão de olho: quanto mais você demora, maior a chance de ele acertar com um deles.",
+                        )}
+                      >
+                        <span aria-hidden="true">●</span>
+                        {r.interessados === 1
+                          ? t("1 clube de olho")
+                          : t("{n} clubes de olho", { n: r.interessados ?? 0 })}
+                      </p>
+                    )}
                   </div>
                   <Medalha forca={(v.faixa[0] + v.faixa[1]) / 2}>
                     <span className="font-placar text-2xl leading-none font-black">
@@ -286,6 +314,7 @@ export function RelatoriosDosOlheiros({
                   </div>
                   <BarraDeObservacao n={v.observacoes} />
                 </div>
+                {r.teste && <PainelDoTeste notas={r.teste.notas} media={media} />}
                 <blockquote className="rounded-xl border-l-2 border-canarinho bg-fundo/60 px-3 py-2 text-[13px] leading-snug italic">
                   “{frase}”
                 </blockquote>
@@ -332,12 +361,36 @@ export function RelatoriosDosOlheiros({
                   <Botao
                     variante="primario"
                     className={PEQUENO}
-                    disabled={lotada}
-                    title={lotada ? t("A base está cheia") : undefined}
-                    onClick={() => mudar((x) => contratarProspecto(x, mundo, r.id))}
+                    disabled={lotada || !!impedimento}
+                    title={
+                      lotada || impedimento === "sem-vaga"
+                        ? t("A base está cheia")
+                        : impedimento === "sem-caixa"
+                          ? t("Falta caixa para o custo de formação")
+                          : t("Paga {custo} de custo de formação ao clube dele.", {
+                              custo: dinheiro(custo),
+                            })
+                    }
+                    onClick={() => mudar((x) => aprovarProspecto(x, mundo, r.id))}
                   >
-                    {t("Trazer para a base")}
+                    {t("Trazer por {custo}", { custo: dinheiro(custo) })}
                   </Botao>
+                  {!r.teste && (
+                    <Botao
+                      className={PEQUENO}
+                      disabled={testesCheios}
+                      title={
+                        testesCheios
+                          ? t("Já há {n} garotos em teste.", { n: TESTES_MAXIMO })
+                          : t(
+                              "Uma semana treinando com a base, com uma nota por dia. Enquanto isso, nenhum outro clube leva o garoto.",
+                            )
+                      }
+                      onClick={() => mudar((x) => convidarParaTeste(x, mundo, r.id))}
+                    >
+                      {t("Chamar para testes")}
+                    </Botao>
+                  )}
                   <Botao
                     className={PEQUENO}
                     disabled={!livre}
@@ -368,6 +421,49 @@ export function RelatoriosDosOlheiros({
         <p className="text-sm text-suave">{t("Nenhum relatório. Mande um olheiro viajar.")}</p>
       )}
     </section>
+  );
+}
+
+const decimal = (n: number) =>
+  n.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/** As notas do período de testes: uma casa por dia, colorida pela nota. */
+function PainelDoTeste({ notas, media }: { notas: readonly number[]; media: number | undefined }) {
+  const fim = notas.length >= DIAS_DE_TESTE;
+  const cor = (n: number) =>
+    n >= 7.5
+      ? "bg-[#7ed37a]/20 text-[#a8e6a4] border-[#7ed37a]/40"
+      : n >= 5
+        ? "bg-canarinho/15 text-canarinho border-canarinho/40"
+        : "bg-[#ff8a7a]/15 text-[#ffb3a8] border-[#ff8a7a]/40";
+  return (
+    <div className="flex flex-col gap-1.5 rounded-xl border border-white/5 bg-fundo/50 p-2.5">
+      <div className="flex items-center justify-between text-[11px]">
+        <span className="font-bold text-suave">
+          {fim
+            ? t("Período de testes")
+            : t("Em teste: faltam {n} dias", { n: DIAS_DE_TESTE - notas.length })}
+        </span>
+        {media !== undefined && (
+          <span className="font-bold">{t("média {media}", { media: decimal(media) })}</span>
+        )}
+      </div>
+      <ol className="grid grid-cols-7 gap-1" aria-label={t("Notas dos treinos")}>
+        {Array.from({ length: DIAS_DE_TESTE }, (_, i) => {
+          const n = notas[i];
+          return (
+            <li
+              key={i}
+              className={`rounded-md border py-1 text-center font-placar text-sm leading-none font-black ${
+                n === undefined ? "border-white/5 text-white/20" : cor(n)
+              }`}
+            >
+              {n === undefined ? "·" : decimal(n)}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 
