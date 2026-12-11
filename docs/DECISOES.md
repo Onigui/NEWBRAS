@@ -2666,3 +2666,30 @@ Ideia do dono, avaliada e ajustada junto. Substitui e amplia a v1.2 ("liga onlin
     - a missão com a marca verde;
     - o formulário com o tipo da missão (talentos ou perfil).
 - **Motor 0.84.0.** Ficam para a terceira parte: o período de testes, os outros clubes interessados e o custo de formação. A quarta parte é a comissão técnica.
+
+## 16c, parte 9: as telas que ficaram no visual antigo (pedido do dono, 11/12/2026)
+
+O dono mandou capturas de várias telas que a 16c não tinha refeito: Escalação (capitão e cobradores lá embaixo), Jogos, Calendário, Competições, Seleções, Base (fora a parte dos olheiros), Mercado, Finanças e Prêmios. Algumas estavam também poluídas. Como é correção do que já existe, entra antes da terceira parte da 17n. Tudo segue o mesmo visual, sem exagero, e as telas cheias ganham abas internas.
+
+- **Peças comuns (`components/Painel.tsx`):**
+  - `Painel`: degradê do topo para o placar, borda fina, relevo e sombra, com título, descrição e ação no canto;
+  - `SubAbas`: um trilho com a aba atual em ouro e um número de pendências, quando houver;
+  - os estilos de `TABELA`;
+  - `Numero`: número grande com rótulo, como os cartões do Início;
+  - `BLOCO`: um grupo dentro do painel.
+- **As telas refeitas deixam de ter a moldura de fora** (`ABAS_NO_VISUAL_NOVO` em `Carreira.tsx`); cada uma monta os próprios painéis.
+- **9a, Escalação:** capitão e cobradores saem de baixo do campo e viram a terceira aba, "Capitão e bolas paradas", ao lado de "Escalação" e "Tática". O capitão e cada fundamento ganham um bloco próprio, com a melhor nota do elenco para comparar.
+- **9b, Jogos:**
+  - a agenda tem três filtros (Próximos, com o número de jogos; Resultados, do mais recente; Todos);
+  - as colunas são fixas, e as linhas alinham com ou sem cachê e botão;
+  - o placar fica colorido pelo resultado (verde, cinza ou vermelho);
+  - os convites de excursão e "Marcar amistoso" viram painéis.
+- **9b, Desmarcar amistoso** (antes sumia sem perguntar):
+  - agora abre uma janela que mostra o prejuízo: a multa, se houver, e o cachê que deixa de entrar;
+  - os botões são "Manter o jogo" e "Desmarcar e pagar a multa".
+  - No motor (`custoDeDesmarcar`, `desmarcarComCusto`): até 14 dias antes do jogo é de graça (só se perde o cachê previsto); mais perto, a multa é metade do cachê combinado ou, sem cachê, um valor pequeno pela receita do clube. A excursão aceita é contrato e sempre custa metade do cachê. A multa sai do caixa (linha "amistosos" das finanças) e vira notícia.
+- **9b, Calendário:**
+  - o mês tem botões redondos e a legenda vira selos;
+  - os dias ficam em blocos arredondados (temporada mais clara, férias mais escura), com o hoje brilhando em ouro;
+  - o jogo aparece com o escudo, o "@" quando é fora e o placar colorido;
+  - o dia escolhido abre num painel ao lado, com o "Marcar amistoso".

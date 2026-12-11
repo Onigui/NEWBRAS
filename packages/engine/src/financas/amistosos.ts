@@ -6,8 +6,8 @@
  */
 import { marcar } from "@newbras/textos";
 import type { Carreira, Compromisso, Mundo, Noticia } from "../carreira/carreira";
-import { marcarAmistoso, problemasDoAmistoso } from "../carreira/carreira";
-import { somarDias } from "../carreira/datas";
+import { desmarcarAmistoso, marcarAmistoso, problemasDoAmistoso } from "../carreira/carreira";
+import { diasEntre, somarDias } from "../carreira/datas";
 import { Rng } from "../rng";
 import { lancar, receitaAnual } from "./financas";
 
@@ -38,6 +38,54 @@ export function cacheDoAmistoso(
   if (pedido.mando === "casa" && adv - nosso >= 3)
     return -arredondar(receitaAnual(mundo, pedido.adversario) * 0.002 * peso(adv - nosso));
   return 0;
+}
+
+/** Dias antes do jogo a partir dos quais desmarcar custa multa. */
+export const DIAS_SEM_MULTA = 14;
+
+export interface CustoDeDesmarcar {
+  /** O cachê que o clube deixa de receber (0 se não ia receber nada). */
+  cachePerdido: number;
+  /** A multa paga ao outro clube ou ao organizador. */
+  multa: number;
+}
+
+/**
+ * O que custa desmarcar um amistoso (pedido do dono, 16c parte 9). O cachê que ia entrar se perde.
+ * A excursão aceita é contrato: desmarcar custa metade do cachê. Os outros amistosos só pagam multa
+ * a 14 dias ou menos do jogo: metade do cachê combinado ou, sem cachê, um valor pequeno pela
+ * receita do clube.
+ */
+export function custoDeDesmarcar(c: Carreira, mundo: Mundo, x: Compromisso): CustoDeDesmarcar {
+  if (x.tipo !== "amistoso" || x.resultado) return { cachePerdido: 0, multa: 0 };
+  const cache = cacheDoAmistoso(c, mundo, x);
+  const cachePerdido = Math.max(0, cache);
+  if (x.neutro && x.cache) return { cachePerdido, multa: arredondar(x.cache * 0.5) };
+  if (diasEntre(c.data, x.data) > DIAS_SEM_MULTA) return { cachePerdido, multa: 0 };
+  const piso = arredondar(receitaAnual(mundo, c.clube) * 0.0005);
+  return { cachePerdido, multa: Math.max(piso, arredondar(Math.abs(cache) * 0.5)) };
+}
+
+/** Desmarca o amistoso e paga a multa, se houver, com uma notícia. */
+export function desmarcarComCusto(c: Carreira, mundo: Mundo, id: string): Carreira {
+  const x = c.agenda.find((y) => y.id === id);
+  if (!x) return c;
+  const depois = desmarcarAmistoso(c, id);
+  if (depois === c) return c;
+  const { multa } = custoDeDesmarcar(c, mundo, x);
+  const adv = mundo.clube(x.adversario)?.nomeCurto ?? x.adversario;
+  const noticia: Noticia = {
+    data: c.data,
+    tipo: "calendario",
+    ...(multa
+      ? marcar("Amistoso contra {adversario} desmarcado. O clube pagou {multa} de multa.", {
+          adversario: adv,
+          multa,
+        })
+      : marcar("Amistoso contra {adversario} desmarcado.", { adversario: adv })),
+  };
+  const comNoticia = { ...depois, noticias: [noticia, ...depois.noticias] };
+  return multa ? lancar(comNoticia, mundo, c.data, { amistosos: -multa }) : comNoticia;
 }
 
 /** Lança o cachê do amistoso jogado (chamado ao registrar o jogo). */

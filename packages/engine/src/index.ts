@@ -196,7 +196,15 @@ export {
   type TracoDaPersonalidade,
 } from "./elenco/personalidade";
 export { partidaDaBase, proximoJogoDaBase, registrarJogoDaBase } from "./elenco/jogoDaBaseNoMotor";
-export { cacheDoAmistoso, responderConvite, type ConviteDeAmistoso } from "./financas/amistosos";
+export {
+  cacheDoAmistoso,
+  custoDeDesmarcar,
+  desmarcarComCusto,
+  DIAS_SEM_MULTA,
+  responderConvite,
+  type ConviteDeAmistoso,
+  type CustoDeDesmarcar,
+} from "./financas/amistosos";
 export {
   aceitarConvite,
   esperarConvites,

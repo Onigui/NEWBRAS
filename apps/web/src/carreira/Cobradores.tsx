@@ -8,6 +8,8 @@ import {
   type JogadorPartida,
 } from "@newbras/engine";
 import { t } from "@newbras/textos";
+import { BLOCO, Painel } from "../components/Painel";
+import { estiloCampo } from "../editor/ui";
 
 type Tipo = keyof CobradoresDoTime;
 
@@ -19,8 +21,7 @@ const TIPOS: { tipo: Tipo; nome: string; vagas: number }[] = [
 
 const ORDINAL = [t("1º"), t("2º"), t("3º")];
 
-const campo =
-  "rounded border border-placar-borda bg-placar px-1.5 py-1 text-xs text-cal focus:border-canarinho focus:outline-none";
+const campo = `${estiloCampo} w-full`;
 
 export function Cobradores({
   jogadores,
@@ -46,24 +47,24 @@ export function Cobradores({
     onMudar({ ...valor, [tipo]: limpa });
   };
   return (
-    <section className="flex flex-col gap-2 rounded border border-placar-borda p-3">
-      <div>
-        <h3 className="text-sm font-bold">{t("Capitão e cobradores")}</h3>
-        <p className="text-xs text-suave">
-          {t(
-            "Bate o primeiro da lista que estiver em campo; sem ninguém dela, o de melhor nota de cobrança. A nota soma vários fundamentos: no pênalti, finalização, frieza, precisão e força do chute; na falta, chute de longe, finalização, passe, curva e leitura da barreira; no escanteio, cruzamento, passe e visão. Os de pênalti também abrem a disputa de pênaltis, nessa ordem.",
-          )}
-        </p>
-      </div>
-      <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 text-sm">
+    <Painel
+      titulo={t("Capitão e bolas paradas")}
+      descricao={t(
+        "Bate o primeiro da lista que estiver em campo; sem ninguém dela, o de melhor nota. Os de pênalti também abrem a disputa de pênaltis, nessa ordem. A nota soma vários fundamentos: no pênalti, finalização, frieza, precisão e força do chute; na falta, chute de longe, finalização, passe, curva e leitura da barreira; no escanteio, cruzamento, passe e visão.",
+      )}
+    >
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         {capitao && (
-          <>
-            <label htmlFor="capitao" className="text-xs text-suave">
+          <div className={`flex flex-col gap-2 p-3 ${BLOCO}`}>
+            <label htmlFor="capitao" className="font-placar text-lg leading-none font-bold">
               {t("Capitão")}
             </label>
+            <p className="text-[11px] text-suave">
+              {t("A liderança dele segura a moral do time nos momentos difíceis.")}
+            </p>
             <select
               id="capitao"
-              className={`${campo} max-w-72`}
+              className={campo}
               value={capitao.atual ?? ""}
               onChange={(e) => e.target.value && capitao.onEscolher(e.target.value)}
             >
@@ -78,57 +79,64 @@ export function Cobradores({
                   </option>
                 ))}
             </select>
-          </>
+          </div>
         )}
         {TIPOS.map(({ tipo, nome, vagas }) => {
           const lista = valor?.[tipo] ?? [];
           const ordenados = [...jogadores].sort(
             (a, b) => notaDeCobranca(b, tipo) - notaDeCobranca(a, tipo),
           );
+          const melhor = ordenados[0];
           return (
-            <div key={tipo} className="contents">
-              <span className="text-xs text-suave">{nome}</span>
-              <div className="flex flex-wrap gap-2">
-                {Array.from({ length: vagas }, (_, i) => {
-                  const atual = lista[i] ?? "";
-                  // Sem o anterior escolhido, a vaga seguinte não abre.
-                  const aberta = i === 0 || !!lista[i - 1];
-                  return (
-                    <select
-                      key={i}
-                      aria-label={t("{fundamento}: {ordem} cobrador", {
-                        fundamento: nome,
-                        ordem: ORDINAL[i] ?? "",
-                      })}
-                      className={`${campo} max-w-52`}
-                      value={atual}
-                      disabled={!aberta}
-                      onChange={(e) => mudar(tipo, i, e.target.value)}
-                    >
-                      <option value="">
-                        {i === 0
-                          ? t("Automático")
-                          : t("{ordem}: ninguém", { ordem: ORDINAL[i] ?? "" })}
-                      </option>
-                      {ordenados
-                        .filter((j) => j.id === atual || !lista.includes(j.id))
-                        .map((j) => (
-                          <option key={j.id} value={j.id}>
-                            {t("{ordem} {jogador} ({valor})", {
-                              ordem: ORDINAL[i] ?? "",
-                              jogador: j.nome,
-                              valor: notaDeCobranca(j, tipo),
-                            })}
-                          </option>
-                        ))}
-                    </select>
-                  );
-                })}
-              </div>
+            <div key={tipo} className={`flex flex-col gap-2 p-3 ${BLOCO}`}>
+              <span className="font-placar text-lg leading-none font-bold">{nome}</span>
+              {melhor && (
+                <p className="text-[11px] text-suave">
+                  {t("Melhor nota: {jogador} ({valor})", {
+                    jogador: melhor.nome,
+                    valor: notaDeCobranca(melhor, tipo),
+                  })}
+                </p>
+              )}
+              {Array.from({ length: vagas }, (_, i) => {
+                const atual = lista[i] ?? "";
+                // Sem o anterior escolhido, a vaga seguinte não abre.
+                const aberta = i === 0 || !!lista[i - 1];
+                return (
+                  <select
+                    key={i}
+                    aria-label={t("{fundamento}: {ordem} cobrador", {
+                      fundamento: nome,
+                      ordem: ORDINAL[i] ?? "",
+                    })}
+                    className={`${campo} disabled:opacity-40`}
+                    value={atual}
+                    disabled={!aberta}
+                    onChange={(e) => mudar(tipo, i, e.target.value)}
+                  >
+                    <option value="">
+                      {i === 0
+                        ? t("Automático")
+                        : t("{ordem}: ninguém", { ordem: ORDINAL[i] ?? "" })}
+                    </option>
+                    {ordenados
+                      .filter((j) => j.id === atual || !lista.includes(j.id))
+                      .map((j) => (
+                        <option key={j.id} value={j.id}>
+                          {t("{ordem} {jogador} ({valor})", {
+                            ordem: ORDINAL[i] ?? "",
+                            jogador: j.nome,
+                            valor: notaDeCobranca(j, tipo),
+                          })}
+                        </option>
+                      ))}
+                  </select>
+                );
+              })}
             </div>
           );
         })}
       </div>
-    </section>
+    </Painel>
   );
 }

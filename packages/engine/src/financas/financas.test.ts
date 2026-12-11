@@ -13,6 +13,8 @@ import {
   rendaDoJogo,
 } from "./financas";
 import { diaDasFinancas } from "./mes";
+import { custoDeDesmarcar, desmarcarComCusto } from "./amistosos";
+import { somarDias } from "../carreira/datas";
 
 const PAIS = {
   codigo: "BRA",
@@ -205,5 +207,38 @@ describe("caixa da CPU", () => {
     const mes = diaDasFinancas(r, m, "2027-02-01").carreira;
     expect(mes.caixasCpu?.rico).not.toBe(47_000_000);
     expect(caixaDaCpu(mes, m, "rico")).toBe(mes.caixasCpu?.rico);
+  });
+});
+
+describe("desmarcar amistoso (16c, parte 9)", () => {
+  const amistoso = (data: string, extra: Partial<Compromisso> = {}) =>
+    ({
+      id: `a:${data}`,
+      data,
+      tipo: "amistoso",
+      adversario: "pobre",
+      mando: "casa",
+      ...extra,
+    }) as Compromisso;
+
+  it("longe do jogo não tem multa; perto, paga; a excursão sempre paga metade do cachê", () => {
+    const m = mundo();
+    const c = nova(m);
+    expect(custoDeDesmarcar(c, m, amistoso(somarDias(c.data, 40))).multa).toBe(0);
+    expect(custoDeDesmarcar(c, m, amistoso(somarDias(c.data, 5))).multa).toBeGreaterThan(0);
+    const excursao = amistoso(somarDias(c.data, 40), { neutro: true, cache: 1_000_000 });
+    expect(custoDeDesmarcar(c, m, excursao)).toEqual({ cachePerdido: 1_000_000, multa: 500_000 });
+  });
+
+  it("desmarcar tira o jogo da agenda, cobra a multa e dá a notícia", () => {
+    const m = mundo();
+    const base = nova(m);
+    const jogo = amistoso(somarDias(base.data, 5));
+    const c = { ...base, caixa: 10_000_000, agenda: [...base.agenda, jogo] };
+    const { multa } = custoDeDesmarcar(c, m, jogo);
+    const depois = desmarcarComCusto(c, m, jogo.id);
+    expect(depois.agenda.some((x) => x.id === jogo.id)).toBe(false);
+    expect(depois.caixa).toBe(10_000_000 - multa);
+    expect(depois.noticias[0]?.texto).toContain("desmarcado");
   });
 });
