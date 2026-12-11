@@ -16,6 +16,7 @@ import {
   type EstadoCompeticao,
 } from "@newbras/engine";
 import { Escudo } from "../components/Escudo";
+import { BLOCO, Painel, SubAbas, TABELA } from "../components/Painel";
 import { Campo, estiloCampo } from "../editor/ui";
 import type { MundoMontado } from "./useCarreira";
 import { t } from "@newbras/textos";
@@ -160,53 +161,54 @@ export function Competicoes({ c, montado }: { c: Carreira; montado: MundoMontado
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end gap-2">
-        {minhas.length > 0 && (
-          <div className="flex flex-wrap gap-1" role="group" aria-label={t("Suas competições")}>
-            {minhas.map((m) => {
+      <div className={`flex flex-wrap items-end justify-between gap-3 p-3 ${PAINEL_FINO}`}>
+        {minhas.length > 0 ? (
+          <SubAbas
+            rotulo={t("Suas competições")}
+            atual={minhas.includes(id) ? id : ""}
+            onMudar={setId}
+            abas={minhas.map((m) => {
               const x = mundo.competicao(m);
-              return (
-                <button
-                  key={m}
-                  type="button"
-                  aria-pressed={id === m}
-                  onClick={() => setId(m)}
-                  className={`rounded-sm px-3 py-1.5 text-sm font-bold ${id === m ? "bg-canarinho text-placar" : "bg-white/10 hover:bg-white/20"}`}
-                >
-                  {x ? nomeCurtoDaCompeticao(x) : m}
-                </button>
-              );
+              return { id: m, nome: x ? nomeCurtoDaCompeticao(x) : m };
             })}
-          </div>
+          />
+        ) : (
+          <span />
         )}
-        <Campo rotulo={t("País")} className="ml-auto w-44">
-          <select className={estiloCampo} value={pais} onChange={(ev) => setPais(ev.target.value)}>
-            {paises.map((p) => (
-              <option key={p.codigo} value={p.codigo}>
-                {p.nome}
+        <div className="flex flex-wrap items-end gap-2">
+          <Campo rotulo={t("País")} className="w-44">
+            <select
+              className={estiloCampo}
+              value={pais}
+              onChange={(ev) => setPais(ev.target.value)}
+            >
+              {paises.map((p) => (
+                <option key={p.codigo} value={p.codigo}>
+                  {p.nome}
+                </option>
+              ))}
+            </select>
+          </Campo>
+          <Campo rotulo={t("Competição")} className="w-64">
+            <select
+              className={estiloCampo}
+              value={doPais.some((x) => x.id === id) ? id : ""}
+              onChange={(ev) => setId(ev.target.value)}
+            >
+              <option value="" disabled>
+                {t("Escolha")}
               </option>
-            ))}
-          </select>
-        </Campo>
-        <Campo rotulo={t("Competição")} className="w-64">
-          <select
-            className={estiloCampo}
-            value={doPais.some((x) => x.id === id) ? id : ""}
-            onChange={(ev) => setId(ev.target.value)}
-          >
-            <option value="" disabled>
-              {t("Escolha")}
-            </option>
-            {doPais.map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.nome}
-              </option>
-            ))}
-          </select>
-        </Campo>
+              {doPais.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.nome}
+                </option>
+              ))}
+            </select>
+          </Campo>
+        </div>
       </div>
       {comp && e ? (
-        <Painel c={c} comp={comp} e={e} montado={montado} />
+        <PainelDaCompeticao c={c} comp={comp} e={e} montado={montado} />
       ) : (
         <p className="text-suave">{t("Escolha uma competição.")}</p>
       )}
@@ -214,7 +216,9 @@ export function Competicoes({ c, montado }: { c: Carreira; montado: MundoMontado
   );
 }
 
-function Painel({
+const PAINEL_FINO = "rounded-2xl border border-placar-borda bg-placar/70";
+
+function PainelDaCompeticao({
   c,
   comp,
   e,
@@ -238,11 +242,15 @@ function Painel({
     .reverse();
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h2 className="font-placar text-3xl font-bold">
-          {comp.nome} {e.temporada}
+      <div className={`relative overflow-hidden px-5 py-4 ${PAINEL_FINO}`}>
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-10 -right-10 h-40 w-40 rounded-full bg-canarinho/10 blur-2xl"
+        />
+        <h2 className="font-placar text-4xl leading-none font-bold">
+          {comp.nome} <span className="text-canarinho">{e.temporada}</span>
         </h2>
-        <p className="text-sm text-suave">
+        <p className="mt-1 text-sm text-suave">
           {dataCurta(e.inicio)} a {dataCurta(e.fim)}.{" "}
           {e.encerrada
             ? t("Encerrada. Campeão: {campeao}{vencedorPlayoff}.", {
@@ -271,6 +279,7 @@ function Painel({
                   e={e}
                   fase={fi}
                   nome={nome}
+                  montado={montado}
                 />
               );
             return (ef.grupos ?? []).map((_, g) => (
@@ -287,24 +296,29 @@ function Painel({
           })}
         </div>
         <div className="flex flex-col gap-4">
-          <Rodadas c={c} comp={comp} e={e} nome={nome} />
+          <Rodadas c={c} comp={comp} e={e} nome={nome} montado={montado} />
           <Lideres titulo={t("Artilharia")} e={e} indice={0} montado={montado} />
           <Lideres titulo={t("Assistências")} e={e} indice={1} montado={montado} />
           {historico.length > 0 && (
-            <div>
-              <h3 className="mb-1 text-sm font-bold">{t("Campeões anteriores")}</h3>
+            <Painel titulo={t("Campeões anteriores")}>
               <ul className="text-sm">
-                {historico.map((h) => (
-                  <li
-                    key={h.temporada}
-                    className="flex justify-between border-b border-white/5 py-0.5"
-                  >
-                    <span className="text-suave">{h.temporada}</span>
-                    <span>{h.campeao ? nome(h.campeao) : "?"}</span>
-                  </li>
-                ))}
+                {historico.map((h) => {
+                  const cl = h.campeao ? mundo.clube(h.campeao) : undefined;
+                  return (
+                    <li
+                      key={h.temporada}
+                      className="flex items-center justify-between gap-2 border-t border-white/5 py-1.5 first:border-t-0"
+                    >
+                      <span className="text-suave tabular-nums">{h.temporada}</span>
+                      <span className="flex items-center gap-1.5 font-bold">
+                        {h.campeao ? nome(h.campeao) : "?"}
+                        {cl && <Escudo clube={cl} tamanho={18} />}
+                      </span>
+                    </li>
+                  );
+                })}
               </ul>
-            </div>
+            </Painel>
           )}
         </div>
       </div>
@@ -343,86 +357,94 @@ function Tabela({
   const n = linhas.length;
   const grupos = e.fases[fase]?.grupos?.length ?? 1;
   const zona = (pos: number) => zonaDaPosicao(comp, e, fase, pos);
+  const legenda = n > 0 && fase === 0 && grupos === 1 && comp.movimentos.length > 0;
   return (
-    <div className="overflow-x-auto">
-      <h3 className="mb-1 text-sm font-bold">
-        {f?.nome}
-        {grupos > 1 ? `, ${nomeDoGrupo(comp, e, fase, grupo)}` : ""}
-      </h3>
-      <table className="w-full min-w-[30rem] text-sm">
-        <thead className="text-xs text-suave">
-          <tr className="border-b border-placar-borda">
-            <th className="w-8 py-1 text-right">#</th>
-            <th className="py-1 pl-2 text-left">
-              {comp.categoria === "selecoes" ? t("Seleção") : t("Clube")}
-            </th>
-            <th className="py-1 text-right" title={t("Pontos")}>
-              P
-            </th>
-            <th className="py-1 text-right" title={t("Jogos")}>
-              J
-            </th>
-            <th className="py-1 text-right" title={t("Vitórias")}>
-              V
-            </th>
-            <th className="py-1 text-right" title={t("Empates")}>
-              E
-            </th>
-            <th className="py-1 text-right" title={t("Derrotas")}>
-              D
-            </th>
-            <th className="py-1 text-right" title={t("Gols pró")}>
-              {t("GP")}
-            </th>
-            <th className="py-1 text-right" title={t("Gols contra")}>
-              {t("GC")}
-            </th>
-            <th className="py-1 pr-1 text-right" title={t("Saldo")}>
-              {t("SG")}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {linhas.map((l, i) => {
-            const cl = montado.mundo.clube(l.clube);
-            const cor = zona(i + 1);
-            const meu = l.clube === c.clube;
-            return (
-              <tr
-                key={l.clube}
-                className={`border-b border-white/5 ${meu ? "bg-canarinho/15 font-bold" : ""}`}
-              >
-                <td
-                  className="py-1 text-right"
-                  style={{ boxShadow: cor ? `inset 3px 0 0 ${cor}` : undefined }}
-                >
-                  {i + 1}
-                </td>
-                <td className="py-1 pl-2">
-                  <span className="flex items-center gap-1.5">
-                    {cl && <Escudo clube={cl} tamanho={16} />}
-                    {cl?.nomeCurto ?? montado.mundo.pais(l.clube)?.nome ?? l.clube}
-                  </span>
-                </td>
-                <td className="py-1 text-right font-bold">{l.pontos}</td>
-                <td className="py-1 text-right">{l.jogos}</td>
-                <td className="py-1 text-right">{l.vitorias}</td>
-                <td className="py-1 text-right">{l.empates}</td>
-                <td className="py-1 text-right">{l.derrotas}</td>
-                <td className="py-1 text-right">{l.golsPro}</td>
-                <td className="py-1 text-right">{l.golsContra}</td>
-                <td className="py-1 pr-1 text-right">{saldo(l)}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      {n > 0 && fase === 0 && grupos === 1 && comp.movimentos.length > 0 && (
-        <p className="mt-1 text-xs text-suave">
-          {t("Verde: acesso ou classificação. Azul: playoff. Vermelho: rebaixamento.")}
-        </p>
+    <Painel
+      titulo={`${f?.nome ?? ""}${grupos > 1 ? `, ${nomeDoGrupo(comp, e, fase, grupo)}` : ""}`}
+    >
+      <div className="overflow-x-auto">
+        <table className={`${TABELA.tabela} min-w-[30rem]`}>
+          <thead>
+            <tr>
+              <th className={`${TABELA.cabecaNum} w-8`}>#</th>
+              <th className={TABELA.cabeca}>
+                {comp.categoria === "selecoes" ? t("Seleção") : t("Clube")}
+              </th>
+              <th className={TABELA.cabecaNum} title={t("Pontos")}>
+                P
+              </th>
+              <th className={TABELA.cabecaNum} title={t("Jogos")}>
+                J
+              </th>
+              <th className={TABELA.cabecaNum} title={t("Vitórias")}>
+                V
+              </th>
+              <th className={TABELA.cabecaNum} title={t("Empates")}>
+                E
+              </th>
+              <th className={TABELA.cabecaNum} title={t("Derrotas")}>
+                D
+              </th>
+              <th className={TABELA.cabecaNum} title={t("Gols pró")}>
+                {t("GP")}
+              </th>
+              <th className={TABELA.cabecaNum} title={t("Gols contra")}>
+                {t("GC")}
+              </th>
+              <th className={TABELA.cabecaNum} title={t("Saldo")}>
+                {t("SG")}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {linhas.map((l, i) => {
+              const cl = montado.mundo.clube(l.clube);
+              const cor = zona(i + 1);
+              const meu = l.clube === c.clube;
+              return (
+                <tr key={l.clube} className={`${TABELA.linha} ${meu ? TABELA.destaque : ""}`}>
+                  <td
+                    className={`${TABELA.celulaNum} text-suave`}
+                    style={{ boxShadow: cor ? `inset 3px 0 0 ${cor}` : undefined }}
+                  >
+                    {i + 1}
+                  </td>
+                  <td className={TABELA.celula}>
+                    <span className="flex items-center gap-2">
+                      {cl && <Escudo clube={cl} tamanho={18} />}
+                      {cl?.nomeCurto ?? montado.mundo.pais(l.clube)?.nome ?? l.clube}
+                    </span>
+                  </td>
+                  <td className={`${TABELA.celulaNum} font-placar text-base font-bold`}>
+                    {l.pontos}
+                  </td>
+                  <td className={TABELA.celulaNum}>{l.jogos}</td>
+                  <td className={TABELA.celulaNum}>{l.vitorias}</td>
+                  <td className={TABELA.celulaNum}>{l.empates}</td>
+                  <td className={TABELA.celulaNum}>{l.derrotas}</td>
+                  <td className={TABELA.celulaNum}>{l.golsPro}</td>
+                  <td className={TABELA.celulaNum}>{l.golsContra}</td>
+                  <td className={TABELA.celulaNum}>{saldo(l)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {legenda && (
+        <ul className="flex flex-wrap gap-1.5 text-[11px] text-suave">
+          <li className="flex items-center gap-1.5 rounded-full bg-white/5 px-2 py-0.5">
+            <span className="h-2.5 w-1 rounded-full bg-[#4caf50]" /> {t("Acesso ou classificação")}
+          </li>
+          <li className="flex items-center gap-1.5 rounded-full bg-white/5 px-2 py-0.5">
+            <span className="h-2.5 w-1 rounded-full bg-[#42a5f5]" /> {t("Playoff")}
+          </li>
+          <li className="flex items-center gap-1.5 rounded-full bg-white/5 px-2 py-0.5">
+            <span className="h-2.5 w-1 rounded-full bg-[#ef5350]" /> {t("Rebaixamento")}
+          </li>
+        </ul>
       )}
-    </div>
+    </Painel>
   );
 }
 
@@ -433,6 +455,7 @@ function MataMata({
   e,
   fase,
   nome,
+  montado,
 }: {
   titulo: string;
   c: Carreira;
@@ -440,24 +463,24 @@ function MataMata({
   e: EstadoCompeticao;
   fase: number;
   nome: (id: string) => string;
+  montado: MundoMontado;
 }) {
   const chaves = e.fases[fase]?.chaves ?? [];
   return (
-    <div>
-      <h3 className="mb-1 text-sm font-bold">{titulo}</h3>
-      <div className="flex flex-col gap-3">
+    <Painel titulo={titulo}>
+      <div className="flex flex-col gap-4">
         {chaves.map((rodada, x) => {
           const primeiro = e.jogos.find((j) => j.fase === fase && j.chave === x);
           return (
-            <div key={x}>
-              <p className="text-xs text-suave">
+            <div key={x} className="flex flex-col gap-2">
+              <p className="text-xs font-bold text-suave">
                 {primeiro ? nomeDaRodada(comp, e, primeiro).replace(/ \((ida|volta)\)$/, "") : ""}
               </p>
-              <ul className="text-sm">
+              <ul className="grid gap-2 sm:grid-cols-2">
                 {rodada.map((p, ci) => {
                   if (!p.b)
                     return (
-                      <li key={ci} className="py-0.5 text-suave">
+                      <li key={ci} className={`px-3 py-2 text-sm text-suave ${BLOCO}`}>
                         {t("{nome} passa direto", { nome: nome(p.a) })}
                       </li>
                     );
@@ -475,17 +498,19 @@ function MataMata({
                   return (
                     <li
                       key={ci}
-                      className={`flex flex-wrap justify-between gap-2 border-b border-white/5 py-0.5 ${meu ? "font-bold" : ""}`}
+                      className={`flex flex-col gap-1 px-3 py-2 text-sm ${BLOCO} ${meu ? "ring-1 ring-canarinho/60" : ""}`}
                     >
-                      <span>
-                        <span className={p.vencedor === p.a ? "text-canarinho" : ""}>
-                          {nome(p.a)}
-                        </span>{" "}
-                        x{" "}
-                        <span className={p.vencedor === p.b ? "text-canarinho" : ""}>
-                          {nome(p.b)}
+                      {[p.a, p.b].map((lado) => (
+                        <span
+                          key={lado}
+                          className={`flex items-center gap-2 ${p.vencedor === lado ? "font-bold text-canarinho" : p.vencedor ? "text-suave" : ""}`}
+                        >
+                          {montado.mundo.clube(lado) && (
+                            <Escudo clube={montado.mundo.clube(lado)!} tamanho={18} />
+                          )}
+                          {nome(lado)}
                         </span>
-                      </span>
+                      ))}
                       <span className="text-xs text-suave">{placares}</span>
                     </li>
                   );
@@ -495,7 +520,7 @@ function MataMata({
           );
         })}
       </div>
-    </div>
+    </Painel>
   );
 }
 
@@ -504,11 +529,13 @@ function Rodadas({
   comp,
   e,
   nome,
+  montado,
 }: {
   c: Carreira;
   comp: Competicao;
   e: EstadoCompeticao;
   nome: (id: string) => string;
+  montado: MundoMontado;
 }) {
   const rodadas = [...new Set(e.jogos.map((j) => j.rodada))].sort((a, b) => a - b);
   const padrao =
@@ -521,25 +548,33 @@ function Rodadas({
   const r = escolhida ?? padrao;
   const jogos = e.jogos.filter((j) => j.rodada === r);
   const i = rodadas.indexOf(r);
+  const navegar =
+    "grid h-8 w-8 place-items-center rounded-full border border-placar-borda bg-aba text-xs text-cal hover:border-canarinho disabled:opacity-30";
+  const escudo = (id: string) => {
+    const cl = montado.mundo.clube(id);
+    return cl ? <Escudo clube={cl} tamanho={18} /> : null;
+  };
   return (
-    <div>
-      <div className="mb-1 flex items-center gap-2">
+    <Painel>
+      <div className="flex items-center gap-2">
         <button
           type="button"
-          className="rounded px-2 hover:bg-white/10 disabled:opacity-30"
+          className={navegar}
           disabled={i <= 0}
           onClick={() => setEscolhida(rodadas[i - 1] ?? r)}
           aria-label={t("Rodada anterior")}
         >
           ◀
         </button>
-        <h3 className="flex-1 text-center text-sm font-bold">
-          {jogos[0] ? nomeDaRodada(comp, e, jogos[0]) : t("Rodada")}{" "}
-          <span className="font-normal text-suave">{e.datas[r] ? dataCurta(e.datas[r]) : ""}</span>
+        <h3 className="flex-1 text-center">
+          <span className="block font-placar text-lg leading-tight font-bold">
+            {jogos[0] ? nomeDaRodada(comp, e, jogos[0]) : t("Rodada")}
+          </span>
+          <span className="text-xs text-suave">{e.datas[r] ? dataCurta(e.datas[r]) : ""}</span>
         </h3>
         <button
           type="button"
-          className="rounded px-2 hover:bg-white/10 disabled:opacity-30"
+          className={navegar}
           disabled={i >= rodadas.length - 1}
           onClick={() => setEscolhida(rodadas[i + 1] ?? r)}
           aria-label={t("Próxima rodada")}
@@ -553,18 +588,24 @@ function Rodadas({
           return (
             <li
               key={k}
-              className={`grid grid-cols-[1fr_auto_1fr] gap-2 border-b border-white/5 py-0.5 ${meu ? "font-bold" : ""}`}
+              className={`grid grid-cols-[minmax(0,1fr)_3.5rem_minmax(0,1fr)] items-center gap-2 border-t border-white/5 py-1.5 first:border-t-0 ${meu ? "font-bold text-canarinho" : ""}`}
             >
-              <span className="truncate text-right">{nome(j.casa)}</span>
-              <span className="w-12 text-center">
+              <span className="flex min-w-0 items-center justify-end gap-1.5">
+                <span className="truncate">{nome(j.casa)}</span>
+                {escudo(j.casa)}
+              </span>
+              <span className="rounded-md bg-white/5 py-0.5 text-center font-placar font-bold tabular-nums text-cal">
                 {j.placar ? `${j.placar[0]} x ${j.placar[1]}` : "x"}
               </span>
-              <span className="truncate">{nome(j.fora)}</span>
+              <span className="flex min-w-0 items-center gap-1.5">
+                {escudo(j.fora)}
+                <span className="truncate">{nome(j.fora)}</span>
+              </span>
             </li>
           );
         })}
       </ul>
-    </div>
+    </Painel>
   );
 }
 
@@ -585,22 +626,28 @@ function Lideres({
     .slice(0, 10);
   if (!lista.length) return null;
   return (
-    <div>
-      <h3 className="mb-1 text-sm font-bold">{titulo}</h3>
+    <Painel titulo={titulo}>
       <ol className="text-sm">
         {lista.map(([id, v], i) => {
           const j = montado.mundo.jogador(id);
           const cl = j?.clube ? montado.mundo.clube(j.clube) : undefined;
           return (
-            <li key={id} className="flex items-center gap-2 border-b border-white/5 py-0.5">
-              <span className="w-5 text-right text-xs text-suave">{i + 1}</span>
-              {cl && <Escudo clube={cl} tamanho={14} />}
+            <li
+              key={id}
+              className={`flex items-center gap-2 border-t border-white/5 py-1.5 first:border-t-0 ${i === 0 ? "font-bold" : ""}`}
+            >
+              <span
+                className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs ${i === 0 ? "bg-canarinho text-placar" : "text-suave"}`}
+              >
+                {i + 1}
+              </span>
+              {cl && <Escudo clube={cl} tamanho={18} />}
               <span className="flex-1 truncate">{j?.nome ?? id}</span>
-              <span className="font-bold">{v[indice]}</span>
+              <span className="font-placar text-lg font-bold">{v[indice]}</span>
             </li>
           );
         })}
       </ol>
-    </div>
+    </Painel>
   );
 }
