@@ -30,6 +30,7 @@ import { estadoDe, suspensosNaCompeticao } from "./carreira";
 import { somarDias } from "./datas";
 import { freioDoCapitaoDaSelecao } from "./vestiario";
 import { mexerNaReputacao, nivelAlcancado, perfilDe, type ConviteDeEmprego } from "./tecnico";
+import { fatorDoFisioterapeuta, nivelNaComissao } from "../elenco/comissao";
 
 /** A seleção que o técnico comanda junto com o clube. */
 export interface SelecaoDoTecnico {
@@ -449,6 +450,8 @@ export function registrarJogoDaSelecao(
       c.data,
       ev.outro ? "falta" : "cansaco",
       j ? idadeEm(j.nascimento, c.data) : 25,
+      // Quem trata é o fisioterapeuta do clube (17n).
+      fatorDoFisioterapeuta(nivelNaComissao(c, mundo, "fisioterapeuta")),
     );
     const antes = jogadores[ev.jogador];
     if (antes) jogadores[ev.jogador] = { ...antes, lesao };

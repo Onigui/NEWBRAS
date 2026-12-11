@@ -2763,3 +2763,27 @@ O painel do avanço (as datas passando até o jogo) ainda estava no visual antig
 - **Os controles:** "Parar aqui" grande. Parado, aparecem "Continuar avançando" e "Voltar ao jogo". A velocidade virou um seletor (lenta, normal, rápida), e "Pular tudo até o jogo" mantém a confirmação. Esc para o avanço; parado, Esc volta ao jogo.
 - **Quando algo pede resposta** (proposta, conversa, decisão, dia do jogo), o avanço para e o motivo aparece num quadro dourado em destaque, com "Ver agora" (ou "Ir para o jogo") e "Continuar avançando". Quando o próprio técnico para, ou no "Avançar um dia", o aviso fica discreto.
 - **As novidades** chegam numa coluna ao lado, em blocos com a data.
+
+## 17n, quarta parte: a comissão técnica (11/12/2026)
+
+- **Cinco funções com uma pessoa cada** (nome, idade, nível de 1 a 5 e salário), ao lado dos olheiros, que já eram pessoas: auxiliar técnico, preparador físico, fisioterapeuta, analista de desempenho e técnico da base.
+- **O nível 3 é o jogo de antes:** acima dele a função ajuda, abaixo atrapalha.
+  - **Auxiliar:** o ganho do treino (força dos jovens e entrosamento) vai de 0,9 (nível 1) a 1,1 vez (nível 5).
+  - **Preparador físico:** o risco de lesão no treino e no jogo vai de 1,16 a 0,84 vez. Vale no clube, não na seleção.
+  - **Fisioterapeuta:** os dias fora por lesão vão de 1,14 a 0,86 vez, também para a lesão sofrida na seleção (quem trata é o clube).
+  - **Analista:** o relatório do adversário revela mais com o nível.
+    - 1: o estilo, um ponto fraco e um cuidado.
+    - 2: com os especiais.
+    - 3: o de antes.
+    - 4: também o jogador mais perigoso deles.
+    - 5: também a formação provável.
+    - O relatório diz quem o fez e o nível.
+  - **Técnico da base:** os garotos ganham de −0,0012 a +0,0012 de força por dia (na escala da estrutura), e a faixa de potencial da base passa a sair do nível dele (antes, do nível da estrutura).
+- **A comissão inicial vem do clube:** o nível típico sai do tamanho do clube ((nível do clube − 52) ÷ 9, entre 1 e 5), com um pouco de variação por função. Também vale para as carreiras que já existiam.
+- **Salários:** por mês, o salário de nível 1 da função vezes o nível ao quadrado. Os salários de nível 1 são 3 mil euros (auxiliar), 2,4 mil (preparador e técnico da base) e 2 mil (fisioterapeuta e analista). A folha entra no extrato como "Comissão técnica".
+- **Trocar alguém:** a cada mês aparecem 4 candidatos por função, e clube maior atrai gente melhor. Contratar paga a rescisão de quem sai (3 salários, precisa de caixa) e sai uma notícia.
+- **Na tela:** o Plantel ganha as abas "Elenco e treino" e "Comissão técnica".
+  - Cada função é um bloco: avatar no material do nível, estrelas, idade, salário, o efeito em selo (verde, cinza ou vermelho) e o papel.
+  - "Trocar" abre os candidatos do mês com o efeito de cada um.
+  - Um bloco resume os olheiros, com o atalho para a Base, e no alto fica a folha da comissão.
+- **Motor 0.86.0.** Com isso, a 17n fecha. A próxima etapa é a 17o (o lote de pendências).

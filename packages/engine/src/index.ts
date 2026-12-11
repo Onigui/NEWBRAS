@@ -15,7 +15,7 @@ export {
 export { convocar, TAMANHO_DA_CONVOCACAO, VAGAS_DA_CONVOCACAO } from "./selecoes/convocacao";
 
 /** Versão do motor. Muda quando o resultado de uma mesma semente pode mudar. */
-export const ENGINE_VERSION = "0.85.0";
+export const ENGINE_VERSION = "0.86.0";
 export {
   CHANCE_DE_AMISTOSO,
   diasDosAmistosos,
@@ -108,6 +108,23 @@ export {
   type Relatorio,
 } from "./elenco/base";
 export { aprovarProspecto, custoDeFormacao, impedimentoDaAprovacao } from "./elenco/formacao";
+export {
+  candidatosDaComissao,
+  comissaoDe,
+  fatorDoAuxiliar,
+  fatorDoFisioterapeuta,
+  fatorDoPreparador,
+  folhaDaComissao,
+  FUNCOES_DA_COMISSAO,
+  NIVEL_NEUTRO,
+  nivelNaComissao,
+  rescisaoDaComissao,
+  salarioDaComissao,
+  SALARIOS_DE_RESCISAO,
+  type Comissao,
+  type FuncaoDaComissao,
+  type MembroDaComissao,
+} from "./elenco/comissao";
 export {
   aceitaOClube,
   aceitarProposta,
@@ -285,6 +302,7 @@ export {
 } from "./carreira/conversas";
 export {
   caixaDaCpu,
+  contratarParaAComissao,
   FATOR_DO_PAIS,
   folhaSalarial,
   manutencaoMensal,

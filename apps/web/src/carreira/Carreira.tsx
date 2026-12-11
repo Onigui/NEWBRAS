@@ -8,6 +8,7 @@ import {
   avisoPoupar,
   cerimoniaPendente,
   somarDias,
+  comissaoDe,
   compromissoDoDia,
   dataCurta,
   dataPorExtenso,
@@ -56,6 +57,7 @@ import { dinheiro } from "../moeda";
 import { NOME_DO_ESTILO } from "../components/PainelDeTatica";
 import { TelaDeTatica } from "./TelaDeTatica";
 import { RelatorioDoAdversario } from "./RelatorioDoAdversario";
+import { ComissaoTecnica } from "./ComissaoTecnica";
 import { EditorEscalacao, type EscalacaoEditavel } from "../components/EditorEscalacao";
 import type { IconeEstado } from "../components/EditorFormacao";
 import { HistoricoDoJogador } from "./Historico";
@@ -154,6 +156,7 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
   const semClube = !!c.perfil?.demitido?.esperando;
   const abaVisivel: Aba | null = semClube && ABAS_DO_CLUBE.has(aba) ? null : aba;
   const [parteDaEscalacao, setParteDaEscalacao] = useState<ParteEscalacao>("escalacao");
+  const [parteDoPlantel, setParteDoPlantel] = useState<"elenco" | "comissao">("elenco");
   const [dia, setDia] = useState<"hub" | "pre-jogo" | "jogo">("hub");
   const [coletivo, setColetivo] = useState<OpcoesPartida | null>(null);
   const [jogoDaBase, setJogoDaBase] = useState<ReturnType<typeof partidaDaBase> | null>(null);
@@ -747,7 +750,12 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
                   </div>
                 </div>
               )}
-              {opcoesHoje && <RelatorioDoAdversario opcoes={opcoesHoje} />}
+              {opcoesHoje && (
+                <RelatorioDoAdversario
+                  opcoes={opcoesHoje}
+                  analista={comissaoDe(c, mundo).analista}
+                />
+              )}
               <Tatica c={c} mudar={mudar} vagas={escalacaoHoje.vagas} />
               <EditorEscalacao
                 jogadores={jogadoresHoje}
@@ -829,6 +837,27 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
                   />
                 )}
                 {abaVisivel === "plantel" && (
+                  <div className="flex flex-col gap-3">
+                    <SubAbas
+                      rotulo={t("Partes do plantel")}
+                      atual={parteDoPlantel}
+                      onMudar={setParteDoPlantel}
+                      abas={[
+                        { id: "elenco", nome: t("Elenco e treino") },
+                        { id: "comissao", nome: t("Comissão técnica") },
+                      ]}
+                    />
+                  </div>
+                )}
+                {abaVisivel === "plantel" && parteDoPlantel === "comissao" && (
+                  <ComissaoTecnica
+                    c={c}
+                    mundo={mundo}
+                    mudar={mudar}
+                    onBase={() => setAba("base")}
+                  />
+                )}
+                {abaVisivel === "plantel" && parteDoPlantel === "elenco" && (
                   <div className="flex flex-col gap-3">
                     <PlanoDeTreino
                       c={c}

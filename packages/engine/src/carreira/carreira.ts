@@ -149,6 +149,7 @@ import {
   type Lesao,
 } from "../elenco/vida";
 import { noticiasDoElenco } from "../elenco/noticias";
+import { fatorDoPreparador, nivelNaComissao, type Comissao } from "../elenco/comissao";
 
 /** Formato do salvamento; muda quando um salvamento antigo não puder mais ser lido como está. */
 export const FORMATO_CARREIRA = 9;
@@ -313,6 +314,8 @@ export interface Carreira {
   contratos?: Record<string, Contrato>;
   /** Quem saiu do clube (contrato terminado). */
   saidas?: string[];
+  /** Comissão técnica (17n): sem o campo (ou sem uma função), a do clube. */
+  comissao?: Partial<Comissao>;
   /** Categoria de base: jogadores, olheiros e relatórios (sem o campo, a base do banco). */
   base?: EstadoDaBase;
   /** Quem subiu da base ao profissional (evoluem pela curva desde a promoção). */
@@ -1285,6 +1288,7 @@ export function jogadorParaPartida(j: Jogador, e: EstadoJogador, data?: string):
  */
 export function elencoParaPartida(c: Carreira, mundo: Mundo, clube: string): JogadorPartida[] {
   const humano = clube === c.clube || clube === c.selecao?.pais;
+  const preparador = fatorDoPreparador(nivelNaComissao(c, mundo, "preparador"));
   const elenco = humano
     ? mundo.elenco(clube)
     : elencoSemLesionados(mundo.elenco(clube), c.competicoes.lesionados, clube, c.data);
@@ -1297,6 +1301,8 @@ export function elencoParaPartida(c: Carreira, mundo: Mundo, clube: string): Jog
         Math.round(
           riscoDeLesao(j, c.data, c.semente, humano ? e.lesao : undefined) *
             (1 + Math.max(0, (e.carga ?? 0) - 40) / 60) *
+            // O preparador físico do clube do técnico (17n).
+            (clube === c.clube ? preparador : 1) *
             100,
         ) / 100,
     };
