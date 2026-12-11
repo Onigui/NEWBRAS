@@ -27,8 +27,8 @@ import { NOME_POSICAO } from "@newbras/data";
 import { estiloCampo } from "../editor/ui";
 import { PainelDoEstadio } from "./Estadio";
 
-const botao =
-  "rounded border border-placar-borda px-2 py-0.5 text-xs hover:border-canarinho hover:text-canarinho disabled:opacity-40";
+import { BOTAO_PEQUENO } from "../components/Painel";
+const botao = BOTAO_PEQUENO;
 import type { MundoMontado } from "./useCarreira";
 
 const NOME: Record<CategoriaFinanceira, string> = {

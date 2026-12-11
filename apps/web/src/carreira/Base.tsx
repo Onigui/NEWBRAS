@@ -55,9 +55,18 @@ import { alturaCurta, peCurto } from "./Detalhes";
 import { PersonalidadeDoJogador, resumoDaPersonalidade } from "./PersonalidadeDoJogador";
 import { Janela } from "../opcoes/Janela";
 import { PainelDosOlheiros, RelatoriosDosOlheiros } from "./Olheiros";
+import { Escudo } from "../components/Escudo";
+import {
+  BLOCO,
+  BOTAO_PEQUENO,
+  Numero,
+  PAINEL,
+  Painel,
+  SubAbas,
+  TABELA,
+} from "../components/Painel";
 
-const botao =
-  "rounded border border-placar-borda px-2 py-0.5 text-xs hover:border-canarinho hover:text-canarinho disabled:opacity-40 disabled:hover:border-placar-borda disabled:hover:text-inherit";
+const botao = BOTAO_PEQUENO;
 
 const estrelas = (n: number) => "★".repeat(n) + "☆".repeat(5 - n);
 
@@ -182,6 +191,10 @@ export function Base({
           ? t("lenda renascida")
           : t("já estava");
   const [vistaBase, setVistaBase] = useState<"cartas" | "lista">("cartas");
+  const [parte, setParte] = useState<"garotos" | "competicoes" | "olheiros" | "estrutura">(
+    "garotos",
+  );
+  const proximoDaBase = proximoJogoDaBase(c, mundo);
   const [abertoNaBase, setAbertoNaBase] = useState<string | null>(null);
   const fecharGaroto = useCallback(() => setAbertoNaBase(null), []);
   const cartas = (lista: JogadorDaBase[]) => (
@@ -291,214 +304,243 @@ export function Base({
     </table>
   );
 
+  const nomeDoClube = (id: string) => mundo.clube(id)?.nomeCurto ?? id;
   return (
-    <div className="flex flex-col gap-6">
-      <section className="max-w-5xl rounded border border-placar-borda p-3">
-        <h2 className="mb-1 font-placar text-2xl font-bold">
-          {t("Estrutura da base")}{" "}
-          <span className="text-canarinho" title={t("Nível {n} de 5", { n: nivel })}>
-            {estrelas(nivel)}
-          </span>
-        </h2>
-        <p className="mb-2 text-xs text-suave">
-          {t(
-            "Campos, alojamento, comissão técnica e escola. Cada nível dá mais vagas, uma peneira maior e melhor, mais chance de joia, evolução mais rápida e um técnico da base que enxerga melhor o potencial. Níveis 1 e 2 atrasam a evolução; o 3 é neutro.",
-          )}
-        </p>
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          <span>{t("{n} vagas", { n: vagas })}</span>
-          <span>{t("Custo: {valor} por mês", { valor: dinheiro(custoMensalDaBase(nivel)) })}</span>
-          {base.obra ? (
-            <span className="text-canarinho">
-              {t("Obra para o nível {n}: pronta em {data}", {
-                n: base.obra.nivel,
-                data: dataCurta(base.obra.fim),
-              })}
+    <div className="flex flex-col gap-4">
+      {proximoDaBase && onAssistirJogo && (
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-canarinho/50 bg-canarinho/10 px-4 py-3 text-sm">
+          <span>
+            {t("{quando}: {competicao}, {casa} x {fora}.", {
+              quando: proximoDaBase.jogo.data === c.data ? t("Hoje") : t("Amanhã"),
+              competicao: t(nomeDaCompeticaoDaBase(mundo, c, proximoDaBase.comp.tipo)),
+              casa: nomeDoClube(proximoDaBase.jogo.casa),
+              fora: nomeDoClube(proximoDaBase.jogo.fora),
+            })}{" "}
+            <span className="text-suave">
+              {t("Se não assistir, o jogo é simulado quando o dia passar.")}
             </span>
-          ) : nivel < NIVEL_MAXIMO_DA_BASE ? (
-            <button
-              type="button"
-              className={botao}
-              onClick={() =>
-                mudar((x) => {
-                  const r = melhorarBase(x, mundo);
-                  setAviso(
-                    r.resultado === "caixa"
-                      ? t("Não há dinheiro em caixa para a obra.")
-                      : r.resultado === "ok"
-                        ? t("Obra começada: fica pronta em {n} meses.", {
-                            n: MESES_DE_OBRA_NA_BASE,
-                          })
-                        : "",
-                  );
-                  return r.carreira;
-                })
-              }
-            >
-              {t("Melhorar para o nível {n} ({valor}, {meses} meses)", {
-                n: nivel + 1,
-                valor: dinheiro(custoDaObraNaBase(nivel + 1)),
-                meses: MESES_DE_OBRA_NA_BASE,
-              })}
-            </button>
-          ) : null}
-          {nivel > 1 && (
-            <button
-              type="button"
-              className={botao}
-              title={t("Desce na hora e corta o custo mensal; a obra em andamento é cancelada")}
-              onClick={() => mudar((x) => reduzirBase(x, mundo))}
-            >
-              {t("Reduzir para o nível {n}", { n: nivel - 1 })}
-            </button>
-          )}
-          {aviso && <span className="text-xs text-suave">{aviso}</span>}
+          </span>
+          <Botao variante="primario" className="ml-auto" onClick={onAssistirJogo}>
+            {t("Assistir no motor")}
+          </Botao>
         </div>
-      </section>
-
-      <section>
-        <h2 className="mb-1 font-placar text-2xl font-bold">
-          {t("Base ({n} de {max})", { n: base.jogadores.length, max: vagas })}
-        </h2>
-        <p className="mb-2 max-w-3xl text-xs text-suave">
-          {t(
-            "Os garotos evoluem pela curva de idade, mais rápido com estrutura boa e treino focado. Sobem ao profissional a partir dos {min} anos (com vaga nos 30) e são dispensados aos {max} se não subirem. A cada temporada chega a peneira. Numa emergência (lesões, suspensões), chame um garoto por um tempo: ele treina e joga com o profissional, sem contrato, e volta quando você devolver.",
-            { min: IDADE_MINIMA_PROMOCAO, max: IDADE_DISPENSA },
-          )}
-        </p>
-        <p className="mb-2 max-w-3xl text-xs text-suave">
-          {base.focoDoTecnico
-            ? t("Você escolhe as joias em foco (até {n}).", { n: FOCO_DA_BASE_MAXIMO })
-            : t(
-                "O técnico da base escolhe as {n} joias em foco e manda um relatório todo mês. Clique em Focar para escolher você.",
-                { n: FOCO_DA_BASE_MAXIMO },
-              )}
-          {base.focoDoTecnico && (
-            <button
-              type="button"
-              className={`${botao} ml-2`}
-              onClick={() => mudar((x) => focoAutomatico(x, mundo))}
-            >
-              {t("Deixar o técnico da base escolher")}
-            </button>
-          )}
-        </p>
-        {base.jogadores.length > 0 && (
-          <div
-            role="group"
-            aria-label={t("Modo de ver")}
-            className="mb-2 flex w-fit rounded-lg bg-fundo p-0.5"
-          >
-            {(
-              [
-                ["cartas", t("Cartas")],
-                ["lista", t("Lista")],
-              ] as const
-            ).map(([id, nome]) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={vistaBase === id}
-                onClick={() => setVistaBase(id)}
-                className={`rounded-md px-3 py-1.5 text-sm font-bold ${vistaBase === id ? "bg-aba text-white" : "text-suave hover:text-white"}`}
-              >
-                {nome}
-              </button>
-            ))}
-          </div>
-        )}
-        {garotoAberto &&
-          (() => {
-            const b = garotoAberto;
-            const j = jogadorDaBaseNaData(b, c.data);
-            const faixa = faixaNaBase(c, mundo, b);
-            return (
-              <Janela titulo={j.nome} onFechar={fecharGaroto}>
-                <div className="flex flex-col gap-4 text-sm">
-                  <dl className="grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-3">
-                    <div>
-                      <dt className="text-xs text-suave">{t("Posição")}</dt>
-                      <dd className="font-bold">{NOME_POSICAO[j.posicao]}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-suave">{t("Idade")}</dt>
-                      <dd className="font-bold">{idadeEm(j.nascimento, c.data)}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-suave">{t("Força")}</dt>
-                      <dd className="font-bold">{j.forca}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-suave">
-                        {t("Potencial (estimativa do técnico da base)")}
-                      </dt>
-                      <dd className="font-bold">
-                        {faixa[0] === faixa[1] ? faixa[0] : `${faixa[0]}–${faixa[1]}`}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-suave">{t("Origem")}</dt>
-                      <dd className="font-bold">{origemDe(b)}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-suave">{t("Especialidades")}</dt>
-                      <dd>
-                        <SeloDeEspecialidades especialidades={especialidadesDoJogador(j, c.data)} />
-                      </dd>
-                    </div>
-                  </dl>
-                  <PersonalidadeDoJogador j={j} />
-                  <div className="flex flex-wrap gap-1.5">
-                    {botaoDeFoco(b)}
-                    {acoesDe(b)}
-                  </div>
-                </div>
-              </Janela>
-            );
-          })()}
-        {base.jogadores.length ? (
-          <div className="flex flex-col gap-4">
-            {(["sub-20", "sub-17"] as const).map((cat) => {
-              const lista = porCategoria(cat);
-              return (
-                <div key={cat}>
-                  <h3 className="mb-1 font-placar text-lg font-bold">
-                    {cat === "sub-20"
-                      ? t("Sub-20 ({n})", { n: lista.length })
-                      : t("Sub-17 ({n})", { n: lista.length })}
-                  </h3>
-                  {lista.length ? (
-                    vistaBase === "cartas" ? (
-                      cartas(lista)
-                    ) : (
-                      tabela(lista)
-                    )
-                  ) : (
-                    <p className="text-xs text-suave">{t("Ninguém nessa categoria.")}</p>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <p className="text-sm text-suave">
-            {t("A base está vazia. Mande olheiros atrás de talentos ou espere a peneira.")}
-          </p>
-        )}
-      </section>
-
-      <CompeticoesDaBase c={c} montado={montado} onAssistirJogo={onAssistirJogo} />
-
-      <RelatoriosDosOlheiros c={c} mundo={mundo} lotada={lotada} mudar={mudar} />
-
-      <PainelDosOlheiros
-        c={c}
-        mundo={mundo}
-        paises={paises as Pais[]}
-        paisDoClube={paisDoClube}
-        disponiveis={disponiveis}
-        mudar={mudar}
+      )}
+      <SubAbas
+        rotulo={t("Base")}
+        atual={parte}
+        onMudar={setParte}
+        abas={[
+          { id: "garotos", nome: t("Garotos"), marca: base.jogadores.length },
+          { id: "competicoes", nome: t("Competições") },
+          { id: "olheiros", nome: t("Olheiros"), marca: base.relatorios.length },
+          { id: "estrutura", nome: t("Estrutura") },
+        ]}
       />
+      {parte === "estrutura" && (
+        <section className={`flex max-w-5xl flex-col gap-3 p-4 md:p-5 ${PAINEL}`}>
+          <h2 className="font-placar text-2xl font-bold">
+            {t("Estrutura da base")}{" "}
+            <span className="text-canarinho" title={t("Nível {n} de 5", { n: nivel })}>
+              {estrelas(nivel)}
+            </span>
+          </h2>
+          <div className="grid gap-2 sm:grid-cols-3">
+            <Numero rotulo={t("Nível")} valor={`${nivel} / ${NIVEL_MAXIMO_DA_BASE}`} />
+            <Numero rotulo={t("Vagas")} valor={vagas} />
+            <Numero rotulo={t("Custo por mês")} valor={dinheiro(custoMensalDaBase(nivel))} />
+          </div>
+          <p className="text-xs text-suave">
+            {t(
+              "Campos, alojamento, comissão técnica e escola. Cada nível dá mais vagas, uma peneira maior e melhor, mais chance de joia, evolução mais rápida e um técnico da base que enxerga melhor o potencial. Níveis 1 e 2 atrasam a evolução; o 3 é neutro.",
+            )}
+          </p>
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            {base.obra ? (
+              <span className="text-canarinho">
+                {t("Obra para o nível {n}: pronta em {data}", {
+                  n: base.obra.nivel,
+                  data: dataCurta(base.obra.fim),
+                })}
+              </span>
+            ) : nivel < NIVEL_MAXIMO_DA_BASE ? (
+              <button
+                type="button"
+                className={botao}
+                onClick={() =>
+                  mudar((x) => {
+                    const r = melhorarBase(x, mundo);
+                    setAviso(
+                      r.resultado === "caixa"
+                        ? t("Não há dinheiro em caixa para a obra.")
+                        : r.resultado === "ok"
+                          ? t("Obra começada: fica pronta em {n} meses.", {
+                              n: MESES_DE_OBRA_NA_BASE,
+                            })
+                          : "",
+                    );
+                    return r.carreira;
+                  })
+                }
+              >
+                {t("Melhorar para o nível {n} ({valor}, {meses} meses)", {
+                  n: nivel + 1,
+                  valor: dinheiro(custoDaObraNaBase(nivel + 1)),
+                  meses: MESES_DE_OBRA_NA_BASE,
+                })}
+              </button>
+            ) : null}
+            {nivel > 1 && (
+              <button
+                type="button"
+                className={botao}
+                title={t("Desce na hora e corta o custo mensal; a obra em andamento é cancelada")}
+                onClick={() => mudar((x) => reduzirBase(x, mundo))}
+              >
+                {t("Reduzir para o nível {n}", { n: nivel - 1 })}
+              </button>
+            )}
+            {aviso && <span className="text-xs text-suave">{aviso}</span>}
+          </div>
+        </section>
+      )}
+
+      {parte === "garotos" && (
+        <section className={`flex flex-col gap-2 p-4 md:p-5 ${PAINEL}`}>
+          <h2 className="font-placar text-2xl font-bold">
+            {t("Base ({n} de {max})", { n: base.jogadores.length, max: vagas })}
+          </h2>
+          <p className="mb-2 max-w-3xl text-xs text-suave">
+            {t(
+              "Os garotos evoluem pela curva de idade, mais rápido com estrutura boa e treino focado. Sobem ao profissional a partir dos {min} anos (com vaga nos 30) e são dispensados aos {max} se não subirem. A cada temporada chega a peneira. Numa emergência (lesões, suspensões), chame um garoto por um tempo: ele treina e joga com o profissional, sem contrato, e volta quando você devolver.",
+              { min: IDADE_MINIMA_PROMOCAO, max: IDADE_DISPENSA },
+            )}
+          </p>
+          <p className="mb-2 max-w-3xl text-xs text-suave">
+            {base.focoDoTecnico
+              ? t("Você escolhe as joias em foco (até {n}).", { n: FOCO_DA_BASE_MAXIMO })
+              : t(
+                  "O técnico da base escolhe as {n} joias em foco e manda um relatório todo mês. Clique em Focar para escolher você.",
+                  { n: FOCO_DA_BASE_MAXIMO },
+                )}
+            {base.focoDoTecnico && (
+              <button
+                type="button"
+                className={`${botao} ml-2`}
+                onClick={() => mudar((x) => focoAutomatico(x, mundo))}
+              >
+                {t("Deixar o técnico da base escolher")}
+              </button>
+            )}
+          </p>
+          {base.jogadores.length > 0 && (
+            <SubAbas
+              rotulo={t("Modo de ver")}
+              atual={vistaBase}
+              onMudar={setVistaBase}
+              abas={[
+                { id: "cartas", nome: t("Cartas") },
+                { id: "lista", nome: t("Lista") },
+              ]}
+            />
+          )}
+          {garotoAberto &&
+            (() => {
+              const b = garotoAberto;
+              const j = jogadorDaBaseNaData(b, c.data);
+              const faixa = faixaNaBase(c, mundo, b);
+              return (
+                <Janela titulo={j.nome} onFechar={fecharGaroto}>
+                  <div className="flex flex-col gap-4 text-sm">
+                    <dl className="grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-3">
+                      <div>
+                        <dt className="text-xs text-suave">{t("Posição")}</dt>
+                        <dd className="font-bold">{NOME_POSICAO[j.posicao]}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-suave">{t("Idade")}</dt>
+                        <dd className="font-bold">{idadeEm(j.nascimento, c.data)}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-suave">{t("Força")}</dt>
+                        <dd className="font-bold">{j.forca}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-suave">
+                          {t("Potencial (estimativa do técnico da base)")}
+                        </dt>
+                        <dd className="font-bold">
+                          {faixa[0] === faixa[1] ? faixa[0] : `${faixa[0]}–${faixa[1]}`}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-suave">{t("Origem")}</dt>
+                        <dd className="font-bold">{origemDe(b)}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-suave">{t("Especialidades")}</dt>
+                        <dd>
+                          <SeloDeEspecialidades
+                            especialidades={especialidadesDoJogador(j, c.data)}
+                          />
+                        </dd>
+                      </div>
+                    </dl>
+                    <PersonalidadeDoJogador j={j} />
+                    <div className="flex flex-wrap gap-1.5">
+                      {botaoDeFoco(b)}
+                      {acoesDe(b)}
+                    </div>
+                  </div>
+                </Janela>
+              );
+            })()}
+          {base.jogadores.length ? (
+            <div className="flex flex-col gap-4">
+              {(["sub-20", "sub-17"] as const).map((cat) => {
+                const lista = porCategoria(cat);
+                return (
+                  <div key={cat}>
+                    <h3 className="mb-1 font-placar text-lg font-bold">
+                      {cat === "sub-20"
+                        ? t("Sub-20 ({n})", { n: lista.length })
+                        : t("Sub-17 ({n})", { n: lista.length })}
+                    </h3>
+                    {lista.length ? (
+                      vistaBase === "cartas" ? (
+                        cartas(lista)
+                      ) : (
+                        tabela(lista)
+                      )
+                    ) : (
+                      <p className="text-xs text-suave">{t("Ninguém nessa categoria.")}</p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="text-sm text-suave">
+              {t("A base está vazia. Mande olheiros atrás de talentos ou espere a peneira.")}
+            </p>
+          )}
+        </section>
+      )}
+
+      {parte === "competicoes" && <CompeticoesDaBase c={c} montado={montado} />}
+
+      {parte === "olheiros" && (
+        <>
+          <RelatoriosDosOlheiros c={c} mundo={mundo} lotada={lotada} mudar={mudar} />
+          <PainelDosOlheiros
+            c={c}
+            mundo={mundo}
+            paises={paises as Pais[]}
+            paisDoClube={paisDoClube}
+            disponiveis={disponiveis}
+            mudar={mudar}
+          />
+        </>
+      )}
     </div>
   );
 }
@@ -513,17 +555,8 @@ const NOME_DA_FASE: Record<FaseDaBase, string> = {
 };
 
 /** As competições de base da temporada: tabela, jogos do time do técnico e artilharia. */
-function CompeticoesDaBase({
-  c,
-  montado,
-  onAssistirJogo,
-}: {
-  c: Carreira;
-  montado: MundoMontado;
-  onAssistirJogo?: (() => void) | undefined;
-}) {
+function CompeticoesDaBase({ c, montado }: { c: Carreira; montado: MundoMontado }) {
   const { mundo } = montado;
-  const proximo = proximoJogoDaBase(c, mundo);
   const todas = baseDe(c, mundo).competicoes ?? [];
   // A mais recente de cada tipo.
   const atuais = (["liga-sub20", "liga-sub17", "copinha", "copa-sub20"] as const)
@@ -533,51 +566,27 @@ function CompeticoesDaBase({
   const comp = atuais[Math.min(escolhida, atuais.length - 1)];
   const nome = (id: string) => mundo.clube(id)?.nomeCurto ?? id;
   return (
-    <section>
-      <h2 className="mb-1 font-placar text-2xl font-bold">{t("Competições de base")}</h2>
-      {proximo && onAssistirJogo && (
-        <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-canarinho/50 bg-canarinho/10 p-3 text-sm">
-          <span>
-            {t("{quando}: {competicao}, {casa} x {fora}.", {
-              quando: proximo.jogo.data === c.data ? t("Hoje") : t("Amanhã"),
-              competicao: t(nomeDaCompeticaoDaBase(mundo, c, proximo.comp.tipo)),
-              casa: nome(proximo.jogo.casa),
-              fora: nome(proximo.jogo.fora),
-            })}{" "}
-            <span className="text-suave">
-              {t("Se não assistir, o jogo é simulado quando o dia passar.")}
-            </span>
-          </span>
-          <Botao variante="primario" className="ml-auto" onClick={onAssistirJogo}>
-            {t("Assistir no motor")}
-          </Botao>
-        </div>
+    <Painel
+      titulo={t("Competições de base")}
+      descricao={t(
+        "A liga nacional sub-20 e a sub-17 (turno único, semifinal e final) e uma copa: no Brasil, a Copinha em janeiro; nos outros países, a copa nacional sub-20. A base joga com os garotos da categoria (os do sub-17 também jogam no sub-20) e completa o time com garotos sem ficha. Gol conta para a evolução.",
       )}
-      <p className="mb-2 max-w-3xl text-xs text-suave">
-        {t(
-          "A liga nacional sub-20 e a sub-17 (turno único, semifinal e final) e uma copa: no Brasil, a Copinha em janeiro; nos outros países, a copa nacional sub-20. A base joga com os garotos da categoria (os do sub-17 também jogam no sub-20) e completa o time com garotos sem ficha. Gol conta para a evolução.",
-        )}
-      </p>
+    >
       {!comp ? (
         <p className="text-sm text-suave">
           {t("As competições começam com a temporada. A Copinha sai a partir de 20 de dezembro.")}
         </p>
       ) : (
         <>
-          <div className="mb-2 flex flex-wrap gap-1" role="tablist">
-            {atuais.map((x, i) => (
-              <button
-                key={x.id}
-                type="button"
-                role="tab"
-                aria-selected={x === comp}
-                className={`${botao} ${x === comp ? "border-canarinho text-canarinho" : ""}`}
-                onClick={() => setEscolhida(i)}
-              >
-                {t(nomeDaCompeticaoDaBase(mundo, c, x.tipo))} {x.temporada}
-              </button>
-            ))}
-          </div>
+          <SubAbas
+            rotulo={t("Competições de base")}
+            atual={String(atuais.indexOf(comp))}
+            onMudar={(i) => setEscolhida(Number(i))}
+            abas={atuais.map((x, i) => ({
+              id: String(i),
+              nome: `${t(nomeDaCompeticaoDaBase(mundo, c, x.tipo))} ${x.temporada}`,
+            }))}
+          />
           {comp.campeao && (
             <p className="mb-2 text-sm">
               {comp.campeao === c.clube
@@ -585,41 +594,58 @@ function CompeticoesDaBase({
                 : t("Campeão: {clube}", { clube: nome(comp.campeao) })}
             </p>
           )}
-          <div className="flex flex-wrap gap-6">
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             {(comp.tipo === "liga-sub20" || comp.tipo === "liga-sub17") && (
-              <table className="text-sm">
-                <thead className="text-left text-xs text-suave">
-                  <tr>
-                    <th className="py-1 pr-2 text-right">#</th>
-                    <th className="py-1 pr-2">{t("Clube")}</th>
-                    <th className="py-1 pr-2 text-right">{t("P")}</th>
-                    <th className="py-1 pr-2 text-right">{t("J")}</th>
-                    <th className="py-1 pr-2 text-right">{t("V")}</th>
-                    <th className="py-1 pr-2 text-right">{t("E")}</th>
-                    <th className="py-1 pr-2 text-right">{t("D")}</th>
-                    <th className="py-1 pr-2 text-right">{t("SG")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {tabelaDaBase(comp).map((l, i) => (
-                    <tr
-                      key={l.clube}
-                      className={`border-b border-white/5 ${l.clube === c.clube ? "font-bold text-canarinho" : ""} ${i === 3 ? "border-b-white/30" : ""}`}
-                    >
-                      <td className="py-0.5 pr-2 text-right">{i + 1}</td>
-                      <td className="py-0.5 pr-2">{nome(l.clube)}</td>
-                      <td className="py-0.5 pr-2 text-right font-bold">{l.pontos}</td>
-                      <td className="py-0.5 pr-2 text-right">{l.jogos}</td>
-                      <td className="py-0.5 pr-2 text-right">{l.vitorias}</td>
-                      <td className="py-0.5 pr-2 text-right">{l.empates}</td>
-                      <td className="py-0.5 pr-2 text-right">{l.derrotas}</td>
-                      <td className="py-0.5 pr-2 text-right">{l.golsPro - l.golsContra}</td>
+              <div className={`p-3 ${BLOCO}`}>
+                <table className={TABELA.tabela}>
+                  <thead>
+                    <tr>
+                      <th className={TABELA.cabecaNum}>#</th>
+                      <th className={TABELA.cabeca}>{t("Clube")}</th>
+                      <th className={TABELA.cabecaNum}>{t("P")}</th>
+                      <th className={TABELA.cabecaNum}>{t("J")}</th>
+                      <th className={TABELA.cabecaNum}>{t("V")}</th>
+                      <th className={TABELA.cabecaNum}>{t("E")}</th>
+                      <th className={TABELA.cabecaNum}>{t("D")}</th>
+                      <th className={TABELA.cabecaNum}>{t("SG")}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {tabelaDaBase(comp).map((l, i) => {
+                      const cl = mundo.clube(l.clube);
+                      return (
+                        <tr
+                          key={l.clube}
+                          className={`${TABELA.linha} ${l.clube === c.clube ? TABELA.destaque : ""}`}
+                        >
+                          <td
+                            className={`${TABELA.celulaNum} text-suave`}
+                            style={{ boxShadow: i < 4 ? "inset 3px 0 0 #4caf50" : undefined }}
+                          >
+                            {i + 1}
+                          </td>
+                          <td className={TABELA.celula}>
+                            <span className="flex items-center gap-2">
+                              {cl && <Escudo clube={cl} tamanho={18} />}
+                              {nome(l.clube)}
+                            </span>
+                          </td>
+                          <td className={`${TABELA.celulaNum} font-placar text-base font-bold`}>
+                            {l.pontos}
+                          </td>
+                          <td className={TABELA.celulaNum}>{l.jogos}</td>
+                          <td className={TABELA.celulaNum}>{l.vitorias}</td>
+                          <td className={TABELA.celulaNum}>{l.empates}</td>
+                          <td className={TABELA.celulaNum}>{l.derrotas}</td>
+                          <td className={TABELA.celulaNum}>{l.golsPro - l.golsContra}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             )}
-            <div className="min-w-72">
+            <div className={`p-3 ${BLOCO}`}>
               <h3 className="mb-1 font-placar text-lg font-bold">{t("Jogos da base")}</h3>
               <ul className="text-sm">
                 {comp.jogos
@@ -627,7 +653,10 @@ function CompeticoesDaBase({
                   .map((j, i) => {
                     const meu = j.casa === c.clube || j.fora === c.clube;
                     return (
-                      <li key={i} className={`py-0.5 ${meu ? "" : "text-suave"}`}>
+                      <li
+                        key={i}
+                        className={`border-t border-white/5 py-1.5 first:border-t-0 ${meu ? "" : "text-suave"}`}
+                      >
                         <span className="text-xs text-suave">
                           {dataCurta(j.data)} · {NOME_DA_FASE[j.fase]}
                         </span>{" "}
@@ -672,6 +701,6 @@ function CompeticoesDaBase({
           </div>
         </>
       )}
-    </section>
+    </Painel>
   );
 }
