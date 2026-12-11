@@ -16,6 +16,7 @@ import {
   type IntensidadeDoTreino,
 } from "@newbras/engine";
 import { t } from "@newbras/textos";
+import { BLOCO, BOTAO_PEQUENO } from "../components/Painel";
 import { estiloCampo } from "../editor/ui";
 
 const FOCO: Record<FocoDoTreino, { nome: string; dica: string }> = {
@@ -73,9 +74,9 @@ export function PlanoDeTreino({
   const plano = planoDe(c);
   const hoje = treinoDoDia(c, c.data);
   return (
-    <section className="flex flex-col gap-2 rounded border border-placar-borda p-3 text-sm">
+    <section className={`flex flex-col gap-3 p-4 text-sm ${BLOCO}`}>
       <div className="flex flex-wrap items-center gap-3">
-        <h3 className="font-bold">{t("Treino")}</h3>
+        <h3 className="font-placar text-xl font-bold">{t("Treino")}</h3>
         <label className="flex items-center gap-1.5 text-xs">
           <input
             type="checkbox"
@@ -93,7 +94,7 @@ export function PlanoDeTreino({
         {onAssistir && (
           <button
             type="button"
-            className="ml-auto rounded-md border border-placar-borda bg-aba px-3 py-1.5 text-xs font-bold hover:border-canarinho"
+            className={`ml-auto ${BOTAO_PEQUENO} px-3! py-1.5!`}
             title={t(
               "Titulares contra reservas, no motor do jogo. Só para assistir: o efeito do treino continua vindo do plano da semana.",
             )}
@@ -147,20 +148,27 @@ export function PlanoDeTreino({
           </label>
         </div>
       )}
-      <ol className="flex flex-wrap gap-1 text-[11px]" aria-label={t("Próximos dias")}>
+      <ol
+        className="grid grid-cols-2 gap-1.5 text-xs sm:grid-cols-4 lg:grid-cols-7"
+        aria-label={t("Próximos dias")}
+      >
         {Array.from({ length: 7 }, (_, i) => {
           const data = somarDias(c.data, i);
           const dia = treinoDoDia(c, data);
           return (
             <li
               key={data}
-              className={`rounded border px-1.5 py-0.5 ${i === 0 ? "border-canarinho" : "border-placar-borda"}`}
+              className={`flex flex-col gap-0.5 rounded-lg border px-2.5 py-1.5 ${
+                i === 0 ? "border-canarinho/70 bg-canarinho/10" : "border-white/5 bg-topo/60"
+              }`}
               title={FOCO[dia.foco].dica}
             >
-              <span className="text-suave">{dataCurta(data)}</span> {FOCO[dia.foco].nome}
-              <span className="text-suave">
-                {" "}
-                · {INTENSIDADE[dia.intensidade].nome.toLowerCase()}
+              <span className={`text-[11px] ${i === 0 ? "text-canarinho" : "text-suave"}`}>
+                {i === 0 ? t("Hoje") : dataCurta(data)}
+              </span>
+              <span className="leading-tight font-bold">{FOCO[dia.foco].nome}</span>
+              <span className="text-[11px] text-suave">
+                {INTENSIDADE[dia.intensidade].nome.toLowerCase()}
               </span>
             </li>
           );

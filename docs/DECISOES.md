@@ -2731,3 +2731,6 @@ O dono mandou capturas de várias telas que a 16c não tinha refeito: Escalaçã
   - técnicos/clubes e os times dos recordes viram abas internas;
   - os rankings usam a tabela nova, com a linha do técnico em ouro;
   - campeão, Bola de Ouro e a seleção da temporada ficam em blocos.
+- **9i, Plantel e moldura:**
+  - o treino do Plantel vira um bloco: título no estilo do placar, o botão do coletivo no padrão novo e a semana em sete quadros (hoje em ouro), em vez de uma fileira de etiquetas apertadas;
+  - as telas que ainda usavam a moldura antiga (Plantel, Escalação e as telas raras) passam a usar o painel novo, com degradê e relevo.
