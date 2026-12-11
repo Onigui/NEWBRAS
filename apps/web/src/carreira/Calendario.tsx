@@ -99,7 +99,9 @@ export function Calendario({
             <span className="h-1 w-3 rounded-full bg-[#7cc4f5]" /> {t("Janela aberta")}
           </li>
           <li className="flex items-center gap-1.5 rounded-full bg-white/5 px-2 py-0.5">
-            <span className="rounded-sm bg-[#9b8cff]/30 px-1 font-bold text-[#cfc6ff]">FIFA</span>{" "}
+            <span className="rounded-sm bg-[#9b8cff]/30 px-1 font-bold text-[#cfc6ff]">
+              {t("FIFA")}
+            </span>{" "}
             {t("Data FIFA (as ligas param)")}
           </li>
           <li className="flex items-center gap-1.5 rounded-full bg-white/5 px-2 py-0.5">
@@ -152,7 +154,7 @@ export function Calendario({
                   </span>
                   {d.dataFifa && (
                     <span className="rounded-sm bg-[#9b8cff]/30 px-1 text-[10px] font-bold text-[#cfc6ff]">
-                      FIFA
+                      {t("FIFA")}
                     </span>
                   )}
                 </span>
