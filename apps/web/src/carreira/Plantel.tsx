@@ -48,6 +48,7 @@ import {
   especialidadesDoJogador,
   type Carreira,
   type EstadoJogador,
+  estaEmAlta,
 } from "@newbras/engine";
 import { Folego } from "../components/EditorEscalacao";
 import { Janela } from "../opcoes/Janela";
@@ -454,6 +455,7 @@ export function Plantel({
                   evolucao={l.antes !== undefined ? l.j.forca - l.antes : 0}
                   data={c.data}
                   verso={versoDe(l)}
+                  emAlta={estaEmAlta(c, l.j.id)}
                   aberta={aberto === l.j.id}
                   onAbrir={() => setAberto(aberto === l.j.id ? null : l.j.id)}
                   {...(escalacao && onEscalacao

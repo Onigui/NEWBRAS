@@ -37,7 +37,7 @@ const FORCA_OURO = 80;
 
 interface Material {
   /** Acabamento a mais do ouro de craque (faixa de luz e filete duplo) e de estrela (estrela ao fundo). */
-  marca?: "craque" | "estrela";
+  marca?: "craque" | "estrela" | "em-alta";
   fundo: string;
   brilho: string;
   tinta: string;
@@ -111,6 +111,24 @@ const OURO_ESTRELA: Material = {
   filete: "rgba(42,29,2,0.45)",
 };
 
+/**
+ * Em alta (17o): quem entrou na seleção da rodada ganha por uma semana a carta especial, escura com
+ * ouro, como as cartas da seleção da semana.
+ */
+const EM_ALTA: Material = {
+  marca: "em-alta",
+  fundo:
+    "radial-gradient(ellipse at 50% 0%, rgba(244,196,48,0.28) 0%, rgba(244,196,48,0) 55%), linear-gradient(155deg, #2a2a26 0%, #121212 50%, #050505 100%)",
+  brilho:
+    "linear-gradient(115deg, rgba(255,255,255,0) 30%, rgba(255,229,138,0.22) 45%, rgba(255,255,255,0) 58%)",
+  tinta: "#ffe58a",
+  borda: "#f4c430",
+  filete: "rgba(244,196,48,0.45)",
+  relevo: "0 2px 0 rgba(0,0,0,0.6)",
+  trilho: "rgba(255,229,138,0.2)",
+  barra: "#f4c430",
+};
+
 export function materialDaCarta(forca: number): Material {
   return forca >= FORCA_LENDA
     ? HOLOGRAFICA
@@ -173,6 +191,7 @@ export function CartaDoJogador({
   linha,
   data,
   verso,
+  emAlta,
 }: {
   j: Jogador;
   clube: Clube | undefined;
@@ -193,12 +212,14 @@ export function CartaDoJogador({
   data: string;
   /** Sem verso, a carta não vira. */
   verso?: VersoDaCarta;
+  /** Entrou na seleção da rodada (17o): a carta especial por uma semana. */
+  emAlta?: boolean;
 }) {
   const [virada, setVirada] = useState(false);
   const notas = notasDoCartao(j.posicao, detalhesDoJogador(j, data));
   const siglas = j.posicao === "G" ? NOTAS_GOLEIRO : NOTAS_LINHA;
   const todas = especialidadesEmOrdem(especialidades);
-  const m = materialDaCarta(j.forca);
+  const m = emAlta ? EM_ALTA : materialDaCarta(j.forca);
   const camisa = clube ? camisasDoClube(clube)[0] : undefined;
   const pos = j.posicoesCampo?.[0] ?? NOME_POSICAO[j.posicao];
   const melhores = todas.slice(0, 2);
@@ -212,6 +233,7 @@ export function CartaDoJogador({
     pos,
     t("força {forca}", { forca: j.forca }),
     rotulo ? NOME_DO_ROTULO[rotulo] : "",
+    emAlta ? t("em alta: seleção da rodada") : "",
     ...selos.map((s) => s.texto),
   ]
     .filter(Boolean)
@@ -245,7 +267,7 @@ export function CartaDoJogador({
             background: m.fundo,
             color: m.tinta,
             backfaceVisibility: "hidden",
-            boxShadow: `inset 0 1px 0 rgba(255,255,255,0.55), inset 0 -2px 0 rgba(0,0,0,0.25), 0 0 0 ${aberta ? "3px #ffffff" : `${m.marca ? 2 : 1}px ${m.borda}`}, ${m === HOLOGRAFICA ? "0 0 24px rgba(159,243,255,0.5), " : m.marca === "estrela" ? "0 0 22px rgba(255,216,77,0.55), " : m.marca === "craque" ? "0 0 12px rgba(255,216,77,0.3), " : ""}0 16px 26px -10px rgba(0,0,0,0.75)`,
+            boxShadow: `inset 0 1px 0 rgba(255,255,255,0.55), inset 0 -2px 0 rgba(0,0,0,0.25), 0 0 0 ${aberta ? "3px #ffffff" : `${m.marca ? 2 : 1}px ${m.borda}`}, ${m === HOLOGRAFICA ? "0 0 24px rgba(159,243,255,0.5), " : m.marca === "estrela" || m.marca === "em-alta" ? "0 0 22px rgba(255,216,77,0.55), " : m.marca === "craque" ? "0 0 12px rgba(255,216,77,0.3), " : ""}0 16px 26px -10px rgba(0,0,0,0.75)`,
           }}
         >
           {m.marca === "craque" && (
@@ -290,6 +312,11 @@ export function CartaDoJogador({
               className="pointer-events-none absolute inset-[13px] rounded-[7px] border"
               style={{ borderColor: m.filete }}
             />
+          )}
+          {m.marca === "em-alta" && (
+            <span className="absolute top-0 left-1/2 z-10 -translate-x-1/2 rounded-b-md bg-gradient-to-b from-[#ffe58a] to-canarinho px-2.5 py-0.5 text-[11px] font-black text-[#2a1d02]">
+              {t("Em alta")}
+            </span>
           )}
           <span className="relative flex items-start justify-between px-4 pt-4">
             <span className="flex flex-col leading-[0.88]">
