@@ -2827,3 +2827,14 @@ O painel do avanço (as datas passando até o jogo) ainda estava no visual antig
   - O jornal põe esses textos na editoria de boatos.
   - O Mercado, na aba Transferências, mostra os "Bastidores" com as negociações em andamento.
 - **Motor 0.89.0.**
+
+## 17o, terceira parte: marcação individual no pré-jogo (12/12/2026)
+
+- **No pré-jogo**, o relatório do adversário ganha a "Marcação individual": o técnico escolhe um adversário (os titulares dele, do mais forte para o mais fraco) e quem vai segui-lo (os nossos titulares, do melhor marcador para o pior, mostrando a marcação). "Tirar" desfaz.
+- **Vale só para o jogo do dia.** Fica guardada na carreira com a data e entra no time do técnico na partida.
+- **No motor:** a escolha passa na frente do "marcar o craque" automático, que já existia. O marcador escolhido segue o alvo sem a bola, entre ele e o gol (o mesmo encaixe forte do "marcar o craque"), e a posição dele fica mais descoberta.
+  - Se um dos dois sai de campo, volta o automático (quando ligado) ou nada.
+  - A CPU continua usando o "marcar o craque" quando lê que o adversário depende de um craque.
+  - Nos testes, o marcador fica, em média, a menos de 70% da distância de antes do alvo.
+- **O pré-jogo** passa a usar o painel novo.
+- **O resultado da mesma semente sem a escolha não muda:** o motor fica na 0.89.0.

@@ -115,6 +115,12 @@ export interface TimePartida {
   moral?: number;
   /** Cobradores escolhidos pelo técnico (o primeiro que estiver em campo bate). */
   cobradores?: Cobradores;
+  /**
+   * Marcação individual escolhida no pré-jogo (17o): o `marcador` (nosso) segue o `alvo` (deles)
+   * sem a bola, entre ele e o gol. Fora de campo um dos dois, vale a escolha automática do
+   * "marcar o craque" (se ligada) ou nada.
+   */
+  marcacaoIndividual?: { alvo: string; marcador: string };
 }
 
 /**

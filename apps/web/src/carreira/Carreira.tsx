@@ -10,6 +10,7 @@ import {
   somarDias,
   comissaoDe,
   compromissoDoDia,
+  definirMarcacaoIndividual,
   dataCurta,
   dataPorExtenso,
   diasEntre,
@@ -675,7 +676,7 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
             </p>
           )}
           {dia === "pre-jogo" && hoje ? (
-            <section className="flex flex-col gap-3 rounded-md border-2 border-placar-borda bg-placar p-4">
+            <section className={`flex flex-col gap-3 p-4 md:p-5 ${PAINEL}`}>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="font-placar text-3xl font-bold">
                   {hoje.selecao
@@ -754,6 +755,10 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
                 <RelatorioDoAdversario
                   opcoes={opcoesHoje}
                   analista={comissaoDe(c, mundo).analista}
+                  marcacao={
+                    c.marcacaoIndividual?.data === c.data ? c.marcacaoIndividual : undefined
+                  }
+                  onMarcar={(escolha) => mudar((x) => definirMarcacaoIndividual(x, escolha))}
                 />
               )}
               <Tatica c={c} mudar={mudar} vagas={escalacaoHoje.vagas} />
