@@ -2812,3 +2812,18 @@ O painel do avanço (as datas passando até o jogo) ainda estava no visual antig
   - Assim, uma seleção bem colocada no ranking, mas com elenco médio, procura técnicos de reputação maior.
   - Só convida quem tem pelo menos 11 convocáveis.
 - **Motor 0.88.0.**
+
+## 17o, segunda parte: boatos com o técnico e as negociações da CPU (12/12/2026)
+
+- **Boato com o nome do técnico:**
+  - No dia 15 de cada mês pode sair "o clube X estaria de olho no técnico". As condições são as de um convite: confiança da diretoria em 60 ou mais e um clube maior, até o nível que a reputação alcança. A chance é de 10% (30% em alta) e não sai boato se já houver convite aberto.
+  - Metade é verdade: no dia 1 seguinte, o boato vira convite desse clube ("O boato se confirmou"). A outra metade é desmentida.
+  - Nesse dia 1 não há sorteio de convite comum.
+- **Negociações da CPU com boato de bastidor:**
+  - A transferência entre clubes da CPU que viraria manchete (40 milhões ou mais, ou craque) não fecha mais na hora.
+  - Sai a notícia "Bastidores: o clube negocia…", e o negócio fecha de 3 a 6 dias depois ("Mercado: … troca…").
+  - Em 15% dos casos a negociação mela ("Melou: …"). Também mela se o comprador já tiver 30 no elenco ou se o jogador sair antes, por exemplo comprado pelo técnico.
+  - Enquanto negocia, o jogador fica fora do mercado da CPU.
+  - O jornal põe esses textos na editoria de boatos.
+  - O Mercado, na aba Transferências, mostra os "Bastidores" com as negociações em andamento.
+- **Motor 0.89.0.**

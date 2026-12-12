@@ -44,7 +44,7 @@ const REGRAS: readonly [Editoria, RegExp][] = [
     "agenda",
     /^convite para excursão|^dia de jogo|^começa a temporada|^termina a |^fechamento do mês/,
   ],
-  ["boatos", /vazad|boato|sondag|especula|na mira/],
+  ["boatos", /vazad|boato|sondag|especula|na mira|bastidores|^melou/],
   ["premios", /melhor do mundo|prêmio|premi|bola de|artilheir|revelação|técnico do ano|seleção da/],
   ["selecao", /seleç|convoca|copa do mundo|eliminatória|federação/],
   [

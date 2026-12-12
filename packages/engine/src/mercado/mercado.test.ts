@@ -15,6 +15,7 @@ import {
   proporCompra,
 } from "./mercado";
 import { janelaAberta, proximaJanela, valorDeMercado } from "./valor";
+import { mercadoDaCpu } from "./cpu";
 
 const PAIS = {
   codigo: "BRA",
@@ -203,5 +204,43 @@ describe("mercado do técnico", () => {
     // O desmentido só vem de boato falso ou que passou do prazo: nunca há proposta do clube do boato
     // falso por causa dele.
     expect((c.boatos ?? []).length).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("negociações da CPU com boato (17o)", () => {
+  it("a negociação fecha no dia marcado, ou mela, e o jogador fica fora do mercado até lá", () => {
+    const m = mundo();
+    const c = nova(m);
+    const data = "2026-08-01";
+    const negociacao = {
+      jogador: "m3",
+      de: "medio",
+      para: "grande",
+      valor: 50_000_000,
+      data: "2026-07-28",
+      fecha: data,
+      melou: false,
+    };
+    const fecha = mercadoDaCpu({ ...c, negociacoesDaCpu: [negociacao] }, m, data);
+    expect(fecha.transferencias).toContainEqual(
+      expect.objectContaining({ jogador: "m3", de: "medio", para: "grande", valor: 50_000_000 }),
+    );
+    expect(fecha.negociacoes ?? []).not.toContainEqual(negociacao);
+    expect(fecha.noticias.some((n) => n.texto.startsWith("Mercado:"))).toBe(true);
+    const mela = mercadoDaCpu(
+      { ...c, negociacoesDaCpu: [{ ...negociacao, melou: true }] },
+      m,
+      data,
+    );
+    expect(mela.transferencias.some((t) => t.jogador === "m3")).toBe(false);
+    expect(mela.noticias.some((n) => n.texto.startsWith("Melou:"))).toBe(true);
+    // Antes do dia, nada muda e ninguém compra o jogador.
+    const antes = mercadoDaCpu(
+      { ...c, negociacoesDaCpu: [{ ...negociacao, fecha: "2026-08-05" }] },
+      m,
+      data,
+    );
+    expect(antes.transferencias.some((t) => t.jogador === "m3")).toBe(false);
+    expect(antes.negociacoes).toHaveLength(1);
   });
 });
