@@ -75,6 +75,19 @@ export function forcaDaSelecao(mundo: Mundo, pais: string): number {
   return top.length ? top.reduce((s, x) => s + x, 0) / top.length : 0;
 }
 
+/**
+ * O tamanho da seleção para os convites (17o): metade a força do elenco, metade o ranking da Fifa
+ * (o da carreira, que anda com os jogos, ou o oficial do banco), na mesma escala de 1 a 100.
+ */
+export function prestigioDaSelecao(c: Carreira, mundo: Mundo, pais: string): number {
+  const forca = forcaDaSelecao(mundo, pais);
+  const pontos = (c.rankingFifa?.pontos ?? mundo.momento?.rankingFifa?.pontos)?.[pais];
+  if (pontos === undefined) return forca;
+  // 1.850 pontos (o topo) valem 88; 1.000, 50; 800, 41.
+  const pelaFifa = Math.max(35, Math.min(92, 50 + ((pontos - 1000) * 38) / 850));
+  return (forca + pelaFifa) / 2;
+}
+
 /** Um país visto como "clube", para mostrar escudo, cores e nome no lugar de um clube. */
 export function clubeDaSelecao(mundo: Mundo, pais: string): Clube | undefined {
   const p = mundo.pais(pais);
@@ -212,10 +225,12 @@ export function convitesDeSelecao(
   const rng = new Rng(`${c.semente}:convite-selecao:${data}`);
   const emAlta = !!p.emAlta && p.emAlta >= somarDias(data, -90);
   if (!rng.chance(emAlta ? CHANCE_CONVITE_EM_ALTA : CHANCE_CONVITE)) return nada;
-  // Seleções do tamanho que a reputação alcança (até 12 pontos abaixo dela), com jogadores.
+  // Seleções do tamanho que a reputação alcança (até 12 pontos abaixo dela), com jogadores. O
+  // tamanho junta a força do elenco e o ranking da Fifa (17o).
   const teto = nivelAlcancado(p.reputacao);
   const lista = (mundo.paises ?? [])
-    .map((x) => ({ pais: x, forca: forcaDaSelecao(mundo, x.codigo) }))
+    .filter((x) => mundo.elenco(x.codigo).length >= 11)
+    .map((x) => ({ pais: x, forca: prestigioDaSelecao(c, mundo, x.codigo) }))
     .filter(({ forca }) => forca >= teto - 12 && forca <= teto + 1)
     .sort((a, b) => b.forca - a.forca || a.pais.codigo.localeCompare(b.pais.codigo));
   if (!lista.length) return nada;

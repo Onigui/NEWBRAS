@@ -72,6 +72,11 @@ export interface MundoCompeticoes {
   amistosos?: readonly AmistosoDeSelecao[];
   /** Lesionados dos clubes da CPU: clube → [jogador, volta em]. */
   lesionados?: LesionadosDaCpu;
+  /**
+   * Pontos do ranking da Fifa de hoje (17o): a carreira atualiza a cada dia. Ordenam as seleções
+   * nos potes dos sorteios; sem eles, vale o ranking oficial do banco e depois a força do elenco.
+   */
+  pontosFifa?: Record<string, number>;
 }
 
 /** O que as competições precisam saber do mundo. */
@@ -83,6 +88,28 @@ export interface MundoParaCompeticoes {
   datasFifa: readonly DataFifa[];
   /** País do clube, para os sorteios das continentais evitarem clubes do mesmo país. */
   clube?(id: string): { pais: string; filialDe?: string | undefined } | undefined;
+  /** O ranking oficial da Fifa do banco (para as seleções antes do ranking da carreira). */
+  momento?: { rankingFifa?: { pontos: Record<string, number> } | undefined } | undefined;
+}
+
+/** Pontos da Fifa de uma seleção (o de hoje ou o oficial do banco); clubes não têm. */
+function pontosFifa(
+  m: MundoParaCompeticoes,
+  estado: MundoCompeticoes,
+  time: string,
+): number | undefined {
+  if (!/^[A-Z]{3}$/.test(time)) return undefined;
+  return (estado.pontosFifa ?? m.momento?.rankingFifa?.pontos)?.[time];
+}
+
+/** Do mais forte para o mais fraco: seleções pelo ranking da Fifa (17o), clubes pela força. */
+function maisForteAntes(m: MundoParaCompeticoes, estado: MundoCompeticoes) {
+  return (a: string, b: string) => {
+    const pa = pontosFifa(m, estado, a);
+    const pb = pontosFifa(m, estado, b);
+    if (pa !== undefined || pb !== undefined) return (pb ?? -1) - (pa ?? -1);
+    return forca(m, b) - forca(m, a);
+  };
 }
 
 /** País de uma competição nacional ou estadual (null nas continentais). */
@@ -294,9 +321,8 @@ function ranking(
     const i = anterior.indexOf(x);
     return i < 0 ? Infinity : i;
   };
-  return [...membros].sort(
-    (a, b) => pos(a) - pos(b) || forca(m, b) - forca(m, a) || a.localeCompare(b),
-  );
+  const forte = maisForteAntes(m, estado);
+  return [...membros].sort((a, b) => pos(a) - pos(b) || forte(a, b) || a.localeCompare(b));
 }
 
 /** Clubes que entram numa competição: na primeira fase e, pelo índice "fase.vaga", nas adiante. */
@@ -752,8 +778,13 @@ function abrirTemporada(
     const resolucao = porVagas
       ? resolverParticipantes(m, estado, c, competicoes, temporada.nome)
       : undefined;
+    const crus = resolucao?.inicial ?? estado.participantes[c.id] ?? participantesIniciais(c);
+    // Seleções: a ordem dos potes é o ranking da Fifa (17o).
+    const forte = maisForteAntes(m, estado);
     const participantes =
-      resolucao?.inicial ?? estado.participantes[c.id] ?? participantesIniciais(c);
+      c.categoria === "selecoes"
+        ? [...crus].sort((a, b) => forte(a, b) || a.localeCompare(b))
+        : crus;
     // Sem ninguém no começo só se todos vierem de outras competições (Copa Intercontinental).
     const chegamDepois = !participantes.length && c.fases[0]?.entramAqui.length;
     if (participantes.length < 2 && !chegamDepois) continue;

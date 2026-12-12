@@ -2801,3 +2801,14 @@ O painel do avanço (as datas passando até o jogo) ainda estava no visual antig
   - lista de clubes com escudo maior, barra de nível e o escolhido em ouro;
   - à direita, o clube em destaque: escudo grande com o brilho da cor do clube, estrelas da reputação, quatro números (média dos 11, jogadores, estádio, temporada), os destaques com a força no material da carta e o botão grande de começar;
   - sem clube escolhido, um convite no lugar do texto solto.
+
+## 17o, primeira parte: o ranking da Fifa nos potes e nos convites (12/12/2026)
+
+- **Potes dos sorteios de seleções:** os participantes de toda competição de seleções (Copa do Mundo, Euro, Copa América, Nations League, eliminatórias e as copas continentais) entram na ordem do ranking da Fifa, e é essa ordem que forma os potes.
+  - O ranking é o da carreira, que anda com os jogos e chega às competições na virada da temporada. Antes dele vale o oficial do banco.
+  - Seleção sem pontos vai para o fim, pela força do elenco. Quem só entra numa fase adiante continua no fim da lista, como antes.
+  - Nas competições que usam a classificação anterior, o ranking da Fifa desempata no lugar da força do elenco.
+- **Peso dos convites:** o tamanho de uma seleção para chamar o técnico passa a ser metade a força do elenco e metade o ranking da Fifa. Na escala de 1 a 100, 1.850 pontos valem 88, 1.000 valem 50 e 800 valem 41.
+  - Assim, uma seleção bem colocada no ranking, mas com elenco médio, procura técnicos de reputação maior.
+  - Só convida quem tem pelo menos 11 convocáveis.
+- **Motor 0.88.0.**
