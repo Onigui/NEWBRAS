@@ -502,7 +502,7 @@ export function AoVivo({
                   {ultimoLance ? (
                     <>
                       <span className="text-suave tabular-nums">{rotuloMinuto(ultimoLance)}</span>{" "}
-                      {textoDoEvento(ultimoLance, contexto)}
+                      {textoDoEvento(ultimoLance, { ...contexto, eventos: estado.eventos })}
                     </>
                   ) : (
                     <span className="text-suave">

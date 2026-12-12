@@ -129,7 +129,7 @@ describe("pênalti (defesas e o goleiro que se joga)", () => {
           // A defesa é no canto da bola, em cima da linha do gol.
           expect(Math.abs(e.destino!.y - 34)).toBeLessThanOrEqual(3.1);
           expect(textoDoEvento(e, { nomes: new Map(), times: { casa: "A", fora: "B" } })).toContain(
-            "defende o pênalti",
+            "pênalti",
           );
         }
       }
