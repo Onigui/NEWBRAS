@@ -2445,9 +2445,19 @@ export class Partida {
    * o craque se `a` é quem marca.
    */
   private craqueMarcado(time: Time, a: Atleta): Atleta | null {
-    if (!time.perfil.especial.has("marcar-o-craque") || a.vaga === 0) return null;
+    if (a.vaga === 0) return null;
+    // A marcação escolhida no pré-jogo (17o) manda; sem ela, o "marcar o craque" automático.
+    const escolhida = time.dados.marcacaoIndividual;
+    const meus = this.emCampoDe(time.lado);
+    const deles = this.emCampoDe(outro(time.lado));
+    if (escolhida) {
+      const marcador = meus.find((o) => o.j.id === escolhida.marcador && o.vaga !== 0);
+      const alvo = deles.find((o) => o.j.id === escolhida.alvo && o.vaga !== 0);
+      if (marcador && alvo) return marcador === a ? alvo : null;
+    }
+    if (!time.perfil.especial.has("marcar-o-craque")) return null;
     let marcador: Atleta | null = null;
-    for (const o of this.emCampoDe(time.lado))
+    for (const o of meus)
       if (
         o.vaga !== 0 &&
         (!marcador ||
@@ -2457,8 +2467,7 @@ export class Partida {
         marcador = o;
     if (marcador !== a) return null;
     let craque: Atleta | null = null;
-    for (const o of this.emCampoDe(outro(time.lado)))
-      if (o.vaga !== 0 && (!craque || o.j.forca > craque.j.forca)) craque = o;
+    for (const o of deles) if (o.vaga !== 0 && (!craque || o.j.forca > craque.j.forca)) craque = o;
     return craque;
   }
 

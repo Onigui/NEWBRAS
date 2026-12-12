@@ -52,3 +52,35 @@ describe("instruções individuais (17c)", () => {
     expect(medir(todos({ drible: -1 }))).toBeLessThan(medir({}) * 0.85);
   });
 });
+
+describe("marcação individual escolhida no pré-jogo (17o)", () => {
+  it("o marcador escolhido fica bem mais perto do alvo do que sem a marcação", () => {
+    const casa = timeDeTeste("A", 70, { cpu: false });
+    const fora = timeDeTeste("B", 70, { cpu: false });
+    const marcador = casa.escalacao.titulares[5]!;
+    const alvo = fora.escalacao.titulares[10]!;
+    const distanciaMedia = (marcar: boolean) => {
+      let soma = 0;
+      let n = 0;
+      for (let i = 0; i < 4; i++) {
+        const r = simularPartida({
+          semente: `marcacao-${i}`,
+          casa: marcar ? { ...casa, marcacaoIndividual: { alvo, marcador } } : casa,
+          fora,
+          gravarQuadros: true,
+        });
+        const a = r.vagas.casa.indexOf(marcador);
+        const b = 11 + r.vagas.fora.indexOf(alvo);
+        for (const q of (r.quadros ?? []).slice(0, 1200)) {
+          const dx = (q.posicoes[2 * a] ?? 0) - (q.posicoes[2 * b] ?? 0);
+          const dy = (q.posicoes[2 * a + 1] ?? 0) - (q.posicoes[2 * b + 1] ?? 0);
+          if (Number.isNaN(dx) || Number.isNaN(dy)) continue;
+          soma += Math.sqrt(dx * dx + dy * dy);
+          n++;
+        }
+      }
+      return soma / n;
+    };
+    expect(distanciaMedia(true)).toBeLessThan(distanciaMedia(false) * 0.7);
+  });
+});

@@ -397,6 +397,11 @@ export interface Carreira {
   capitao?: string;
   /** Cobradores de pênalti, falta e escanteio escolhidos pelo técnico, em ordem. */
   cobradores?: Cobradores;
+  /**
+   * Marcação individual do jogo do dia (17o): escolhida no pré-jogo, pelo relatório do adversário.
+   * Só vale para o jogo dessa data.
+   */
+  marcacaoIndividual?: { data: string; alvo: string; marcador: string };
   /** Jogos oficiais seguidos de cada jogador fora das posições dele. */
   foraDaPosicao?: Record<string, number>;
   /** Último pedido de aumento resolvido de cada jogador (dado ou negado). */
@@ -1432,7 +1437,30 @@ export function timeDoCompromisso(
     ...(humano
       ? cobradoresDoTime(daSelecao ? c.selecao?.cobradores : c.cobradores, jogadores)
       : {}),
+    ...(humano &&
+    c.marcacaoIndividual &&
+    c.marcacaoIndividual.data === (data ?? c.data) &&
+    jogadores.some((j) => j.id === c.marcacaoIndividual!.marcador)
+      ? {
+          marcacaoIndividual: {
+            alvo: c.marcacaoIndividual.alvo,
+            marcador: c.marcacaoIndividual.marcador,
+          },
+        }
+      : {}),
   };
+}
+
+/** Escolhe (ou tira, sem alvo) a marcação individual do jogo de hoje (17o). */
+export function definirMarcacaoIndividual(
+  c: Carreira,
+  escolha: { alvo: string; marcador: string } | null,
+): Carreira {
+  if (!escolha) {
+    const { marcacaoIndividual: _, ...resto } = c;
+    return resto;
+  }
+  return { ...c, marcacaoIndividual: { data: c.data, ...escolha } };
 }
 
 /** Os cobradores do técnico que estão no elenco da partida (os outros saem da lista). */
