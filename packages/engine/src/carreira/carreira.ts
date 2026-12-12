@@ -134,6 +134,11 @@ import {
 import { premiarTemporadas, premiosDoMomento, rankingsDoAno, type Premios } from "./premios";
 import { diaDoMelhorDoMundo } from "./melhorDoMundo";
 import { atualizarRankingFifa, rankingFifaInicial, type RankingFifa } from "./rankingFifa";
+import {
+  selecaoDaRodadaDoDia,
+  type NotasDoUltimoJogo,
+  type SelecaoDaRodada,
+} from "./selecaoDaRodada";
 import { freioDoCapitao, moralDaTorcida } from "./vestiario";
 import {
   conversasDepoisDoJogo,
@@ -338,6 +343,10 @@ export interface Carreira {
   boatos?: Boato[];
   /** Negociações da CPU em andamento, com boato de bastidor (17o). */
   negociacoesDaCpu?: NegociacaoDaCpu[];
+  /** A última seleção da rodada da liga do técnico (17o). */
+  selecaoDaRodada?: SelecaoDaRodada;
+  /** Notas da última partida oficial do clube (entram na seleção da rodada). */
+  notasDoUltimoJogo?: NotasDoUltimoJogo;
   /** Jogadores do técnico oferecidos por empréstimo. */
   aEmprestimo?: string[];
   /** Empréstimos em andamento no mundo (do técnico e entre clubes da CPU). */
@@ -1018,7 +1027,16 @@ export function avancarDia(c: Carreira, mundoDoBanco: Mundo): Avanco {
     noticias,
   };
   // Quem terminou o contrato fica livre (no mercado) ou vai para quem assinou o pré-contrato.
-  const final = dia.saidas.length ? fimDeContrato(carreira, dia.saidas, data) : carreira;
+  const finalSemRodada = dia.saidas.length ? fimDeContrato(carreira, dia.saidas, data) : carreira;
+  // A rodada da liga terminou hoje: sai a seleção da rodada (17o).
+  const rodada = selecaoDaRodadaDoDia(finalSemRodada, mundo, antes, jogadas, c.data);
+  for (const n of rodada.noticias) novidades.unshift(n);
+  const final = rodada.noticias.length
+    ? {
+        ...rodada.carreira,
+        noticias: [...rodada.noticias, ...rodada.carreira.noticias].slice(0, MAX_NOTICIAS),
+      }
+    : rodada.carreira;
   // Empréstimos que acabam, pré-contratos que chegam, leilões e os empréstimos da CPU.
   const negocios = diaDosNegocios(final, mundoAmanha, data);
   for (const n of negocios.noticias) novidades.unshift(n);
@@ -1579,8 +1597,20 @@ function registrarSemRecordes(
         noticias: [...renda.noticias, ...renda.carreira.noticias].slice(0, MAX_NOTICIAS),
       }
     : renda.carreira;
-  const comConversas = conversasDepoisDoJogo(c, depois, mundo, x, r).carreira;
-  if (x.tipo !== "oficial") return comConversas;
+  const conversado = conversasDepoisDoJogo(c, depois, mundo, x, r).carreira;
+  if (x.tipo !== "oficial") return conversado;
+  // As notas do jogo, para a seleção da rodada (17o).
+  const lado: LadoCampo = x.mando === "casa" ? "casa" : "fora";
+  const comConversas: Carreira = {
+    ...conversado,
+    notasDoUltimoJogo: {
+      data: x.data,
+      competicao: x.competicao ?? "",
+      notas: Object.fromEntries(
+        r.jogadores.filter((j) => j.time === lado && j.minutos > 0).map((j) => [j.id, j.nota]),
+      ),
+    },
+  };
   const [gc, gf] = r.placar;
   return x.mando === "casa"
     ? resultadoNaCarreira(comConversas, mundo, gc, gf)

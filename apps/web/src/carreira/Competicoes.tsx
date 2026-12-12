@@ -19,7 +19,8 @@ import { Escudo } from "../components/Escudo";
 import { BLOCO, Painel, SubAbas, TABELA } from "../components/Painel";
 import { Campo, estiloCampo } from "../editor/ui";
 import type { MundoMontado } from "./useCarreira";
-import { t } from "@newbras/textos";
+import { locale, t } from "@newbras/textos";
+import { FichaDoJogador, MarcacoesCampo } from "../components/Pitch";
 
 /** Nome das confederações no seletor de países (as continentais de cada uma). */
 const NOME_CONFEDERACAO: Record<string, string> = {
@@ -218,6 +219,87 @@ export function Competicoes({ c, montado }: { c: Carreira; montado: MundoMontado
 
 const PAINEL_FINO = "rounded-2xl border border-placar-borda bg-placar/70";
 
+/** Onde cada um fica no 4-3-3 da seleção da rodada (metros, atacando para a direita). */
+const LUGARES_DA_RODADA: readonly (readonly [number, number])[] = [
+  [7, 34],
+  [26, 9],
+  [26, 59],
+  [20, 25],
+  [20, 43],
+  [44, 16],
+  [41, 34],
+  [44, 52],
+  [70, 12],
+  [74, 34],
+  [70, 56],
+];
+
+/** Seleção da rodada (17o): os 11 num campo, com a nota de cada um; o craque em destaque. */
+function SelecaoDaRodadaPainel({ c, montado }: { c: Carreira; montado: MundoMontado }) {
+  const s = c.selecaoDaRodada;
+  if (!s) return null;
+  const { mundo } = montado;
+  const decimal = (n: number) =>
+    n.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const craque = s.jogadores.find((x) => x.jogador === s.craque);
+  return (
+    <section className={`flex flex-col gap-2 p-4 ${PAINEL_FINO}`}>
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="font-placar text-2xl font-bold">
+          {t("Seleção da {rodada}ª rodada", { rodada: s.rodada + 1 })}
+        </h3>
+        {c.data <= s.ate && (
+          <span className="rounded-full bg-canarinho/15 px-2 py-0.5 text-[11px] font-bold text-canarinho">
+            {t("Em alta até {data}", { data: dataCurta(s.ate) })}
+          </span>
+        )}
+      </div>
+      <svg viewBox="-6 -6 117 80" className="w-full rounded-xl" aria-hidden="true">
+        <MarcacoesCampo />
+        {s.jogadores.map((x, i) => {
+          const [px, py] = LUGARES_DA_RODADA[i] ?? [50, 34];
+          const clube = mundo.clube(x.clube);
+          const ehCraque = x.jogador === s.craque;
+          return (
+            <g key={x.jogador} transform={`translate(${px} ${py})`}>
+              <FichaDoJogador
+                r={4.3}
+                cor={clube?.cores.primaria ?? "#f4c430"}
+                borda={clube?.cores.secundaria ?? "#0c1620"}
+                texto={clube?.cores.secundaria ?? "#0c1620"}
+                rotulo={decimal(x.nota)}
+                tamanhoDoRotulo={3.1}
+                realce={ehCraque}
+              />
+              <text
+                y={8}
+                textAnchor="middle"
+                fontSize={3.2}
+                fontWeight={700}
+                fill="#ffffff"
+                stroke="#0c1620"
+                strokeWidth={0.5}
+                paintOrder="stroke"
+              >
+                {x.nome.length > 12 ? `${x.nome.slice(0, 11)}…` : x.nome}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+      {craque && (
+        <p className="text-sm text-suave">
+          {t("Craque da rodada: {nome} ({clube}), nota {nota}.", {
+            nome: craque.nome,
+            clube: mundo.clube(craque.clube)?.nomeCurto ?? craque.clube,
+            nota: decimal(craque.nota),
+          })}
+        </p>
+      )}
+    </section>
+  );
+}
+
 function PainelDaCompeticao({
   c,
   comp,
@@ -296,6 +378,9 @@ function PainelDaCompeticao({
           })}
         </div>
         <div className="flex flex-col gap-4">
+          {c.selecaoDaRodada?.competicao === comp.id && (
+            <SelecaoDaRodadaPainel c={c} montado={montado} />
+          )}
           <Rodadas c={c} comp={comp} e={e} nome={nome} montado={montado} />
           <Lideres titulo={t("Artilharia")} e={e} indice={0} montado={montado} />
           <Lideres titulo={t("Assistências")} e={e} indice={1} montado={montado} />

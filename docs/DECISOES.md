@@ -2847,3 +2847,14 @@ O painel do avanço (as datas passando até o jogo) ainda estava no visual antig
 - **Escolha fixa:** a variação sai de um número calculado a partir do próprio lance (tipo, tempo, segundo e jogadores), sem tocar no sorteio da partida. O mesmo lance tem sempre o mesmo texto, e o resultado da mesma semente não muda (motor na 0.89.0).
 - **Virada:** para reconhecê-la, a narração recebe a lista de lances do jogo (resumo e ao vivo).
 - **Antes das traduções:** os textos ficam prontos para a 16e.
+
+## 17o, quinta parte: seleção da rodada com carta "em alta" (12/12/2026)
+
+- **Quando sai:** quando termina a rodada da liga do técnico (ou do estadual, que também é em rodadas) em que o clube dele jogou, sai a seleção da rodada num 4-3-3 (1 goleiro, 2 laterais, 2 zagueiros, 3 meias e 3 atacantes), pelas notas.
+- **As notas:**
+  - No clube do técnico, valem as notas da partida de verdade.
+  - Nos outros clubes, entram os titulares pela força e quem marcou ou deu passe na rodada. A nota é 6 + (força − 70) ÷ 20, ±0,5 pelo resultado, +1,2 por gol, +0,6 por assistência e, na defesa, +0,7 sem sofrer gol ou −0,5 com 3 gols sofridos, mais um acaso pequeno (±0,4) fixo por jogador e rodada.
+  - Os gols e as assistências do dia saem da diferença da artilharia.
+- **Em alta por uma semana:** quem entra fica "em alta" por 7 dias, com uma carta especial (escura com ouro, faixa "Em alta" e brilho), e o craque da rodada vira notícia. No clube do técnico, quem entra ganha 4 de moral.
+- **Na tela:** a aba Competições mostra, na liga, a "Seleção da Nª rodada" num campinho, com as fichas nas cores dos clubes, a nota de cada um, o craque em destaque e até quando dura o "em alta".
+- **Motor 0.90.0.** Com isso, a 17o fecha. A próxima etapa é a 17m (coletivos 5×5, 8×8 e 11×11 no motor).
