@@ -95,7 +95,7 @@ export function LanceALance({
             <span className="w-14 shrink-0 text-right text-suave tabular-nums">
               {rotuloMinuto(ev)}
             </span>
-            <span>{textoDoEvento(ev, contexto)}</span>
+            <span>{textoDoEvento(ev, { ...contexto, eventos })}</span>
           </li>
         ))}
       </ol>

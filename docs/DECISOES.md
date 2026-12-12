@@ -2838,3 +2838,12 @@ O painel do avanço (as datas passando até o jogo) ainda estava no visual antig
   - Nos testes, o marcador fica, em média, a menos de 70% da distância de antes do alvo.
 - **O pré-jogo** passa a usar o painel novo.
 - **O resultado da mesma semente sem a escolha não muda:** o motor fica na 0.89.0.
+
+## 17o, quarta parte: narração com variações pelo contexto (12/12/2026)
+
+- **Variações por lance:** cada lance da linha de minutos e do resumo tem de 3 a 8 textos.
+  - **Gols, pelo contexto:** pênalti, virada (quem marca passa à frente depois de ter estado atrás), empate no fim, gol no fim (a partir dos 88 minutos do 2º tempo ou nos acréscimos), golaço de fora (chute de mais de 22 metros), cabeçada (quando pesou o cabeceador), com passe e sem passe.
+  - **Os outros lances:** gol contra, chute para fora (de longe ou de perto), trave, defesa (e defesa de pênalti), bloqueio, falta, amarelo, vermelho (segundo amarelo ou direto), escanteio, impedimento, pênalti marcado, pênalti perdido e lesão.
+- **Escolha fixa:** a variação sai de um número calculado a partir do próprio lance (tipo, tempo, segundo e jogadores), sem tocar no sorteio da partida. O mesmo lance tem sempre o mesmo texto, e o resultado da mesma semente não muda (motor na 0.89.0).
+- **Virada:** para reconhecê-la, a narração recebe a lista de lances do jogo (resumo e ao vivo).
+- **Antes das traduções:** os textos ficam prontos para a 16e.
