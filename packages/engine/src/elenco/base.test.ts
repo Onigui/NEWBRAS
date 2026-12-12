@@ -28,6 +28,7 @@ import {
   emTeste,
   mediaDoTeste,
   type Relatorio,
+  VAGAS_LIVRES_NO_COMECO,
 } from "./base";
 import { aprovarProspecto, custoDeFormacao, impedimentoDaAprovacao } from "./formacao";
 import {
@@ -98,7 +99,7 @@ function mundo(): Mundo {
   };
 }
 
-const nova = (m: Mundo): Carreira =>
+const novaPreenchida = (m: Mundo): Carreira =>
   novaCarreira(m, {
     id: "c",
     semente: "s",
@@ -107,6 +108,17 @@ const nova = (m: Mundo): Carreira =>
     referencia: "2026-07-01",
     versaoBanco: "0",
   });
+/** Carreira com a base só do banco (sem os garotos do começo), para os testes antigos. */
+const nova = (m: Mundo): Carreira => {
+  const c = novaPreenchida(m);
+  const jogadores = (m.base?.(c.clube) ?? []).map((j) => ({
+    j,
+    potencialReal: j.potencial,
+    entrada: c.inicio,
+    origem: "banco" as const,
+  }));
+  return { ...c, base: { jogadores, olheiros: [], relatorios: [], preenchida: true } };
+};
 
 describe("categoria de base", () => {
   it("começa com a base do banco; o garoto cresce pela curva", () => {
@@ -362,5 +374,23 @@ describe("chamados da base (pedido do dono)", () => {
     expect(
       contratarParaAComissao({ ...c, caixa: rescisao - 1 }, m, "preparador", candidato.id).comissao,
     ).toBeUndefined();
+  });
+
+  it("a base já começa com garotos, deixando vagas para os olheiros (pedido do dono)", () => {
+    const m = mundo();
+    const c = novaPreenchida(m);
+    const alvo = vagasNaBase(nivelDaBase(c, m)) - VAGAS_LIVRES_NO_COMECO;
+    const base = baseDe(c, m);
+    expect(base.jogadores.length).toBe(Math.max(alvo, (m.base?.(c.clube) ?? []).length));
+    expect(base.preenchida).toBe(true);
+    expect(baseDe(c, m).jogadores.map((b) => b.j.id)).toEqual(base.jogadores.map((b) => b.j.id));
+    const posicoes = new Set(base.jogadores.map((b) => b.j.posicao));
+    for (const p of ["G", "Z", "L", "M", "A"] as const) expect(posicoes.has(p)).toBe(true);
+    // Carreira de antes (base guardada sem a marca): completa uma vez no dia seguinte.
+    const antiga = { ...c, base: { jogadores: [], olheiros: [], relatorios: [] } };
+    const data = somarDias(c.data, 1);
+    const r = diaDaBase({ ...antiga, data }, m, data, false);
+    expect(r.base?.jogadores.length).toBe(alvo);
+    expect(r.base?.preenchida).toBe(true);
   });
 });

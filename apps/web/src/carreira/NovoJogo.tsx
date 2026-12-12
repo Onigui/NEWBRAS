@@ -14,6 +14,8 @@ import {
 } from "@newbras/engine";
 import type { Clube } from "@newbras/data";
 import { Escudo } from "../components/Escudo";
+import { BLOCO, Numero, PAINEL } from "../components/Painel";
+import { materialDaCarta } from "./CartaDoJogador";
 import { gruposDoPais, procurar } from "../editor/indices";
 import { Botao, Campo, estiloCampo } from "../editor/ui";
 import { useEditor } from "../editor/useEditor";
@@ -114,10 +116,10 @@ export function NovoJogo({
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-6xl flex-col gap-4 p-4 lg:p-6">
-      <header className="flex flex-wrap items-center justify-between gap-3 rounded-md border-2 border-placar-borda bg-placar px-5 py-3">
+      <header className={`flex flex-wrap items-center justify-between gap-3 px-5 py-4 ${PAINEL}`}>
         <div>
-          <h1 className="font-placar text-4xl font-extrabold">{t("Novo jogo")}</h1>
-          <p className="text-sm text-suave">
+          <h1 className="font-placar text-5xl leading-none font-extrabold">{t("Novo jogo")}</h1>
+          <p className="mt-1 text-sm text-suave">
             {t(
               "Escolha seu nome e o clube. A carreira começa na pré-temporada do país do clube, {diasPreTemporada} dias antes da estreia.",
               { diasPreTemporada: DIAS_PRE_TEMPORADA },
@@ -127,137 +129,176 @@ export function NovoJogo({
         <Botao onClick={onBack}>{t("Voltar ao menu")}</Botao>
       </header>
 
-      <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <section className="flex flex-col gap-3 rounded-md border-2 border-placar-borda bg-placar p-4">
-          <Campo rotulo={t("Seu nome (técnico)")}>
+      <div className="grid items-start gap-4 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+        <section className={`flex flex-col gap-4 p-4 md:p-5 ${PAINEL}`}>
+          <div className="flex flex-col gap-1.5">
+            <h2 className="font-placar text-2xl font-bold">{t("Seu nome")}</h2>
             <input
               className={estiloCampo}
               value={tecnico}
               maxLength={40}
+              aria-label={t("Seu nome (técnico)")}
               placeholder={t("Ex.: Guilherme")}
               onChange={(e) => setTecnico(e.target.value)}
             />
-          </Campo>
-          <Campo rotulo={t("Procurar clube")}>
+          </div>
+          <div className="flex flex-col gap-2">
+            <h2 className="font-placar text-2xl font-bold">{t("Seu clube")}</h2>
             <input
               className={estiloCampo}
               value={busca}
-              placeholder={t("Ex.: Corinthians, Barcelona, Botafogo-SP")}
+              aria-label={t("Procurar clube")}
+              placeholder={t("Procurar: Corinthians, Barcelona, Botafogo-SP…")}
               onChange={(e) => setBusca(e.target.value)}
             />
-          </Campo>
-          {achados.length > 0 ? (
-            <ListaClubes clubes={achados} onEscolher={escolher} selecionado={clubeId} />
-          ) : (
-            <>
-              <Campo rotulo={t("País")}>
-                <select
-                  className={estiloCampo}
-                  value={pais}
-                  onChange={(e) => {
-                    setPais(e.target.value);
-                    setLiga(null);
-                  }}
-                >
-                  {indices.paises.map((p) => (
-                    <option key={p.codigo} value={p.codigo}>
-                      {p.nome} ({p.clubes})
-                    </option>
-                  ))}
-                </select>
-              </Campo>
-              {grupos.length > 1 && (
-                <Campo rotulo={t("Liga")}>
-                  <select
-                    className={estiloCampo}
-                    value={ligaAtual}
-                    onChange={(e) => setLiga(e.target.value)}
-                  >
-                    {grupos.map((g) => (
-                      <option key={g.id} value={g.id}>
-                        {g.nome} ({g.clubes.length})
-                      </option>
-                    ))}
-                    <option value="">
-                      {t("Todas as ligas ({grupos})", {
-                        grupos: grupos.reduce((s, g) => s + g.clubes.length, 0),
-                      })}
-                    </option>
-                  </select>
-                </Campo>
-              )}
-              <ListaClubes clubes={clubesDoPais} onEscolher={escolher} selecionado={clubeId} />
-            </>
-          )}
+            {achados.length > 0 ? (
+              <ListaClubes clubes={achados} onEscolher={escolher} selecionado={clubeId} />
+            ) : (
+              <>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <Campo rotulo={t("País")}>
+                    <select
+                      className={estiloCampo}
+                      value={pais}
+                      onChange={(e) => {
+                        setPais(e.target.value);
+                        setLiga(null);
+                      }}
+                    >
+                      {indices.paises.map((p) => (
+                        <option key={p.codigo} value={p.codigo}>
+                          {p.nome} ({p.clubes})
+                        </option>
+                      ))}
+                    </select>
+                  </Campo>
+                  {grupos.length > 1 && (
+                    <Campo rotulo={t("Liga")}>
+                      <select
+                        className={estiloCampo}
+                        value={ligaAtual}
+                        onChange={(e) => setLiga(e.target.value)}
+                      >
+                        {grupos.map((g) => (
+                          <option key={g.id} value={g.id}>
+                            {g.nome} ({g.clubes.length})
+                          </option>
+                        ))}
+                        <option value="">
+                          {t("Todas as ligas ({grupos})", {
+                            grupos: grupos.reduce((s, g) => s + g.clubes.length, 0),
+                          })}
+                        </option>
+                      </select>
+                    </Campo>
+                  )}
+                </div>
+                <ListaClubes clubes={clubesDoPais} onEscolher={escolher} selecionado={clubeId} />
+              </>
+            )}
+          </div>
         </section>
 
-        <section className="flex flex-col gap-3 rounded-md border-2 border-placar-borda bg-placar p-4">
+        <section
+          className={`relative flex min-h-[32rem] flex-col gap-4 overflow-hidden p-4 md:sticky md:top-6 md:p-6 ${PAINEL}`}
+        >
           {clube && inicio && paisDoClube ? (
             <>
-              <div className="flex items-center gap-3">
-                <Escudo clube={clube} tamanho={56} />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 h-48 opacity-35"
+                style={{
+                  background: `radial-gradient(ellipse at 20% 0%, ${clube.cores.primaria}, transparent 70%)`,
+                }}
+              />
+              <div className="relative flex items-center gap-4">
+                <Escudo clube={clube} tamanho={92} relevo />
                 <div className="min-w-0">
-                  <p className="truncate font-placar text-3xl font-bold">{clube.nome}</p>
-                  <p className="text-sm text-suave">
-                    {t(
-                      "{nome}, reputação {estrelas}, {elenco} jogadores, média dos 11 melhores {media}",
-                      {
-                        nome: paisDoClube.nome,
-                        estrelas: ESTRELAS[clube.reputacao]?.toLowerCase(),
-                        elenco: elenco.length,
-                        media,
-                      },
-                    )}
+                  <p className="truncate font-placar text-4xl leading-none font-bold">
+                    {clube.nome}
+                  </p>
+                  <p className="mt-1.5 text-sm text-suave">
+                    {paisDoClube.nome} · {ESTRELAS[clube.reputacao]}{" "}
+                    <span className="text-canarinho" aria-hidden="true">
+                      {"★".repeat(clube.reputacao)}
+                    </span>
+                    <span className="text-white/20" aria-hidden="true">
+                      {"★".repeat(5 - clube.reputacao)}
+                    </span>
                   </p>
                 </div>
               </div>
-              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-                <dt className="text-suave">{t("Começa em")}</dt>
-                <dd>{dataPorExtenso(inicio)}</dd>
-                <dt className="text-suave">{t("Temporada")}</dt>
-                <dd>{nomeTemporada(paisDoClube, inicio)}</dd>
-                <dt className="text-suave">{t("Estádio")}</dt>
-                <dd>
-                  {t("{nome} ({capacidade} lugares)", {
-                    nome: clube.estadio.nome,
-                    capacidade: clube.estadio.capacidade.toLocaleString(locale()),
-                  })}
-                </dd>
-              </dl>
-              <div>
-                <p className="mb-1 text-sm font-bold">{t("Destaques do elenco")}</p>
+              <div className="relative grid grid-cols-2 gap-2 lg:grid-cols-4">
+                <Numero rotulo={t("Média dos 11 melhores")} valor={String(media)} />
+                <Numero rotulo={t("Jogadores")} valor={String(elenco.length)} />
+                <Numero
+                  rotulo={t("Estádio")}
+                  valor={clube.estadio.capacidade.toLocaleString(locale())}
+                />
+                <Numero rotulo={t("Temporada")} valor={nomeTemporada(paisDoClube, inicio)} />
+              </div>
+              <p className="relative text-sm text-suave">
+                {t("Começa em {data}, no {estadio}.", {
+                  data: dataPorExtenso(inicio),
+                  estadio: clube.estadio.nome,
+                })}
+              </p>
+              <div className={`relative p-3 ${BLOCO}`}>
+                <h3 className="mb-1 font-placar text-xl font-bold">{t("Destaques do elenco")}</h3>
                 <ul className="text-sm">
-                  {craques.map((j) => (
-                    <li key={j.id} className="flex justify-between border-b border-white/5 py-0.5">
-                      <span>
-                        {j.nome}{" "}
+                  {craques.map((j) => {
+                    const m = materialDaCarta(j.forca);
+                    return (
+                      <li
+                        key={j.id}
+                        className="flex items-center gap-3 border-t border-white/5 py-1.5 first:border-t-0"
+                      >
+                        <span
+                          className="grid h-8 w-10 shrink-0 place-items-center rounded-md font-placar text-lg font-black"
+                          style={{ background: m.fundo, color: m.tinta }}
+                        >
+                          {j.forca}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate font-bold">{j.nome}</span>
                         <span className="text-xs text-suave">
                           {j.posicoesCampo?.join(", ") ?? j.posicao}
                         </span>
-                      </span>
-                      <span className="font-bold">{j.forca}</span>
-                    </li>
-                  ))}
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
               {ed.edicoes > 0 && (
-                <p className="text-xs text-suave">
+                <p className="relative text-xs text-suave">
                   {t(
                     "As {edicoes} edições do Editor de Equipes entram nesta carreira (e ficam guardadas nela).",
                     { edicoes: ed.edicoes },
                   )}
                 </p>
               )}
-              <Botao variante="primario" className="mt-auto py-2 text-base" onClick={comecar}>
+              <Botao
+                variante="primario"
+                className="relative mt-auto py-3! text-lg!"
+                onClick={comecar}
+              >
                 {preparando
                   ? t("Preparando as ligas do mundo inteiro…")
                   : t("Começar a carreira no {nomeCurto}", { nomeCurto: clube.nomeCurto })}
               </Botao>
             </>
           ) : (
-            <p className="m-auto text-center text-suave">
-              {t("Escolha um clube na lista ao lado.")}
-            </p>
+            <div className="m-auto flex flex-col items-center gap-3 text-center">
+              <span
+                aria-hidden="true"
+                className="grid h-20 w-20 place-items-center rounded-full border-2 border-dashed border-white/15 font-placar text-3xl text-white/25"
+              >
+                ?
+              </span>
+              <p className="font-placar text-2xl font-bold">{t("Qual vai ser o seu clube?")}</p>
+              <p className="max-w-xs text-sm text-suave">
+                {t("Escolha um clube na lista ao lado.")}
+              </p>
+            </div>
           )}
         </section>
       </div>
@@ -275,23 +316,40 @@ function ListaClubes({
   onEscolher: (c: Clube) => void;
 }) {
   return (
-    <ul className="flex max-h-[28rem] flex-col overflow-y-auto rounded border border-placar-borda">
-      {clubes.map((c) => (
-        <li key={c.id}>
-          <button
-            type="button"
-            aria-pressed={selecionado === c.id}
-            className={`flex w-full items-center gap-2 px-2 py-1.5 text-left text-sm hover:bg-white/5 ${selecionado === c.id ? "bg-canarinho/15" : ""}`}
-            onClick={() => onEscolher(c)}
-          >
-            <Escudo clube={c} tamanho={22} />
-            <span className="min-w-0 flex-1 truncate">{c.nome}</span>
-            <span className="text-xs text-suave">
-              {t("nível")} {c.nivel}
-            </span>
-          </button>
-        </li>
-      ))}
+    <ul className="flex max-h-[30rem] flex-col gap-1 overflow-y-auto rounded-xl border border-white/5 bg-fundo/50 p-1.5">
+      {clubes.map((c) => {
+        const ativo = selecionado === c.id;
+        return (
+          <li key={c.id}>
+            <button
+              type="button"
+              aria-pressed={ativo}
+              className={`flex w-full items-center gap-3 rounded-lg border px-2.5 py-2 text-left text-sm ${
+                ativo
+                  ? "border-canarinho/70 bg-canarinho/10"
+                  : "border-transparent hover:border-white/10 hover:bg-white/[0.04]"
+              }`}
+              onClick={() => onEscolher(c)}
+            >
+              <Escudo clube={c} tamanho={28} />
+              <span className={`min-w-0 flex-1 truncate ${ativo ? "font-bold" : ""}`}>
+                {c.nome}
+              </span>
+              <span className="flex w-24 items-center gap-2">
+                <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
+                  <span
+                    className="block h-full rounded-full bg-gradient-to-r from-canarinho/60 to-canarinho"
+                    style={{ width: `${Math.max(5, Math.min(100, (c.nivel - 40) * 1.8))}%` }}
+                  />
+                </span>
+                <span className="w-6 text-right font-placar text-base font-bold tabular-nums">
+                  {c.nivel}
+                </span>
+              </span>
+            </button>
+          </li>
+        );
+      })}
     </ul>
   );
 }
