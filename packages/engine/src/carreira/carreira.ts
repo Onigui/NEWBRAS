@@ -830,7 +830,12 @@ export function avancarDia(c: Carreira, mundoDoBanco: Mundo): Avanco {
     jogadas,
     c.data,
   );
-  const virada = virarTemporadas(mundo, competicoes, data, c.semente);
+  const virada = virarTemporadas(
+    mundo,
+    { ...competicoes, pontosFifa: rankingFifa.pontos },
+    data,
+    c.semente,
+  );
   competicoes = virada.estado;
   const clube = mundo.clube(c.clube);
   const pais = clube ? mundo.pais(clube.pais) : undefined;
@@ -1114,7 +1119,12 @@ function avancarSemClube(c: Carreira, mundoDoBanco: Mundo): Avanco {
     jogadas,
     c.data,
   );
-  const virada = virarTemporadas(mundo, competicoes, data, c.semente);
+  const virada = virarTemporadas(
+    mundo,
+    { ...competicoes, pontosFifa: rankingFifa.pontos },
+    data,
+    c.semente,
+  );
   competicoes = virada.estado;
   // O clube antigo agora é da CPU: entra no mercado como os outros (compra e vende; 17l).
   const cpu = mercadoDaCpu({ ...c, clube: "" }, mundoAmanha, data);
