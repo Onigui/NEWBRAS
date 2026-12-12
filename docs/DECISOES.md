@@ -2787,3 +2787,17 @@ O painel do avanço (as datas passando até o jogo) ainda estava no visual antig
   - "Trocar" abre os candidatos do mês com o efeito de cada um.
   - Um bloco resume os olheiros, com o atalho para a Base, e no alto fica a folha da comissão.
 - **Motor 0.86.0.** Com isso, a 17n fecha. A próxima etapa é a 17o (o lote de pendências).
+
+## Pedidos do dono: base inicial preenchida e Novo jogo no visual novo (12/12/2026)
+
+- **A base já começa com garotos:** só 228 dos 3.711 clubes do banco tinham base, e montar uma com olheiros levava meses de jogo. Agora a base é completada com garotos do país do clube até 3 vagas antes do limite da estrutura, e essas 3 vagas ficam para os achados dos olheiros.
+  - Os garotos são modestos de propósito: nível 44 + 2 × estrutura + 3 pelo país forte, ±4. Fica abaixo do que um olheiro médio acha, para o técnico continuar procurando e esperando os melhores.
+  - As posições seguem a proporção de um time de base: 2 goleiros, 4 zagueiros, 3 laterais, 5 meias e 3 atacantes. A idade vai de 15 a 18 anos.
+  - Carreiras que já existiam recebem os garotos uma vez, no próximo dia que passar (marca `preenchida` na base).
+  - Motor 0.87.0. Correção do que existe, pedida pelo dono, por isso entra agora.
+- **Novo jogo no visual novo:**
+  - cabeçalho e dois painéis;
+  - "Seu nome" e "Seu clube" com país e liga lado a lado;
+  - lista de clubes com escudo maior, barra de nível e o escolhido em ouro;
+  - à direita, o clube em destaque: escudo grande com o brilho da cor do clube, estrelas da reputação, quatro números (média dos 11, jogadores, estádio, temporada), os destaques com a força no material da carta e o botão grande de começar;
+  - sem clube escolhido, um convite no lugar do texto solto.

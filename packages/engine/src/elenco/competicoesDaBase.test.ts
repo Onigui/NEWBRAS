@@ -67,7 +67,10 @@ describe("competições de base (17j)", () => {
       referencia: "2026-12-01",
       versaoBanco: "0",
     });
-    let base = baseDe(c, m);
+    let base = {
+      ...baseDe(c, m),
+      jogadores: baseDe(c, m).jogadores.filter((b) => !b.j.id.startsWith("base-inicial")),
+    };
     // O time completa com garotos sem ficha: 1 goleiro e 13 de linha.
     const time = timeDaBase(c, m, base, "liga-sub20", c.data);
     expect(time.filter((j) => j.posicao === "G").length).toBe(1);
@@ -105,7 +108,10 @@ describe("competições de base (17j)", () => {
       referencia: "2026-12-01",
       versaoBanco: "0",
     });
-    let base = baseDe(c, m);
+    let base = {
+      ...baseDe(c, m),
+      jogadores: baseDe(c, m).jogadores.filter((b) => !b.j.id.startsWith("base-inicial")),
+    };
     for (let d = 0; d < 330; d++)
       base = diaDasCompeticoesDaBase(c, m, base, somarDias(c.data, d)).base;
     const comps = base.competicoes ?? [];
@@ -129,7 +135,10 @@ describe("jogo da base no motor (16c)", () => {
       referencia: "2026-12-01",
       versaoBanco: "0",
     });
-    let base = baseDe(c, m);
+    let base = {
+      ...baseDe(c, m),
+      jogadores: baseDe(c, m).jogadores.filter((b) => !b.j.id.startsWith("base-inicial")),
+    };
     for (let d = 0; d < 330 && !proximoJogoDaBase({ ...c, base }, m); d++) {
       const data = somarDias(c.data, 1);
       base = diaDasCompeticoesDaBase({ ...c, base }, m, base, data).base;

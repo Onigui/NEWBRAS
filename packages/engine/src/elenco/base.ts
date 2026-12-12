@@ -179,6 +179,8 @@ export interface EstadoDaBase {
   chamados?: string[];
   /** Chamados cujo aviso de "os titulares voltaram" já saiu. */
   avisados?: string[];
+  /** A base já recebeu os garotos do começo (pedido do dono): sem a marca, completa uma vez. */
+  preenchida?: boolean;
 }
 
 // ----------------------------------------------------------------------------- Estrutura
@@ -214,18 +216,75 @@ const EXTRA_DO_FOCO = 0.004;
 /** Abaixo disso a estrutura ruim não tira mais. */
 const EXTRA_MINIMO = -3;
 
-/** A base do clube: a guardada na carreira ou, na primeira vez, a do banco. */
+/** No começo, a base fica com tantas vagas livres para os achados dos olheiros. */
+export const VAGAS_LIVRES_NO_COMECO = 3;
+/** Proporção das posições nos garotos do começo (fecha um time de base). */
+const PROPORCAO_DA_BASE: Record<Posicao, number> = { G: 2, Z: 4, L: 3, M: 5, A: 3 };
+/** Lembra os garotos do começo já gerados (a base sem estado é recalculada a cada consulta). */
+const INICIAIS = new Map<string, JogadorDaBase[]>();
+
+/**
+ * Completa a base com garotos do próprio país (pedido do dono): ninguém precisa esperar meses de
+ * olheiro para ter uma base. São modestos (abaixo do que um olheiro médio acha), para a busca
+ * continuar valendo: o técnico procura e espera os melhores. Deixa vagas livres para eles.
+ */
+function comGarotosDoComeco(
+  c: Carreira,
+  mundo: Mundo,
+  jogadores: JogadorDaBase[],
+  data: string,
+  estrutura: number,
+): JogadorDaBase[] {
+  const alvo = vagasNaBase(estrutura) - VAGAS_LIVRES_NO_COMECO;
+  if (jogadores.length >= alvo) return jogadores;
+  const chave = `${c.semente}:${c.clube}:${data}:${estrutura}:${jogadores.length}`;
+  const pronto = INICIAIS.get(chave);
+  if (pronto) return [...jogadores, ...pronto];
+  const pais = mundo.clube(c.clube)?.pais ?? "BRA";
+  const p = mundo.pais(pais);
+  const forte = 4 - Math.min(3, p?.nivel ?? 3);
+  const conta: Record<Posicao, number> = { G: 0, Z: 0, L: 0, M: 0, A: 0 };
+  for (const b of jogadores) conta[b.j.posicao] += 1;
+  const novos: JogadorDaBase[] = [];
+  for (let i = 0; jogadores.length + novos.length < alvo; i++) {
+    // A posição mais em falta pela proporção.
+    const posicao = (["G", "Z", "L", "M", "A"] as const).reduce((a, b) =>
+      conta[b] / PROPORCAO_DA_BASE[b] < conta[a] / PROPORCAO_DA_BASE[a] ? b : a,
+    );
+    const rng = new Rng(`${c.semente}:base-inicial:${c.clube}:${data}:${i}`);
+    const j = completar(
+      gerarJogador(rng, {
+        id: `base-inicial-${c.clube}-${data}-${i}`.replace(/[^a-z0-9-]/gi, ""),
+        nacionalidade: pais,
+        grupoNomes: p?.grupoNomes ?? "pt-br",
+        posicao,
+        nivel: 44 + 2 * estrutura + 3 * forte + rng.int(-4, 4),
+        hoje: data,
+        idade: rng.int(15, 18),
+      }),
+    );
+    novos.push({ j, potencialReal: j.potencial, entrada: data, origem: "banco" });
+    conta[posicao] += 1;
+  }
+  if (INICIAIS.size > 50) INICIAIS.clear();
+  INICIAIS.set(chave, novos);
+  return [...jogadores, ...novos];
+}
+
+/** A base do clube: a guardada na carreira ou, na primeira vez, a do banco completada. */
 export function baseDe(c: Carreira, mundo: Mundo): EstadoDaBase {
   if (c.base) return c.base;
+  const doBanco = (mundo.base?.(c.clube) ?? []).map((j) => ({
+    j,
+    potencialReal: j.potencial,
+    entrada: c.inicio,
+    origem: "banco" as const,
+  }));
   return {
-    jogadores: (mundo.base?.(c.clube) ?? []).map((j) => ({
-      j,
-      potencialReal: j.potencial,
-      entrada: c.inicio,
-      origem: "banco" as const,
-    })),
+    jogadores: comGarotosDoComeco(c, mundo, doBanco, c.inicio, nivelDaBase(c, mundo)),
     olheiros: [],
     relatorios: [],
+    preenchida: true,
   };
 }
 
@@ -715,9 +774,14 @@ export function diaDaBase(
   data: string,
   virouTemporada: boolean,
 ): { base: EstadoDaBase | undefined; noticias: Noticia[] } {
-  if (!c.base && !virouTemporada && !mundo.base?.(c.clube).length)
-    return { base: c.base, noticias: [] };
   let base = baseDe(c, mundo);
+  // Carreira de antes da base preenchida: completa uma vez, com garotos chegando hoje.
+  if (!base.preenchida)
+    base = {
+      ...base,
+      jogadores: comGarotosDoComeco(c, mundo, base.jogadores, data, nivelDaBase(c, mundo)),
+      preenchida: true,
+    };
   const noticias: Noticia[] = [];
   const estruturaHoje = nivelDaBase({ ...c, base }, mundo);
   const relatorios: Relatorio[] = [];
