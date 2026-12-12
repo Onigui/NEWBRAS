@@ -61,6 +61,21 @@ export interface Boato {
   verdade: boolean;
 }
 
+/**
+ * Negociação entre clubes da CPU que vira manchete (17o): sai o boato de bastidor e o negócio fecha
+ * dias depois (ou mela). Enquanto isso, o jogador fica fora do mercado.
+ */
+export interface NegociacaoDaCpu {
+  jogador: string;
+  de: string;
+  para: string;
+  valor: number;
+  data: string;
+  /** O dia em que fecha (ou mela). */
+  fecha: string;
+  melou: boolean;
+}
+
 /** Empréstimo em andamento (do técnico, para o técnico ou entre clubes da CPU). */
 export interface Emprestimo {
   jogador: string;
@@ -201,9 +216,10 @@ export const emprestadoAoClube = (c: Pick<Carreira, "emprestimos" | "clube">, id
 
 /** Jogadores que a CPU não pode negociar: emprestados, com pré-contrato ou em leilão. */
 export function presosEmNegocio(
-  c: Pick<Carreira, "emprestimos" | "preContratos" | "leiloes">,
+  c: Pick<Carreira, "emprestimos" | "preContratos" | "leiloes" | "negociacoesDaCpu">,
 ): Set<string> {
   return new Set([
+    ...(c.negociacoesDaCpu ?? []).map((n) => n.jogador),
     ...(c.emprestimos ?? []).map((e) => e.jogador),
     ...(c.preContratos ?? []).map((p) => p.jogador),
     ...(c.leiloes ?? []).map((l) => l.jogador),

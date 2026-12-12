@@ -7,6 +7,7 @@ import { somarDias } from "./datas";
 import { diaDaDiretoria } from "./conversas";
 import {
   aceitarConvite,
+  boatoDoTecnico,
   convitesDeEmprego,
   esperarConvites,
   recusarConvite,
@@ -219,5 +220,40 @@ describe("período sem clube (17j)", () => {
     expect(so.perfil?.demitido?.esperando).toBe(true);
     expect(so.noticias[0]?.texto).toContain("convites de clubes continuam");
     expect(avancarDia(so, m).carreira.data > so.data).toBe(true);
+  });
+});
+
+describe("boatos com o nome do técnico (17o)", () => {
+  it("no dia 15 sai o boato; no dia 1 o verdadeiro vira convite e o falso é desmentido", () => {
+    const m = mundo();
+    const base: Carreira = { ...nova(m), diretoria: { confianca: 85 } };
+    const forte = { ...base, perfil: { ...perfilDe(base, m), reputacao: 90 } };
+    let comBoato: Carreira | undefined;
+    for (let i = 1; i <= 36 && !comBoato; i++) {
+      const data = `${2027 + Math.floor((i - 1) / 12)}-${String(((i - 1) % 12) + 1).padStart(2, "0")}-15`;
+      const r = boatoDoTecnico({ ...forte, data }, m, data);
+      if (r.carreira.perfil?.boato) {
+        comBoato = r.carreira;
+        expect(r.noticias[0]?.texto.startsWith("Boato:")).toBe(true);
+      }
+    }
+    expect(comBoato?.perfil?.boato?.clube).toBe("rico");
+    // Fora do dia 15, nada.
+    expect(boatoDoTecnico({ ...forte, data: "2027-03-14" }, m, "2027-03-14").noticias).toEqual([]);
+    const perfil = comBoato!.perfil!;
+    const verdade = {
+      ...comBoato!,
+      perfil: { ...perfil, boato: { ...perfil.boato!, verdade: true } },
+    };
+    const v = convitesDeEmprego(verdade, m, "2030-01-01");
+    expect(v.carreira.perfil?.convites?.[0]?.clube).toBe("rico");
+    expect(v.carreira.perfil?.boato).toBeUndefined();
+    const falso = {
+      ...comBoato!,
+      perfil: { ...perfil, boato: { ...perfil.boato!, verdade: false } },
+    };
+    const f = convitesDeEmprego(falso, m, "2030-01-01");
+    expect(f.carreira.perfil?.convites ?? []).toEqual([]);
+    expect(f.noticias[0]?.texto.startsWith("Boato desmentido")).toBe(true);
   });
 });

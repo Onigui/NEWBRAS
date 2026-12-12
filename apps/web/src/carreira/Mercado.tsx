@@ -960,6 +960,36 @@ export function Mercado({
         </section>
       )}
 
+      {parte === "historico" && (c.negociacoesDaCpu ?? []).length > 0 && (
+        <Painel
+          titulo={t("Bastidores")}
+          descricao={t(
+            "Negociações entre outros clubes que a imprensa já noticiou. Podem fechar nos próximos dias ou melar.",
+          )}
+        >
+          <ul className="flex flex-col gap-1 text-sm">
+            {(c.negociacoesDaCpu ?? []).map((n) => {
+              const para = mundo.clube(n.para);
+              return (
+                <li
+                  key={`${n.jogador}-${n.data}`}
+                  className="flex items-center gap-2 border-t border-white/5 py-1.5 first:border-t-0"
+                >
+                  {para && <Escudo clube={para} tamanho={20} />}
+                  <span className="min-w-0 flex-1 truncate">
+                    {t("{para} negocia {jogador}, do {de}", {
+                      para: para?.nomeCurto ?? n.para,
+                      jogador: mundo.jogador(n.jogador)?.nome ?? n.jogador,
+                      de: mundo.clube(n.de)?.nomeCurto ?? n.de,
+                    })}
+                  </span>
+                  <span className="font-bold tabular-nums">{dinheiro(n.valor)}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </Painel>
+      )}
       {parte === "historico" && (
         <Painel titulo={t("Transferências do clube")}>
           {historico.length ? (

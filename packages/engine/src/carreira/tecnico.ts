@@ -60,6 +60,11 @@ export interface PerfilDoTecnico {
   anoDoEsquecimento?: string;
   /** Data do último título ou meta cumprida (aumenta os convites). */
   emAlta?: string;
+  /**
+   * Boato com o nome do técnico (17o): no dia 15, um clube estaria de olho nele. No dia 1 seguinte,
+   * o verdadeiro vira convite desse clube e o falso é desmentido.
+   */
+  boato?: { clube: string; data: string; verdade: boolean };
 }
 
 export type FaixaDeReputacao =
@@ -266,6 +271,51 @@ export function convitesDeEmprego(
   const confianca = c.diretoria?.confianca ?? 60;
   const emAlta = !!p.emAlta && diasEntre(p.emAlta, data) <= 60;
   const rng = new Rng(`${c.semente}:convite-emprego:${data}`);
+  // O boato do meio do mês (17o): o verdadeiro vira convite; o falso, desmentido.
+  const boato = p.boato;
+  if (boato) {
+    const { boato: _, ...semBoato } = perfilDe(r, mundo);
+    r = { ...r, perfil: semBoato };
+    const clube = mundo.clube(boato.clube);
+    if (boato.verdade && clube && abertos.length < 2 && boato.clube !== c.clube) {
+      const convite: ConviteDeEmprego = {
+        id: `emprego:${data}:${clube.id}`,
+        clube: clube.id,
+        data,
+        ate: somarDias(data, 14),
+        motivo: "reputacao",
+      };
+      r = { ...r, perfil: { ...perfilDe(r, mundo), convites: [...abertos, convite] } };
+      return {
+        carreira: r,
+        noticias: [
+          {
+            data,
+            tipo: "carreira",
+            ...marcar(
+              "O boato se confirmou: o {clube} quer você como técnico. Responda até {ate} no topo da carreira.",
+              { clube: clube.nomeCurto, ate: convite.ate },
+            ),
+          },
+        ],
+      };
+    }
+    return {
+      carreira: r,
+      noticias: clube
+        ? [
+            {
+              data,
+              tipo: "carreira",
+              ...marcar("Boato desmentido: o {clube} nega interesse no técnico {tecnico}.", {
+                clube: clube.nomeCurto,
+                tecnico: c.tecnico,
+              }),
+            },
+          ]
+        : [],
+    };
+  }
   if (abertos.length >= 2 || confianca < 70 || !rng.chance(emAlta ? 0.3 : 0.12))
     return { carreira: r, noticias: [] };
   const nosso = mundo.clube(c.clube)?.nivel ?? 60;
@@ -296,6 +346,54 @@ export function convitesDeEmprego(
             ate: convite.ate,
           },
         ),
+      },
+    ],
+  };
+}
+
+/**
+ * Boato com o nome do técnico (17o): no dia 15, pelas mesmas condições de um convite (confiança em
+ * 60 ou mais, clube maior até o nível que a reputação alcança), um clube estaria de olho nele.
+ * Metade é verdade (vira convite no dia 1) e a outra metade é desmentida.
+ */
+export function boatoDoTecnico(
+  c: Carreira,
+  mundo: Mundo,
+  data: string,
+): { carreira: Carreira; noticias: Noticia[] } {
+  const nada = { carreira: c, noticias: [] };
+  if (!data.endsWith("-15")) return nada;
+  const p = perfilDe(c, mundo);
+  if (p.demitido || p.boato || (p.convites ?? []).some((x) => x.ate >= data)) return nada;
+  const confianca = c.diretoria?.confianca ?? 60;
+  const emAlta = !!p.emAlta && diasEntre(p.emAlta, data) <= 60;
+  const rng = new Rng(`${c.semente}:boato-tecnico:${data}`);
+  if (confianca < 60 || !rng.chance(emAlta ? 0.3 : 0.1)) return nada;
+  const nosso = mundo.clube(c.clube)?.nivel ?? 60;
+  const lista = clubesEntre(c, mundo, nosso + 2, nivelAlcancado(p.reputacao));
+  if (!lista.length) return nada;
+  const x = lista[rng.int(0, lista.length - 1)] as Clube;
+  return {
+    carreira: {
+      ...c,
+      perfil: { ...p, boato: { clube: x.id, data, verdade: rng.chance(0.5) } },
+    },
+    noticias: [
+      {
+        data,
+        tipo: "carreira",
+        ...(rng.chance(0.5)
+          ? marcar(
+              "Boato: o {clube} estaria de olho no técnico {tecnico}. Fontes falam em sondagem.",
+              {
+                clube: x.nomeCurto,
+                tecnico: c.tecnico,
+              },
+            )
+          : marcar("Boato: o nome de {tecnico} está na mira do {clube}, dizem pessoas próximas.", {
+              clube: x.nomeCurto,
+              tecnico: c.tecnico,
+            })),
       },
     ],
   };

@@ -105,6 +105,7 @@ import {
   type Leilao,
   type PreContrato,
   type Boato,
+  type NegociacaoDaCpu,
   type PropostaRecebida,
   type Sondagem,
   type Transferencia,
@@ -122,6 +123,7 @@ import type {
   PunicaoDaCpu,
 } from "../financas/crise";
 import {
+  boatoDoTecnico,
   convitesDeEmprego,
   diaSemClube,
   esquecimento,
@@ -334,6 +336,8 @@ export interface Carreira {
   formacoes?: Record<string, number>;
   /** Boatos de mercado em andamento sobre os craques do técnico (17h). */
   boatos?: Boato[];
+  /** Negociações da CPU em andamento, com boato de bastidor (17o). */
+  negociacoesDaCpu?: NegociacaoDaCpu[];
   /** Jogadores do técnico oferecidos por empréstimo. */
   aEmprestimo?: string[];
   /** Empréstimos em andamento no mundo (do técnico e entre clubes da CPU). */
@@ -995,6 +999,7 @@ export function avancarDia(c: Carreira, mundoDoBanco: Mundo): Avanco {
     ...(base.base ? { base: base.base } : {}),
     ...(mercado.propostas !== c.propostas ? { propostas: mercado.propostas ?? [] } : {}),
     ...(mercado.boatos !== c.boatos ? { boatos: mercado.boatos ?? [] } : {}),
+    ...(cpu.negociacoes !== c.negociacoesDaCpu ? { negociacoesDaCpu: cpu.negociacoes ?? [] } : {}),
     ...(cpu.transferencias.length || data.endsWith("-07-01")
       ? {
           transferencias: compactarSeFor(
@@ -1060,7 +1065,7 @@ export function avancarDia(c: Carreira, mundoDoBanco: Mundo): Avanco {
   // Diretoria e conversas: metas, prazos, avaliação mensal, cobranças.
   const emprego = data.endsWith("-01")
     ? convitesDeEmprego(esquecimento(financasDoDia.carreira, mundoAmanha, data), mundoAmanha, data)
-    : { carreira: financasDoDia.carreira, noticias: [] };
+    : boatoDoTecnico(financasDoDia.carreira, mundoAmanha, data);
   for (const n of emprego.noticias) novidades.unshift(n);
   const diretoria = diaDaDiretoria(
     emprego.noticias.length
@@ -1133,6 +1138,7 @@ function avancarSemClube(c: Carreira, mundoDoBanco: Mundo): Avanco {
     data,
     competicoes,
     rankingFifa,
+    ...(cpu.negociacoes !== c.negociacoesDaCpu ? { negociacoesDaCpu: cpu.negociacoes ?? [] } : {}),
     ...(cpu.transferencias.length || data.endsWith("-07-01")
       ? {
           transferencias: compactarSeFor(

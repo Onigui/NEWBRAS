@@ -12,7 +12,14 @@ import { marcar } from "@newbras/textos";
 import type { Carreira, Mundo, Noticia } from "../carreira/carreira";
 import { idadeEm } from "../evolucao";
 import { Rng } from "../rng";
-import { aceitaOClube, livresDe, presosEmNegocio, type Transferencia } from "./comum";
+import {
+  aceitaOClube,
+  livresDe,
+  presosEmNegocio,
+  type NegociacaoDaCpu,
+  type Transferencia,
+} from "./comum";
+import { somarDias } from "../carreira/datas";
 import { respostaDeVenda, situacaoDoClube, type SituacaoDoClube } from "./situacao";
 import { caixaDaCpu } from "../financas/financas";
 import { janelaAberta, valorDeMercado } from "./valor";
@@ -29,6 +36,10 @@ const CANDIDATOS = 25;
 /** Transferências da CPU que viram notícia: estrela ou acima desse valor (até 4 por dia). */
 const VALOR_DE_MANCHETE = 40_000_000;
 const MANCHETES_POR_DIA = 4;
+/** A manchete vira negociação (17o): boato de bastidor e o negócio fecha nesses dias. */
+const DIAS_DA_NEGOCIACAO: readonly [number, number] = [3, 6];
+/** Parte das negociações que mela. */
+const CHANCE_DE_MELAR = 0.15;
 
 /** A posição mais fraca do elenco para o nível do clube, e a força do titular que sairia. */
 function posicaoMaisFraca(
@@ -55,9 +66,15 @@ export function mercadoDaCpu(
   c: Carreira,
   mundo: Mundo,
   data: string,
-): { transferencias: Transferencia[]; noticias: Noticia[] } {
+): {
+  transferencias: Transferencia[];
+  noticias: Noticia[];
+  /** As negociações em andamento depois do dia (a mesma lista se nada mudou). */
+  negociacoes: NegociacaoDaCpu[] | undefined;
+} {
+  const antes = c.negociacoesDaCpu;
   const clubes = (mundo.clubes ?? []).filter((x) => !x.filialDe && x.id !== c.clube);
-  if (!clubes.length) return { transferencias: [], noticias: [] };
+  if (!clubes.length) return { transferencias: [], noticias: [], negociacoes: antes };
   const rng = new Rng(`${c.semente}:mercado-cpu:${data}`);
   const abertas = new Map<string, boolean>();
   const aberta = (pais: string) => {
@@ -67,10 +84,52 @@ export function mercadoDaCpu(
   };
   const transferencias: Transferencia[] = [];
   const noticias: Noticia[] = [];
-  // Emprestados, com pré-contrato e em leilão ficam fora do mercado comum.
+  // Emprestados, com pré-contrato, em leilão e em negociação ficam fora do mercado comum.
   const movidos = presosEmNegocio(c);
   const tamanho = new Map<string, number>();
   const tamanhoDe = (clube: string) => tamanho.get(clube) ?? mundo.elenco(clube).length;
+  // As negociações do dia (17o): fecham (se o jogador ainda está lá) ou melam.
+  let negociacoes = antes;
+  for (const n of antes ?? []) {
+    if (n.fecha > data) continue;
+    negociacoes = (negociacoes ?? []).filter((x) => x !== n);
+    const j = mundo.jogador(n.jogador);
+    const para = mundo.clube(n.para)?.nomeCurto ?? n.para;
+    const de = mundo.clube(n.de)?.nomeCurto ?? n.de;
+    if (!j || j.clube !== n.de) continue;
+    if (n.melou || tamanhoDe(n.para) >= ELENCO_MAXIMO) {
+      noticias.push({
+        data,
+        tipo: "carreira",
+        ...marcar("Melou: o {para} desiste de {jogador} depois de dias de conversa com o {de}.", {
+          jogador: j.nome,
+          de,
+          para,
+        }),
+      });
+      continue;
+    }
+    tamanho.set(n.para, tamanhoDe(n.para) + 1);
+    tamanho.set(n.de, tamanhoDe(n.de) - 1);
+    transferencias.push({
+      jogador: j.id,
+      de: n.de,
+      para: n.para,
+      data,
+      valor: n.valor,
+      tipo: "compra",
+    });
+    noticias.push({
+      data,
+      tipo: "carreira",
+      ...marcar("Mercado: {jogador} troca o {de} pelo {para} por {valor}.", {
+        jogador: j.nome,
+        de,
+        para,
+        valor: n.valor,
+      }),
+    });
+  }
   // Elenco inchado (lendas que subiram, garotos da base): na janela, dispensa os que passam de 30,
   // do mais fraco (e mais velho) para cima.
   for (const x of clubes) {
@@ -100,7 +159,7 @@ export function mercadoDaCpu(
   const vaoAoMercado = clubes.filter(
     (x) => aberta(x.pais) && (rng.chance(chanceDeIr(x.nivel)) || faltaGente(x.id)),
   );
-  if (!vaoAoMercado.length) return { transferencias, noticias };
+  if (!vaoAoMercado.length) return { transferencias, noticias, negociacoes };
 
   const porPosicao = indiceDoMundo(c, mundo, data);
   const livres = livresDe(c)
@@ -177,22 +236,50 @@ export function mercadoDaCpu(
     const { j, valor } = escolha;
     const de = j.clube as string;
     movidos.add(j.id);
-    tamanho.set(comprador.id, tamanhoDe(comprador.id) + 1);
-    tamanho.set(de, tamanhoDe(de) - 1);
-    transferencias.push({ jogador: j.id, de, para: comprador.id, data, valor, tipo: "compra" });
-    if ((valor >= VALOR_DE_MANCHETE || ehCraque(j)) && noticias.length < MANCHETES_POR_DIA)
+    // A manchete não fecha na hora (17o): vira negociação, com boato de bastidor.
+    if ((valor >= VALOR_DE_MANCHETE || ehCraque(j)) && noticias.length < MANCHETES_POR_DIA) {
+      negociacoes = [
+        ...(negociacoes ?? []),
+        {
+          jogador: j.id,
+          de,
+          para: comprador.id,
+          valor,
+          data,
+          fecha: somarDias(data, rng.int(DIAS_DA_NEGOCIACAO[0], DIAS_DA_NEGOCIACAO[1])),
+          melou: rng.chance(CHANCE_DE_MELAR),
+        },
+      ];
       noticias.push({
         data,
         tipo: "carreira",
-        ...marcar("Mercado: {jogador} troca o {de} pelo {para} por {valor}.", {
-          jogador: j.nome,
-          de: mundo.clube(de)?.nomeCurto ?? de,
-          para: comprador.nomeCurto,
-          valor,
-        }),
+        ...(rng.chance(0.5)
+          ? marcar(
+              "Bastidores: o {para} negocia a contratação de {jogador}, do {de}. Fontes falam em {valor}.",
+              {
+                jogador: j.nome,
+                de: mundo.clube(de)?.nomeCurto ?? de,
+                para: comprador.nomeCurto,
+                valor,
+              },
+            )
+          : marcar(
+              "Bastidores: {jogador} está perto do {para}; o {de} pede {valor}, dizem pessoas próximas.",
+              {
+                jogador: j.nome,
+                de: mundo.clube(de)?.nomeCurto ?? de,
+                para: comprador.nomeCurto,
+                valor,
+              },
+            )),
       });
+      continue;
+    }
+    tamanho.set(comprador.id, tamanhoDe(comprador.id) + 1);
+    tamanho.set(de, tamanhoDe(de) - 1);
+    transferencias.push({ jogador: j.id, de, para: comprador.id, data, valor, tipo: "compra" });
   }
-  return { transferencias, noticias };
+  return { transferencias, noticias, negociacoes };
 }
 
 /**
