@@ -59,6 +59,7 @@ import { NOME_DO_ESTILO } from "../components/PainelDeTatica";
 import { TelaDeTatica } from "./TelaDeTatica";
 import { RelatorioDoAdversario } from "./RelatorioDoAdversario";
 import { ComissaoTecnica } from "./ComissaoTecnica";
+import { MarcacaoNoCampo } from "./MarcacaoNoCampo";
 import { EditorEscalacao, type EscalacaoEditavel } from "../components/EditorEscalacao";
 import type { IconeEstado } from "../components/EditorFormacao";
 import { HistoricoDoJogador } from "./Historico";
@@ -158,6 +159,9 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
   const abaVisivel: Aba | null = semClube && ABAS_DO_CLUBE.has(aba) ? null : aba;
   const [parteDaEscalacao, setParteDaEscalacao] = useState<ParteEscalacao>("escalacao");
   const [parteDoPlantel, setParteDoPlantel] = useState<"elenco" | "comissao">("elenco");
+  const [partePreJogo, setPartePreJogo] = useState<"escalacao" | "tatica" | "adversario" | "bolas">(
+    "escalacao",
+  );
   const [dia, setDia] = useState<"hub" | "pre-jogo" | "jogo">("hub");
   const [coletivo, setColetivo] = useState<OpcoesPartida | null>(null);
   const [jogoDaBase, setJogoDaBase] = useState<ReturnType<typeof partidaDaBase> | null>(null);
@@ -751,65 +755,89 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
                   </div>
                 </div>
               )}
-              {opcoesHoje && (
-                <RelatorioDoAdversario
-                  opcoes={opcoesHoje}
-                  analista={comissaoDe(c, mundo).analista}
-                  marcacao={
-                    c.marcacaoIndividual?.data === c.data ? c.marcacaoIndividual : undefined
+              <SubAbas
+                rotulo={t("Partes do pré-jogo")}
+                atual={partePreJogo}
+                onMudar={setPartePreJogo}
+                abas={[
+                  { id: "escalacao", nome: t("Escalação") },
+                  { id: "tatica", nome: t("Tática") },
+                  { id: "adversario", nome: t("Adversário e marcação") },
+                  { id: "bolas", nome: t("Capitão e bolas paradas") },
+                ]}
+              />
+              {partePreJogo === "adversario" && opcoesHoje && (
+                <div className="flex flex-col gap-4">
+                  <RelatorioDoAdversario
+                    opcoes={opcoesHoje}
+                    analista={comissaoDe(c, mundo).analista}
+                  />
+                  <MarcacaoNoCampo
+                    opcoes={opcoesHoje}
+                    marcacao={
+                      c.marcacaoIndividual?.data === c.data ? c.marcacaoIndividual : undefined
+                    }
+                    onMarcar={(escolha) => mudar((x) => definirMarcacaoIndividual(x, escolha))}
+                    corNossa={mundo.clube(c.clube)?.cores.primaria ?? "#f4c430"}
+                    corDeles={adversarioHoje?.cores.primaria ?? "#9fb0bf"}
+                  />
+                </div>
+              )}
+              {partePreJogo === "tatica" && (
+                <Tatica c={c} mudar={mudar} vagas={escalacaoHoje.vagas} />
+              )}
+              {partePreJogo === "escalacao" && (
+                <EditorEscalacao
+                  jogadores={jogadoresHoje}
+                  valor={escalacaoHoje}
+                  onMudar={mudarEscalacaoHoje}
+                  tamanhoBanco={bancoDeHoje}
+                  {...(competicaoDeHoje ? { competicaoDoBanco: competicaoDeHoje.nome } : {})}
+                  avisos={avisosHoje}
+                  icones={iconesHoje}
+                  historicoDe={historicoDe}
+                  individuaisDe={(id) => c.individuais?.[id]}
+                  entrosamentoDe={(id) => entrosamentoDe(estadoDe(c, id))}
+                  onIndividuais={(id, ind) =>
+                    mudar((x) => ({ ...x, individuais: { ...x.individuais, [id]: ind } }))
                   }
-                  onMarcar={(escolha) => mudar((x) => definirMarcacaoIndividual(x, escolha))}
+                  indisponiveis={foraDeHoje}
+                  guardadas={c.formacoesSalvas}
+                  onGuardar={(f) =>
+                    mudar((x) => ({
+                      ...x,
+                      formacoesSalvas: [...x.formacoesSalvas.filter((g) => g.nome !== f.nome), f],
+                    }))
+                  }
                 />
               )}
-              <Tatica c={c} mudar={mudar} vagas={escalacaoHoje.vagas} />
-              <EditorEscalacao
-                jogadores={jogadoresHoje}
-                valor={escalacaoHoje}
-                onMudar={mudarEscalacaoHoje}
-                tamanhoBanco={bancoDeHoje}
-                {...(competicaoDeHoje ? { competicaoDoBanco: competicaoDeHoje.nome } : {})}
-                avisos={avisosHoje}
-                icones={iconesHoje}
-                historicoDe={historicoDe}
-                individuaisDe={(id) => c.individuais?.[id]}
-                entrosamentoDe={(id) => entrosamentoDe(estadoDe(c, id))}
-                onIndividuais={(id, ind) =>
-                  mudar((x) => ({ ...x, individuais: { ...x.individuais, [id]: ind } }))
-                }
-                indisponiveis={foraDeHoje}
-                guardadas={c.formacoesSalvas}
-                onGuardar={(f) =>
-                  mudar((x) => ({
-                    ...x,
-                    formacoesSalvas: [...x.formacoesSalvas.filter((g) => g.nome !== f.nome), f],
-                  }))
-                }
-              />
-              <Cobradores
-                jogadores={jogadoresHoje}
-                valor={selecaoHoje ? c.selecao?.cobradores : c.cobradores}
-                onMudar={(cobradores) =>
-                  mudar((x) =>
-                    selecaoHoje && x.selecao
-                      ? { ...x, selecao: { ...x.selecao, cobradores } }
-                      : { ...x, cobradores },
-                  )
-                }
-                capitao={
-                  selecaoHoje
-                    ? {
-                        atual: capitaoDaSelecao(c, mundo),
-                        onEscolher: (id: string) =>
-                          mudar((x) => escolherCapitaoDaSelecao(x, mundo, id)),
-                        lideranca: liderancaDe,
-                      }
-                    : {
-                        atual: capitaoDe(c, mundo),
-                        onEscolher: (id: string) => mudar((x) => escolherCapitao(x, mundo, id)),
-                        lideranca: liderancaDe,
-                      }
-                }
-              />
+              {partePreJogo === "bolas" && (
+                <Cobradores
+                  jogadores={jogadoresHoje}
+                  valor={selecaoHoje ? c.selecao?.cobradores : c.cobradores}
+                  onMudar={(cobradores) =>
+                    mudar((x) =>
+                      selecaoHoje && x.selecao
+                        ? { ...x, selecao: { ...x.selecao, cobradores } }
+                        : { ...x, cobradores },
+                    )
+                  }
+                  capitao={
+                    selecaoHoje
+                      ? {
+                          atual: capitaoDaSelecao(c, mundo),
+                          onEscolher: (id: string) =>
+                            mudar((x) => escolherCapitaoDaSelecao(x, mundo, id)),
+                          lideranca: liderancaDe,
+                        }
+                      : {
+                          atual: capitaoDe(c, mundo),
+                          onEscolher: (id: string) => mudar((x) => escolherCapitao(x, mundo, id)),
+                          lideranca: liderancaDe,
+                        }
+                  }
+                />
+              )}
             </section>
           ) : (
             <>
@@ -1133,16 +1161,14 @@ function Tatica({
   vagas: readonly Vaga[];
 }) {
   const tatica = normalizarTatica(c.tatica);
-  // Antes do jogo, fechada por padrão, para a escalação ficar à vista.
+  // No pré-jogo, a tática tem a aba dela: aberta, com o estilo atual no título.
   return (
-    <details className="rounded-md border-2 border-placar-borda bg-placar p-3">
-      <summary className="cursor-pointer text-sm font-bold">
+    <div className="flex flex-col gap-3">
+      <p className="text-sm font-bold">
         {t("Tática:")} <span className="text-canarinho">{NOME_DO_ESTILO[tatica.estilo]}</span>
-      </summary>
-      <div className="mt-3">
-        <TelaDeTatica c={c} mudar={mudar} vagas={vagas} />
-      </div>
-    </details>
+      </p>
+      <TelaDeTatica c={c} mudar={mudar} vagas={vagas} />
+    </div>
   );
 }
 

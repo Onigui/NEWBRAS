@@ -2895,3 +2895,15 @@ O dono notou vários jogadores do time dele com nota 10 e uns 20 chutes por time
 - **Agora, em grade, como no FC:** 7 colunas alinhadas à esquerda, que ficam no mesmo lugar em todas as fileiras.
   - O título "Reservas (n)" e o "Fora da lista (n)" aparecem em letras de placar e em ouro, com a dica de arrastar à direita.
   - O nome mostrado é o sobrenome, cortado com reticências quando passa de 11 letras (o nome inteiro aparece ao passar o mouse).
+
+## Pré-jogo em abas e a marcação individual no campo (pedido do dono, 13/12/2026)
+
+- **O pré-jogo deixa de ser uma página só e passa a ter quatro abas:** Escalação (padrão), Tática (já aberta, sem o "▼" de antes), Adversário e marcação, e Capitão e bolas paradas.
+  - O título, o "Começar o jogo" e o aviso de quem não pode jogar ficam no alto, fora das abas.
+- **A marcação individual agora é visual:**
+  - Os dois times aparecem frente a frente, cada um na sua metade e nas cores do clube (o seu atacando para a direita, o adversário como o analista acha que ele vai jogar).
+  - Clicar num jogador deles mostra quem é, com a posição e o lado ("Lateral direito", "Ponta esquerda", "Centroavante"…), e a força.
+  - "Apertar a marcação" põe nele o nosso jogador que joga mais perto, pela distância das vagas no campo de verdade. Também dá para escolher entre os 6 mais próximos, com a marcação de cada um.
+  - A marcação escolhida vira uma linha tracejada em ouro entre os dois, e "Tirar" desfaz.
+  - A cor do número e da borda das fichas acompanha a camisa: escura nas camisas claras, clara nas escuras.
+- **A escolha por listas, da 17o,** sai do relatório do adversário.
