@@ -4,6 +4,7 @@
  * a condição física e o humor de cada jogador, a moral do time, a escalação e as notícias.
  * Tudo é determinístico: o mesmo salvamento, avançado do mesmo jeito, dá o mesmo resultado.
  */
+import { diaDosJogosDoTreino, type TreinoEmJogo } from "./coletivo";
 import type {
   Especialidade,
   Especialidades,
@@ -344,8 +345,10 @@ export interface Carreira {
   boatos?: Boato[];
   /** Negociações da CPU em andamento, com boato de bastidor (17o). */
   negociacoesDaCpu?: NegociacaoDaCpu[];
-  /** Dia do último coletivo assistido (um por dia, só no dia de coletivo). */
+  /** Dia do último jogo do treino assistido (um por dia, só nos dias de jogo no treino). */
   coletivoAssistido?: string;
+  /** Os jogos do treino do dia (17m): times, placar e destaques. */
+  treinoEmJogo?: TreinoEmJogo;
   /** A última seleção da rodada da liga do técnico (17o). */
   selecaoDaRodada?: SelecaoDaRodada;
   /** Notas da última partida oficial do clube (entram na seleção da rodada). */
@@ -1121,8 +1124,17 @@ export function avancarDia(c: Carreira, mundoDoBanco: Mundo): Avanco {
         noticias: [...extras, ...financas.carreira.noticias].slice(0, MAX_NOTICIAS),
       }
     : financas.carreira;
+  // Os jogos do treino (17m): moral aos destaques de ontem e os jogos de hoje.
+  const treino = diaDosJogosDoTreino(comFinancas, mundoAmanha, ferias);
+  for (const n of treino.noticias) novidades.unshift(n);
+  const comTreino = treino.noticias.length
+    ? {
+        ...treino.carreira,
+        noticias: [...treino.noticias, ...treino.carreira.noticias].slice(0, MAX_NOTICIAS),
+      }
+    : treino.carreira;
   return {
-    carreira: comFinancas,
+    carreira: comTreino,
     novidades,
     parouPor: jogo
       ? "jogo"

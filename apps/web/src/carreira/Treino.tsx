@@ -6,6 +6,7 @@ import {
   ENTROSAMENTO_SEM_DESCONTO,
   dataCurta,
   entrosamentoDoTime,
+  formatoDoTreino,
   somarDias,
   fatorDeEntrosamento,
   mudarTreino,
@@ -30,7 +31,7 @@ const FOCO: Record<FocoDoTreino, { nome: string; dica: string }> = {
     dica: t("Roda de posse (5 contra 2): técnica e ativação com pouca carga. Ideal na véspera."),
   },
   "reduzido-pequeno": {
-    nome: t("Jogo reduzido pequeno (3 contra 3, 4 contra 4)"),
+    nome: t("Jogo reduzido pequeno (4 contra 4, 5 contra 5)"),
     dica: t(
       "Muita aceleração, freada e toque na bola: força e técnica. Cansa mais e o risco de lesão sobe 20%.",
     ),
@@ -66,16 +67,21 @@ export function PlanoDeTreino({
   mudar,
   onAssistir,
   semColetivo = null,
+  nomeDe = (id) => id,
 }: {
   c: Carreira;
   mudar: (f: (c: Carreira) => Carreira) => void;
   /** Por que o coletivo de hoje não dá (dia de jogo, não é dia de coletivo, já assistiu). */
   semColetivo?: "dia-de-jogo" | "nao-e-dia" | "ja-assistiu" | null;
+  /** Nome de cada jogador (para os destaques dos jogos do treino). */
+  nomeDe?: (id: string) => string;
   /** Abre o coletivo (titulares x reservas) no motor, só para assistir (16c). */
   onAssistir?: (() => void) | undefined;
 }) {
   const plano = planoDe(c);
   const hoje = treinoDoDia(c, c.data);
+  const formato = formatoDoTreino(c);
+  const jogosDeHoje = c.treinoEmJogo?.data === c.data ? c.treinoEmJogo.jogos : [];
   return (
     <section className={`flex flex-col gap-3 p-4 text-sm ${BLOCO}`}>
       <div className="flex flex-wrap items-center gap-3">
@@ -101,25 +107,51 @@ export function PlanoDeTreino({
             disabled={!!semColetivo}
             title={
               semColetivo === "dia-de-jogo"
-                ? t("Dia de jogo: hoje não tem coletivo.")
+                ? t("Dia de jogo: hoje não tem jogo no treino.")
                 : semColetivo === "nao-e-dia"
                   ? t(
-                      "O coletivo é no dia de coletivo do plano de treino (3 dias antes do jogo, no automático).",
+                      "Só nos dias de jogo reduzido ou de coletivo do plano de treino (no automático, 4 e 3 dias antes do jogo).",
                     )
                   : semColetivo === "ja-assistiu"
-                    ? t("O coletivo de hoje já foi. O próximo é no próximo dia de coletivo.")
+                    ? t(
+                        "O jogo do treino de hoje já foi. O próximo é no próximo dia de jogo no treino.",
+                      )
                     : t(
-                        "Titulares contra reservas, no motor do jogo. Só para assistir: o efeito e o cansaço do treino vêm do plano do dia.",
+                        "O primeiro jogo do treino de hoje, no motor do jogo e no campo do tamanho certo. Só para assistir: o efeito e o cansaço do treino vêm do plano do dia.",
                       )
             }
             onClick={onAssistir}
           >
             {semColetivo === "ja-assistiu"
-              ? t("Coletivo de hoje já foi")
-              : t("Assistir ao coletivo")}
+              ? t("Jogo do treino de hoje já foi")
+              : formato === "11x11"
+                ? t("Assistir ao coletivo")
+                : t("Assistir ao jogo reduzido")}
           </button>
         )}
       </div>
+      {jogosDeHoje.length > 0 && (
+        <div className="flex flex-col gap-1 rounded-md border border-placar-borda/60 bg-placar/40 px-3 py-2 text-xs">
+          <span className="font-bold text-suave">{t("Jogos do treino de hoje")}</span>
+          {jogosDeHoje.map((j, i) => (
+            <span key={i}>
+              {(j.formato === "11x11"
+                ? t("Titulares {a} x {b} reservas", { a: j.placar[0], b: j.placar[1] })
+                : j.formato === "8x8"
+                  ? t("8 contra 8: {a} x {b}", { a: j.placar[0], b: j.placar[1] })
+                  : t("5 contra 5: {a} x {b}", { a: j.placar[0], b: j.placar[1] })) + " "}
+              <span className="text-suave">
+                {t("Destaques: {nomes}", {
+                  nomes: j.destaques
+                    .map((d) => `${nomeDe(d.id)} (${d.nota.toFixed(1)})`)
+                    .join(", "),
+                })}
+              </span>
+            </span>
+          ))}
+          <span className="text-suave">{t("Os destaques ganham um pouco de moral amanhã.")}</span>
+        </div>
+      )}
       {plano.automatico ? (
         <p className="text-xs text-suave">
           {t(
