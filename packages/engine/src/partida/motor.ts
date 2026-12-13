@@ -1675,10 +1675,12 @@ export class Partida {
     // (quem finaliza bem chuta mais), sem fazer times fortes chutarem mais só por serem fortes.
     const nivel = Math.max(40, dono.j.forca);
     let wChute = 0;
+    // Calibração com times reais (pedido do dono): menos chutes de pouca chance (de longe, de
+    // ângulo ruim, sob pressão), o que deixa os números perto do futebol de verdade.
     if (d <= 11) wChute = 1.45 * (fin / nivel);
-    else if (d <= 18) wChute = 0.45 * (fin / nivel);
-    else if (d <= 25) wChute = 0.16 * (longe / nivel) ** 2;
-    else if (d <= 32) wChute = 0.05 * (longe / nivel) ** 3;
+    else if (d <= 18) wChute = 0.36 * (fin / nivel);
+    else if (d <= 25) wChute = 0.11 * (longe / nivel) ** 2;
+    else if (d <= 32) wChute = 0.03 * (longe / nivel) ** 3;
     if (angulo > 18 && d < 20) wChute *= 0.25;
     // Quem tem a especialidade do lance arrisca mais nele.
     // Último terço: chutar de fora ou trabalhar até a área.
@@ -1689,9 +1691,9 @@ export class Partida {
     if (d > 18 && chuteDeFora === 1) wChute *= 1.8;
     else if (d > 14) wChute *= this.puxa(dono, "chuteColocado");
     // Livre na entrada da área, arrisca; cercado lá dentro, prefere servir quem chega.
-    if (d > 16 && d <= 28 && maisPerto > 4) wChute *= 2.2;
-    if (d <= 16 && pertos >= 2) wChute *= 0.6;
-    else if (d <= 16 && pertos === 1) wChute *= 0.8;
+    if (d > 16 && d <= 28 && maisPerto > 4) wChute *= 1.9;
+    if (d <= 16 && pertos >= 2) wChute *= 0.5;
+    else if (d <= 16 && pertos === 1) wChute *= 0.75;
 
     let wCruz = 0;
     if (q.x > (perfil.especial.has("cruzar-cedo") ? 66 : 78) && angulo > 14)
@@ -2957,7 +2959,8 @@ export class Partida {
       xg *= 0.78 ** Math.min(3, nafrente);
       // Habilidade contra a marcação de quem está perto: craque contra zaga forte vale menos.
       const defesaPerto = this.marcacaoPerto(dono, this.emCampoDe(defesa));
-      xg *= (habilidade / Math.max(40, defesaPerto)) ** 1.6 * 1.05;
+      // Menos chutes, mais bem escolhidos: cada um converte um pouco mais (calibração com times reais).
+      xg *= (habilidade / Math.max(40, defesaPerto)) ** 1.6 * (tipo === "cabeca" ? 1.08 : 1.24);
       // Quem já marcou passa a ser vigiado de perto: o terceiro gol do mesmo jogador é raro.
       xg *= 0.62 ** dono.est.gols;
     }
@@ -3738,10 +3741,15 @@ export class Partida {
     e: EstatisticasJogador = a.est,
   ): number {
     const posicao = a.papel ? DADOS_FUNCAO[a.papel.funcao].familia : a.j.posicao;
-    let n = 5.9;
-    n += 1.1 * e.gols + 0.7 * e.assistencias + 0.2 * e.chutesNoGol + 0.2 * e.passesDecisivos;
-    n += 0.012 * e.passesCertos - 0.04 * (e.passes - e.passesCertos);
+    let n = 6;
+    n += 1.15 * e.gols + 0.7 * e.assistencias + 0.2 * e.chutesNoGol + 0.2 * e.passesDecisivos;
+    // Chute para fora e passe errado descontam; passe certo soma pouco (volume não é nota).
+    n -= 0.06 * (e.chutes - e.chutesNoGol);
+    n += 0.006 * e.passesCertos - 0.05 * (e.passes - e.passesCertos);
     n += 0.1 * e.desarmes + 0.025 * e.interceptacoes - 0.1 * e.faltas;
+    // Quem quase não participou do jogo não sai bem avaliado.
+    const participacao = e.passes + e.desarmes + e.interceptacoes + e.chutes + e.dribles;
+    if (posicao !== "G" && e.minutos >= 60 && participacao < 20) n -= 0.4;
     n -= 0.5 * e.amarelos + (e.vermelho ? 2 : 0) + e.golsContra;
     if (posicao === "G") {
       n += 0.35 * e.defesas - 0.45 * e.golsSofridos;
@@ -3751,8 +3759,9 @@ export class Partida {
       if (e.golsSofridos === 0 && e.minutos >= 60) n += 0.4;
     }
     n += feitos > sofridos ? 0.3 : feitos < sofridos ? -0.3 : 0;
-    // Nota alta é rara: acima de 7, cada ponto conta menos (gol e assistência ainda levam longe).
-    if (n > 7) n = 7 + (n - 7) * 0.75;
+    // Nota alta é rara: acima de 7, ela se aproxima de 10 sem chegar (um hat-trick com jogo bom
+    // fica perto de 9,5; o 10 é raríssimo), como nas notas do futebol de verdade.
+    if (n > 7) n = 7 + 3 * (1 - Math.exp(-(n - 7) / 2.5));
     if (e.minutos < 20) n = 6 + (n - 6) * (e.minutos / 20);
     return limitar(Math.round(n * 2) / 2, 0.5, 10);
   }

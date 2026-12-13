@@ -2858,3 +2858,33 @@ O painel do avanço (as datas passando até o jogo) ainda estava no visual antig
 - **Em alta por uma semana:** quem entra fica "em alta" por 7 dias, com uma carta especial (escura com ouro, faixa "Em alta" e brilho), e o craque da rodada vira notícia. No clube do técnico, quem entra ganha 4 de moral.
 - **Na tela:** a aba Competições mostra, na liga, a "Seleção da Nª rodada" num campinho, com as fichas nas cores dos clubes, a nota de cada um, o craque em destaque e até quando dura o "em alta".
 - **Motor 0.90.0.** Com isso, a 17o fecha. A próxima etapa é a 17m (coletivos 5×5, 8×8 e 11×11 no motor).
+
+## Calibragem da partida com times reais: notas e chutes (pedido do dono, 13/12/2026)
+
+O dono notou vários jogadores do time dele com nota 10 e uns 20 chutes por time por jogo. Medi 32 partidas reais da carreira (Real Madrid, Palmeiras, Flamengo, Mirassol e Arsenal, incluindo amistosos): 16,9 chutes e 6 no gol por time, 3,9 gols por jogo, e 8,3% de notas 10 no time do técnico. Nos times sintéticos da calibração, a média era de 14,4 chutes e 2,5 gols. Ajuste pequeno, sem mudar o jeito do motor:
+
+- **Menos chutes de pouca chance:**
+  - O peso do chute cai entre 11 e 18 metros (0,45 → 0,36), de 18 a 25 (0,16 → 0,11) e de 25 a 32 (0,05 → 0,03).
+  - O chute do jogador livre na entrada da área pesa menos (×2,2 → ×1,9).
+  - O jogador cercado na área chuta menos (×0,6 → ×0,5 com dois marcadores perto; ×0,8 → ×0,75 com um).
+- **Conversão um pouco maior dos chutes que sobram:** o fator do xG sobe de 1,05 para 1,24 no chute com o pé e para 1,08 na cabeçada. Com o mesmo aumento, o "pelas pontas" passava do limite do equilíbrio, por isso a cabeçada ganha menos.
+- **Nota mais justa:**
+  - O passe certo soma metade (0,012 → 0,006), e o passe errado pesa mais (0,04 → 0,05).
+  - Chute para fora desconta 0,06.
+  - Jogador de linha com mais de 60 minutos e menos de 20 participações (passes, desarmes, interceptações, chutes e dribles) perde 0,4.
+  - Acima de 7, a nota se aproxima de 10 sem chegar (7 + 3 × (1 − e^(−(n − 7) ÷ 2,5))). Um hat-trick com jogo bom fica perto de 9,5, e o 10 sobra para atuações absurdas, como 4 gols e 2 assistências num 9 a 0.
+- **Resultado:**
+
+  | Medida                             | Partidas reais antes          | Partidas reais depois              | Calibração sintética depois (300 jogos) |
+  | ---------------------------------- | ----------------------------- | ---------------------------------- | --------------------------------------- |
+  | Chutes por time                    | 16,9                          | 13,2                               | 12,3                                    |
+  | Chutes no gol por time             | 6,0                           | 4,6                                | 4,0                                     |
+  | Gols por jogo                      | 3,9 (com amistosos desiguais) | 3,0 (com amistosos desiguais)      | 2,48                                    |
+  | Nota 10 no time do técnico         | 8,3%                          | 1,4% (só nas goleadas de amistoso) |                                         |
+  | Nota 9 ou mais no time do técnico  | 13,4%                         | 4,6%                               |                                         |
+  | Média das notas do time do técnico | 7,24                          | 6,67                               |                                         |
+
+  As metas da calibração continuam batendo, e o equilíbrio das táticas segue dentro da faixa. O teste do falso 9 passa a pedir 6% a mais de passes que o centroavante (antes, 12%): com menos chutes ruins, o centroavante também toca mais.
+
+- **O relatório de 10.000 jogos** (docs/CALIBRACAO.md) fica para a próxima rodada do `pnpm calibrar`.
+- **Motor 0.91.0.**
