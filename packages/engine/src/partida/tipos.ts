@@ -158,6 +158,25 @@ export interface OpcoesPartida {
   neutro?: boolean;
   /** Máximo de substituições por time (padrão 5, em até 3 paradas fora do intervalo). */
   substituicoes?: number;
+  /**
+   * Coletivo em campo reduzido (17m): tamanho do campo, impedimento e tempo de cada metade. Sem
+   * ele, o jogo oficial (105 × 68 m, 2 × 45 minutos).
+   */
+  formato?: FormatoDoJogo;
+}
+
+/**
+ * Formato de um coletivo (17m). O motor continua no quadro de 105 × 68 (formações, funções e
+ * táticas são as mesmas): o campo menor entra como escala, e quem corre atravessa o quadro mais
+ * rápido. As áreas e o gol encolhem junto (no 5 contra 5, o gol fica perto dos 3 m do futsal).
+ */
+export interface FormatoDoJogo {
+  /** Medidas reais do campo, em metros. */
+  comprimento: number;
+  largura: number;
+  impedimento: boolean;
+  /** Minutos de cada metade (sem acréscimos). */
+  minutosPorTempo: number;
 }
 
 export type TipoEvento =

@@ -2963,3 +2963,43 @@ O dono quer contato direto com quem joga, para saber logo dos problemas e corrig
   - os links das redes e do fórum no menu e na página da Steam;
   - uma rotina de leitura dos relatos depois de cada atualização, com as correções em versões pequenas.
 - **Perfis do jogo, não do dono:** quando chegar a hora, o dono cria as contas (como no repositório fechado e na Vercel), e a sessão pede o login nesse momento.
+
+## Coletivos no motor: 5 contra 5, 8 contra 8 e 11 contra 11 (17m, 13/12/2026)
+
+A etapa planejada em 10/12, já com a regra de 13/12 (o jogo do treino tem dia certo).
+
+- **Como o campo menor entra no motor:** o motor continua no quadro de 105 × 68. Formações, funções, táticas e as medidas da área e do gol ficam iguais, e o campo menor entra como escala (metros de verdade por metro do quadro):
+  - quem corre atravessa o quadro mais rápido, na velocidade de verdade;
+  - o cansaço, a distância percorrida, a precisão e o tempo do passe contam os metros de verdade;
+  - as áreas e o gol encolhem junto com o campo: no 5 contra 5, o gol fica com uns 2,8 m e a área com uns 6 m, perto do futsal.
+
+  Com isso, nada do jogo oficial muda (mesma semente, mesmo resultado), e a partida em 2.5D poderá desenhar campos de tamanhos diferentes com as mesmas posições.
+
+- **Formatos:**
+
+  | Formato      | Campo      | Impedimento | Tempo      | Formação padrão |
+  | ------------ | ---------- | ----------- | ---------- | --------------- |
+  | 5 contra 5   | 40 × 26 m  | Não         | 2 × 10 min | 1-2-1 (losango) |
+  | 8 contra 8   | 70 × 45 m  | Sim         | 2 × 15 min | 2-3-2           |
+  | 11 contra 11 | 105 × 68 m | Sim         | 2 × 20 min | a da escalação  |
+
+  As medidas mantêm a proporção do campo inteiro. Também existem o 2-2 (5 contra 5) e o 3-3-1 e o 3-2-2 (8 contra 8). Sem acréscimos: o técnico apita na hora.
+
+- **Calibragem** (times iguais de força 70, 40 jogos por formato): com menos gente, todo mundo que não é atacante sobe junto para atacar, e quem está com a bola arrisca mais o chute (o chute "de longe" do quadro fica a poucos metros de verdade no campo pequeno).
+
+  | Formato      | Gols por jogo | Chutes por time | Acerto de passe |
+  | ------------ | ------------- | --------------- | --------------- |
+  | 5 contra 5   | uns 2         | uns 12          | 82%             |
+  | 8 contra 8   | uns 1,5       | uns 7           | 79%             |
+  | 11 contra 11 | uns 0,9       | uns 5           | 78%             |
+
+- **No treino:** os dias de jogo do plano passam a ser jogados no motor, sem precisar assistir:
+  - jogo reduzido pequeno e médio: 5 contra 5 (até dois jogos, para caber mais gente);
+  - jogo reduzido grande: 8 contra 8;
+  - coletivo: 11 contra 11, titulares contra reservas.
+
+  Nos reduzidos, os times saem sorteados pela semente do dia, um goleiro para cada lado e a força equilibrada em cobra ("com colete" e "sem colete"). Lesionados e convocados ficam fora, e nas férias não há jogo.
+
+- **O relatório:** a tela do treino mostra os jogos do dia, com o placar e os dois destaques de cada um (pela nota). Uma notícia do elenco conta o placar e o destaque, e os destaques ganham 2 de moral no dia seguinte.
+- **Assistir:** "Assistir ao jogo reduzido" (ou "ao coletivo") mostra o primeiro jogo do dia, o mesmo do relatório, no campo do tamanho certo. As fichas ficam maiores no campo pequeno, e uma legenda diz o campo, o formato e o tempo. Continua valendo uma vez por dia, fora do dia de jogo.
+- **Motor 0.94.0** (o jogo oficial não muda; a carreira muda pela moral dos destaques).

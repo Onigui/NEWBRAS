@@ -8,6 +8,7 @@
  * O registro de eventos alimenta o modo clássico (linha de minutos) e os quadros alimentam o
  * mini-campo (Fase 7). A calibração fina e o mando ficam para a Fase 6.
  */
+import { escalaDoFormato } from "./formatos";
 import { chave } from "@newbras/textos";
 import {
   DADOS_ESPECIALIDADE,
@@ -343,11 +344,41 @@ export class Partida {
   private parada: BolaParadaPendente | null = null;
   private conducao: Ponto | null = null;
   private ultimoPasse: { de: Atleta; t: number } | null = null;
+  /**
+   * Coletivo em campo reduzido (17m): metros de verdade por metro do quadro (1 no jogo oficial),
+   * duração das metades, impedimento e quantos jogam de cada lado.
+   */
+  private readonly escala: number;
+  private readonly duracao: Readonly<Record<Periodo, number>>;
+  private readonly minutoInicial: Readonly<Record<Periodo, number>>;
+  private readonly comImpedimento: boolean;
+  private readonly porTime: number;
+  private readonly subidaDoColetivo: number;
+  private readonly chuteDoColetivo: number;
+  private readonly alcanceDoChute: number;
 
   constructor(opcoes: OpcoesPartida) {
     this.opcoes = opcoes;
     this.rng = new Rng(`partida:${opcoes.semente}`);
     this.maxTrocas = opcoes.substituicoes ?? 5;
+    const formato = opcoes.formato;
+    this.escala = formato ? escalaDoFormato(formato) : 1;
+    this.comImpedimento = formato?.impedimento ?? true;
+    if (formato) {
+      const m = formato.minutosPorTempo;
+      this.duracao = { 1: m * 60, 2: m * 60, 3: 0, 4: 0, 5: 0 };
+      this.minutoInicial = { 1: 0, 2: m, 3: 2 * m, 4: 2 * m, 5: 2 * m };
+    } else {
+      this.duracao = DURACAO;
+      this.minutoInicial = MINUTO_INICIAL;
+    }
+    this.porTime = vagasDaEscalacao(opcoes.casa.escalacao).length;
+    // Calibrado com 5 contra 5, 8 contra 8 e 11 contra 11 (ver docs/DECISOES.md, 17m).
+    const pequeno = this.porTime <= 5;
+    const medio = this.porTime <= 8;
+    this.subidaDoColetivo = formato ? (pequeno ? 10.4 : medio ? 8 : 0) : 0;
+    this.alcanceDoChute = formato ? 0.5 + 0.5 * this.escala : 1;
+    this.chuteDoColetivo = formato ? (pequeno ? 1.92 : medio ? 1.6 : 1.15) : 1;
     this.times = {
       casa: this.montarTime("casa", opcoes.casa),
       fora: this.montarTime("fora", opcoes.fora),
@@ -777,7 +808,8 @@ export class Partida {
   /** Posição atual dos 22 e da bola, com quem está com a bola (índice da vaga, casa primeiro). */
   instantaneo(): Quadro & { dono: number | null } {
     let dono: number | null = null;
-    if (this.dono) dono = (this.dono.lado === "casa" ? 0 : 11) + this.dono.vaga;
+    if (this.dono)
+      dono = (this.dono.lado === "casa" ? 0 : this.times.casa.vagas.length) + this.dono.vaga;
     return { ...this.montarQuadro(), dono };
   }
 
@@ -857,8 +889,8 @@ export class Partida {
   // ---------------------------------------------------------------- relógio
 
   private minutoDe(s: number): { periodo: Periodo; minuto: number; acrescimo?: number } {
-    const regulamentar = DURACAO[this.periodo];
-    const base = MINUTO_INICIAL[this.periodo];
+    const regulamentar = this.duracao[this.periodo];
+    const base = this.minutoInicial[this.periodo];
     if (s < regulamentar) return { periodo: this.periodo, minuto: base + Math.floor(s / 60) + 1 };
     return {
       periodo: this.periodo,
@@ -917,7 +949,7 @@ export class Partida {
   }
 
   private verificarFimDoPeriodo(): void {
-    const regulamentar = DURACAO[this.periodo];
+    const regulamentar = this.duracao[this.periodo];
     if (this.s === regulamentar && this.acrescimo === null) {
       this.acrescimo = this.calcularAcrescimo();
       // A placa do quarto árbitro: todo mundo fica sabendo quantos minutos foram dados.
@@ -939,6 +971,8 @@ export class Partida {
   }
 
   private calcularAcrescimo(): number {
+    // No coletivo, o técnico apita na hora.
+    if (this.opcoes.formato) return 0;
     const doPeriodo = this.eventosRegistrados.filter((e) => e.periodo === this.periodo);
     const peso = doPeriodo.reduce((soma, e) => {
       if (e.tipo === "gol" || e.tipo === "gol-contra" || e.tipo === "substituicao")
@@ -1069,7 +1103,8 @@ export class Partida {
     // Velocidade máxima pelo pique; a aceleração decide o arranque (embalo, em movimentar).
     if (!a.velocidade)
       a.velocidade =
-        (4.2 + 3.3 * (this.sub(a, "pique") / 100)) * (1 + 0.01 * this.nivelEsp(a, "velocista"));
+        ((4.2 + 3.3 * (this.sub(a, "pique") / 100)) * (1 + 0.01 * this.nivelEsp(a, "velocista"))) /
+        this.escala;
     return a.velocidade;
   }
 
@@ -1266,7 +1301,7 @@ export class Partida {
       const adversarios = atacando ? null : this.emCampoDe(outro(lado));
       // Linha de impedimento: o penúltimo adversário (contando o goleiro), no quadro de ataque.
       let linhaImpedimento = COMPRIMENTO;
-      if (atacando) {
+      if (atacando && this.comImpedimento) {
         let primeiro = 0;
         let segundo = 0;
         for (const o of this.emCampoDe(outro(lado))) {
@@ -1327,6 +1362,8 @@ export class Partida {
           // A função mexe no posicionamento: o volante segura, o ala sobe, o meia-armador
           // espera o contra-ataque mais à frente.
           if (atacando) avanco += comp.avanco + (bx > 65 ? comp.avancoFinal : 0);
+          // Coletivo (17m): com menos gente, todo mundo sobe junto para atacar.
+          if (atacando && !goleiro && vaga.posicao !== "A") avanco += this.subidaDoColetivo;
           else avanco += comp.defesa;
           // Recua menos do que avança: a linha de defesa não se enterra na área com a bola no
           // meio-campo; só desce de vez quando a bola chega perto do gol.
@@ -1467,12 +1504,13 @@ export class Partida {
         const passo = Math.min(d, velocidade);
         a.pos.x += (dx / d) * passo;
         a.pos.y += (dy / d) * passo;
-        a.est.distancia += passo;
+        a.est.distancia += passo * this.escala;
         // Cansaço: correr cansa mais quem tem pouca resistência.
         a.condicao = Math.max(
           0,
           a.condicao -
             passo *
+              this.escala *
               0.0046 *
               desgaste *
               a.comp.desgaste *
@@ -1677,10 +1715,13 @@ export class Partida {
     let wChute = 0;
     // Calibração com times reais (pedido do dono): menos chutes de pouca chance (de longe, de
     // ângulo ruim, sob pressão), o que deixa os números perto do futebol de verdade.
-    if (d <= 11) wChute = 1.45 * (fin / nivel);
-    else if (d <= 18) wChute = 0.36 * (fin / nivel);
-    else if (d <= 25) wChute = 0.11 * (longe / nivel) ** 2;
-    else if (d <= 32) wChute = 0.03 * (longe / nivel) ** 3;
+    // No campo reduzido, o chute "de longe" do quadro está a poucos metros de verdade: a faixa de
+    // quem arrisca se alonga um pouco (a chance de gol continua a do quadro, com o gol menor).
+    const dc = d * this.alcanceDoChute;
+    if (dc <= 11) wChute = 1.45 * (fin / nivel);
+    else if (dc <= 18) wChute = 0.36 * (fin / nivel);
+    else if (dc <= 25) wChute = 0.11 * (longe / nivel) ** 2;
+    else if (dc <= 32) wChute = 0.03 * (longe / nivel) ** 3;
     if (angulo > 18 && d < 20) wChute *= 0.25;
     // Quem tem a especialidade do lance arrisca mais nele.
     // Último terço: chutar de fora ou trabalhar até a área.
@@ -1692,6 +1733,8 @@ export class Partida {
     else if (d > 14) wChute *= this.puxa(dono, "chuteColocado");
     // Livre na entrada da área, arrisca; cercado lá dentro, prefere servir quem chega.
     if (d > 16 && d <= 28 && maisPerto > 4) wChute *= 1.9;
+    // Coletivo (17m): gol perto e jogo corrido, todo mundo finaliza mais.
+    wChute *= this.chuteDoColetivo;
     if (d <= 16 && pertos >= 2) wChute *= 0.5;
     else if (d <= 16 && pertos === 1) wChute *= 0.75;
 
@@ -1846,7 +1889,9 @@ export class Partida {
     }
     const escolha = this.rng.weighted(opcoes, (o) => o.nota ** 2);
     // Passe curto até 20 m, longo a partir de 35 m, mistura no meio; goleiro usa a reposição.
-    const peso = limitar((escolha.dist - 20) / 15, 0, 1);
+    // No campo reduzido, conta a distância de verdade (o passe de 30 m do quadro é curto ali).
+    const real = escolha.dist * this.escala;
+    const peso = limitar((real - 20) / 15, 0, 1);
     // Especialidade do passe: lançamento longo, toque sob pressão ou a reposição do goleiro.
     const marcadorDoAlvo = this.maisPertoDe(adversarios, escolha.c.pos);
     const passe =
@@ -1865,7 +1910,7 @@ export class Partida {
     this.passeNoCampo(dono);
 
     // Impedimento: passe para frente, além do penúltimo defensor, no campo de ataque.
-    if (escolha.rq.x > q.x && escolha.rq.x > MEIO_X) {
+    if (this.comImpedimento && escolha.rq.x > q.x && escolha.rq.x > MEIO_X) {
       const linhas = adversarios.map((o) => noQuadro(o.pos, direita).x).sort((a, b) => b - a);
       const penultimo = linhas[1] ?? COMPRIMENTO;
       // Linha de impedimento armada: a defesa sobe junto e pega mais gente.
@@ -1884,7 +1929,7 @@ export class Partida {
 
     let chance =
       0.99 -
-      0.004 * Math.max(0, escolha.dist - 15) -
+      0.004 * Math.max(0, real - 15) -
       (escolha.linha < 1.5 ? 0.15 : escolha.linha < 3 ? 0.04 : 0) -
       (escolha.livre < 1.5 ? 0.15 : escolha.livre < 3.5 ? 0.04 : 0) -
       (pertos > 0 ? 0.03 : 0) +
@@ -1904,7 +1949,7 @@ export class Partida {
         ? 0.05
         : 0);
     chance = limitar(chance, 0.3, 0.985);
-    const duracao = Math.max(1, Math.round(escolha.dist / 16));
+    const duracao = Math.max(1, Math.round(real / 16));
 
     const certo = this.rng.chance(chance);
     this.gravarPasse(dono, escolha.c, escolha.c.pos, certo);
@@ -2052,7 +2097,7 @@ export class Partida {
           this.esp(dono, "enfiada", this.maisPertoDe(adversarios, lance.alvo)) -
           65) /
           220 -
-        0.003 * Math.max(0, lance.distancia - 25),
+        0.003 * Math.max(0, lance.distancia * this.escala - 25),
       0.5,
       0.97,
     );
@@ -2073,7 +2118,7 @@ export class Partida {
     }
     this.ultimoPasse = { de: dono, t: this.t };
     this.bolaSolta(alvo);
-    this.acaoEm = this.t + Math.max(1, Math.round(lance.distancia / 18));
+    this.acaoEm = this.t + Math.max(1, Math.round((lance.distancia * this.escala) / 18));
   }
 
   private conduzir(dono: Atleta, q: Ponto): void {
@@ -3351,7 +3396,8 @@ export class Partida {
     const deles = this.placarAtual[time.lado === "casa" ? 1 : 0];
     const saldo = meus - deles;
     const forca = (t: Time) =>
-      (this.emCampoDe(t.lado).reduce((s, a) => s + a.j.forca, 0) / 11) * (t.dados.ajuste ?? 1);
+      (this.emCampoDe(t.lado).reduce((s, a) => s + a.j.forca, 0) / this.porTime) *
+      (t.dados.ajuste ?? 1);
     const diferenca = forca(time) - forca(adv);
     const final = minuto >= 60;
     // Antes dos 60 minutos, só mexe se o placar já estiver aberto por 2 ou mais.

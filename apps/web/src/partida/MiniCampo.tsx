@@ -26,6 +26,11 @@ interface Props {
   rotuloDestaque?: string;
   /** Ocupa a altura de quem o contém (centralizado, sem distorcer). */
   preencher?: boolean;
+  /**
+   * Coletivo em campo reduzido (17m): metros de verdade por metro do desenho. As fichas e a bola
+   * ficam maiores no campo pequeno (o campo é o mesmo desenho, na proporção certa).
+   */
+  escala?: number;
   /** Onde a bola acabou de passar (do mais antigo ao mais novo), para o rastro atrás dela. */
   rastro?: readonly { x: number; y: number; idade: number }[];
   /**
@@ -58,7 +63,10 @@ export function MiniCampo({
   preencher = false,
   rastro = [],
   especial = null,
+  escala = 1,
 }: Props) {
+  const tamanho = Math.sqrt(1 / escala);
+  const porTime = atual.posicoes.length / 4;
   const bx = entre(anterior.bola[0], atual.bola[0], fracao);
   const by = entre(anterior.bola[1], atual.bola[1], fracao);
   return (
@@ -101,7 +109,7 @@ export function MiniCampo({
           />
         </g>
       )}
-      {Array.from({ length: 22 }, (_, i) => {
+      {Array.from({ length: porTime * 2 }, (_, i) => {
         const x = entre(anterior.posicoes[i * 2] ?? NaN, atual.posicoes[i * 2] ?? NaN, fracao);
         const y = entre(
           anterior.posicoes[i * 2 + 1] ?? NaN,
@@ -109,23 +117,23 @@ export function MiniCampo({
           fracao,
         );
         if (Number.isNaN(x) || Number.isNaN(y)) return null;
-        const cor = i < 11 ? cores.casa : cores.fora;
+        const cor = i < porTime ? cores.casa : cores.fora;
         const comBola = atual.dono === i;
         return (
           <g key={i} transform={`translate(${x} ${tela(y)})`}>
             <FichaDoJogador
-              r={comBola ? 2.2 : 1.95}
+              r={(comBola ? 2.2 : 1.95) * tamanho}
               cor={cor.fundo}
               borda={cor.texto}
               texto={cor.texto}
               rotulo={numeros[i]}
-              tamanhoDoRotulo={1.9}
+              tamanhoDoRotulo={1.9 * tamanho}
               realce={comBola}
             />
           </g>
         );
       })}
-      <g transform={`translate(${bx} ${tela(by)})`}>
+      <g transform={`translate(${bx} ${tela(by)}) scale(${tamanho})`}>
         <ellipse cx={0.35} cy={0.7} rx={0.95} ry={0.6} fill="#000000" opacity={0.35} />
         <circle r={0.9} fill="#ffffff" stroke="#111b26" strokeWidth={0.3} />
         <circle r={0.9} fill="url(#ficha-luz)" />

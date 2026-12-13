@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { camisasDoClube, corDeTexto, DADOS_ESPECIALIDADE, type Clube } from "@newbras/data";
 import {
+  escalaDoFormato,
   FORMACOES,
   NOMES_FORMACOES,
   rotuloMinuto,
@@ -463,6 +464,26 @@ export function AoVivo({
               ) : (
                 <div className="relative min-h-0 flex-1 p-2">
                   {placas(true)}
+                  {opcoes.formato && (
+                    <p className="pointer-events-none absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded bg-placar/85 px-2 py-0.5 text-xs text-suave">
+                      {opcoes.formato.impedimento
+                        ? t("Campo de {c} × {l} m, {n} contra {n}, 2 tempos de {m} minutos", {
+                            c: opcoes.formato.comprimento,
+                            l: opcoes.formato.largura,
+                            n: opcoes.casa.escalacao.vagas?.length ?? 11,
+                            m: opcoes.formato.minutosPorTempo,
+                          })
+                        : t(
+                            "Campo de {c} × {l} m, {n} contra {n}, 2 tempos de {m} minutos, sem impedimento",
+                            {
+                              c: opcoes.formato.comprimento,
+                              l: opcoes.formato.largura,
+                              n: opcoes.casa.escalacao.vagas?.length ?? 11,
+                              m: opcoes.formato.minutosPorTempo,
+                            },
+                          )}
+                    </p>
+                  )}
                   <MiniCampo
                     anterior={exibicao.anterior}
                     atual={exibicao.atual}
@@ -491,6 +512,7 @@ export function AoVivo({
                         : null
                     }
                     preencher
+                    {...(opcoes.formato ? { escala: escalaDoFormato(opcoes.formato) } : {})}
                     {...(exibicao.destaque && ROTULO_DESTAQUE[exibicao.destaque.tipo]
                       ? { rotuloDestaque: ROTULO_DESTAQUE[exibicao.destaque.tipo] }
                       : {})}

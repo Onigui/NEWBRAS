@@ -1,5 +1,6 @@
 export * from "./campo";
 export * from "./formacoes";
+export * from "./formatos";
 export * from "./tipos";
 export * from "./tatica";
 export * from "./planos";

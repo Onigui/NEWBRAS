@@ -899,6 +899,7 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
                       c={c}
                       mudar={mudar}
                       semColetivo={semColetivoHoje(c)}
+                      nomeDe={(id) => mundo.jogador(id)?.nome ?? id}
                       onAssistir={
                         partidaDoColetivo(c, mundo)
                           ? () => {
@@ -907,8 +908,16 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
                                 mudar((x) => assistirAoColetivo(x));
                                 setColetivo({
                                   ...o,
-                                  casa: { ...o.casa, nome: t("Titulares") },
-                                  fora: { ...o.fora, nome: t("Reservas") },
+                                  // No 11 contra 11, titulares contra reservas; nos reduzidos,
+                                  // o time de colete contra o sem colete.
+                                  casa: {
+                                    ...o.casa,
+                                    nome: o.casa.id === c.clube ? t("Titulares") : t("Com colete"),
+                                  },
+                                  fora: {
+                                    ...o.fora,
+                                    nome: o.casa.id === c.clube ? t("Reservas") : t("Sem colete"),
+                                  },
                                 });
                               }
                             }

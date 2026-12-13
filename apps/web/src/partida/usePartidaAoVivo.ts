@@ -132,7 +132,8 @@ export function mergulhoDoGoleiro(
   chute: Evento,
   desfecho: Evento["tipo"],
 ): { goleiro: number; para: readonly [number, number] } {
-  const goleiro = chute.time === "casa" ? 11 : 0;
+  // O goleiro de quem defende: o primeiro do visitante vem depois de todos da casa.
+  const goleiro = chute.time === "casa" ? quadro.posicoes.length / 4 : 0;
   const gx = quadro.posicoes[goleiro * 2] ?? 0;
   const gy = quadro.posicoes[goleiro * 2 + 1] ?? LARGURA / 2;
   const meio = LARGURA / 2;
