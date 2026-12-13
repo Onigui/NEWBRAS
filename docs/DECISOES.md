@@ -2930,3 +2930,15 @@ O dono assistiu a coletivos sem parar no dia de um jogo, e todo mundo continuava
 
 - **O coletivo tem dia certo:** "Assistir ao coletivo" só funciona no dia de coletivo do plano (no automático, 3 dias antes do jogo), nunca no dia de jogo e uma vez por dia. Fora disso o botão fica apagado e explica o motivo ao passar o mouse.
 - **Motor 0.92.0.**
+
+## Entrosamento que reage e linhas que dizem o valor (pedido do dono, 13/12/2026)
+
+As linhas de entrosamento só mostravam a cor, e todo mundo que já estava no clube tinha o mesmo entrosamento alto, jogando ou não.
+
+- **Passar o mouse numa linha** mostra a dupla, o entrosamento dela e o de cada um ("Gómez e Murilo: 75", com "Gómez 75, Murilo 75" embaixo). A linha fica mais grossa enquanto o mouse está nela.
+- **O entrosamento da dupla** deixa de ser a média simples: o do menos entrosado pesa mais (65% contra 35%), então um recém-chegado puxa a linha para baixo. Compatriotas vizinhos ganham 3 pontos.
+- **O entrosamento de cada um passa a reagir:**
+  - O treino leva até 80. Acima disso, só jogando (os minutos em jogo já davam entrosamento).
+  - Quem fica 6 jogos seguidos do time sem entrar para de ganhar no treino e perde 0,15 por dia, até 60. Quem já está abaixo de 60 ainda sobe com o treino até 60.
+  - Quem sobe da base (promovido ou chamado por um tempo) chega com 55: conhece o clube, mas nunca jogou com o grupo de cima. Contratado continua chegando com 45.
+- **Motor 0.93.0.**

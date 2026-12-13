@@ -19,8 +19,7 @@ import { idadeEm } from "../evolucao";
 import { salarioBase } from "../gerador/jogador";
 import type { LadoCampo, ResultadoPartida } from "../partida/tipos";
 import {
-  entrosamentoDe,
-  entrosamentoDoTreino,
+  entrosamentoDoDia,
   evolucaoDoTreino,
   fatorDeLesaoNoTreino,
   treinoDoDia,
@@ -313,10 +312,7 @@ export function diaDoElenco(
     }
     // Quem treinou ganha entrosamento e, se for jovem, um pouco de força (entra na virada).
     if (!ferias && !lesionado(e, data)) {
-      const entrosamento = Math.min(
-        100,
-        entrosamentoDe(e) + entrosamentoDoTreino(treino) * auxiliar,
-      );
+      const entrosamento = entrosamentoDoDia(e, treino, auxiliar);
       const ganho =
         evolucaoDoTreino(treino, j, data) * fatorDoProfissionalismo(personalidadeDe(j)) * auxiliar;
       e = {

@@ -88,6 +88,8 @@ interface Props {
   onGuardar?: (f: FormacaoGuardada) => void;
   /** Entrosamento de cada jogador: liga as linhas entre vizinhos no campo (16c). */
   entrosamentoDe?: (id: string) => number;
+  /** Nacionalidade de cada jogador (compatriotas vizinhos se entendem melhor). */
+  nacionalidadeDe?: (id: string) => string | undefined;
 }
 
 export function EditorEscalacao({
@@ -105,6 +107,7 @@ export function EditorEscalacao({
   guardadas = [],
   onGuardar,
   entrosamentoDe,
+  nacionalidadeDe,
 }: Props) {
   const [selecionada, setSelecionada] = useState<number | null>(null);
   const [linhas, setLinhas] = useState(true);
@@ -245,13 +248,14 @@ export function EditorEscalacao({
               <span className="text-[#7ed37a]">{t("verde: 70 ou mais")}</span>
               <span className="text-canarinho">{t("amarela: 55 a 69")}</span>
               <span className="text-[#ff8a7a]">{t("vermelha: abaixo de 55")}</span>
+              <span>{t("(passe o mouse numa linha para ver a dupla)")}</span>
             </span>
           )}
         </label>
       )}
 
       <EditorFormacao
-        {...(entrosamentoDe && linhas ? { entrosamentoDe } : {})}
+        {...(entrosamentoDe && linhas ? { entrosamentoDe, nacionalidadeDe } : {})}
         vagas={valor.vagas}
         ocupantes={ocupantes}
         papeis={valor.papeis}

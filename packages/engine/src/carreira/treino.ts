@@ -54,6 +54,18 @@ export const PLANO_PADRAO: PlanoDeTreino = {
 /** Entrosamento de quem já estava no elenco quando o técnico chegou, e de quem chega depois. */
 export const ENTROSAMENTO_INICIAL = 75;
 export const ENTROSAMENTO_NOVO = 45;
+/** Quem sobe da base conhece o clube, mas nunca jogou com o grupo de cima. */
+export const ENTROSAMENTO_DA_BASE = 55;
+/**
+ * O treino sozinho leva o entrosamento até aqui; acima disso, só jogando (pedido do dono: o
+ * entrosamento não pode ser alto só porque o jogador já estava no clube).
+ */
+export const TETO_DO_TREINO = 80;
+/** Jogos seguidos do time sem entrar a partir dos quais o reserva começa a perder entrosamento. */
+export const RESERVA_LONGA = 6;
+/** Até onde o reserva esquecido cai (e até onde o treino ainda o levanta). */
+export const PISO_DA_RESERVA = 60;
+const PERDA_DA_RESERVA = 0.15;
 /** Familiaridade de uma formação ainda não usada, e a da formação que o time já usava. */
 const FORMACAO_NOVA = 65;
 const FORMACAO_DE_SEMPRE = 80;
@@ -228,6 +240,36 @@ export function evolucaoDoTreino(t: Treino, j: Jogador, data: string): number {
 
 export const entrosamentoDe = (e: Pick<EstadoJogador, "entrosamento"> | undefined): number =>
   e?.entrosamento ?? ENTROSAMENTO_INICIAL;
+
+/**
+ * O entrosamento do dia de quem treinou: o treino sobe até o teto (80); quem está há muito tempo
+ * sem jogar (6 jogos ou mais do time) não ganha e cai devagar até 60, e quem já está abaixo disso
+ * ainda sobe com o treino até 60.
+ */
+export function entrosamentoDoDia(
+  e: Pick<EstadoJogador, "entrosamento" | "semJogar">,
+  treino: Treino,
+  auxiliar = 1,
+): number {
+  const atual = entrosamentoDe(e);
+  const ganho = entrosamentoDoTreino(treino) * auxiliar;
+  if ((e.semJogar ?? 0) >= RESERVA_LONGA)
+    return atual > PISO_DA_RESERVA
+      ? Math.max(PISO_DA_RESERVA, atual - PERDA_DA_RESERVA)
+      : Math.min(PISO_DA_RESERVA, atual + ganho);
+  return atual >= TETO_DO_TREINO ? atual : Math.min(TETO_DO_TREINO, atual + ganho);
+}
+
+/**
+ * O entrosamento de uma dupla (a linha entre dois vizinhos no campo): pesa mais o do menos
+ * entrosado (um recém-chegado puxa a dupla para baixo) e compatriotas se entendem um pouco melhor.
+ */
+export function entrosamentoDaDupla(a: number, b: number, compatriotas = false): number {
+  return Math.min(
+    100,
+    Math.round(0.65 * Math.min(a, b) + 0.35 * Math.max(a, b) + (compatriotas ? 3 : 0)),
+  );
+}
 
 /** Familiaridade do time com a formação (de 40 a 100). */
 export const familiaridadeDa = (

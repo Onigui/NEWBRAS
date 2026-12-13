@@ -23,6 +23,7 @@ import { marcar } from "@newbras/textos";
 import type { Carreira, Mundo, Noticia } from "../carreira/carreira";
 import { estadoDe } from "../carreira/carreira";
 import { somarDias } from "../carreira/datas";
+import { ENTROSAMENTO_DA_BASE } from "../carreira/treino";
 import { fracaoDoPotencial, idadeEm } from "../evolucao";
 import { gerarJogador, salarioBase } from "../gerador/jogador";
 import { gerarNome } from "../gerador/nomes";
@@ -619,7 +620,10 @@ export function chamarDaBase(c: Carreira, mundo: Mundo, id: string): Carreira {
     // Chega sem entrosamento com o grupo de cima.
     jogadores: {
       ...c.jogadores,
-      [id]: { ...estadoDe(c, id), entrosamento: c.jogadores?.[id]?.entrosamento ?? 45 },
+      [id]: {
+        ...estadoDe(c, id),
+        entrosamento: c.jogadores?.[id]?.entrosamento ?? ENTROSAMENTO_DA_BASE,
+      },
     },
     noticias: [
       {
@@ -690,7 +694,14 @@ export function promover(c: Carreira, mundo: Mundo, id: string): Carreira {
       ...(b.origem === "banco" ? { saidosDoBanco: [...(base.saidosDoBanco ?? []), id] } : {}),
     },
     promovidos: [...(c.promovidos ?? []), promovido],
-    jogadores: { ...c.jogadores, [id]: estadoDe(c, id) },
+    // Quem sobe da base chega com pouco entrosamento com o grupo (se já foi chamado, mantém o dele).
+    jogadores: {
+      ...c.jogadores,
+      [id]: {
+        ...estadoDe(c, id),
+        entrosamento: c.jogadores?.[id]?.entrosamento ?? ENTROSAMENTO_DA_BASE,
+      },
+    },
     contratos: {
       ...c.contratos,
       [id]: {

@@ -178,6 +178,8 @@ describe("categoria de base", () => {
     c = promover(c, m, "garoto");
     expect(baseDe(c, m).jogadores.map((b) => b.j.id)).toEqual(["quase20"]);
     expect(c.contratos?.garoto).toBeDefined();
+    // Sobe com pouco entrosamento com o grupo de cima (pedido do dono).
+    expect(c.jogadores.garoto?.entrosamento).toBe(55);
     const elenco = mundoNaData(m, c, c.data).elenco("clube");
     expect(elenco.some((j) => j.id === "garoto")).toBe(true);
     expect(elenco.find((j) => j.id === "garoto")?.base).toBe(false);
@@ -236,7 +238,7 @@ describe("chamados da base (pedido do dono)", () => {
     const m = mundo();
     let c = chamarDaBase(nova(m), m, "garoto");
     expect(chamadosDe(c)).toEqual(["garoto"]);
-    expect(c.jogadores?.garoto?.entrosamento).toBe(45);
+    expect(c.jogadores?.garoto?.entrosamento).toBe(55);
     const hoje = mundoNaData(m, c, c.data);
     const noElenco = hoje.elenco("clube").find((j) => j.id === "garoto");
     expect(noElenco?.base).toBe(true);
