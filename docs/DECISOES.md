@@ -2888,3 +2888,10 @@ O dono notou vários jogadores do time dele com nota 10 e uns 20 chutes por time
 
 - **O relatório de 10.000 jogos** (docs/CALIBRACAO.md) fica para a próxima rodada do `pnpm calibrar`.
 - **Motor 0.91.0.**
+
+## Reservas e fora da lista em grade (pedido do dono, 13/12/2026)
+
+- **Antes:** abaixo do campo, o banco ficava numa fileira de 12 e os nomes longos se encostavam ("Alexander-Arnold" em cima de "Silva").
+- **Agora, em grade, como no FC:** 7 colunas alinhadas à esquerda, que ficam no mesmo lugar em todas as fileiras.
+  - O título "Reservas (n)" e o "Fora da lista (n)" aparecem em letras de placar e em ouro, com a dica de arrastar à direita.
+  - O nome mostrado é o sobrenome, cortado com reticências quando passa de 11 letras (o nome inteiro aparece ao passar o mouse).

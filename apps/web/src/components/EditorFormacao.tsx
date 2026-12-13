@@ -180,10 +180,20 @@ interface Props {
 /** Distância (em metros) para o jogador solto contar como em cima de outro. */
 const RAIO_DA_TROCA = 4;
 /** Primeira fileira do banco (no desenho) e a distância entre as fileiras. */
-const BANCO_Y = 85;
-const ENTRE_FILEIRAS = 12;
-/** Jogadores por fileira abaixo do campo. */
-const POR_FILEIRA = 12;
+const BANCO_Y = 88;
+const ENTRE_FILEIRAS = 12.5;
+/**
+ * Jogadores por fileira abaixo do campo (pedido do dono): em grade, como no FC, para os nomes não
+ * se encostarem.
+ */
+const POR_FILEIRA = 7;
+/** Distância entre as colunas da grade (metros do desenho). */
+const ENTRE_COLUNAS = 14.5;
+/** Nome que cabe na coluna: o sobrenome, cortado com reticências se for longo. */
+const nomeNaGrade = (nome: string) => {
+  const curto = nome.split(" ").at(-1) ?? nome;
+  return curto.length > 11 ? `${curto.slice(0, 10)}…` : curto;
+};
 
 interface LugarReserva {
   jogador: JogadorPartida;
@@ -206,12 +216,13 @@ function lugaresAbaixo(
   ] as const) {
     if (!lista.length && grupo === "fora") continue;
     // O título de cada grupo pede um respiro acima da primeira fileira dele.
-    if (grupo === "fora" && fileiras.length) y += 4;
+    if (grupo === "fora" && fileiras.length) y += 6;
     for (let i = 0; i < Math.max(1, lista.length); i += POR_FILEIRA) {
       const fileira = lista.slice(i, i + POR_FILEIRA);
-      const passo = Math.min(9, 101 / Math.max(1, fileira.length));
-      const inicio = 52.5 - (passo * (fileira.length - 1)) / 2;
-      fileira.forEach((jogador, k) => lugares.push({ jogador, grupo, x: inicio + passo * k, y }));
+      // Grade alinhada à esquerda: as colunas ficam no mesmo lugar em todas as fileiras.
+      fileira.forEach((jogador, k) =>
+        lugares.push({ jogador, grupo, x: 8 + ENTRE_COLUNAS * k, y }),
+      );
       fileiras.push({ y, grupo });
       y += ENTRE_FILEIRAS;
     }
@@ -680,25 +691,34 @@ export function EditorFormacao({
               />
               {fileiras.map((f, k) =>
                 k === 0 || fileiras[k - 1]?.grupo !== f.grupo ? (
-                  <text
-                    key={`r${f.y}`}
-                    x={-2.5}
-                    y={f.y - 6.6}
-                    fontSize={1.8}
-                    fontWeight={700}
-                    fill="var(--color-cal)"
-                    opacity={0.8}
-                  >
-                    {f.grupo === "banco"
-                      ? bancoBloqueado
-                        ? t("Banco: {motivo}", { motivo: bancoBloqueado })
-                        : t(
-                            "Banco: arraste para o campo para trocar, ou para a fileira de baixo para tirar",
-                          )
-                      : t(
-                          "Fora do jogo: arraste para o banco (com vaga ou em cima de alguém) ou para o campo",
-                        )}
-                  </text>
+                  <g key={`r${f.y}`}>
+                    <text
+                      x={-2.5}
+                      y={f.y - 7}
+                      fontSize={2.8}
+                      fontWeight={800}
+                      fill="var(--color-canarinho)"
+                      className="font-placar"
+                    >
+                      {f.grupo === "banco"
+                        ? t("Reservas ({n})", { n: banco?.length ?? 0 })
+                        : t("Fora da lista ({n})", { n: foraDoJogo?.length ?? 0 })}
+                    </text>
+                    <text
+                      x={107}
+                      y={f.y - 7}
+                      textAnchor="end"
+                      fontSize={1.6}
+                      fill="var(--color-cal)"
+                      opacity={0.7}
+                    >
+                      {f.grupo === "banco"
+                        ? bancoBloqueado
+                          ? bancoBloqueado
+                          : t("Arraste para o campo para trocar, ou para baixo para tirar do banco")
+                        : t("Arraste para o banco (com vaga ou em cima de alguém) ou para o campo")}
+                    </text>
+                  </g>
                 ) : null,
               )}
               {lugares.map((l) => {
@@ -770,7 +790,7 @@ export function EditorFormacao({
                       fontWeight={700}
                       fill="var(--color-cal)"
                     >
-                      {j.nome.split(" ").at(-1)}
+                      {nomeNaGrade(j.nome)}
                     </text>
                   </g>
                 );
