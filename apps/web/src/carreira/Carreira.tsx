@@ -800,6 +800,7 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
                   historicoDe={historicoDe}
                   individuaisDe={(id) => c.individuais?.[id]}
                   entrosamentoDe={(id) => entrosamentoDe(estadoDe(c, id))}
+                  nacionalidadeDe={(id) => mundo.jogador(id)?.nacionalidade}
                   onIndividuais={(id, ind) =>
                     mudar((x) => ({ ...x, individuais: { ...x.individuais, [id]: ind } }))
                   }
@@ -973,6 +974,7 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
                       historicoDe={historicoDe}
                       individuaisDe={(id) => c.individuais?.[id]}
                       entrosamentoDe={(id) => entrosamentoDe(estadoDe(c, id))}
+                      nacionalidadeDe={(id) => mundo.jogador(id)?.nacionalidade}
                       onIndividuais={(id, ind) =>
                         mudar((x) => ({ ...x, individuais: { ...x.individuais, [id]: ind } }))
                       }

@@ -4,6 +4,10 @@ import type { Carreira } from "./carreira";
 import { assistirAoColetivo, semColetivoHoje } from "./coletivo";
 import {
   desgasteDoTreino,
+  entrosamentoDaDupla,
+  entrosamentoDoDia,
+  PISO_DA_RESERVA,
+  TETO_DO_TREINO,
   ENTROSAMENTO_INICIAL,
   entrosamentoDoTime,
   evolucaoDoTreino,
@@ -128,5 +132,27 @@ describe("treino cansa e o coletivo tem dia certo (pedido do dono)", () => {
     expect(semColetivoHoje({ ...c, data: "2027-03-13" })).toBe("dia-de-jogo");
     // No dia seguinte o assistido de ontem não conta.
     expect(semColetivoHoje({ ...assistirAoColetivo(c), data: "2027-03-11" })).toBe("nao-e-dia");
+  });
+});
+
+describe("entrosamento reage a quem joga e a quem fica de fora (pedido do dono)", () => {
+  const coletivo = { foco: "coletivo", intensidade: "normal" } as const;
+  it("o treino sobe só até o teto; acima, só jogando", () => {
+    expect(entrosamentoDoDia({ entrosamento: 70, semJogar: 0 }, coletivo)).toBeGreaterThan(70);
+    expect(entrosamentoDoDia({ entrosamento: 79.9, semJogar: 0 }, coletivo)).toBe(TETO_DO_TREINO);
+    expect(entrosamentoDoDia({ entrosamento: 92, semJogar: 0 }, coletivo)).toBe(92);
+  });
+
+  it("o reserva esquecido perde aos poucos até o piso; abaixo dele, o treino ainda sobe", () => {
+    let e = 90;
+    for (let d = 0; d < 400; d++) e = entrosamentoDoDia({ entrosamento: e, semJogar: 8 }, coletivo);
+    expect(e).toBe(PISO_DA_RESERVA);
+    expect(entrosamentoDoDia({ entrosamento: 45, semJogar: 8 }, coletivo)).toBeGreaterThan(45);
+  });
+
+  it("a dupla pesa mais o menos entrosado; compatriotas somam um pouco", () => {
+    expect(entrosamentoDaDupla(90, 90)).toBe(90);
+    expect(entrosamentoDaDupla(95, 45)).toBeLessThan(70);
+    expect(entrosamentoDaDupla(80, 60, true)).toBe(entrosamentoDaDupla(80, 60) + 3);
   });
 });

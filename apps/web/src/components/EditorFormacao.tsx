@@ -9,6 +9,7 @@ import { InstrucoesDoJogador } from "./InstrucoesDoJogador";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   desenhoDaFormacao,
+  entrosamentoDaDupla,
   FAIXA_MEIO_ATAQUE,
   formacaoPersonalizada,
   frieza,
@@ -90,15 +91,19 @@ export const nomeDoPapel = (p: PapelEmCampo) =>
 /** Abaixo disto o entrosamento da dupla aparece em amarelo; abaixo de 55, em vermelho (16c). */
 const DUPLA_BOA = 70;
 const DUPLA_FRACA = 55;
+const corDaDupla = (valor: number) =>
+  valor >= DUPLA_BOA ? "#7ed37a" : valor >= DUPLA_FRACA ? "#f4c430" : "#ff6b5c";
 
 /**
  * Duplas vizinhas no campo (16c): cada jogador com os dois companheiros mais perto, até 32 m,
- * sem repetir a dupla. Devolve as duas vagas e o entrosamento médio dos dois.
+ * sem repetir a dupla. Devolve as duas vagas e o entrosamento da dupla (o do menos entrosado
+ * pesa mais; compatriotas se entendem um pouco melhor).
  */
 export function duplasVizinhas(
   vagas: readonly Vaga[],
   ocupantes: readonly (JogadorPartida | null)[],
   entrosamentoDe: (id: string) => number,
+  nacionalidadeDe?: (id: string) => string | undefined,
 ): [number, number, number][] {
   const vistas = new Set<string>();
   const duplas: [number, number, number][] = [];
@@ -115,7 +120,13 @@ export function duplasVizinhas(
       if (vistas.has(chave)) continue;
       vistas.add(chave);
       const jb = ocupantes[b]!;
-      duplas.push([a, b, Math.round((entrosamentoDe(ja.id) + entrosamentoDe(jb.id)) / 2)]);
+      const pa = nacionalidadeDe?.(ja.id);
+      const compatriotas = !!pa && pa === nacionalidadeDe?.(jb.id);
+      duplas.push([
+        a,
+        b,
+        entrosamentoDaDupla(entrosamentoDe(ja.id), entrosamentoDe(jb.id), compatriotas),
+      ]);
     }
   });
   return duplas;
@@ -124,6 +135,8 @@ export function duplasVizinhas(
 interface Props {
   /** Entrosamento de cada jogador: com ele, o campo mostra as linhas entre vizinhos (16c). */
   entrosamentoDe?: ((id: string) => number) | undefined;
+  /** Nacionalidade de cada jogador: compatriotas vizinhos se entendem um pouco melhor. */
+  nacionalidadeDe?: ((id: string) => string | undefined) | undefined;
   vagas: readonly Vaga[];
   /** Quem ocupa cada vaga (mesma ordem das vagas; null = vaga vazia). */
   ocupantes: readonly (JogadorPartida | null)[];
@@ -254,12 +267,60 @@ export function EditorFormacao({
   onIndividuais,
   caber = false,
   entrosamentoDe,
+  nacionalidadeDe,
 }: Props) {
   const svg = useRef<SVGSVGElement>(null);
   const caixa = useRef<HTMLDivElement>(null);
   /** Jogador do campo arrastado para baixo do campo (o desenho volta ao lugar; ele segue o ponteiro). */
   const [fantasma, setFantasma] = useState<{ x: number; y: number } | null>(null);
   const [arrastando, setArrastando] = useState<number | null>(null);
+  /** A linha de entrosamento sob o mouse: as duas vagas e o valor da dupla. */
+  const [dupla, setDupla] = useState<[number, number, number] | null>(null);
+  const duplas = entrosamentoDe
+    ? duplasVizinhas(vagas, ocupantes, entrosamentoDe, nacionalidadeDe)
+    : [];
+  /** O quadrinho no meio da linha: os dois, o entrosamento da dupla e o de cada um. */
+  const rotuloDaDupla = () => {
+    if (!dupla || !entrosamentoDe) return null;
+    const [a, b, valor] = dupla;
+    const ja = ocupantes[a];
+    const jb = ocupantes[b];
+    if (!ja || !jb) return null;
+    const va = vagas[a]!;
+    const vb = vagas[b]!;
+    const sobrenome = (j: JogadorPartida) => j.nome.split(" ").at(-1) ?? j.nome;
+    const linha1 = t("{a} e {b}: {valor}", { a: sobrenome(ja), b: sobrenome(jb), valor });
+    const linha2 = t("{a} {va}, {b} {vb}", {
+      a: sobrenome(ja),
+      va: Math.round(entrosamentoDe(ja.id)),
+      b: sobrenome(jb),
+      vb: Math.round(entrosamentoDe(jb.id)),
+    });
+    const largura = Math.max(linha1.length * 1.45, linha2.length * 1.15) + 4;
+    const x = Math.min(105 - largura / 2, Math.max(largura / 2, (va.x + vb.x) / 2));
+    const y = Math.max(5, (tela(va.y) + tela(vb.y)) / 2 - 4);
+    return (
+      <g transform={`translate(${x} ${y})`} pointerEvents="none">
+        <rect
+          x={-largura / 2}
+          y={-3.6}
+          width={largura}
+          height={7.4}
+          rx={1}
+          fill="#0f1922"
+          fillOpacity={0.94}
+          stroke={corDaDupla(valor)}
+          strokeWidth={0.3}
+        />
+        <text y={-0.6} textAnchor="middle" fontSize={2.5} fontWeight={700} fill="#f4f1e8">
+          {linha1}
+        </text>
+        <text y={2.6} textAnchor="middle" fontSize={1.9} fill="#b8c2cc">
+          {linha2}
+        </text>
+      </g>
+    );
+  };
   const inicio = useRef<{
     x: number;
     y: number;
@@ -531,27 +592,39 @@ export function EditorFormacao({
             <line x1={FAIXA_MEIO_ATAQUE.inicio} y1={0} x2={FAIXA_MEIO_ATAQUE.inicio} y2={68} />
             <line x1={FAIXA_MEIO_ATAQUE.fim} y1={0} x2={FAIXA_MEIO_ATAQUE.fim} y2={68} />
           </g>
-          {/* Linhas de entrosamento entre vizinhos (16c): verde, amarela ou vermelha. */}
+          {/* Linhas de entrosamento entre vizinhos (16c): verde, amarela ou vermelha. Passar o
+              mouse numa linha mostra a dupla e o entrosamento dela (pedido do dono). */}
           {entrosamentoDe && arrastando === null && (
-            <g strokeLinecap="round" pointerEvents="none">
-              {duplasVizinhas(vagas, ocupantes, entrosamentoDe).map(([a, b, valor]) => {
+            <g strokeLinecap="round">
+              {duplas.map(([a, b, valor]) => {
                 const va = vagas[a]!;
                 const vb = vagas[b]!;
-                const cor =
-                  valor >= DUPLA_BOA ? "#7ed37a" : valor >= DUPLA_FRACA ? "#f4c430" : "#ff6b5c";
+                const sobre = dupla?.[0] === a && dupla[1] === b;
                 return (
-                  <line
-                    key={`${a}-${b}`}
-                    x1={va.x}
-                    y1={tela(va.y)}
-                    x2={vb.x}
-                    y2={tela(vb.y)}
-                    stroke={cor}
-                    strokeWidth={0.7}
-                    strokeOpacity={0.75}
-                  >
-                    <title>{t("Entrosamento da dupla: {valor}", { valor })}</title>
-                  </line>
+                  <g key={`${a}-${b}`}>
+                    <line
+                      x1={va.x}
+                      y1={tela(va.y)}
+                      x2={vb.x}
+                      y2={tela(vb.y)}
+                      stroke={corDaDupla(valor)}
+                      strokeWidth={sobre ? 1.2 : 0.7}
+                      strokeOpacity={sobre ? 1 : 0.75}
+                      pointerEvents="none"
+                    />
+                    <line
+                      x1={va.x}
+                      y1={tela(va.y)}
+                      x2={vb.x}
+                      y2={tela(vb.y)}
+                      stroke="transparent"
+                      strokeWidth={3.2}
+                      pointerEvents="stroke"
+                      className="cursor-help"
+                      onPointerEnter={() => setDupla([a, b, valor])}
+                      onPointerLeave={() => setDupla(null)}
+                    />
+                  </g>
                 );
               })}
             </g>
@@ -678,6 +751,7 @@ export function EditorFormacao({
               </g>
             );
           })}
+          {dupla && arrastando === null && entrosamentoDe && rotuloDaDupla()}
           {comBanco && (
             <g>
               <rect
