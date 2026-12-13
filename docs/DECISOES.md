@@ -2458,6 +2458,7 @@ O dono pediu uma releitura de tudo (DECISOES, IDEIAS, PARIDADE e cronograma), um
 - **Sem fase:** a OFC Professional League. Cabe num pacote de dados futuro.
 - **Na 17i:** a sala de troféus (citada nas cenas da 17i, mas inexistente), junto dos desafios e do cartão da temporada que já estavam lá.
 - **Na Fase 18:** a Oficina da Steam para os pacotes da comunidade, depois do parecer do advogado.
+- **Na vitrine e na Fase 18 (pedido de 13/12):** redes sociais e um fórum dedicado para falar com a comunidade e receber os relatos de problemas (ver "Canais da comunidade").
 - **Na v1.2:** o mesmo salvamento no PC e no celular (precisa de servidor próprio), junto da liga online.
 
 **Ideias novas para o lançamento:**
@@ -2942,3 +2943,23 @@ As linhas de entrosamento só mostravam a cor, e todo mundo que já estava no cl
   - Quem fica 6 jogos seguidos do time sem entrar para de ganhar no treino e perde 0,15 por dia, até 60. Quem já está abaixo de 60 ainda sobe com o treino até 60.
   - Quem sobe da base (promovido ou chamado por um tempo) chega com 55: conhece o clube, mas nunca jogou com o grupo de cima. Contratado continua chegando com 45.
 - **Motor 0.93.0.**
+
+## Canais da comunidade: redes sociais e fórum (pedido do dono, 13/12/2026)
+
+O dono quer contato direto com quem joga, para saber logo dos problemas e corrigir rápido. Fica anotado para a vitrine e a Fase 18, sem antecipar nada agora.
+
+- **Na vitrine (etapa 6):** as redes sociais nascem junto do nome definitivo e da página "em breve". Os perfis usam o nome do jogo, e as capturas da 2.5D alimentam as postagens até o lançamento.
+- **Fórum dedicado,** com espaço separado para:
+  - relatar problemas (com modelo: versão do jogo, o que aconteceu, o que era esperado e o salvamento anexado);
+  - ideias e pedidos;
+  - pacotes de dados da comunidade (o editor da 17g);
+  - avisos de cada atualização.
+
+  Para começar, ferramentas grátis: um servidor no Discord com canais de fórum e as discussões da página da Steam. Um fórum próprio fica para quando a comunidade crescer.
+
+- **Na 16g (teste fechado):** o formulário de problemas do teste já usa o mesmo modelo do fórum, para o fluxo ser testado antes do lançamento.
+- **Na Fase 18:**
+  - um botão "Relatar um problema" no jogo, que abre o fórum já com a versão do jogo e do motor preenchidas e salva uma cópia do salvamento para anexar;
+  - os links das redes e do fórum no menu e na página da Steam;
+  - uma rotina de leitura dos relatos depois de cada atualização, com as correções em versões pequenas.
+- **Perfis do jogo, não do dono:** quando chegar a hora, o dono cria as contas (como no repositório fechado e na Vercel), e a sessão pede o login nesse momento.
