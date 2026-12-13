@@ -138,6 +138,29 @@ const EFEITO: Record<
   coletivo: { recupera: 0.95, lesao: 1, entrosamento: 0.4, formacao: 0.5 },
 };
 
+/**
+ * Quanto o treino do dia gasta da condição (pedido do dono): treinar cansa, bem menos que um
+ * jogo (que tira de 25 a 40). A recuperação não gasta; o rondo, quase nada; o coletivo e os jogos
+ * reduzidos, mais. A intensidade multiplica (leve 0,6; forte 1,4).
+ */
+const DESGASTE: Record<FocoDoTreino, number> = {
+  recuperacao: 0,
+  rondo: 1,
+  finalizacao: 2,
+  defesa: 2.5,
+  tatico: 2.5,
+  "reduzido-medio": 4,
+  fisico: 5,
+  "reduzido-pequeno": 5,
+  "reduzido-grande": 5,
+  coletivo: 6,
+};
+
+export function desgasteDoTreino(t: Treino): number {
+  const daIntensidade = t.intensidade === "leve" ? 0.6 : t.intensidade === "forte" ? 1.4 : 1;
+  return DESGASTE[t.foco] * daIntensidade;
+}
+
 /** A recuperação diária da condição, multiplicada pelo treino. */
 export function fatorDeRecuperacao(t: Treino): number {
   const base = t.intensidade === "leve" ? 1.2 : t.intensidade === "forte" ? 0.85 : 1;

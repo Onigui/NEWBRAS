@@ -65,9 +65,12 @@ export function PlanoDeTreino({
   c,
   mudar,
   onAssistir,
+  semColetivo = null,
 }: {
   c: Carreira;
   mudar: (f: (c: Carreira) => Carreira) => void;
+  /** Por que o coletivo de hoje não dá (dia de jogo, não é dia de coletivo, já assistiu). */
+  semColetivo?: "dia-de-jogo" | "nao-e-dia" | "ja-assistiu" | null;
   /** Abre o coletivo (titulares x reservas) no motor, só para assistir (16c). */
   onAssistir?: (() => void) | undefined;
 }) {
@@ -95,12 +98,25 @@ export function PlanoDeTreino({
           <button
             type="button"
             className={`ml-auto ${BOTAO_PEQUENO} px-3! py-1.5!`}
-            title={t(
-              "Titulares contra reservas, no motor do jogo. Só para assistir: o efeito do treino continua vindo do plano da semana.",
-            )}
+            disabled={!!semColetivo}
+            title={
+              semColetivo === "dia-de-jogo"
+                ? t("Dia de jogo: hoje não tem coletivo.")
+                : semColetivo === "nao-e-dia"
+                  ? t(
+                      "O coletivo é no dia de coletivo do plano de treino (3 dias antes do jogo, no automático).",
+                    )
+                  : semColetivo === "ja-assistiu"
+                    ? t("O coletivo de hoje já foi. O próximo é no próximo dia de coletivo.")
+                    : t(
+                        "Titulares contra reservas, no motor do jogo. Só para assistir: o efeito e o cansaço do treino vêm do plano do dia.",
+                      )
+            }
             onClick={onAssistir}
           >
-            {t("Assistir a um coletivo")}
+            {semColetivo === "ja-assistiu"
+              ? t("Coletivo de hoje já foi")
+              : t("Assistir ao coletivo")}
           </button>
         )}
       </div>

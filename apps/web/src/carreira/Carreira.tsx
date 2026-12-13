@@ -51,6 +51,8 @@ import {
   entrosamentoDe,
   faixaDaConfianca,
   partidaDoColetivo,
+  semColetivoHoje,
+  assistirAoColetivo,
   partidaDaBase,
   registrarJogoDaBase,
 } from "@newbras/engine";
@@ -895,16 +897,19 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
                     <PlanoDeTreino
                       c={c}
                       mudar={mudar}
+                      semColetivo={semColetivoHoje(c)}
                       onAssistir={
                         partidaDoColetivo(c, mundo)
                           ? () => {
                               const o = partidaDoColetivo(c, mundo);
-                              if (o)
+                              if (o && !semColetivoHoje(c)) {
+                                mudar((x) => assistirAoColetivo(x));
                                 setColetivo({
                                   ...o,
                                   casa: { ...o.casa, nome: t("Titulares") },
                                   fora: { ...o.fora, nome: t("Reservas") },
                                 });
+                              }
                             }
                           : undefined
                       }

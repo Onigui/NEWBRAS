@@ -78,6 +78,7 @@ import {
   entrosamentoDepoisDoJogo,
   entrosamentoDoTime,
   fatorDeEntrosamento,
+  desgasteDoTreino,
   fatorDeRecuperacao,
   formacaoNoTreino,
   treinoDoDia,
@@ -343,6 +344,8 @@ export interface Carreira {
   boatos?: Boato[];
   /** Negociações da CPU em andamento, com boato de bastidor (17o). */
   negociacoesDaCpu?: NegociacaoDaCpu[];
+  /** Dia do último coletivo assistido (um por dia, só no dia de coletivo). */
+  coletivoAssistido?: string;
   /** A última seleção da rodada da liga do técnico (17o). */
   selecaoDaRodada?: SelecaoDaRodada;
   /** Notas da última partida oficial do clube (entram na seleção da rodada). */
@@ -783,7 +786,10 @@ function viverDia(c: Carreira, mundo: Mundo, data: string): Record<string, Estad
   const rng = new Rng(`${c.semente}:dia:${data}`);
   // O treino do dia acelera ou segura a recuperação (nas férias, recupera normal).
   const ferias = emFerias(mundo.pais(mundo.clube(c.clube)?.pais ?? ""), data);
-  const recuperar = ferias ? 1 : fatorDeRecuperacao(treinoDoDia(c, data));
+  const treino = treinoDoDia(c, data);
+  const recuperar = ferias ? 1 : fatorDeRecuperacao(treino);
+  // Treinar cansa (pedido do dono): quem treina com o clube gasta um pouco da condição no dia.
+  const desgaste = ferias ? 0 : desgasteDoTreino(treino);
   const novos: Record<string, EstadoJogador> = {};
   for (const id of Object.keys(c.jogadores).sort()) {
     const e = c.jogadores[id] as EstadoJogador;
@@ -796,8 +802,13 @@ function viverDia(c: Carreira, mundo: Mundo, data: string): Record<string, Estad
       if (destino > atual) humor = sobe(humor);
       else if (destino < atual) humor = desce(humor);
     }
+    const treinou = !!j && j.clube === c.clube && !lesionado(e, data);
     const condicao = j
-      ? Math.min(100, e.condicao + recuperacaoDiaria(j, data, e.carga) * recuperar)
+      ? Math.max(
+          0,
+          Math.min(100, e.condicao + recuperacaoDiaria(j, data, e.carga) * recuperar) -
+            (treinou ? desgaste : 0),
+        )
       : 100;
     const carga = Math.max(0, (e.carga ?? 0) - CARGA_QUE_CAI_POR_DIA);
     novos[id] = {

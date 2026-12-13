@@ -2394,6 +2394,8 @@ O dono quer planejar os rachões no motor, com 8 contra 8 no lugar do 10 contra 
 
   Os números serão acertados na etapa, com os testes de equilíbrio.
 
+- **Junto com o pedido de 13/12 (treino cansa e tem dia certo):** cada rachão assistido segue a mesma regra do coletivo de hoje: só no dia que o plano marca para aquele formato, fora do dia de jogo e uma vez por dia. O cansaço do formato sai da tabela do treino (ver "Treino cansa e o coletivo tem dia certo").
+
 ## Pedidos do dono depois da 16c (10/12/2026)
 
 - **Bug dos números (correção):** em todo campo de dinheiro (proposta, empréstimo, salário, filtro do mercado), o número digitado virava outro. A cada tecla, o campo redesenhava com o valor que voltava da conversão da moeda (reais → euros arredondados → reais). Ao digitar "3", podia aparecer outro número.
@@ -2907,3 +2909,24 @@ O dono notou vários jogadores do time dele com nota 10 e uns 20 chutes por time
   - A marcação escolhida vira uma linha tracejada em ouro entre os dois, e "Tirar" desfaz.
   - A cor do número e da borda das fichas acompanha a camisa: escura nas camisas claras, clara nas escuras.
 - **A escolha por listas, da 17o,** sai do relatório do adversário.
+
+## Treino cansa e o coletivo tem dia certo (pedido do dono, 13/12/2026)
+
+O dono assistiu a coletivos sem parar no dia de um jogo, e todo mundo continuava com a condição em 100%.
+
+- **O treino passa a gastar condição** de quem treina com o clube (quem está lesionado, na seleção ou de férias não gasta). É bem menos que um jogo, que tira de 25 a 40 pontos:
+
+  | Treino do dia                           | Gasto (intensidade normal) |
+  | --------------------------------------- | -------------------------- |
+  | Recuperação                             | 0                          |
+  | Rondo                                   | 1                          |
+  | Finalização                             | 2                          |
+  | Defesa e tático                         | 2,5                        |
+  | Jogo reduzido médio                     | 4                          |
+  | Físico e jogos reduzidos pequeno/grande | 5                          |
+  | Coletivo                                | 6                          |
+
+  A intensidade leve gasta 60% disso, e a forte, 140%. O gasto vem depois da recuperação da noite, então quem já estava cheio termina o dia um pouco abaixo de 100 nos dias de carga, e a semana do automático (recuperação depois do jogo, rondo leve na véspera) chega ao jogo descansada.
+
+- **O coletivo tem dia certo:** "Assistir ao coletivo" só funciona no dia de coletivo do plano (no automático, 3 dias antes do jogo), nunca no dia de jogo e uma vez por dia. Fora disso o botão fica apagado e explica o motivo ao passar o mouse.
+- **Motor 0.92.0.**

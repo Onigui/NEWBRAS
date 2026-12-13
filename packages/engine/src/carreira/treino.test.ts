@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Jogador } from "@newbras/data";
 import type { Carreira } from "./carreira";
+import { assistirAoColetivo, semColetivoHoje } from "./coletivo";
 import {
+  desgasteDoTreino,
   ENTROSAMENTO_INICIAL,
   entrosamentoDoTime,
   evolucaoDoTreino,
@@ -103,5 +105,28 @@ describe("coletivo deixa a formação mais familiar (17j, quarta parte)", () => 
     expect(formacaoNoTreino(base, "2027-03-10").formacoes?.["4-4-2"]).toBe(70.5);
     const depois = { ...base, agenda: [{ ...base.agenda[0]!, data: "2027-03-09" }] } as Carreira;
     expect(formacaoNoTreino(depois, "2027-03-10")).toBe(depois);
+  });
+});
+
+describe("treino cansa e o coletivo tem dia certo (pedido do dono)", () => {
+  it("o treino gasta condição, bem menos que um jogo; a recuperação não gasta", () => {
+    expect(desgasteDoTreino({ foco: "recuperacao", intensidade: "normal" })).toBe(0);
+    const coletivo = desgasteDoTreino({ foco: "coletivo", intensidade: "normal" });
+    expect(coletivo).toBeGreaterThan(desgasteDoTreino({ foco: "rondo", intensidade: "normal" }));
+    expect(coletivo).toBeLessThan(15);
+    expect(desgasteDoTreino({ foco: "fisico", intensidade: "forte" })).toBeGreaterThan(
+      desgasteDoTreino({ foco: "fisico", intensidade: "leve" }),
+    );
+  });
+
+  it("só dá para assistir ao coletivo no dia de coletivo, fora do dia de jogo, uma vez", () => {
+    // Jogo dia 13: dia 10 é coletivo (3 dias antes).
+    const c = carreira([{ data: "2027-03-13" }, { data: "2027-03-03" }]);
+    expect(semColetivoHoje(c)).toBeNull();
+    expect(semColetivoHoje(assistirAoColetivo(c))).toBe("ja-assistiu");
+    expect(semColetivoHoje({ ...c, data: "2027-03-12" })).toBe("nao-e-dia");
+    expect(semColetivoHoje({ ...c, data: "2027-03-13" })).toBe("dia-de-jogo");
+    // No dia seguinte o assistido de ontem não conta.
+    expect(semColetivoHoje({ ...assistirAoColetivo(c), data: "2027-03-11" })).toBe("nao-e-dia");
   });
 });
