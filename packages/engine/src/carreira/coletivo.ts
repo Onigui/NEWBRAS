@@ -1,12 +1,31 @@
 /**
  * Coletivo para assistir (16c): titulares contra reservas, no motor de verdade e em campo inteiro,
- * como o coletivo tático do treino (11 contra 11). Só para ver: não muda a carreira (o efeito do
- * treino continua saindo do plano da semana).
+ * como o coletivo tático do treino (11 contra 11). Só para ver: o efeito e o cansaço do treino
+ * saem do plano do dia. Só no dia de coletivo do plano, fora do dia de jogo, uma vez por dia
+ * (pedido do dono: antes dava para assistir sem parar, até no dia do jogo).
  */
 import { FORMACOES } from "../partida/formacoes";
 import { escalacaoAutomatica } from "../partida/escalacao";
 import type { OpcoesPartida } from "../partida/tipos";
-import { indisponiveisNoJogo, timeDoCompromisso, type Carreira, type Mundo } from "./carreira";
+import {
+  compromissoDoDia,
+  indisponiveisNoJogo,
+  timeDoCompromisso,
+  type Carreira,
+  type Mundo,
+} from "./carreira";
+import { treinoDoDia } from "./treino";
+
+/** Por que não dá para assistir ao coletivo hoje (ou null, se dá). */
+export function semColetivoHoje(c: Carreira): "dia-de-jogo" | "nao-e-dia" | "ja-assistiu" | null {
+  if (compromissoDoDia(c)) return "dia-de-jogo";
+  if (treinoDoDia(c, c.data).foco !== "coletivo") return "nao-e-dia";
+  if (c.coletivoAssistido === c.data) return "ja-assistiu";
+  return null;
+}
+
+/** Marca o coletivo de hoje como assistido (um por dia). */
+export const assistirAoColetivo = (c: Carreira): Carreira => ({ ...c, coletivoAssistido: c.data });
 
 export function partidaDoColetivo(c: Carreira, mundo: Mundo): OpcoesPartida | undefined {
   if (!c.clube) return undefined;
