@@ -419,7 +419,9 @@ describe("partida", () => {
       const falso = medir("falso-9");
       const homem = medir("centroavante");
       expect(falso.chutes).toBeLessThan(homem.chutes * 0.8);
-      expect(falso.passes).toBeGreaterThan(homem.passes * 1.12);
+      // Com menos chutes de pouca chance (calibração de 13/12/2026), o centroavante também toca
+      // mais: a diferença de passes ficou perto de 10%.
+      expect(falso.passes).toBeGreaterThan(homem.passes * 1.06);
     },
   );
 
