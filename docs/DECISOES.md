@@ -3003,3 +3003,20 @@ A etapa planejada em 10/12, já com a regra de 13/12 (o jogo do treino tem dia c
 - **O relatório:** a tela do treino mostra os jogos do dia, com o placar e os dois destaques de cada um (pela nota). Uma notícia do elenco conta o placar e o destaque, e os destaques ganham 2 de moral no dia seguinte.
 - **Assistir:** "Assistir ao jogo reduzido" (ou "ao coletivo") mostra o primeiro jogo do dia, o mesmo do relatório, no campo do tamanho certo. As fichas ficam maiores no campo pequeno, e uma legenda diz o campo, o formato e o tempo. Continua valendo uma vez por dia, fora do dia de jogo.
 - **Motor 0.94.0** (o jogo oficial não muda; a carreira muda pela moral dos destaques).
+
+## Partida em 2.5D, parte 1: a demo com os dois estilos (14/12/2026)
+
+Primeiro passo da etapa 5 do plano aprovado. O dono escolhe o estilo vendo a demo numa partida de verdade.
+
+- **Onde ver:** na partida ao vivo, o seletor de visão ganhou "2.5D (demo)", ao lado de "Mini-campo" e "Modo clássico". A escolha fica guardada nas preferências.
+- **O que a demo mostra:**
+  - o campo em perspectiva, com a grama listrada, as linhas, os gols com rede, a luz dos refletores e a torcida nas cores dos dois times em volta;
+  - três câmeras: TV (na lateral, seguindo a bola), do alto e atrás do gol (troca de lado quando a bola passa bem do meio);
+  - a câmera segue a bola sem tranco e aproxima nos lances de perigo (com placa ou com a bola voando perto do gol);
+  - a bola com sombra: a altura sai do tamanho do lance (o motor é 2D). Passe curto vai rasteiro, e lançamento, cruzamento e chute sobem em arco;
+  - nos coletivos da 17m, os jogadores ficam maiores no campo pequeno.
+- **Os dois estilos, lado a lado** (ou um de cada vez):
+  - **Miniaturas:** bonequinhos pintados, com base, pernas, calção na segunda cor da camisa, camisa com luz e o número, e cabeça;
+  - **Jogadores de botão:** o disco com a borda, a cor do time no tampo e o número no miolo.
+- **Leve:** canvas 2D, sem biblioteca; os dois campos juntos rodam a 60 quadros por segundo.
+- **Depois da escolha:** o estilo escolhido vira o padrão, e o "lado a lado" sai. Seguem o guia de estilo e a arte com o ChatGPT ou o Gemini (o pedido de cada peça sai daqui), e depois clima e gramado, entrada em campo e intervalo, replay do gol e as cenas com gente.

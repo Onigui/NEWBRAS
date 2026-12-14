@@ -23,7 +23,14 @@ import {
   type TimePartida,
 } from "@newbras/engine";
 import { COR_DO_NIVEL, EditorFormacao } from "../components/EditorFormacao";
-import { usePreferencias } from "../opcoes/preferencias";
+import {
+  mudarPreferencias,
+  usePreferencias,
+  type CameraDa25D,
+  type EstiloDa25D,
+  type VisaoDaPartida,
+} from "../opcoes/preferencias";
+import { Campo25D, type EstiloDosJogadores } from "./Campo25D";
 import { Escudo } from "../components/Escudo";
 import { Botao, estiloCampo } from "../editor/ui";
 import { PainelDeTatica } from "../components/PainelDeTatica";
@@ -41,6 +48,7 @@ import {
   usePartidaAoVivo,
   type Exibicao,
   type Velocidade,
+  type ControleAoVivo,
 } from "./usePartidaAoVivo";
 import { t } from "@newbras/textos";
 
@@ -106,7 +114,11 @@ function coresDosTimes(
   const cor = (c: Clube | undefined, i: number) => {
     const camisa = c ? (camisasDoClube(c)[i] ?? camisasDoClube(c)[0]) : undefined;
     const fundo = camisa?.cor1 ?? (i ? "#f1f4ec" : "#f4c430");
-    return { fundo, texto: corDeTexto(fundo) };
+    return {
+      fundo,
+      texto: corDeTexto(fundo),
+      ...(camisa?.cor2 ? { calcao: camisa.cor2 } : {}),
+    };
   };
   const a = cor(casa, 0);
   let b = cor(fora, 0);
@@ -135,7 +147,6 @@ export function AoVivo({
 }: Props) {
   const ao = usePartidaAoVivo(opcoes, espera);
   const { controle: estado, partida } = ao;
-  const [classico, setClassico] = useState(false);
   const [todos, setTodos] = useState(false);
   const [aba, setAba] = useState<AbaPrincipal>("aovivo");
   const [abaDoJogo, setAbaDoJogo] = useState<AbaDoJogo>("lances");
@@ -184,6 +195,8 @@ export function AoVivo({
     [opcoes],
   );
   const prefs = usePreferencias();
+  const visao = prefs.visaoPartida;
+  const classico = visao === "classico";
   const contexto = {
     nomes: new Map([...porId].map(([id, j]) => [id, j.nome])),
     times: { casa: opcoes.casa.nome, fora: opcoes.fora.nome },
@@ -388,9 +401,16 @@ export function AoVivo({
               ))}
             </select>
           )}
-          <Botao onClick={() => setClassico((c) => !c)}>
-            {classico ? t("Mini-campo") : t("Modo clássico")}
-          </Botao>
+          <select
+            className={estiloCampo.replace("w-full", "w-auto")}
+            aria-label={t("Visão da partida")}
+            value={visao}
+            onChange={(e) => mudarPreferencias({ visaoPartida: e.target.value as VisaoDaPartida })}
+          >
+            <option value="mini">{t("Mini-campo")}</option>
+            <option value="25d">{t("2.5D (demo)")}</option>
+            <option value="classico">{t("Modo clássico")}</option>
+          </select>
         </div>
       </section>
 
@@ -484,39 +504,53 @@ export function AoVivo({
                           )}
                     </p>
                   )}
-                  <MiniCampo
-                    anterior={exibicao.anterior}
-                    atual={exibicao.atual}
-                    fracao={exibicao.fracao}
-                    cores={cores}
-                    numeros={numeros}
-                    destaque={exibicao.destaque}
-                    rastro={estado.rastro()}
-                    especial={
-                      exibicao.especial?.evento.especialidade
-                        ? {
-                            x: exibicao.especial.ponto[0],
-                            y: exibicao.especial.ponto[1],
-                            titulo: t(
-                              DADOS_ESPECIALIDADE[exibicao.especial.evento.especialidade.nome].nome,
-                            ),
-                            jogador:
-                              contexto.nomes.get(exibicao.especial.evento.especialidade.jogador) ??
-                              "",
-                            cor: COR_DO_NIVEL[
-                              Math.min(3, exibicao.especial.evento.especialidade.nivel) as 1 | 2 | 3
-                            ],
-                            progresso: exibicao.especial.progresso,
-                            parado: prefs.menosMovimento,
-                          }
-                        : null
-                    }
-                    preencher
-                    {...(opcoes.formato ? { escala: escalaDoFormato(opcoes.formato) } : {})}
-                    {...(exibicao.destaque && ROTULO_DESTAQUE[exibicao.destaque.tipo]
-                      ? { rotuloDestaque: ROTULO_DESTAQUE[exibicao.destaque.tipo] }
-                      : {})}
-                  />
+                  {visao === "25d" ? (
+                    <Vista25D
+                      exibicao={exibicao}
+                      cores={cores}
+                      numeros={numeros}
+                      estilo={prefs.estilo25d}
+                      camera={prefs.camera25d}
+                      {...(opcoes.formato ? { escala: escalaDoFormato(opcoes.formato) } : {})}
+                    />
+                  ) : (
+                    <MiniCampo
+                      anterior={exibicao.anterior}
+                      atual={exibicao.atual}
+                      fracao={exibicao.fracao}
+                      cores={cores}
+                      numeros={numeros}
+                      destaque={exibicao.destaque}
+                      rastro={estado.rastro()}
+                      especial={
+                        exibicao.especial?.evento.especialidade
+                          ? {
+                              x: exibicao.especial.ponto[0],
+                              y: exibicao.especial.ponto[1],
+                              titulo: t(
+                                DADOS_ESPECIALIDADE[exibicao.especial.evento.especialidade.nome]
+                                  .nome,
+                              ),
+                              jogador:
+                                contexto.nomes.get(
+                                  exibicao.especial.evento.especialidade.jogador,
+                                ) ?? "",
+                              cor: COR_DO_NIVEL[
+                                Math.min(3, exibicao.especial.evento.especialidade.nivel) as
+                                  1 | 2 | 3
+                              ],
+                              progresso: exibicao.especial.progresso,
+                              parado: prefs.menosMovimento,
+                            }
+                          : null
+                      }
+                      preencher
+                      {...(opcoes.formato ? { escala: escalaDoFormato(opcoes.formato) } : {})}
+                      {...(exibicao.destaque && ROTULO_DESTAQUE[exibicao.destaque.tipo]
+                        ? { rotuloDestaque: ROTULO_DESTAQUE[exibicao.destaque.tipo] }
+                        : {})}
+                    />
+                  )}
                 </div>
               )}
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-placar-borda px-3 py-1.5 text-sm">
@@ -939,6 +973,115 @@ function Gritos({
             ? t("Um grito vale 10 minutos de jogo.")
             : t("Espere 10 minutos de jogo para gritar de novo.")}
       </span>
+    </div>
+  );
+}
+
+/**
+ * A partida em 2.5D (demo): os dois estilos lado a lado (ou um só) e a escolha da câmera. O que
+ * for escolhido fica nas preferências.
+ */
+function Vista25D({
+  exibicao,
+  cores,
+  numeros,
+  estilo,
+  camera,
+  escala,
+}: {
+  exibicao: ReturnType<ControleAoVivo["exibicao"]>;
+  cores: Record<LadoCampo, CorTime>;
+  numeros: readonly (number | undefined)[];
+  estilo: EstiloDa25D;
+  camera: CameraDa25D;
+  escala?: number;
+}) {
+  // Perigo: lance com placa ("GOL!", defesa) ou a bola voando no lance congelado perto do gol.
+  const bx = exibicao.atual.bola[0];
+  const voando = exibicao.atual === exibicao.anterior && exibicao.atual.dono === null;
+  const perigo = !!exibicao.destaque || (voando && (bx < 24 || bx > 81));
+  const campo = (e: EstiloDosJogadores) => (
+    <Campo25D
+      anterior={exibicao.anterior}
+      atual={exibicao.atual}
+      fracao={exibicao.fracao}
+      altura={exibicao.altura}
+      cores={cores}
+      numeros={numeros}
+      estilo={e}
+      camera={camera}
+      perigo={perigo}
+      {...(escala ? { escala } : {})}
+    />
+  );
+  const botao = (ativo: boolean) =>
+    `rounded px-2 py-0.5 text-xs font-bold ${ativo ? "bg-canarinho text-placar" : "bg-placar/80 text-suave hover:text-giz"}`;
+  return (
+    <div className="flex h-full flex-col gap-2">
+      <div className="flex flex-wrap items-center justify-center gap-1">
+        <span className="text-xs text-suave">{t("Jogadores:")}</span>
+        <button
+          type="button"
+          className={botao(estilo === "lado-a-lado")}
+          onClick={() => mudarPreferencias({ estilo25d: "lado-a-lado" })}
+        >
+          {t("Os dois lado a lado")}
+        </button>
+        <button
+          type="button"
+          className={botao(estilo === "miniaturas")}
+          onClick={() => mudarPreferencias({ estilo25d: "miniaturas" })}
+        >
+          {t("Miniaturas")}
+        </button>
+        <button
+          type="button"
+          className={botao(estilo === "botao")}
+          onClick={() => mudarPreferencias({ estilo25d: "botao" })}
+        >
+          {t("Jogadores de botão")}
+        </button>
+        <span className="ml-3 text-xs text-suave">{t("Câmera:")}</span>
+        <button
+          type="button"
+          className={botao(camera === "tv")}
+          onClick={() => mudarPreferencias({ camera25d: "tv" })}
+        >
+          {t("TV")}
+        </button>
+        <button
+          type="button"
+          className={botao(camera === "alto")}
+          onClick={() => mudarPreferencias({ camera25d: "alto" })}
+        >
+          {t("Do alto")}
+        </button>
+        <button
+          type="button"
+          className={botao(camera === "gol")}
+          onClick={() => mudarPreferencias({ camera25d: "gol" })}
+        >
+          {t("Atrás do gol")}
+        </button>
+      </div>
+      {estilo === "lado-a-lado" ? (
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-2 md:grid-cols-2">
+          <figure className="relative min-h-0">
+            {campo("miniaturas")}
+            <figcaption className="absolute left-2 top-2 rounded bg-placar/85 px-2 py-0.5 text-xs font-bold text-giz">
+              {t("Miniaturas")}
+            </figcaption>
+          </figure>
+          <figure className="relative min-h-0">
+            {campo("botao")}
+            <figcaption className="absolute left-2 top-2 rounded bg-placar/85 px-2 py-0.5 text-xs font-bold text-giz">
+              {t("Jogadores de botão")}
+            </figcaption>
+          </figure>
+        </div>
+      ) : (
+        <div className="min-h-0 flex-1">{campo(estilo)}</div>
+      )}
     </div>
   );
 }
