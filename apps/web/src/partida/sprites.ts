@@ -42,6 +42,8 @@ export interface Uniforme {
 /** Uma folha pronta para desenhar: a imagem já pintada e o índice. */
 export interface FolhaPintada {
   imagem: HTMLCanvasElement;
+  /** A mesma folha reduzida pela metade e por um quarto (para reduzir sem serrilhar). */
+  niveis: HTMLCanvasElement[];
   celula: number;
   /** Pixels por metro na folha. */
   pxPorMetro: number;
@@ -109,6 +111,17 @@ function pintar(base: HTMLImageElement, mascara: HTMLImageElement, u: Uniforme):
   return tela;
 }
 
+/** Metade do tamanho, com a redução de qualidade do navegador. */
+function reduzir(img: HTMLCanvasElement): HTMLCanvasElement {
+  const t = document.createElement("canvas");
+  t.width = Math.ceil(img.width / 2);
+  t.height = Math.ceil(img.height / 2);
+  const ctx = t.getContext("2d")!;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(img, 0, 0, t.width, t.height);
+  return t;
+}
+
 /**
  * A folha pintada com o uniforme, se já estiver pronta (senão começa a carregar e devolve null;
  * a tela desenha as miniaturas simples até lá).
@@ -132,8 +145,10 @@ export function folhaPintada(
   ])
     .then(([ind, base, mascara]) => {
       const f = ind.folhas[`${camera}-${tipo}`]!;
+      const imagem = pintar(base, mascara, u);
       pintadas.set(chave, {
-        imagem: pintar(base, mascara, u),
+        imagem,
+        niveis: [imagem, reduzir(imagem), reduzir(reduzir(imagem))],
         celula: ind.celula,
         pxPorMetro: ind.celula / ind.escala,
         colunas: f.colunas,

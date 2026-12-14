@@ -13,8 +13,8 @@ anims = [a.split("=") for a in sys.argv[3].split(",")]
 TESTE = len(sys.argv) > 4
 os.makedirs(saida, exist_ok=True)
 PACK = os.environ.get("MIXAMO", "/tmp/mixamo/pack")
-CELULA = 96           # pixels
-ESCALA = 2.6          # metros na largura da célula
+CELULA = 144          # pixels
+ESCALA = 2.4          # metros na largura da célula
 ELEVACAO = {"tv": 21, "alto": 55}
 DIRECOES = 8
 
@@ -85,6 +85,29 @@ for nome, arq_q in anims:
     for o in novos: bpy.data.objects.remove(o, do_unlink=True)
 if arm.animation_data is None: arm.animation_data_create()
 
+# Braços mais curtos (pedido do dono: no boneco do Mixamo a mão chega quase no joelho): tira as
+# chaves de escala das animações e encurta braço e antebraço no comprimento do osso (sem afinar).
+def curvas(acao):
+    if hasattr(acao, "layers") and acao.layers:
+        for camada in acao.layers:
+            for faixa in camada.strips:
+                for cb in faixa.channelbags:
+                    yield cb, list(cb.fcurves)
+    elif hasattr(acao, "fcurves"):
+        yield acao, list(acao.fcurves)
+for acao, _ in acoes.values():
+    for dono, fcs in curvas(acao):
+        for fc in fcs:
+            if fc.data_path.endswith(".scale"):
+                dono.fcurves.remove(fc)
+ENCURTAR = float(os.environ.get("ENCURTAR", "0.84"))
+for lado in ("Left", "Right"):
+    for nome_osso, escala in (("Arm", ENCURTAR), ("ForeArm", ENCURTAR), ("Hand", 1.0)):
+        nome = f"mixamorig:{lado}{nome_osso}"
+        if nome_osso != "Arm":
+            arm.data.bones[nome].inherit_scale = "NONE"
+        arm.pose.bones[nome].scale = (1, escala, 1)
+
 cena = bpy.context.scene
 cena.render.engine = "CYCLES"
 cena.cycles.device = "CPU"
@@ -140,10 +163,10 @@ for camera in cameras:
             for i, f in enumerate(lista):
                 cena.frame_set(f)
                 posicionar(camera, d, Vector(desloc[i]))
-                for tipo, amostras in (("base", 24), ("mascara", 1)):
+                for tipo, amostras in (("base", 64), ("mascara", 4)):
                     usar(tipo)
                     cena.cycles.samples = amostras
-                    cena.cycles.use_denoising = False
+                    cena.cycles.use_denoising = tipo == "base"
                     cena.render.filepath = f"{saida}/{camera}/{nome}/{d}_{i}_{tipo}.png"
                     bpy.ops.render.render(write_still=True)
 json.dump(meta, open(f"{saida}/meta.json", "w"), indent=1)

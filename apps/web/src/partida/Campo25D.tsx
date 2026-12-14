@@ -17,6 +17,7 @@ import {
   type ModoDaCamera,
   type NaTela,
 } from "./camera25d";
+import { desenharEstadio } from "./estadio25d";
 import type { CorTime } from "./MiniCampo";
 import {
   direcaoNaTela,
@@ -54,38 +55,14 @@ type Proj = (x: number, y: number, z?: number) => NaTela | null;
 
 /** Pixels por metro a 1 m de profundidade, na tela que está sendo desenhada agora. */
 let pxPorMetro = 1000;
-
-/** Torcida: pontinhos fixos nas arquibancadas, sorteados uma vez (sempre os mesmos). */
-interface Torcedor {
-  x: number;
-  y: number;
-  z: number;
-  cor: number;
-}
-
-function montarTorcida(): Torcedor[] {
-  let s = 20261213;
-  const rnd = () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 2 ** 32;
-  };
-  const lista: Torcedor[] = [];
-  // Arquibancada: começa 5 m fora do campo e sobe 14 m em 22 m de profundidade.
-  const degrau = (d: number) => ({ fora: 5 + d * 22, z: 0.8 + d * 14 });
-  for (let i = 0; i < 4200; i++) {
-    const lado = rnd();
-    const d = rnd();
-    const { fora, z } = degrau(d);
-    const cor = rnd();
-    if (lado < 0.42) lista.push({ x: -8 + rnd() * (COMPRIMENTO + 16), y: LARGURA + fora, z, cor });
-    else if (lado < 0.6) lista.push({ x: -8 + rnd() * (COMPRIMENTO + 16), y: -fora, z, cor });
-    else if (lado < 0.8) lista.push({ x: -fora, y: -6 + rnd() * (LARGURA + 12), z, cor });
-    else lista.push({ x: COMPRIMENTO + fora, y: -6 + rnd() * (LARGURA + 12), z, cor });
-  }
-  return lista;
-}
-
-const TORCIDA = montarTorcida();
+/** Pixels da tela por pixel do desenho (telas de alta densidade). */
+let dprAtual = 1;
+/**
+ * Jogadores e bola um pouco maiores que o tamanho de verdade (pedido do dono, 14/12): no tamanho
+ * real, de longe, o jogador some e a bola vira um ponto. Os dois crescem juntos, em proporção.
+ */
+const TAMANHO_DOS_JOGADORES = 1.35;
+const RAIO_DA_BOLA = 0.11 * 1.6;
 
 function poligono(
   ctx: CanvasRenderingContext2D,
@@ -259,46 +236,6 @@ function desenharGol(ctx: CanvasRenderingContext2D, proj: Proj, lado: 0 | 1, tam
     ],
     t,
   );
-}
-
-function desenharTorcida(ctx: CanvasRenderingContext2D, proj: Proj, casa: string, fora: string) {
-  // Base escura das arquibancadas.
-  ctx.fillStyle = "#121a22";
-  const faixas: (readonly [number, number, number?])[][] = [
-    [
-      [-10, LARGURA + 5, 0.5],
-      [COMPRIMENTO + 10, LARGURA + 5, 0.5],
-      [COMPRIMENTO + 10, LARGURA + 27, 15],
-      [-10, LARGURA + 27, 15],
-    ],
-    [
-      [-5, -10, 0.5],
-      [-5, LARGURA + 10, 0.5],
-      [-27, LARGURA + 10, 15],
-      [-27, -10, 15],
-    ],
-    [
-      [COMPRIMENTO + 5, -10, 0.5],
-      [COMPRIMENTO + 5, LARGURA + 10, 0.5],
-      [COMPRIMENTO + 27, LARGURA + 10, 15],
-      [COMPRIMENTO + 27, -10, 15],
-    ],
-    [
-      [-10, -5, 0.5],
-      [COMPRIMENTO + 10, -5, 0.5],
-      [COMPRIMENTO + 10, -27, 15],
-      [-10, -27, 15],
-    ],
-  ];
-  for (const f of faixas) if (poligono(ctx, proj, f)) ctx.fill();
-  const cores = [casa, casa, casa, fora, "#d8d2c4", "#3a4652", "#8a96a3"];
-  for (const p of TORCIDA) {
-    const q = proj(p.x, p.y, p.z);
-    if (!q) continue;
-    const r = Math.max(1, (0.38 * pxPorMetro) / q.prof);
-    ctx.fillStyle = cores[Math.floor(p.cor * cores.length)]!;
-    ctx.fillRect(q.x - r / 2, q.y - r, r, r);
-  }
 }
 
 function elipse(
@@ -536,6 +473,7 @@ function desenharSprite(
 ) {
   const x = f.x + pose.dx * t;
   const y = f.y + pose.dy * t;
+  t *= TAMANHO_DOS_JOGADORES;
   ctx.fillStyle = "rgba(0, 0, 0, 0.32)";
   if (elipse(ctx, proj, x + 0.3 * t, y + 0.1 * t, 0.5 * t)) ctx.fill();
   if (f.comBola) {
@@ -551,10 +489,24 @@ function desenharSprite(
   if (!q) return;
   const s = (pxPorMetro / p.prof / folha.pxPorMetro) * t;
   const c = folha.celula;
+  // A folha reduzida mais perto do tamanho na tela (reduzir muito de uma vez serrilha).
+  const nivel = Math.max(0, Math.min(2, Math.floor(Math.log2(1 / (s * dprAtual)))));
+  const k = 2 ** nivel;
   ctx.save();
+  ctx.imageSmoothingQuality = "high";
   ctx.translate(p.x, p.y);
   if (q.espelhar) ctx.scale(-1, 1);
-  ctx.drawImage(folha.imagem, q.sx, q.sy, c, c, (-c / 2) * s, -folha.ancora * s, c * s, c * s);
+  ctx.drawImage(
+    folha.niveis[nivel]!,
+    q.sx / k,
+    q.sy / k,
+    c / k,
+    c / k,
+    (-c / 2) * s,
+    -folha.ancora * s,
+    c * s,
+    c * s,
+  );
   ctx.restore();
 }
 
@@ -674,15 +626,15 @@ function desenharBola(
   h: number,
   t: number,
 ) {
-  const r = 0.22 * Math.max(1.3, t);
+  const r = RAIO_DA_BOLA * t;
   // Sombra no chão: menor e mais clara quanto mais alta a bola.
   const sombra = Math.max(0.35, 1 - h / 12);
   ctx.fillStyle = `rgba(0, 0, 0, ${0.4 * sombra})`;
-  if (elipse(ctx, proj, x + h * 0.25, y - h * 0.18, r * (1.1 + h * 0.04), 0, 14)) ctx.fill();
+  if (elipse(ctx, proj, x + h * 0.25, y + h * 0.1, r * (1.2 + h * 0.04), 0, 14)) ctx.fill();
   const c = proj(x, y, h + r);
   const borda = proj(x + r, y, h + r);
   if (!c || !borda) return;
-  const raio = Math.max(3.2, Math.abs(borda.x - c.x));
+  const raio = Math.max(2.2, Math.abs(borda.x - c.x));
   const g = ctx.createRadialGradient(
     c.x - raio * 0.35,
     c.y - raio * 0.35,
@@ -721,7 +673,7 @@ function desenhar(
   ceu.addColorStop(1, "#16212c");
   ctx.fillStyle = ceu;
   ctx.fillRect(0, 0, w, h);
-  desenharTorcida(ctx, proj, cores.casa.fundo, cores.fora.fundo);
+  desenharEstadio(ctx, proj, cores.casa.fundo, cores.fora.fundo, dprAtual);
   desenharCampo(ctx, proj);
 
   // Jogadores, gols e bola, do mais longe para o mais perto.
@@ -860,6 +812,7 @@ export function Campo25D(props: Props) {
     const { w, h, dpr } = tamanho.current;
     if (!w || !h) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    dprAtual = dpr;
     desenhar(ctx, w, h, props, estado.current, animador.current);
   });
 
