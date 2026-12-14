@@ -11,6 +11,8 @@ import { t } from "@newbras/textos";
 export interface CorTime {
   fundo: string;
   texto: string;
+  /** Cor do calção (a segunda cor da camisa), para as miniaturas da 2.5D. */
+  calcao?: string;
 }
 
 interface Props {

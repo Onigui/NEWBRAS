@@ -7,6 +7,7 @@
  * rápido e o lance chega perto do tempo real. Os 3, 5 ou 10 minutos continuam sendo o total: o ritmo
  * do tempo morto se ajusta sozinho ao que sobra. "Jogo inteiro" é o ritmo antigo, por igual.
  */
+import { alturaDoLance } from "./camera25d";
 import { preferencias } from "../opcoes/preferencias";
 import { useEffect, useState } from "react";
 import type {
@@ -434,6 +435,8 @@ export class ControleAoVivo {
     destaque: Evento | null;
     /** Especialidade do lance, enquanto o anúncio e o voo acontecem (com o progresso de 0 a 1). */
     especial: { evento: Evento; ponto: readonly [number, number]; progresso: number } | null;
+    /** Altura da bola em metros (só para a partida em 2.5D: sai do tamanho do lance). */
+    altura: number;
   } {
     if (this.voo && this.congelado) {
       const f = Math.max(0, Math.min(1, (this.agora - this.voo.inicio) / this.voo.duracao));
@@ -476,20 +479,31 @@ export class ControleAoVivo {
         }
       }
       const quadro = { ...this.congelado, posicoes, bola, dono: null };
+      const altura = alturaDoLance(
+        Math.hypot(para[0] - de[0], para[1] - de[1]),
+        g,
+        via && f < 0.5 ? "cruzamento" : "chute",
+      );
       return {
         anterior: quadro,
         atual: quadro,
         fracao: 1,
         destaque: f >= 1 ? this.destaque : null,
         especial,
+        altura: m ? 0 : altura,
       };
     }
+    const [ax, ay] = this.anterior.bola;
+    const [bx, by] = this.atual.bola;
+    const salto = Math.hypot(bx - ax, by - ay);
     return {
       anterior: this.anterior,
       atual: this.atual,
       fracao: this.fracao,
       destaque: this.destaque,
       especial: null,
+      // Salto grande demais é bola reposta (saída depois do gol), não lance: fica no chão.
+      altura: salto > 45 || Number.isNaN(salto) ? 0 : alturaDoLance(salto, this.fracao, "passe"),
     };
   }
 
