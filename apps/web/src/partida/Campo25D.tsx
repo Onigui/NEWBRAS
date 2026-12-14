@@ -18,6 +18,13 @@ import {
   type NaTela,
 } from "./camera25d";
 import type { CorTime } from "./MiniCampo";
+import {
+  direcaoNaTela,
+  folhaPintada,
+  quadroDaFolha,
+  type FolhaPintada,
+  type Uniforme,
+} from "./sprites";
 import type { Instantaneo } from "./usePartidaAoVivo";
 
 interface Props {
@@ -321,6 +328,234 @@ interface Figura {
   lado: "casa" | "fora";
   goleiro: boolean;
   comBola: boolean;
+  /** Para onde anda, em metros por segundo (do quadro anterior para o atual). */
+  vx: number;
+  vy: number;
+}
+
+/** O que um jogador está fazendo agora: a animação, o quadro e para onde olha (ângulo no campo). */
+interface Pose {
+  anim: string;
+  quadro: number;
+  angulo: number;
+  /** Deslocamento do corpo no campo, em metros (mergulho, carrinho). */
+  dx: number;
+  dy: number;
+}
+
+interface Acao {
+  anim: string;
+  inicio: number;
+  duracao: number;
+  angulo: number;
+}
+
+/** Quanto dura cada ação na tela (segundos), mais curto que a animação inteira do Mixamo. */
+const DURACAO_DA_ACAO: Record<string, number> = {
+  passe: 0.7,
+  chute: 0.9,
+  gChutao: 1,
+  dominio: 0.6,
+  cabeceio: 1,
+  carrinho: 1.2,
+  queda: 1.1,
+  gMergulhoEsq: 1.3,
+  gMergulhoDir: 1.3,
+  gAgarra: 0.9,
+  gAgarraAlto: 0.9,
+  gSaida: 1.1,
+};
+
+/**
+ * Decide a animação de cada jogador a partir do que o motor mostra (sem mudar o motor): quem solta
+ * a bola passa ou chuta, quem recebe domina, no chute o goleiro se joga para o lado da bola,
+ * agarra ou salta, e quem corre corre virado para onde vai.
+ */
+class Animador {
+  private acoes = new Map<number, Acao>();
+  private ultimo: Instantaneo | null = null;
+  private voando = false;
+  private alturaAntes = 0;
+  private goleiroDoLance: number | null = null;
+  private goleiroDecidiu = false;
+
+  atualizar(
+    agora: number,
+    props: Props,
+    figuras: readonly Figura[],
+    bola: readonly [number, number],
+  ) {
+    const { anterior, atual, altura } = props;
+    const porId = new Map(figuras.map((f) => [f.i, f]));
+    const comecar = (i: number, anim: string, angulo: number) =>
+      this.acoes.set(i, {
+        anim,
+        inicio: agora,
+        duracao: (DURACAO_DA_ACAO[anim] ?? 0.8) * 1000,
+        angulo,
+      });
+    const anguloPara = (f: Figura, x: number, y: number) => Math.atan2(y - f.y, x - f.x);
+    const voando = atual === anterior && atual.dono === null;
+    if (atual !== this.ultimo && !voando) {
+      const antes = this.ultimo;
+      if (antes && antes.dono !== null && atual.dono !== antes.dono) {
+        const quem = porId.get(antes.dono);
+        const longe = Math.hypot(atual.bola[0] - antes.bola[0], atual.bola[1] - antes.bola[1]);
+        if (quem && longe > 3)
+          comecar(
+            quem.i,
+            quem.goleiro ? (longe > 30 ? "gChutao" : "passe") : longe > 30 ? "chute" : "passe",
+            anguloPara(quem, atual.bola[0], atual.bola[1]),
+          );
+        const recebe = atual.dono !== null ? porId.get(atual.dono) : undefined;
+        if (recebe && !recebe.goleiro && antes.dono !== null)
+          comecar(recebe.i, "dominio", anguloPara(recebe, antes.bola[0], antes.bola[1]));
+      }
+      this.ultimo = atual;
+    }
+    if (voando && !this.voando) {
+      // Começou o chute: quem estava mais perto da bola chuta (de cabeça, se a bola vinha alta).
+      let chutador: Figura | null = null;
+      let melhor = Infinity;
+      for (const f of figuras) {
+        if (f.goleiro) continue;
+        const d = Math.hypot(f.x - bola[0], f.y - bola[1]);
+        if (d < melhor) {
+          melhor = d;
+          chutador = f;
+        }
+      }
+      const golDireita = bola[0] > COMPRIMENTO / 2;
+      if (chutador && melhor < 4)
+        comecar(
+          chutador.i,
+          this.alturaAntes > 1.4 ? "cabeceio" : "chute",
+          anguloPara(chutador, golDireita ? COMPRIMENTO : 0, MEIO_Y),
+        );
+      // O goleiro do gol atacado.
+      const goleiros = figuras.filter((f) => f.goleiro);
+      goleiros.sort(
+        (a, b) =>
+          Math.abs(a.x - (golDireita ? COMPRIMENTO : 0)) -
+          Math.abs(b.x - (golDireita ? COMPRIMENTO : 0)),
+      );
+      this.goleiroDoLance = goleiros[0]?.i ?? null;
+      this.goleiroDecidiu = false;
+    }
+    if (voando && this.goleiroDoLance !== null && !this.goleiroDecidiu) {
+      const g = porId.get(this.goleiroDoLance);
+      if (g && Math.hypot(bola[0] - g.x, bola[1] - g.y) < 9) {
+        // Para onde olha: para o meio do campo. A bola vem pela esquerda ou pela direita dele?
+        const angulo = Math.atan2(MEIO_Y - g.y, COMPRIMENTO / 2 - g.x);
+        const lado = -Math.sin(angulo) * (bola[0] - g.x) + Math.cos(angulo) * (bola[1] - g.y);
+        const anim =
+          altura > 1.9
+            ? "gAgarraAlto"
+            : Math.abs(lado) < 0.9
+              ? "gAgarra"
+              : lado > 0
+                ? "gMergulhoEsq"
+                : "gMergulhoDir";
+        comecar(g.i, anim, angulo);
+        this.goleiroDecidiu = true;
+      }
+    }
+    this.voando = voando;
+    if (!voando) this.alturaAntes = altura;
+  }
+
+  pose(
+    agora: number,
+    f: Figura,
+    bola: readonly [number, number],
+    folha: FolhaPintada | null,
+  ): Pose {
+    const acao = this.acoes.get(f.i);
+    if (acao && agora < acao.inicio + acao.duracao) {
+      const a = folha?.anims[acao.anim];
+      const prog = (agora - acao.inicio) / acao.duracao;
+      const quadro = a ? Math.min(a.quadros - 1, Math.floor(prog * a.quadros)) : 0;
+      let dx = 0;
+      let dy = 0;
+      if (a && /Mergulho|carrinho|gSaida/.test(acao.anim)) {
+        // O corpo voa junto (deslocamento do quadril, do jeito do jogador para o campo).
+        const [lx, ly] = a.deslocamento[quadro] ?? [0, 0];
+        const c = Math.cos(acao.angulo);
+        const sn = Math.sin(acao.angulo);
+        dx = -sn * lx + c * -ly;
+        dy = c * lx + sn * -ly;
+      }
+      return { anim: acao.anim, quadro, angulo: acao.angulo, dx, dy };
+    }
+    if (acao) this.acoes.delete(f.i);
+    const v = Math.hypot(f.vx, f.vy);
+    if (v > 1) {
+      const a = folha?.anims.correr;
+      const ciclo = (a?.duracao ?? 0.83) * Math.min(1.6, Math.max(0.6, 5 / v)) * 1000;
+      const quadro = a ? Math.floor((((agora + f.i * 97) % ciclo) / ciclo) * a.quadros) : 0;
+      return { anim: "correr", quadro, angulo: Math.atan2(f.vy, f.vx), dx: 0, dy: 0 };
+    }
+    const parado = f.goleiro ? "gParado" : "parado";
+    const a = folha?.anims[parado];
+    const quadro = a ? Math.floor((agora / 400 + f.i) % a.quadros) : 0;
+    return { anim: parado, quadro, angulo: Math.atan2(bola[1] - f.y, bola[0] - f.x), dx: 0, dy: 0 };
+  }
+}
+
+/** Cor do goleiro: a da lista mais longe das camisas dos dois times. */
+const CORES_DE_GOLEIRO = [
+  "#1f9d55",
+  "#e8b21c",
+  "#7b3fa0",
+  "#16a0c8",
+  "#e8661c",
+  "#2a2f36",
+] as const;
+function corDeGoleiro(evitar: readonly string[], outra?: string): string {
+  const dist = (a: string, b: string) => {
+    const [r1, g1, b1] = rgb(a);
+    const [r2, g2, b2] = rgb(b);
+    return Math.hypot(r1 - r2, g1 - g2, b1 - b2);
+  };
+  return [...CORES_DE_GOLEIRO]
+    .filter((c) => c !== outra)
+    .sort(
+      (a, b) =>
+        Math.min(...evitar.map((e) => dist(b, e))) - Math.min(...evitar.map((e) => dist(a, e))),
+    )[0]!;
+}
+
+/** O jogador com o sprite: sombra, o anel de quem tem a bola e o quadro da animação. */
+function desenharSprite(
+  ctx: CanvasRenderingContext2D,
+  proj: Proj,
+  f: Figura,
+  pose: Pose,
+  folha: FolhaPintada,
+  t: number,
+) {
+  const x = f.x + pose.dx * t;
+  const y = f.y + pose.dy * t;
+  ctx.fillStyle = "rgba(0, 0, 0, 0.32)";
+  if (elipse(ctx, proj, x + 0.3 * t, y + 0.1 * t, 0.5 * t)) ctx.fill();
+  if (f.comBola) {
+    ctx.strokeStyle = "#f4c430";
+    ctx.lineWidth = 2.5;
+    if (elipse(ctx, proj, x, y, 0.8 * t, 0.02)) ctx.stroke();
+  }
+  const p = proj(x, y, 0);
+  const frente = proj(x + Math.cos(pose.angulo), y + Math.sin(pose.angulo), 0);
+  if (!p || !frente) return;
+  const direcao = direcaoNaTela(Math.atan2(p.y - frente.y, frente.x - p.x));
+  const q = quadroDaFolha(folha, pose.anim, direcao, pose.quadro);
+  if (!q) return;
+  const s = (pxPorMetro / p.prof / folha.pxPorMetro) * t;
+  const c = folha.celula;
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  if (q.espelhar) ctx.scale(-1, 1);
+  ctx.drawImage(folha.imagem, q.sx, q.sy, c, c, (-c / 2) * s, -folha.ancora * s, c * s, c * s);
+  ctx.restore();
 }
 
 /** Miniatura: o bonequinho pintado (base, pernas, calção, camisa com o número e cabeça). */
@@ -475,6 +710,7 @@ function desenhar(
   h: number,
   props: Props,
   estado: EstadoDaCamera,
+  animador: Animador,
 ) {
   const { anterior, atual, fracao, altura, cores, numeros = [], camera, escala = 1 } = props;
   const cam = cameraDoModo(camera, estado);
@@ -503,6 +739,8 @@ function desenhar(
     if (Number.isNaN(x) || Number.isNaN(y)) continue;
     const p = proj(x, y, 0);
     if (!p) continue;
+    const vx = (atual.posicoes[i * 2] ?? x) - (anterior.posicoes[i * 2] ?? x);
+    const vy = (atual.posicoes[i * 2 + 1] ?? y) - (anterior.posicoes[i * 2 + 1] ?? y);
     figuras.push({
       i,
       x,
@@ -511,15 +749,40 @@ function desenhar(
       lado: i < porTime ? "casa" : "fora",
       goleiro: i === 0 || i === porTime,
       comBola: atual.dono === i,
+      vx: Number.isNaN(vx) ? 0 : vx,
+      vy: Number.isNaN(vy) ? 0 : vy,
     });
   }
   const [ax, ay] = anterior.bola;
   const [bx, by] = atual.bola;
   const bolaX = ax + (bx - ax) * fracao;
   const bolaY = ay + (by - ay) * fracao;
+  const agora = performance.now();
+  animador.atualizar(agora, props, figuras, [bolaX, bolaY]);
+  // Uniformes: camisa e calção do time; o goleiro de cada time numa cor que não confunde.
+  const gCasa = corDeGoleiro([cores.casa.fundo, cores.fora.fundo]);
+  const gFora = corDeGoleiro([cores.casa.fundo, cores.fora.fundo], gCasa);
+  const uniforme = (lado: "casa" | "fora", goleiro: boolean): Uniforme => {
+    const c = cores[lado];
+    if (goleiro) {
+      const g = lado === "casa" ? gCasa : gFora;
+      return { camisa: g, calcao: "#1d232b", meia: g };
+    }
+    return { camisa: c.fundo, calcao: c.calcao ?? c.fundo, meia: c.calcao ?? c.fundo };
+  };
   const itens: { prof: number; desenha: () => void }[] = figuras.map((f) => ({
     prof: f.prof,
     desenha: () => {
+      const folha = folhaPintada(
+        camera,
+        f.goleiro ? "goleiro" : "linha",
+        uniforme(f.lado, f.goleiro),
+      );
+      if (folha) {
+        desenharSprite(ctx, proj, f, animador.pose(agora, f, [bolaX, bolaY], folha), folha, t);
+        return;
+      }
+      // Até as folhas carregarem: a miniatura desenhada.
       const cor = cores[f.lado];
       const n = numeros[f.i] ?? (f.i % porTime) + 1;
       desenharMiniatura(ctx, proj, f, cor, n, t);
@@ -560,6 +823,7 @@ function desenhar(
 export function Campo25D(props: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const estado = useRef<EstadoDaCamera>(estadoInicial());
+  const animador = useRef(new Animador());
   const ultimo = useRef<number | null>(null);
   const tamanho = useRef({ w: 0, h: 0, dpr: 1 });
 
@@ -596,7 +860,7 @@ export function Campo25D(props: Props) {
     const { w, h, dpr } = tamanho.current;
     if (!w || !h) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    desenhar(ctx, w, h, props, estado.current);
+    desenhar(ctx, w, h, props, estado.current, animador.current);
   });
 
   return <canvas ref={canvas} className="block h-full w-full rounded-md" />;

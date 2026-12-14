@@ -120,11 +120,11 @@ export function seguir(
 export function cameraDoModo(modo: ModoDaCamera, e: EstadoDaCamera): Camera {
   if (modo === "alto") {
     // Do alto, quase de cima, um pouco inclinada para dar volume.
-    const cx = limitar(e.cx, 30, COMPRIMENTO - 30);
+    const cx = limitar(e.cx, 24, COMPRIMENTO - 24);
     return {
-      pos: { x: cx, y: -16, z: 70 },
-      alvo: { x: cx, y: LARGURA / 2 - 1, z: 0 },
-      foco: 1.15 * e.zoom,
+      pos: { x: cx, y: -8 + (e.cy - LARGURA / 2) * 0.3, z: 50 },
+      alvo: { x: cx, y: LARGURA / 2 - 2 + (e.cy - LARGURA / 2) * 0.3, z: 0 },
+      foco: 1.6 * e.zoom,
     };
   }
   // TV: do alto da arquibancada, na lateral, acompanhando a bola.
