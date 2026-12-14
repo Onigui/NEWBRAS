@@ -16,4 +16,4 @@ MIXAMO=/tmp/mixamo/pack python3 ferramentas/sprites/render.py /tmp/sprites/full 
 python3 ferramentas/sprites/montar.py /tmp/sprites/full apps/web/public/sprites
 ```
 
-Leva uns 6 minutos em 2 núcleos. O "nome=arquivo:quadros" escolhe a animação do pacote e quantos quadros dela vão para a folha. As elevações das câmeras (21° na TV e 55° do alto) ficam em `render.py` e precisam bater com `apps/web/src/partida/camera25d.ts`.
+Leva uns 35 minutos em 2 núcleos (64 amostras por quadro, com redutor de ruído). `ENCURTAR` (padrão 0,84) é o comprimento dos braços. O "nome=arquivo:quadros" escolhe a animação do pacote e quantos quadros dela vão para a folha. As elevações das câmeras (21° na TV e 55° do alto) ficam em `render.py` e precisam bater com `apps/web/src/partida/camera25d.ts`.

@@ -3068,3 +3068,14 @@ O dono aprovou testar o caminho do Mixamo com o Blender. Se não gostar, os spri
 - **A câmera do alto** chegou mais perto (os jogadores ficavam pequenos demais).
 - **O que falta:** comemoração (não vem no pacote; baixar à parte), o goleiro caído depois da saída nos pés, o carrinho e a queda ligados às faltas e desarmes, e o modo de jogar (ver abaixo).
 - **Modo de jogar, anotado para conversar no fim (pedido do dono, 14/12):** o modo de assistir fica como está hoje no motor, só com o visual novo. O modo de jogar seria com controle, na velocidade do FIFA e do PES, mais "arcade", com a duração escolhida, mas com números parecidos com os de uma partida real. Fica para depois de terminar o que está planejado, sem mexer no motor agora.
+
+## Partida em 2.5D, parte 3: braços, tamanhos e estádio novo (pedido do dono, 14/12/2026)
+
+- **Braços:** no boneco do Mixamo, a mão chegava quase no joelho. Braço e antebraço ficaram com 84% do comprimento, sem afinar, e a mão chega no quadril.
+- **Qualidade dos sprites:** renderizados de novo com mais resolução (144 px por célula, 60 px por metro) e menos ruído (64 amostras, com o redutor de ruído). O jogo guarda a folha também com a metade e um quarto do tamanho e usa a mais perto do tamanho na tela, para não serrilhar ao reduzir.
+- **Tamanhos:** jogadores e bola ficam 35% e 60% maiores que o tamanho de verdade, em proporção. No tamanho real, de longe, o jogador sumia e a bola virava um ponto. A bola não diminui; os jogadores é que crescem.
+- **Estádio:**
+  - arquibancadas em 28 degraus nos quatro lados, com mureta, parede de trás e cobertura;
+  - a torcida é gente em miniatura (camisa, cabeça, às vezes os braços para cima ou uma bandeira), com a maioria nas cores do time da casa e, atrás de um dos gols, mais gente do visitante;
+  - placas de publicidade em volta do campo, nas cores dos times e do jogo (sem marcas);
+  - quatro refletores nos cantos, com brilho.
