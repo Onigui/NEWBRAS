@@ -1230,7 +1230,12 @@ export class Partida {
   private movimentar(): void {
     // Quem pressiona: os mais próximos da bola no time sem a bola (busca linear, sem ordenar).
     const defensor = this.times[outro(this.posse)];
-    const bolaNaArea = naArea(noQuadro(this.bola, !this.paraDireita(defensor.lado)));
+    const bolaNoQuadro = noQuadro(this.bola, !this.paraDireita(defensor.lado));
+    // O goleiro só sai da linha quando o atacante está cara a cara, perto do gol (pedido do dono,
+    // 14/12): antes ele pressionava como zagueiro em qualquer bola na área.
+    const caraACara =
+      naArea(bolaNoQuadro) &&
+      Math.hypot(bolaNoQuadro.x - COMPRIMENTO, bolaNoQuadro.y - MEIO_Y) < 13;
     // Quantos vão na bola: a pressão escolhida; logo depois de perder a bola, a transição manda
     // (pressionar na hora ou recompor); o bloco alto aperta no campo do adversário e o bloco
     // baixo só sai para pressionar perto do próprio gol.
@@ -1254,7 +1259,7 @@ export class Partida {
     let d1 = Infinity;
     let d2 = Infinity;
     for (const a of this.emCampoDe(defensor.lado)) {
-      if (a.vaga === 0 && !bolaNaArea) continue;
+      if (a.vaga === 0 && !caraACara) continue;
       // Pressionar mais (ou segurar a posição) muda quem vai na bola.
       const d =
         distancia(a.pos, this.bola) * (a.ind.pressao === 1 ? 0.7 : a.ind.pressao === -1 ? 1.6 : 1);
@@ -2150,19 +2155,29 @@ export class Partida {
       this.conduzir(dono, q);
       return;
     }
-    const chance = limitar(
-      0.52 +
-        ((0.45 * this.sub(dono, "drible") +
-          0.3 * this.sub(dono, "agilidade") +
-          0.25 * this.sub(dono, "controle")) *
-          this.esp(dono, ["drible", "explosao"], marcador) -
-          (0.6 * this.sub(marcador, "desarme") + 0.4 * this.sub(marcador, "marcacao")) *
-            this.esp(marcador, "marcacaoImplacavel", dono)) /
-          130 +
-        (this.sub(dono, "aceleracao") - this.sub(marcador, "aceleracao")) / 350,
-      0.2,
-      0.82,
-    );
+    // Contra o goleiro: ele sai nos pés com as mãos (não divide como zagueiro).
+    const contraOGoleiro = marcador.vaga === 0;
+    // Goleiro longe: ninguém para driblar, o atacante segue com a bola.
+    if (contraOGoleiro && distancia(marcador.pos, dono.pos) > 5) {
+      this.conduzir(dono, q);
+      return;
+    }
+    if (contraOGoleiro && this.goleiroNosPes(dono, marcador)) return;
+    const chance = contraOGoleiro
+      ? 1
+      : limitar(
+          0.52 +
+            ((0.45 * this.sub(dono, "drible") +
+              0.3 * this.sub(dono, "agilidade") +
+              0.25 * this.sub(dono, "controle")) *
+              this.esp(dono, ["drible", "explosao"], marcador) -
+              (0.6 * this.sub(marcador, "desarme") + 0.4 * this.sub(marcador, "marcacao")) *
+                this.esp(marcador, "marcacaoImplacavel", dono)) /
+              130 +
+            (this.sub(dono, "aceleracao") - this.sub(marcador, "aceleracao")) / 350,
+          0.2,
+          0.82,
+        );
     if (this.rng.chance(chance)) {
       time.est.driblesCertos++;
       const direita = this.paraDireita(dono.lado);
@@ -2193,6 +2208,43 @@ export class Partida {
     this.acaoEm = this.t + 1;
   }
 
+  /**
+   * O goleiro sai nos pés do atacante (pedido do dono, 14/12): ele se joga e agarra com as mãos.
+   * Pesam a saída, o reflexo e o "goleiro de saída" contra o drible, o controle e a frieza de
+   * quem tem a bola. Ganhando, fica com a bola nas mãos; perdendo, o atacante passa por ele (às
+   * vezes derrubado: pênalti). Devolve se o goleiro ganhou.
+   */
+  private goleiroNosPes(dono: Atleta, goleiro: Atleta): boolean {
+    const goleiroForca =
+      (0.6 * this.sub(goleiro, "saida") + 0.4 * this.sub(goleiro, "reflexo")) *
+      this.esp(goleiro, "goleiroDeSaida", dono);
+    const atacante =
+      (0.45 * this.sub(dono, "drible") +
+        0.3 * this.sub(dono, "controle") +
+        0.25 * this.sub(dono, "frieza")) *
+      this.esp(dono, "drible", goleiro);
+    const chance = limitar(0.52 + (goleiroForca - atacante) / 150, 0.25, 0.8);
+    if (this.rng.chance(chance)) {
+      goleiro.est.desarmes++;
+      this.times[goleiro.lado].est.desarmes++;
+      goleiro.pos = { ...dono.pos };
+      this.darBola(goleiro);
+      this.ultimoPasse = null;
+      this.acaoEm = this.t + 2;
+      return true;
+    }
+    // Chegou atrasado e levou o atacante: pênalti.
+    if (this.rng.chance(0.06)) {
+      this.falta(goleiro, dono);
+      return true;
+    }
+    // Perdeu: o goleiro fica no chão, e o atacante passa por ele.
+    const direita = this.paraDireita(dono.lado);
+    const q = noQuadro(dono.pos, direita);
+    goleiro.pos = noQuadro({ x: q.x - 1.5, y: q.y + (q.y < MEIO_Y ? 1.2 : -1.2) }, direita);
+    return false;
+  }
+
   /** Bote do marcador mais perto: desarma, comete falta ou erra (e a jogada segue). */
   private bote(dono: Atleta, adversarios: readonly Atleta[]): boolean {
     let marcador: Atleta | null = null;
@@ -2205,6 +2257,11 @@ export class Partida {
       }
     }
     if (!marcador) return false;
+    // O goleiro não dá bote: quando vai na bola, sai nos pés e usa as mãos.
+    if (marcador.vaga === 0) {
+      if (!this.rng.chance(0.12)) return false;
+      return this.goleiroNosPes(dono, marcador);
+    }
     const dureza =
       this.times[marcador.lado].perfil.boteFrequencia *
       1.03 *
