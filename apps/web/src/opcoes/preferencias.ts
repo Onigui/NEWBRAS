@@ -8,8 +8,7 @@ export type VelocidadeDaPartida = "lenta" | "normal" | "rapida";
 export type VelocidadeDoAvanco = "lenta" | "normal" | "rapida";
 export type ExibicaoDaPartida = "principais" | "estendidos" | "inteiro";
 export type VisaoDaPartida = "mini" | "25d" | "classico";
-export type EstiloDa25D = "miniaturas" | "botao" | "lado-a-lado";
-export type CameraDa25D = "tv" | "alto" | "gol";
+export type CameraDa25D = "tv" | "alto";
 
 export interface Preferencias {
   /** Velocidade com que a partida ao vivo começa. */
@@ -34,9 +33,7 @@ export interface Preferencias {
   moeda: "auto" | "BRL" | "EUR" | "USD" | "GBP";
   /** Como ver a partida: mini-campo, 2.5D ou o modo clássico (só texto). */
   visaoPartida: VisaoDaPartida;
-  /** Na 2.5D: miniaturas, jogadores de botão ou os dois lado a lado (a demo da escolha). */
-  estilo25d: EstiloDa25D;
-  /** Na 2.5D: câmera de TV, do alto ou atrás do gol. */
+  /** Na 2.5D: câmera de TV ou do alto. */
   camera25d: CameraDa25D;
 }
 
@@ -52,7 +49,6 @@ export const PADRAO: Preferencias = {
   especialidadesNaPartida: true,
   moeda: "auto",
   visaoPartida: "mini",
-  estilo25d: "lado-a-lado",
   camera25d: "tv",
 };
 

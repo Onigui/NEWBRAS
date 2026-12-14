@@ -27,7 +27,7 @@ describe("câmera da partida em 2.5D", () => {
   });
 
   it("todas as câmeras enxergam a bola no centro do lance", () => {
-    for (const modo of ["tv", "alto", "gol"] as ModoDaCamera[]) {
+    for (const modo of ["tv", "alto"] as ModoDaCamera[]) {
       let e = estadoInicial();
       for (let i = 0; i < 200; i++) e = seguir(e, [80, 40], false, 16);
       const p = projetor(cameraDoModo(modo, e), 1600, 900);
@@ -48,9 +48,6 @@ describe("câmera da partida em 2.5D", () => {
     let perigo = e;
     for (let i = 0; i < 300; i++) perigo = seguir(perigo, [98, 34], true, 16);
     expect(perigo.zoom).toBeGreaterThan(1.3);
-    // Atrás do gol: troca de lado só com a bola bem do outro lado.
-    expect(seguir({ ...e, ladoDoGol: 1 }, [45, 34], false, 16).ladoDoGol).toBe(1);
-    expect(seguir({ ...e, ladoDoGol: 1 }, [30, 34], false, 16).ladoDoGol).toBe(-1);
   });
 
   it("a bola sobe nos lançamentos e cruzamentos e vai rasteira no passe curto", () => {
