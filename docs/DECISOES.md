@@ -3020,3 +3020,16 @@ Primeiro passo da etapa 5 do plano aprovado. O dono escolhe o estilo vendo a dem
   - **Jogadores de botão:** o disco com a borda, a cor do time no tampo e o número no miolo.
 - **Leve:** canvas 2D, sem biblioteca; os dois campos juntos rodam a 60 quadros por segundo.
 - **Depois da escolha:** o estilo escolhido vira o padrão, e o "lado a lado" sai. Seguem o guia de estilo e a arte com o ChatGPT ou o Gemini (o pedido de cada peça sai daqui), e depois clima e gramado, entrada em campo e intervalo, replay do gol e as cenas com gente.
+
+## Saída do goleiro com as mãos (pedido do dono, 14/12/2026)
+
+O dono viu muitas vezes o goleiro ir na bola com os pés, perder a dividida e tomar o gol em seguida. No motor, com a bola na área, o goleiro entrava na pressão e na dividida como um zagueiro, com o desarme dele (baixo), e perdia quase sempre.
+
+- **Só sai cara a cara:** o goleiro fica na linha e só vai na bola quando o atacante está na área, a menos de 13 m do gol. Fora disso, quem pressiona são os da linha. Com o goleiro longe (mais de 5 m), o atacante não tem quem driblar e segue com a bola.
+- **Sai nos pés com as mãos:**
+  - pesam a saída e o reflexo do goleiro (e a especialidade "goleiro de saída") contra o drible, o controle e a frieza do atacante;
+  - ganhando, ele agarra a bola e fica com ela;
+  - perdendo, fica no chão e o atacante passa por ele; em 6% das vezes que perde, derruba o atacante e é pênalti.
+- **Quantas vezes:** uns 4 a 5 lances desses por jogo, com o goleiro ganhando um pouco mais da metade (antes eram uns 17 lances, e ele quase nunca ganhava). Os gols ficaram em 2,4 por jogo nos jogos de teste.
+- **Na 2.5D:** o goleiro se jogando, agarrando e caído entra nos sprites das miniaturas (ver a parte 2).
+- **Motor 0.95.0.**
