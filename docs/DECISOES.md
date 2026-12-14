@@ -3049,3 +3049,22 @@ O dono viu muitas vezes o goleiro ir na bola com os pés, perder a dividida e to
   - se ficar bom, colocar controles para o jogador assumir o time na partida.
 
   A análise foi mandada ao dono, e a decisão entra aqui quando ele responder. Até lá, nada muda no motor por causa disso.
+
+## Partida em 2.5D, parte 2: sprites das miniaturas pelo Mixamo (14/12/2026)
+
+O dono aprovou testar o caminho do Mixamo com o Blender. Se não gostar, os sprites passam a ser feitos no ChatGPT ou no Gemini, pedindo tudo de uma vez.
+
+- **De onde vem:** o boneco genérico sem rosto (Y Bot) e o pacote de futebol do Mixamo (54 animações), baixados com a conta do dono. A licença permite usar em jogo vendido, mas não distribuir os arquivos originais: eles ficam em `Downloads\newbras-privado\mixamo\`, fora do repositório. No jogo vão só as imagens renderizadas.
+- **Como sai:** o Blender renderiza cada animação nas duas câmeras e em 8 direções (a folha guarda 5, e as outras são o espelho). São 1,5 MB no total. Cada time pinta a folha com a camisa, o calção e as meias. O goleiro ganha uma cor que não confunde com os dois times. O passo a passo está em `ferramentas/sprites/LEIA-ME.md`.
+- **Animações desta primeira versão:**
+  - jogadores: parado, correndo, passe, chute, domínio, cabeceio, carrinho, queda, caído, levantando e lateral;
+  - goleiro: parado, mergulho para os dois lados, agarrando, agarrando no alto, saída, chutão, arremesso e "não alcança".
+- **Quem faz o quê na tela (o motor não muda):**
+  - quem solta a bola passa, ou chuta se a bola vai longe (o goleiro dá o chutão);
+  - quem recebe domina;
+  - no chute, quem estava perto da bola chuta, ou cabeceia se a bola vinha alta;
+  - o goleiro do gol atacado agarra (bola no corpo), salta (bola alta) ou mergulha para o lado da bola, e o corpo voa junto;
+  - quem corre corre virado para onde vai, e quem está parado olha para a bola.
+- **A câmera do alto** chegou mais perto (os jogadores ficavam pequenos demais).
+- **O que falta:** comemoração (não vem no pacote; baixar à parte), o goleiro caído depois da saída nos pés, o carrinho e a queda ligados às faltas e desarmes, e o modo de jogar (ver abaixo).
+- **Modo de jogar, anotado para conversar no fim (pedido do dono, 14/12):** o modo de assistir fica como está hoje no motor, só com o visual novo. O modo de jogar seria com controle, na velocidade do FIFA e do PES, mais "arcade", com a duração escolhida, mas com números parecidos com os de uma partida real. Fica para depois de terminar o que está planejado, sem mexer no motor agora.
