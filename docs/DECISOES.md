@@ -3033,3 +3033,19 @@ O dono viu muitas vezes o goleiro ir na bola com os pés, perder a dividida e to
 - **Quantas vezes:** uns 4 a 5 lances desses por jogo, com o goleiro ganhando um pouco mais da metade (antes eram uns 17 lances, e ele quase nunca ganhava). Os gols ficaram em 2,4 por jogo nos jogos de teste.
 - **Na 2.5D:** o goleiro se jogando, agarrando e caído entra nos sprites das miniaturas (ver a parte 2).
 - **Motor 0.95.0.**
+
+## Partida em 2.5D: ficam as miniaturas (decisão do dono, 14/12/2026)
+
+- **Miniaturas:** o dono escolheu as miniaturas. Os jogadores de botão e o "lado a lado" da demo saem.
+- **Duas câmeras:** TV e do alto, na distância de agora. A câmera atrás do gol sai.
+- **Sprites detalhados, depois:** um jogador genérico, sem rosto, em que só a camisa, o calção e as meias mudam de cor para cada time. As ações:
+  - do goleiro: saltando, caindo para os lados, agarrando e saindo nos pés;
+  - dos jogadores: correndo, passando, chutando, pulando para cabecear, dando carrinho, dividindo e comemorando.
+
+  Como fazer a arte está em aberto, com o dono (ver o fim desta seção).
+
+- **Pedidos do dono que ficam para decidir (14/12):**
+  - deixar o jogo "arcade", mais lento, como no PES e no FIFA, mudando o motor para dar para acompanhar todos os lances;
+  - se ficar bom, colocar controles para o jogador assumir o time na partida.
+
+  A análise foi mandada ao dono, e a decisão entra aqui quando ele responder. Até lá, nada muda no motor por causa disso.

@@ -5,7 +5,7 @@
  * Contas puras, sem tela: testadas em Node.
  */
 
-export type ModoDaCamera = "tv" | "alto" | "gol";
+export type ModoDaCamera = "tv" | "alto";
 
 export interface Ponto3 {
   x: number;
@@ -78,27 +78,24 @@ export function projetor(
   };
 }
 
-/** Estado suavizado da câmera: o centro que ela segue, o zoom e de que lado está (atrás do gol). */
+/** Estado suavizado da câmera: o centro que ela segue e o zoom. */
 export interface EstadoDaCamera {
   cx: number;
   cy: number;
   zoom: number;
-  /** Atrás de qual gol fica a câmera "gol": 1 = atrás do gol da direita, olhando para a esquerda. */
-  ladoDoGol: 1 | -1;
 }
 
 export const estadoInicial = (): EstadoDaCamera => ({
   cx: COMPRIMENTO / 2,
   cy: LARGURA / 2,
   zoom: 1,
-  ladoDoGol: 1,
 });
 
 const limitar = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
 /**
  * Anda a câmera na direção da bola, sem tranco (quanto maior `dt`, mais perto chega). No lance de
- * perigo, aproxima. Na câmera atrás do gol, troca de lado só quando a bola passa bem do meio.
+ * perigo, aproxima.
  */
 export function seguir(
   e: EstadoDaCamera,
@@ -112,17 +109,10 @@ export function seguir(
   const kZoom = 1 - Math.exp(-dt / 700);
   const pertoDoGol = bx < 24 || bx > COMPRIMENTO - 24;
   const zoomAlvo = perigo ? 1.45 : pertoDoGol ? 1.18 : 1;
-  const ladoDoGol: 1 | -1 =
-    e.ladoDoGol === 1 && bx < COMPRIMENTO / 2 - 12
-      ? -1
-      : e.ladoDoGol === -1 && bx > COMPRIMENTO / 2 + 12
-        ? 1
-        : e.ladoDoGol;
   return {
     cx: e.cx + (bx - e.cx) * k,
     cy: e.cy + (by - e.cy) * k,
     zoom: e.zoom + (zoomAlvo - e.zoom) * kZoom,
-    ladoDoGol,
   };
 }
 
@@ -134,16 +124,6 @@ export function cameraDoModo(modo: ModoDaCamera, e: EstadoDaCamera): Camera {
     return {
       pos: { x: cx, y: -16, z: 70 },
       alvo: { x: cx, y: LARGURA / 2 - 1, z: 0 },
-      foco: 1.15 * e.zoom,
-    };
-  }
-  if (modo === "gol") {
-    // Atrás do gol, olhando o campo de comprido, centrada no meio entre a bola e o gol.
-    const atras = e.ladoDoGol === 1 ? COMPRIMENTO + 20 : -20;
-    const alvoX = e.ladoDoGol === 1 ? Math.min(e.cx, COMPRIMENTO - 14) : Math.max(e.cx, 14);
-    return {
-      pos: { x: atras, y: LARGURA / 2, z: 13 },
-      alvo: { x: alvoX, y: LARGURA / 2 + (e.cy - LARGURA / 2) * 0.45, z: 0 },
       foco: 1.15 * e.zoom,
     };
   }

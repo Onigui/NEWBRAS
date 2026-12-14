@@ -1,8 +1,8 @@
 /**
- * A partida em 2.5D (demo da etapa): o campo em perspectiva, desenhado num canvas a cada quadro,
+ * A partida em 2.5D: o campo em perspectiva, desenhado num canvas a cada quadro,
  * com a câmera de TV que segue a bola e aproxima nos lances de perigo, a bola com sombra mostrando
  * a altura, grama listrada, luz e torcida em volta. Mostra o que o motor calcula, sem inventar
- * corrida nem chute: os jogadores são miniaturas ou jogadores de botão.
+ * corrida nem chute: os jogadores são miniaturas (decisão do dono, 14/12).
  *
  * Leve de propósito: canvas 2D, sem biblioteca, roda no navegador de PC fraco e no celular.
  */
@@ -20,8 +20,6 @@ import {
 import type { CorTime } from "./MiniCampo";
 import type { Instantaneo } from "./usePartidaAoVivo";
 
-export type EstiloDosJogadores = "miniaturas" | "botao";
-
 interface Props {
   anterior: Instantaneo;
   atual: Instantaneo;
@@ -30,7 +28,6 @@ interface Props {
   altura: number;
   cores: { casa: CorTime; fora: CorTime };
   numeros?: readonly (number | undefined)[];
-  estilo: EstiloDosJogadores;
   camera: ModoDaCamera;
   /** Lance de perigo na tela (a câmera aproxima). */
   perigo: boolean;
@@ -326,53 +323,6 @@ interface Figura {
   comBola: boolean;
 }
 
-/** Jogador de botão: o disco com a borda, a cor do time no tampo e o número no meio. */
-function desenharBotao(
-  ctx: CanvasRenderingContext2D,
-  proj: Proj,
-  f: Figura,
-  cor: CorTime,
-  numero: number,
-  t: number,
-) {
-  const r = 1.05 * t;
-  const altura = 0.42 * t;
-  ctx.fillStyle = "rgba(0, 0, 0, 0.32)";
-  if (elipse(ctx, proj, f.x + 0.35 * t, f.y - 0.25 * t, r * 1.05)) ctx.fill();
-  // Lateral do disco: a base escurecida.
-  ctx.fillStyle = escurecer(cor.fundo, 0.45);
-  if (elipse(ctx, proj, f.x, f.y, r, 0)) ctx.fill();
-  ctx.fillStyle = escurecer(cor.fundo, 0.25);
-  if (elipse(ctx, proj, f.x, f.y, r, altura * 0.5)) ctx.fill();
-  // Tampo.
-  ctx.fillStyle = f.goleiro ? "#e8e1cf" : cor.fundo;
-  if (elipse(ctx, proj, f.x, f.y, r, altura)) ctx.fill();
-  ctx.strokeStyle = f.comBola ? "#f4c430" : "rgba(255,255,255,0.55)";
-  ctx.lineWidth = f.comBola ? 2.5 : 1;
-  ctx.stroke();
-  // Miolo com o número.
-  ctx.fillStyle = f.goleiro ? cor.fundo : cor.texto === "#111111" ? "#ffffff" : "#f6f3ea";
-  if (elipse(ctx, proj, f.x, f.y, r * 0.58, altura + 0.01)) ctx.fill();
-  const c = proj(f.x, f.y, altura);
-  const borda = proj(f.x + r * 0.5, f.y, altura);
-  if (c && borda) {
-    const tam = Math.abs(borda.x - c.x) * 1.15;
-    if (tam > 5) {
-      ctx.fillStyle = f.goleiro ? cor.texto : "#18202a";
-      ctx.font = `800 ${tam}px "Oswald", "Bebas Neue", system-ui, sans-serif`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.save();
-      ctx.translate(c.x, c.y);
-      // O número deitado no tampo: achatado como o disco.
-      const achatado = (proj(f.x, f.y + r * 0.5, altura)?.y ?? c.y) - c.y;
-      ctx.scale(1, Math.min(1, Math.abs(achatado) / (tam * 0.5) || 0.6));
-      ctx.fillText(String(numero), 0, 0);
-      ctx.restore();
-    }
-  }
-}
-
 /** Miniatura: o bonequinho pintado (base, pernas, calção, camisa com o número e cabeça). */
 function desenharMiniatura(
   ctx: CanvasRenderingContext2D,
@@ -526,17 +476,7 @@ function desenhar(
   props: Props,
   estado: EstadoDaCamera,
 ) {
-  const {
-    anterior,
-    atual,
-    fracao,
-    altura,
-    cores,
-    numeros = [],
-    estilo,
-    camera,
-    escala = 1,
-  } = props;
+  const { anterior, atual, fracao, altura, cores, numeros = [], camera, escala = 1 } = props;
   const cam = cameraDoModo(camera, estado);
   const proj = projetor(cam, w, h);
   pxPorMetro = cam.foco * escalaDaTela(w, h);
@@ -582,15 +522,14 @@ function desenhar(
     desenha: () => {
       const cor = cores[f.lado];
       const n = numeros[f.i] ?? (f.i % porTime) + 1;
-      if (estilo === "botao") desenharBotao(ctx, proj, f, cor, n, t);
-      else desenharMiniatura(ctx, proj, f, cor, n, t);
+      desenharMiniatura(ctx, proj, f, cor, n, t);
     },
   }));
   for (const lado of [0, 1] as const) {
     const p = proj(lado ? COMPRIMENTO : 0, MEIO_Y, 1);
     if (p)
       itens.push({
-        prof: p.prof + (camera === "gol" ? 0 : 0.5),
+        prof: p.prof + 0.5,
         desenha: () => desenharGol(ctx, proj, lado, t),
       });
   }

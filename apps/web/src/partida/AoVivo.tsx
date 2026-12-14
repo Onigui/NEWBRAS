@@ -27,10 +27,9 @@ import {
   mudarPreferencias,
   usePreferencias,
   type CameraDa25D,
-  type EstiloDa25D,
   type VisaoDaPartida,
 } from "../opcoes/preferencias";
-import { Campo25D, type EstiloDosJogadores } from "./Campo25D";
+import { Campo25D } from "./Campo25D";
 import { Escudo } from "../components/Escudo";
 import { Botao, estiloCampo } from "../editor/ui";
 import { PainelDeTatica } from "../components/PainelDeTatica";
@@ -408,7 +407,7 @@ export function AoVivo({
             onChange={(e) => mudarPreferencias({ visaoPartida: e.target.value as VisaoDaPartida })}
           >
             <option value="mini">{t("Mini-campo")}</option>
-            <option value="25d">{t("2.5D (demo)")}</option>
+            <option value="25d">{t("2.5D")}</option>
             <option value="classico">{t("Modo clássico")}</option>
           </select>
         </div>
@@ -509,8 +508,7 @@ export function AoVivo({
                       exibicao={exibicao}
                       cores={cores}
                       numeros={numeros}
-                      estilo={prefs.estilo25d}
-                      camera={prefs.camera25d}
+                      camera={prefs.camera25d === "alto" ? "alto" : "tv"}
                       {...(opcoes.formato ? { escala: escalaDoFormato(opcoes.formato) } : {})}
                     />
                   ) : (
@@ -977,22 +975,17 @@ function Gritos({
   );
 }
 
-/**
- * A partida em 2.5D (demo): os dois estilos lado a lado (ou um só) e a escolha da câmera. O que
- * for escolhido fica nas preferências.
- */
+/** A partida em 2.5D: as miniaturas no campo em perspectiva e a escolha da câmera (TV ou do alto). */
 function Vista25D({
   exibicao,
   cores,
   numeros,
-  estilo,
   camera,
   escala,
 }: {
   exibicao: ReturnType<ControleAoVivo["exibicao"]>;
   cores: Record<LadoCampo, CorTime>;
   numeros: readonly (number | undefined)[];
-  estilo: EstiloDa25D;
   camera: CameraDa25D;
   escala?: number;
 }) {
@@ -1000,48 +993,23 @@ function Vista25D({
   const bx = exibicao.atual.bola[0];
   const voando = exibicao.atual === exibicao.anterior && exibicao.atual.dono === null;
   const perigo = !!exibicao.destaque || (voando && (bx < 24 || bx > 81));
-  const campo = (e: EstiloDosJogadores) => (
-    <Campo25D
-      anterior={exibicao.anterior}
-      atual={exibicao.atual}
-      fracao={exibicao.fracao}
-      altura={exibicao.altura}
-      cores={cores}
-      numeros={numeros}
-      estilo={e}
-      camera={camera}
-      perigo={perigo}
-      {...(escala ? { escala } : {})}
-    />
-  );
   const botao = (ativo: boolean) =>
     `rounded px-2 py-0.5 text-xs font-bold ${ativo ? "bg-canarinho text-placar" : "bg-placar/80 text-suave hover:text-giz"}`;
   return (
-    <div className="flex h-full flex-col gap-2">
-      <div className="flex flex-wrap items-center justify-center gap-1">
-        <span className="text-xs text-suave">{t("Jogadores:")}</span>
-        <button
-          type="button"
-          className={botao(estilo === "lado-a-lado")}
-          onClick={() => mudarPreferencias({ estilo25d: "lado-a-lado" })}
-        >
-          {t("Os dois lado a lado")}
-        </button>
-        <button
-          type="button"
-          className={botao(estilo === "miniaturas")}
-          onClick={() => mudarPreferencias({ estilo25d: "miniaturas" })}
-        >
-          {t("Miniaturas")}
-        </button>
-        <button
-          type="button"
-          className={botao(estilo === "botao")}
-          onClick={() => mudarPreferencias({ estilo25d: "botao" })}
-        >
-          {t("Jogadores de botão")}
-        </button>
-        <span className="ml-3 text-xs text-suave">{t("Câmera:")}</span>
+    <div className="relative h-full">
+      <Campo25D
+        anterior={exibicao.anterior}
+        atual={exibicao.atual}
+        fracao={exibicao.fracao}
+        altura={exibicao.altura}
+        cores={cores}
+        numeros={numeros}
+        camera={camera}
+        perigo={perigo}
+        {...(escala ? { escala } : {})}
+      />
+      <div className="absolute right-2 top-2 flex items-center gap-1">
+        <span className="text-xs text-suave">{t("Câmera:")}</span>
         <button
           type="button"
           className={botao(camera === "tv")}
@@ -1056,32 +1024,7 @@ function Vista25D({
         >
           {t("Do alto")}
         </button>
-        <button
-          type="button"
-          className={botao(camera === "gol")}
-          onClick={() => mudarPreferencias({ camera25d: "gol" })}
-        >
-          {t("Atrás do gol")}
-        </button>
       </div>
-      {estilo === "lado-a-lado" ? (
-        <div className="grid min-h-0 flex-1 grid-cols-1 gap-2 md:grid-cols-2">
-          <figure className="relative min-h-0">
-            {campo("miniaturas")}
-            <figcaption className="absolute left-2 top-2 rounded bg-placar/85 px-2 py-0.5 text-xs font-bold text-giz">
-              {t("Miniaturas")}
-            </figcaption>
-          </figure>
-          <figure className="relative min-h-0">
-            {campo("botao")}
-            <figcaption className="absolute left-2 top-2 rounded bg-placar/85 px-2 py-0.5 text-xs font-bold text-giz">
-              {t("Jogadores de botão")}
-            </figcaption>
-          </figure>
-        </div>
-      ) : (
-        <div className="min-h-0 flex-1">{campo(estilo)}</div>
-      )}
     </div>
   );
 }
