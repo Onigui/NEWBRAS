@@ -17,3 +17,13 @@ python3 ferramentas/sprites/montar.py /tmp/sprites/full apps/web/public/sprites
 ```
 
 Leva uns 35 minutos em 2 núcleos (64 amostras por quadro, com redutor de ruído). `ENCURTAR` (padrão 0,84) é o comprimento dos braços. O "nome=arquivo:quadros" escolhe a animação do pacote e quantos quadros dela vão para a folha. As elevações das câmeras (21° na TV e 55° do alto) ficam em `render.py` e precisam bater com `apps/web/src/partida/camera25d.ts`.
+
+## Sprites do Gemini
+
+As folhas geradas no Gemini (5 linhas de direção, uniforme em cores chave: camisa magenta, calção ciano, meias amarelas) viram uma folha do jogo com:
+
+```bash
+python3 ferramentas/sprites/gemini.py "<pasta com 01-parado.png ... 07-goleiro.png>" apps/web/public/sprites
+```
+
+Ela gera `gemini-base.webp`, `gemini-mascara.webp` e `gemini.json`. Para uma folha nova, acrescente o arquivo, o número de quadros e a duração em `FOLHAS`, no começo do script.

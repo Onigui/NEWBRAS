@@ -19,6 +19,8 @@ export interface AnimDaFolha {
 }
 
 interface FolhaDoIndice {
+  /** Nome dos arquivos (sem "-base.webp"), quando a mesma folha serve a mais de uma câmera. */
+  arquivo?: string;
   colunas: number;
   ancora: number;
   anims: Record<string, AnimDaFolha>;
@@ -32,6 +34,8 @@ interface Indice {
 }
 
 export type TipoDeFolha = "linha" | "goleiro";
+/** De onde vêm os sprites: o Gemini (folhas geradas pelo dono) ou o Mixamo (renderizado no Blender). */
+export type ArteDosSprites = "gemini" | "mixamo";
 
 export interface Uniforme {
   camisa: string;
@@ -53,7 +57,7 @@ export interface FolhaPintada {
 }
 
 const BASE = `${import.meta.env.BASE_URL}sprites/`;
-let indice: Promise<Indice> | null = null;
+const indices = new Map<ArteDosSprites, Promise<Indice>>();
 const imagens = new Map<string, Promise<HTMLImageElement>>();
 const pintadas = new Map<string, FolhaPintada | "carregando">();
 
@@ -130,21 +134,32 @@ export function folhaPintada(
   camera: ModoDaCamera,
   tipo: TipoDeFolha,
   u: Uniforme,
+  arte: ArteDosSprites = "gemini",
 ): FolhaPintada | null {
-  const chave = `${camera}-${tipo}-${u.camisa}-${u.calcao}-${u.meia}`;
+  const chave = `${arte}-${camera}-${tipo}-${u.camisa}-${u.calcao}-${u.meia}`;
   const pronta = pintadas.get(chave);
   if (pronta === "carregando") return null;
   if (pronta) return pronta;
   pintadas.set(chave, "carregando");
-  indice ??= fetch(`${BASE}miniaturas.json`).then((r) => r.json() as Promise<Indice>);
-  const nome = `miniaturas-${camera}-${tipo}`;
-  void Promise.all([
-    indice,
-    carregarImagem(`${nome}-base.webp`),
-    carregarImagem(`${nome}-mascara.webp`),
-  ])
-    .then(([ind, base, mascara]) => {
+  let indice = indices.get(arte);
+  if (!indice) {
+    indice = fetch(`${BASE}${arte === "gemini" ? "gemini" : "miniaturas"}.json`).then(
+      (r) => r.json() as Promise<Indice>,
+    );
+    indices.set(arte, indice);
+  }
+  void indice
+    .then((ind) => {
       const f = ind.folhas[`${camera}-${tipo}`]!;
+      const nome = f.arquivo ?? `miniaturas-${camera}-${tipo}`;
+      return Promise.all([
+        ind,
+        f,
+        carregarImagem(`${nome}-base.webp`),
+        carregarImagem(`${nome}-mascara.webp`),
+      ]);
+    })
+    .then(([ind, f, base, mascara]) => {
       const imagem = pintar(base, mascara, u);
       pintadas.set(chave, {
         imagem,
@@ -160,6 +175,22 @@ export function folhaPintada(
   return null;
 }
 
+/** A ação mais parecida, quando a folha não tem uma (as folhas do Gemini têm só as principais). */
+const RESERVA: Record<string, string> = {
+  gParado: "parado",
+  dominio: "parado",
+  queda: "carrinho",
+  caido: "carrinho",
+  levantar: "parado",
+  lateral: "passe",
+  gAgarra: "gParado",
+  gAgarraAlto: "cabeceio",
+  gSaida: "gMergulhoEsq",
+  gChutao: "chute",
+  gArremesso: "passe",
+  gPerde: "gMergulhoEsq",
+};
+
 /** A direção da folha (0 a 7) para um jogador olhando no ângulo `angulo` da tela (0 = direita, em radianos, anti-horário). */
 export function direcaoNaTela(angulo: number): number {
   const passo = Math.round(angulo / (Math.PI / 4));
@@ -173,17 +204,27 @@ export function quadroDaFolha(
   direcao: number,
   quadro: number,
 ): { sx: number; sy: number; espelhar: boolean; anim: AnimDaFolha } | null {
-  const espelhar = direcao > 4;
+  let espelhar = direcao > 4;
   const d = espelhar ? 8 - direcao : direcao;
   // No espelho, o lado do mergulho troca.
-  const nome = espelhar
+  let nome = espelhar
     ? anim === "gMergulhoEsq"
       ? "gMergulhoDir"
       : anim === "gMergulhoDir"
         ? "gMergulhoEsq"
         : anim
     : anim;
-  const a = f.anims[nome];
+  if (!f.anims[nome] && /^gMergulho/.test(nome)) {
+    // Só um lado na folha: o outro é o espelho (exato de frente e de costas; de lado, aproximado).
+    nome = nome === "gMergulhoDir" ? "gMergulhoEsq" : "gMergulhoDir";
+    if (d === 0 || d === 4) espelhar = !espelhar;
+  }
+  let a = f.anims[nome];
+  // Ação que a folha não tem: a mais parecida.
+  for (let i = 0; !a && i < 3; i++) {
+    nome = RESERVA[nome] ?? "parado";
+    a = f.anims[nome];
+  }
   if (!a) return null;
   const q = Math.max(0, Math.min(a.quadros - 1, quadro));
   const k = a.inicio + d * a.quadros + q;

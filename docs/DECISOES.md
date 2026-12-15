@@ -3079,3 +3079,12 @@ O dono aprovou testar o caminho do Mixamo com o Blender. Se não gostar, os spri
   - a torcida é gente em miniatura (camisa, cabeça, às vezes os braços para cima ou uma bandeira), com a maioria nas cores do time da casa e, atrás de um dos gols, mais gente do visitante;
   - placas de publicidade em volta do campo, nas cores dos times e do jogo (sem marcas);
   - quatro refletores nos cantos, com brilho.
+
+## Partida em 2.5D, parte 4: sprites do Gemini (decisão do dono, 15/12/2026)
+
+O dono comparou o ChatGPT com o Gemini e ficou com o Gemini. Ele gerou as 7 folhas pedidas (parado, correndo, passe, chute, cabeceio, carrinho e goleiro mergulhando), em 5 direções, com o uniforme em cores chave. Os originais ficam no computador dele, em `Downloads\newbras-ia\gemini\`.
+
+- **Conversão (`ferramentas/sprites/gemini.py`):** recorta cada quadro pelos espaços entre os jogadores e põe todos na mesma escala (o jogador parado vira 1,75 m). Os pés ficam na linha de base, e saltos e mergulhos guardam a altura em relação aos pés do primeiro quadro. A conversão também separa a base e a máscara pelas cores chave, no mesmo formato das folhas do Mixamo. Uma folha só (650 KB) serve aos jogadores, aos goleiros e às duas câmeras.
+- **O que a folha não tem usa a ação mais parecida:** domínio e levantar usam "parado"; queda usa o carrinho; o goleiro agarrando no alto usa o cabeceio; a saída e o "não alcança" usam o mergulho; chutão e arremesso usam chute e passe. O mergulho para o outro lado é o espelho: exato de frente e de costas, aproximado de lado.
+- **Na partida:** a visão 2.5D ganhou "Jogadores: Gemini / Mixamo", para comparar em movimento. O padrão é o Gemini.
+- **Próximo, se o Gemini ficar:** pedir as folhas que faltam no mesmo estilo (goleiro agarrando, no alto e saindo nos pés, domínio, queda, caído e levantando, lateral, comemoração) e a versão da câmera do alto. Depois disso, o Mixamo sai.

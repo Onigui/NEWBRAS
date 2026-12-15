@@ -9,6 +9,7 @@ export type VelocidadeDoAvanco = "lenta" | "normal" | "rapida";
 export type ExibicaoDaPartida = "principais" | "estendidos" | "inteiro";
 export type VisaoDaPartida = "mini" | "25d" | "classico";
 export type CameraDa25D = "tv" | "alto";
+export type ArteDa25D = "gemini" | "mixamo";
 
 export interface Preferencias {
   /** Velocidade com que a partida ao vivo começa. */
@@ -33,6 +34,8 @@ export interface Preferencias {
   moeda: "auto" | "BRL" | "EUR" | "USD" | "GBP";
   /** Como ver a partida: mini-campo, 2.5D ou o modo clássico (só texto). */
   visaoPartida: VisaoDaPartida;
+  /** Na 2.5D: de onde vêm os sprites dos jogadores (Gemini ou Mixamo). */
+  arte25d: ArteDa25D;
   /** Na 2.5D: câmera de TV ou do alto. */
   camera25d: CameraDa25D;
 }
@@ -50,6 +53,7 @@ export const PADRAO: Preferencias = {
   moeda: "auto",
   visaoPartida: "mini",
   camera25d: "tv",
+  arte25d: "gemini",
 };
 
 const CHAVE = "newbras:preferencias";
