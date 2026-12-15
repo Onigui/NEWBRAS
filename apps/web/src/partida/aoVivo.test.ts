@@ -127,7 +127,8 @@ describe("lesão no time do técnico", () => {
     for (let i = 0; i < 400_000 && !c.partida.terminada; i++) {
       agora += 16;
       if (c.passo(agora, 16, "rapida") === "pausa") {
-        if (c.aviso?.includes("machucou")) {
+        // Outro jogador pode se machucar antes (depende da semente): espera o frágil.
+        if (c.aviso?.includes("machucou") && c.partida.machucadosEmCampo("casa").includes(fragil)) {
           parou = true;
           break;
         }
@@ -135,7 +136,7 @@ describe("lesão no time do técnico", () => {
       }
     }
     expect(parou).toBe(true);
-    expect(c.partida.machucadosEmCampo("casa")).toEqual([fragil]);
+    expect(c.partida.machucadosEmCampo("casa")).toContain(fragil);
     c.pular();
     expect(c.partida.terminada).toBe(true);
   });

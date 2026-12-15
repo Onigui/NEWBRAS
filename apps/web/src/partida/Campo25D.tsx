@@ -290,6 +290,10 @@ interface Acao {
   angulo: number;
 }
 
+/** O goleiro está dentro da área dele (onde pode usar as mãos). */
+const naAreaDoGoleiro = (f: { x: number; y: number }) =>
+  (f.x < 16.5 || f.x > COMPRIMENTO - 16.5) && Math.abs(f.y - MEIO_Y) < 20.16;
+
 /** Quanto dura cada ação na tela (segundos), mais curto que a animação inteira do Mixamo. */
 const DURACAO_DA_ACAO: Record<string, number> = {
   passe: 0.7,
@@ -350,6 +354,15 @@ class Animador {
         const recebe = atual.dono !== null ? porId.get(atual.dono) : undefined;
         if (recebe && !recebe.goleiro && antes.dono !== null)
           comecar(recebe.i, "dominio", anguloPara(recebe, antes.bola[0], antes.bola[1]));
+        // O goleiro fica com a bola na área: agarra (no alto, se veio de cruzamento ou de longe).
+        if (recebe?.goleiro && naAreaDoGoleiro(recebe) && antes.dono !== recebe.i) {
+          const veio = Math.hypot(atual.bola[0] - antes.bola[0], atual.bola[1] - antes.bola[1]);
+          comecar(
+            recebe.i,
+            veio > 14 ? "gAgarraAlto" : "gAgarra",
+            anguloPara(recebe, antes.bola[0], antes.bola[1]),
+          );
+        }
       }
       this.ultimo = atual;
     }
@@ -434,6 +447,17 @@ class Animador {
       const ciclo = (a?.duracao ?? 0.83) * Math.min(1.6, Math.max(0.6, 5 / v)) * 1000;
       const quadro = a ? Math.floor((((agora + f.i * 97) % ciclo) / ciclo) * a.quadros) : 0;
       return { anim: "correr", quadro, angulo: Math.atan2(f.vy, f.vx), dx: 0, dy: 0 };
+    }
+    // Goleiro com a bola na área: segurando nas mãos, olhando o campo.
+    if (f.goleiro && f.comBola && naAreaDoGoleiro(f)) {
+      const a = folha?.anims.gAgarra;
+      return {
+        anim: "gAgarra",
+        quadro: a ? a.quadros - 1 : 0,
+        angulo: Math.atan2(MEIO_Y - f.y, COMPRIMENTO / 2 - f.x),
+        dx: 0,
+        dy: 0,
+      };
     }
     const parado = f.goleiro ? "gParado" : "parado";
     const a = folha?.anims[parado];
@@ -752,11 +776,16 @@ function desenhar(
         desenha: () => desenharGol(ctx, proj, lado, t),
       });
   }
-  const pb = Number.isNaN(bolaX) ? null : proj(bolaX, bolaY, 0);
+  // Com o goleiro segurando na área, a bola fica nas mãos dele (na altura do peito), não no pé.
+  const goleiroComBola = figuras.find((f) => f.goleiro && f.comBola && naAreaDoGoleiro(f));
+  const [bolaXv, bolaYv, alturaV] = goleiroComBola
+    ? [goleiroComBola.x, goleiroComBola.y - 0.25, 1.15 * TAMANHO_DOS_JOGADORES * t]
+    : [bolaX, bolaY, altura];
+  const pb = Number.isNaN(bolaXv) ? null : proj(bolaXv, bolaYv, 0);
   if (pb)
     itens.push({
       prof: pb.prof - 0.3,
-      desenha: () => desenharBola(ctx, proj, bolaX, bolaY, altura, t),
+      desenha: () => desenharBola(ctx, proj, bolaXv, bolaYv, alturaV, t),
     });
   itens.sort((a, b) => b.prof - a.prof);
   for (const it of itens) it.desenha();

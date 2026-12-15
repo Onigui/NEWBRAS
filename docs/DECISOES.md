@@ -3088,3 +3088,15 @@ O dono comparou o ChatGPT com o Gemini e ficou com o Gemini. Ele gerou as 7 folh
 - **O que a folha não tem usa a ação mais parecida:** domínio e levantar usam "parado"; queda usa o carrinho; o goleiro agarrando no alto usa o cabeceio; a saída e o "não alcança" usam o mergulho; chutão e arremesso usam chute e passe. O mergulho para o outro lado é o espelho: exato de frente e de costas, aproximado de lado.
 - **Na partida:** a visão 2.5D ganhou "Jogadores: Gemini / Mixamo", para comparar em movimento. O padrão é o Gemini.
 - **Próximo, se o Gemini ficar:** pedir as folhas que faltam no mesmo estilo (goleiro agarrando, no alto e saindo nos pés, domínio, queda, caído e levantando, lateral, comemoração) e a versão da câmera do alto. Depois disso, o Mixamo sai.
+
+## Reposição do goleiro e goleiro com a bola nas mãos (pedido do dono, 15/12/2026)
+
+O dono viu o cruzamento ir direto no goleiro, o goleiro ficar com a bola no pé, e um atacante pegar a bola e fazer o gol. Não era só a falta de animação: no motor, o goleiro com a bola repunha como um jogador de linha. Ele tocava curto para quem estava marcado perto da área, ou com um adversário no caminho; o passe era cortado na área e saía gol. Sem ninguém para receber, ele chegava a sair conduzindo. **15% dos gols** vinham até 15 segundos depois de o goleiro de quem sofreu ter ficado com a bola.
+
+- **Reposição segura:** o goleiro não repõe para quem tem adversário a menos de 7 m perto da área, nem com adversário a menos de 2,5 m da linha do passe.
+- **Chutão:** sem ninguém livre, o goleiro dá o chutão para o meio-campo, a uns 45 a 65 m, mais longe com mais reposição. Quem chegar primeiro fica com a bola; no alto, quem cabeceia melhor leva vantagem. O goleiro nunca sai conduzindo.
+- **Resultado:** de 15% para uns 3% dos gols (200 jogos de teste). Os gols por jogo caíram de 2,49 para 2,35, e o chute com o pé passou a converter um pouco mais (fator 1,24 para 1,28) para voltar à média de um jogo real. O teste do "efeito pequeno" das especialidades passou a usar 120 jogos (com 40, o acaso dava de 1,2 a 1,9).
+- **Na 2.5D:**
+  - o goleiro que fica com a bola na área agarra, saltando quando a bola vem de longe (cruzamento);
+  - enquanto ele segura, a bola fica nas mãos, na altura do peito, e não no pé.
+- **Motor 0.96.0.**
