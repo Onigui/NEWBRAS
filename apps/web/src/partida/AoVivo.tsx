@@ -26,6 +26,7 @@ import { COR_DO_NIVEL, EditorFormacao } from "../components/EditorFormacao";
 import {
   mudarPreferencias,
   usePreferencias,
+  type ArteDa25D,
   type CameraDa25D,
   type VisaoDaPartida,
 } from "../opcoes/preferencias";
@@ -509,6 +510,7 @@ export function AoVivo({
                       cores={cores}
                       numeros={numeros}
                       camera={prefs.camera25d === "alto" ? "alto" : "tv"}
+                      arte={prefs.arte25d === "mixamo" ? "mixamo" : "gemini"}
                       {...(opcoes.formato ? { escala: escalaDoFormato(opcoes.formato) } : {})}
                     />
                   ) : (
@@ -981,12 +983,14 @@ function Vista25D({
   cores,
   numeros,
   camera,
+  arte,
   escala,
 }: {
   exibicao: ReturnType<ControleAoVivo["exibicao"]>;
   cores: Record<LadoCampo, CorTime>;
   numeros: readonly (number | undefined)[];
   camera: CameraDa25D;
+  arte: ArteDa25D;
   escala?: number;
 }) {
   // Perigo: lance com placa ("GOL!", defesa) ou a bola voando no lance congelado perto do gol.
@@ -1005,10 +1009,26 @@ function Vista25D({
         cores={cores}
         numeros={numeros}
         camera={camera}
+        arte={arte}
         perigo={perigo}
         {...(escala ? { escala } : {})}
       />
       <div className="absolute right-2 top-2 flex items-center gap-1">
+        <span className="text-xs text-suave">{t("Jogadores:")}</span>
+        <button
+          type="button"
+          className={botao(arte === "gemini")}
+          onClick={() => mudarPreferencias({ arte25d: "gemini" })}
+        >
+          {t("Gemini")}
+        </button>
+        <button
+          type="button"
+          className={`${botao(arte === "mixamo")} mr-3`}
+          onClick={() => mudarPreferencias({ arte25d: "mixamo" })}
+        >
+          {t("Mixamo")}
+        </button>
         <span className="text-xs text-suave">{t("Câmera:")}</span>
         <button
           type="button"
