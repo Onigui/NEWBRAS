@@ -3107,3 +3107,9 @@ O dono pediu ao Gemini as folhas da câmera do alto. Pedindo do zero, ou anexand
 
 - **Plano B:** a câmera do alto sai das folhas da TV, na conversão (`ferramentas/sprites/gemini.py`). A figura é encurtada na vertical a partir dos pés: de 21° para 55°, um jogador de 1,75 m parece uns 77% da altura. O alto do corpo fica um pouco mais claro, como quem vê de cima. Na distância dessa câmera, a diferença quase não aparece.
 - **As 28 folhas:** a conversão já conhece as 28 folhas pedidas e usa as que estiverem na pasta (pelo número no começo do nome). As que faltam usam a ação mais parecida.
+
+## Sprites: fica só o Gemini (decisão do dono, 15/12/2026)
+
+- **O Mixamo sai:** o dono decidiu ficar com os sprites do Gemini. Saem do repositório as folhas renderizadas do Mixamo, os scripts do Blender e a escolha "Gemini / Mixamo" da partida.
+- **Os arquivos do Mixamo** continuam só no computador do dono (`newbras-privado\mixamo\` e uma cópia solta em `Downloads`), e podem ser apagados quando ele quiser.
+- **O que ficou da fase do Mixamo:** o jeito de pintar por máscara, a escolha da direção com espelho, a redução sem serrilhado e o animador que decide as ações. Tudo isso continua servindo às folhas do Gemini.

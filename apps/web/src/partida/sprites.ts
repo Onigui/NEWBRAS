@@ -1,6 +1,6 @@
 /**
- * Sprites das miniaturas da partida em 2.5D: um jogador genérico, sem rosto, renderizado a partir
- * do Y Bot e das animações de futebol do Mixamo (ver ferramentas/sprites). Cada folha tem a base
+ * Sprites das miniaturas da partida em 2.5D: um jogador genérico, sem rosto, desenhado no Gemini
+ * pelo dono e convertido em ferramentas/sprites/gemini.py. Cada folha tem a base
  * (sombreada, com o uniforme branco) e a máscara (vermelho = camisa, verde = calção, azul =
  * meias). Para cada time, a folha é pintada uma vez com as cores do uniforme.
  *
@@ -19,7 +19,7 @@ export interface AnimDaFolha {
 }
 
 interface FolhaDoIndice {
-  /** Nome dos arquivos (sem "-base.webp"), quando a mesma folha serve a mais de uma câmera. */
+  /** Nome dos arquivos (sem "-base.webp"), de cada câmera. */
   arquivo?: string;
   colunas: number;
   ancora: number;
@@ -34,8 +34,6 @@ interface Indice {
 }
 
 export type TipoDeFolha = "linha" | "goleiro";
-/** De onde vêm os sprites: o Gemini (folhas geradas pelo dono) ou o Mixamo (renderizado no Blender). */
-export type ArteDosSprites = "gemini" | "mixamo";
 
 export interface Uniforme {
   camisa: string;
@@ -57,7 +55,7 @@ export interface FolhaPintada {
 }
 
 const BASE = `${import.meta.env.BASE_URL}sprites/`;
-const indices = new Map<ArteDosSprites, Promise<Indice>>();
+let indice: Promise<Indice> | null = null;
 const imagens = new Map<string, Promise<HTMLImageElement>>();
 const pintadas = new Map<string, FolhaPintada | "carregando">();
 
@@ -134,24 +132,17 @@ export function folhaPintada(
   camera: ModoDaCamera,
   tipo: TipoDeFolha,
   u: Uniforme,
-  arte: ArteDosSprites = "gemini",
 ): FolhaPintada | null {
-  const chave = `${arte}-${camera}-${tipo}-${u.camisa}-${u.calcao}-${u.meia}`;
+  const chave = `${camera}-${tipo}-${u.camisa}-${u.calcao}-${u.meia}`;
   const pronta = pintadas.get(chave);
   if (pronta === "carregando") return null;
   if (pronta) return pronta;
   pintadas.set(chave, "carregando");
-  let indice = indices.get(arte);
-  if (!indice) {
-    indice = fetch(`${BASE}${arte === "gemini" ? "gemini" : "miniaturas"}.json`).then(
-      (r) => r.json() as Promise<Indice>,
-    );
-    indices.set(arte, indice);
-  }
+  indice ??= fetch(`${BASE}gemini.json`).then((r) => r.json() as Promise<Indice>);
   void indice
     .then((ind) => {
       const f = ind.folhas[`${camera}-${tipo}`]!;
-      const nome = f.arquivo ?? `miniaturas-${camera}-${tipo}`;
+      const nome = f.arquivo ?? `gemini-${camera}`;
       return Promise.all([
         ind,
         f,

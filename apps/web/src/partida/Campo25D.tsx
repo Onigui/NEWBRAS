@@ -23,7 +23,6 @@ import {
   direcaoNaTela,
   folhaPintada,
   quadroDaFolha,
-  type ArteDosSprites,
   type FolhaPintada,
   type Uniforme,
 } from "./sprites";
@@ -38,8 +37,6 @@ interface Props {
   cores: { casa: CorTime; fora: CorTime };
   numeros?: readonly (number | undefined)[];
   camera: ModoDaCamera;
-  /** De onde vêm os sprites (Gemini ou Mixamo). */
-  arte?: ArteDosSprites;
   /** Lance de perigo na tela (a câmera aproxima). */
   perigo: boolean;
   /** Coletivo em campo reduzido: metros de verdade por metro do quadro (os jogadores ficam maiores). */
@@ -294,7 +291,7 @@ interface Acao {
 const naAreaDoGoleiro = (f: { x: number; y: number }) =>
   (f.x < 16.5 || f.x > COMPRIMENTO - 16.5) && Math.abs(f.y - MEIO_Y) < 20.16;
 
-/** Quanto dura cada ação na tela (segundos), mais curto que a animação inteira do Mixamo. */
+/** Quanto dura cada ação na tela (segundos), mais curto que a animação inteira. */
 const DURACAO_DA_ACAO: Record<string, number> = {
   passe: 0.7,
   chute: 0.9,
@@ -756,7 +753,6 @@ function desenhar(
         camera,
         f.goleiro ? "goleiro" : "linha",
         uniforme(f.lado, f.goleiro),
-        props.arte ?? "gemini",
       );
       if (folha) {
         desenharSprite(ctx, proj, f, animador.pose(agora, f, [bolaX, bolaY], folha), folha, t);
