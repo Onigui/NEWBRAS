@@ -189,6 +189,17 @@ const RESERVA: Record<string, string> = {
   gChutao: "chute",
   gArremesso: "passe",
   gPerde: "gMergulhoEsq",
+  gRasteira: "gMergulhoEsq",
+  gEspalma: "gAgarraAlto",
+  gLateral: "gParado",
+  drible: "correr",
+  dividida: "carrinho",
+  comemorar: "correr",
+  lamentar: "parado",
+  andar: "correr",
+  aplaudir: "parado",
+  apertoDeMao: "parado",
+  fila: "parado",
 };
 
 /** A direção da folha (0 a 7) para um jogador olhando no ângulo `angulo` da tela (0 = direita, em radianos, anti-horário). */

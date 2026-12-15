@@ -3100,3 +3100,10 @@ O dono viu o cruzamento ir direto no goleiro, o goleiro ficar com a bola no pé,
   - o goleiro que fica com a bola na área agarra, saltando quando a bola vem de longe (cruzamento);
   - enquanto ele segura, a bola fica nas mãos, na altura do peito, e não no pé.
 - **Motor 0.96.0.**
+
+## Câmera do alto com as folhas da TV (15/12/2026)
+
+O dono pediu ao Gemini as folhas da câmera do alto. Pedindo do zero, ou anexando a folha da TV e pedindo outro ângulo, o Gemini devolvia a mesma imagem, sem mudar a câmera.
+
+- **Plano B:** a câmera do alto sai das folhas da TV, na conversão (`ferramentas/sprites/gemini.py`). A figura é encurtada na vertical a partir dos pés: de 21° para 55°, um jogador de 1,75 m parece uns 77% da altura. O alto do corpo fica um pouco mais claro, como quem vê de cima. Na distância dessa câmera, a diferença quase não aparece.
+- **As 28 folhas:** a conversão já conhece as 28 folhas pedidas e usa as que estiverem na pasta (pelo número no começo do nome). As que faltam usam a ação mais parecida.
