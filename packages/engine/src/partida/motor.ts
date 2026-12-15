@@ -1863,6 +1863,9 @@ export class Partida {
           (recuperou === -1 ? 1.2 : 1) *
           (dono.ind.passe === -1 ? 1.6 : dono.ind.passe === 1 ? 0.55 : 1) *
           leitura);
+      // Goleiro (pedido do dono, 15/12): não repõe para quem está marcado perto da área nem com
+      // adversário no caminho. Antes ele tocava curto, o passe era cortado na área e saía gol.
+      if (goleiro && (linha < 2.5 || (livre < 7 && rq.x < 40))) continue;
       opcoes.push({ c, rq, dist, linha, livre, nota });
     }
     const profundidade = goleiro
@@ -1878,7 +1881,9 @@ export class Partida {
             (saindo ? perfil.saidaLonga ** 0.5 : 1),
         );
     if (!opcoes.length && !profundidade) {
-      this.conduzir(dono, q);
+      // O goleiro não sai conduzindo: sem ninguém livre, dá o chutão.
+      if (goleiro) this.chutao(dono, q);
+      else this.conduzir(dono, q);
       return;
     }
     if (profundidade) {
@@ -1889,7 +1894,8 @@ export class Partida {
       }
     }
     if (!opcoes.length) {
-      this.conduzir(dono, q);
+      if (goleiro) this.chutao(dono, q);
+      else this.conduzir(dono, q);
       return;
     }
     const escolha = this.rng.weighted(opcoes, (o) => o.nota ** 2);
@@ -2124,6 +2130,56 @@ export class Partida {
     this.ultimoPasse = { de: dono, t: this.t };
     this.bolaSolta(alvo);
     this.acaoEm = this.t + Math.max(1, Math.round((lance.distancia * this.escala) / 18));
+  }
+
+  /**
+   * Chutão do goleiro: a bola vai longe, para o meio-campo, e quem chegar primeiro fica com ela
+   * (no alto, quem cabeceia melhor leva vantagem).
+   */
+  private chutao(goleiro: Atleta, q: Ponto): void {
+    const direita = this.paraDireita(goleiro.lado);
+    const time = this.times[goleiro.lado];
+    const alcance = 45 + 20 * (this.sub(goleiro, "reposicao") / 100);
+    const ponto = noQuadro(
+      {
+        x: Math.min(COMPRIMENTO - 25, q.x + this.rng.float(alcance - 10, alcance + 5)),
+        y: this.rng.float(14, LARGURA - 14),
+      },
+      direita,
+    );
+    time.est.passes++;
+    goleiro.est.passes++;
+    this.passeNoCampo(goleiro);
+    const nosso = this.maisPertoDe(this.emCampoDe(goleiro.lado), ponto);
+    const deles = this.maisPertoDe(this.emCampoDe(outro(goleiro.lado)), ponto);
+    const ganha =
+      nosso &&
+      (!deles ||
+        this.rng.chance(
+          limitar(
+            0.5 +
+              (this.aereo(nosso) - this.aereo(deles)) / 150 +
+              (distancia(deles.pos, ponto) - distancia(nosso.pos, ponto)) / 40,
+            0.2,
+            0.8,
+          ),
+        ));
+    const quem = ganha ? nosso : deles;
+    this.gravarPasse(goleiro, quem ?? goleiro, ponto, !!ganha);
+    this.ultimoPasse = null;
+    const voo = Math.max(2, Math.round((distancia(goleiro.pos, ponto) * this.escala) / 22));
+    if (quem) {
+      if (ganha) {
+        time.est.passesCertos++;
+        goleiro.est.passesCertos++;
+      }
+      quem.pos = { ...ponto };
+      this.darBola(quem);
+      this.acaoEm = this.t + voo + 1;
+      return;
+    }
+    this.bolaSolta(ponto);
+    this.acaoEm = this.t + voo;
   }
 
   private conduzir(dono: Atleta, q: Ponto): void {
@@ -3062,7 +3118,7 @@ export class Partida {
       // Habilidade contra a marcação de quem está perto: craque contra zaga forte vale menos.
       const defesaPerto = this.marcacaoPerto(dono, this.emCampoDe(defesa));
       // Menos chutes, mais bem escolhidos: cada um converte um pouco mais (calibração com times reais).
-      xg *= (habilidade / Math.max(40, defesaPerto)) ** 1.6 * (tipo === "cabeca" ? 1.08 : 1.24);
+      xg *= (habilidade / Math.max(40, defesaPerto)) ** 1.6 * (tipo === "cabeca" ? 1.08 : 1.28);
       // Quem já marcou passa a ser vigiado de perto: o terceiro gol do mesmo jogador é raro.
       xg *= 0.62 ** dono.est.gols;
     }

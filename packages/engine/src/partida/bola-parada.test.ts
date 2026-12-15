@@ -114,7 +114,7 @@ describe("pênalti (defesas e o goleiro que se joga)", () => {
     let penaltis = 0;
     let defendidos = 0;
     let gols = 0;
-    for (let i = 0; i < 300 && defendidos < 2; i++) {
+    for (let i = 0; i < 300 && (defendidos < 2 || gols <= defendidos); i++) {
       const r = simularPartida({
         semente: `pen${i}`,
         casa: timeDeTeste("A", 75),
