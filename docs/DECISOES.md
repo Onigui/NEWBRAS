@@ -3156,3 +3156,25 @@ As folhas novas (andar, fila, aperto de mão, aplaudir, comemorar, lamentar) gan
   - toda cena tem "Pular a cena" (no fim, "Ver as estatísticas"), e "Continuar" ou a barra de espaço também pulam;
   - a opção "Cenas da partida em 2.5D" (ligada por padrão) desliga todas;
   - as cenas não aparecem com "Menos movimento" nem nos coletivos.
+
+## Partida em 2.5D, parte 7: ajustes pedidos pelo dono e testes que vigiam a tela (16/12/2026)
+
+O dono viu as cenas e pediu ajustes. Também perguntou por que os testes não pegaram esses problemas.
+
+- **Por que os testes não pegaram:** eles conferiam o motor e as regras de cada peça, mas não o encontro entre a tela e o resto. Ninguém testava se o placar e a narração esperam a bola, nem a distância entre dois jogadores numa animação. Daqui para frente, **toda correção visual vem com um teste automático da regra** (tempo ou distância), na peça de lógica que a tela usa, e roda no `pnpm check` como os outros.
+- **Gol anunciado antes da bola entrar (corrigido):**
+  - **Causa:** o motor marca o gol no segundo do chute. A tela segurava o "GOL!" até a bola chegar, mas a narração, o placar, o som e a comemoração na 2.5D liam o motor direto.
+  - **Correção:** o controle da partida ao vivo guarda os lances do chute em voo e o placar da tela (`placar`) e só os solta quando a bola chega.
+  - **O mesmo vale para o fim do tempo:** o lance do último segundo aparece inteiro antes do aviso do intervalo e do fim de jogo.
+  - **Teste novo** ("o gol na tela"): em três partidas, a bola voando nunca muda o placar da tela, e o gol só aparece com a bola dentro do gol.
+- **Cumprimento na entrada (corrigido):** o juiz e o primeiro da fila davam a mão a mais de 2 m. Agora os dois dão um passo à frente da fila, se cumprimentam a 0,95 m, de frente um para o outro, e voltam. Um teste confere a distância e o rosto a rosto.
+- **Contato nas disputas (melhorado):**
+  - **Problema:** no motor, quem desarma ou faz a falta pode estar a até uns 3 m do adversário, e na tela a dividida acontecia no vazio.
+  - **Correção:** o corpo de quem entra na bola vai até encostar no adversário durante a ação e volta suave para a posição do motor no fim. Na dividida encosta a 0,75 m; no carrinho, a 0,35 m. Acima de 6 m não puxa.
+  - O módulo `contato25d.ts` tem testes para o encostar, para o começo e o fim sem pulo e para o limite.
+  - **Limite:** o motor não guarda a disputa corpo a corpo segundo a segundo. O que dá para fazer com o que temos é aproximar os corpos na hora do lance.
+- **Rastro da bola na 2.5D (novo):** um traço que afina e some atrás da bola quando ela anda rápido (passe longo, cruzamento, chute), na altura em que ela está. Some quando a bola é reposta ou está nas mãos do goleiro.
+- **Anotado para a fase certa (não antecipado):**
+  - **Árbitro durante o jogo:** o dono quer ver mais para frente. Dá para fazer com o mesmo sprite do trio das cenas: o juiz acompanha a jogada na diagonal, a uns 15 m da bola, e os assistentes correm na linha do impedimento. Entra no acabamento da 2.5D (16f), se o dono aprovar ao ver.
+  - **Escolhas do jeito de jogar no novo jogo (16d):** na criação do jogo, uma etapa com as escolhas que hoje são padrões das Opções, cada uma com exemplo e explicação do que muda. São elas: a visão da partida (miniaturas ou 2.5D, com a câmera), a velocidade e a exibição (jogo inteiro ou lances), as cenas da 2.5D, as especialidades na partida e os sons. Tudo continua mudável depois nas Opções. Cabe na apresentação para jogadores novos da 16d.
+  - **Modo história (17i):** as mesmas escolhas aparecem no começo do modo história.
