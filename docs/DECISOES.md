@@ -3206,3 +3206,45 @@ O dono mandou uma lista grande e ela foi dividida em duas levas. Esta é a prime
   - Na tela do time aparece "Fulano entra no lugar de Beltrano na próxima bola parada". As trocas da CPU por cansaço e as táticas seguem a mesma regra. A troca por lesão continua na hora, porque o jogo para pela lesão.
   - **Teste:** pedir a troca não mexe na jogada, e ela entra no segundo em que o jogo para.
   - **Ajuste:** como as trocas da CPU agora esperam a parada, os gols por jogo caíram de 2,20 para 2,195 no teste. O fator do chute de pé subiu de 1,28 para 1,29.
+
+## Partida em 2.5D, parte 9: leva 2 dos ajustes, o motor (primeira parte) (16/12/2026)
+
+Segunda leva da lista do dono, a do motor (versão 0.98.0), com as regras revistas.
+
+**As regras do futebol no motor:**
+
+| Regra                                                                                                                      | Situação                                    |
+| -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| Barreira a 9,15 m; atacante a mais de 1 m da barreira                                                                      | já existia                                  |
+| Adversários a 9,15 m na falta e no escanteio, a 2 m no lateral, fora da área no tiro de meta                               | já existia                                  |
+| Pênalti (regra 14): goleiro na linha, os outros fora da área, do arco e atrás da marca; cobrado mesmo com o tempo esgotado | já existia                                  |
+| Impedimento; segundo amarelo vira vermelho; vermelho direto                                                                | já existia                                  |
+| 5 trocas em 3 paradas mais o intervalo; troca só com o jogo parado                                                         | feito na parte 8                            |
+| Acréscimo pelas paradas; prorrogação; disputa de pênaltis                                                                  | já existia                                  |
+| Recuo de bola (regra 12): o goleiro não pega com a mão o passe de um companheiro                                           | **feito agora**                             |
+| Tiro de meta com a bola no chão (antes o goleiro aparecia segurando)                                                       | **feito agora**                             |
+| Goleiro com a bola nas mãos no máximo 8 segundos (regra nova: escanteio para o adversário)                                 | **vigiado por teste** (o motor solta antes) |
+| Lei da vantagem, bola ao chão depois de parar por lesão, tiro livre indireto, cobrança rápida de falta                     | **falta**, próximas partes da leva 2        |
+
+- **Mãos do goleiro:** o motor sabe quando o goleiro está com a bola nas mãos (`maos` no quadro da tela). Isso só acontece quando ele a pega de um lance do adversário, dentro da área dele. Na 2.5D, ele só agarra e só segura a bola nessa hora. No recuo e no tiro de meta joga com os pés, e o chutão de bate-pronto e o arremesso só saem com a bola nas mãos.
+- **Quem domina não fica mais parado esperando a marcação:**
+  - **Causa:** depois de dominar, o jogador esperava de 2 a 4 segundos parado ("olhando o jogo") até a ação seguinte, e às vezes o marcador chegava antes.
+  - **Correção:** agora, com espaço (ninguém a menos de 7 m), ele avança com a bola no passo. Com o adversário perto, protege a bola, e a disputa continua sendo decidida pelo motor na hora da ação.
+  - **Primeira tentativa, desfeita:**
+    - deixar o portador fugir de quem chegava fez os gols irem de 2 para 9 por jogo, porque os desarmes do motor contam com o portador no lugar;
+    - fazer a decisão sair na hora em que a marcação encostava levou os gols a 3,1 e as faltas a 47 por jogo.
+  - **Resultado:** num lote de 60 jogos, 2,20 gols e 23,7 chutes por jogo (antes, 2,05 e 22,2), dentro das metas.
+  - **Teste:** dos segundos em que um adversário vem chegando de longe, o portador ficava parado em 98%; agora fica em uns 12% (perto da linha de fundo ou da lateral).
+- **Sincronia dos gestos com a bola (2.5D, `sincronia25d.ts`):**
+  - Cada animação de toque tem o quadro de contato marcado. O gesto é agendado para esse quadro cair na hora em que a bola sai (chute, passe, cruzamento) ou chega (domínio, agarrar).
+  - **No chute:** a bola espera 150 ms no pé enquanto a perna arma (`PREPARO_DO_CHUTE`), e o corpo vai até a bola.
+  - **No cruzamento:** quem cruza toca na saída e quem cabeceia toca quando a bola chega nele.
+  - **No passe:** quem recebe domina quando a bola chega, e não quando ela sai do outro pé. A tela mede quanto cada quadro do motor está durando para saber a hora.
+  - **O goleiro:** decide no momento do chute (antes, só com a bola a 9 m) e se joga para tocar junto com a bola. Era o "goleiro pulando depois do lance".
+  - **Teste:** o toque cai na hora da bola, com tempo de sobra ou não.
+  - **Ajuste:** o preparo do chute e os lances a mais deixavam a partida por lances na velocidade rápida um pouco acima dos 3 minutos. O ritmo do lance na rápida subiu de 4,5 para 4,8.
+- **Teste novo (`regras.test.ts`):** o goleiro não segura mais de 8 segundos e não usa as mãos no recuo nem no tiro de meta, e o portador não fica parado esperando a marcação.
+- **Folhas novas do Gemini (29 a 39):** o conversor e o jogo já estão prontos:
+  - versões viradas para a esquerda (3 linhas) do aperto de mão, do chute, do passe, do chutão e do arremesso, para o espelho não trocar a mão ou o pé;
+  - disputa de ombro, desarmado tropeçando, cabeceio disputado, andar de costas e passo lateral.
+    Enquanto não chegam, vale a ação mais parecida.
