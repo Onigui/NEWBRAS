@@ -174,6 +174,14 @@ export function Opcoes() {
             "Quando uma especialidade decide o lance, o jogador ganha um destaque rápido antes de a bola sair.",
           )}
         />
+        <Marcar
+          valor={p.cenas25d}
+          onMudar={(cenas25d) => mudarPreferencias({ cenas25d })}
+          rotulo={t("Cenas da partida em 2.5D")}
+          dica={t(
+            "Na visão 2.5D: a entrada dos times em campo, a saída e a volta do intervalo e o fim de jogo. Cada cena pode ser pulada.",
+          )}
+        />
       </section>
       <section className="grid gap-6 md:grid-cols-2">
         <ListaDeAtalhos titulo={t("Atalhos na carreira")} atalhos={ATALHOS_DA_CARREIRA} />
