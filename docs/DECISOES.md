@@ -3132,3 +3132,27 @@ O dono colocou as 21 folhas que faltavam (08 a 28). Com as 7 primeiras, o jogo a
   - **Defesa:** quando o goleiro ainda não estava no voo, espalma ou faz a defesa rasteira.
   - Ao abrir a 2.5D no meio do jogo, os lances antigos não são repetidos.
 - **Próximo:** as cenas fora do lance (entrada em campo em fila, aperto de mão, intervalo, volta e fim de jogo com aplausos), com o árbitro como o mesmo jogador pintado de outra cor.
+
+## Partida em 2.5D, parte 6: cenas de entrada, intervalo e fim de jogo (16/12/2026)
+
+As folhas novas (andar, fila, aperto de mão, aplaudir, comemorar, lamentar) ganharam as cenas fora do lance. Cada cena é uma coreografia fixa (`apps/web/src/partida/cenas25d.ts`), sem sorteio e sem mexer no motor.
+
+- **O túnel** fica no meio da lateral embaixo da câmera de TV, como na transmissão: os times saem de costas para a câmera e se perfilam de frente para ela.
+- **Entrada (14,5 s):**
+  1. O trio de arbitragem sai na frente; cada time sai em fila, com o goleiro na ponta.
+  2. Os times se perfilam ao lado do trio, com a câmera aproximando.
+  3. O juiz cumprimenta o primeiro da fila da casa.
+  4. Todos aplaudem a torcida.
+  5. A tela escurece e clareia no pontapé inicial.
+  6. A partida só começa quando a cena acaba ou é pulada.
+- **Intervalo:** quando a partida para no intervalo (ou antes da prorrogação), os jogadores e o trio andam para o túnel e o campo esvazia enquanto o técnico faz as mudanças.
+- **Volta:** no "Continuar", os times voltam correndo do túnel para as posições do reinício e a tela corta para a bola rolando.
+- **Fim de jogo:**
+  1. Quem ganhou comemora e quem perdeu lamenta (no empate, todos aplaudem).
+  2. Depois todos aplaudem a torcida e saem pelo túnel.
+  3. As estatísticas abrem quando a cena acaba; antes, abriam direto.
+- **Árbitros:** aparecem só nas cenas, com o mesmo sprite, numa cor que não confunde com os dois times nem com os goleiros. O árbitro durante o jogo fica para depois, se o dono quiser.
+- **Controle:**
+  - toda cena tem "Pular a cena" (no fim, "Ver as estatísticas"), e "Continuar" ou a barra de espaço também pulam;
+  - a opção "Cenas da partida em 2.5D" (ligada por padrão) desliga todas;
+  - as cenas não aparecem com "Menos movimento" nem nos coletivos.

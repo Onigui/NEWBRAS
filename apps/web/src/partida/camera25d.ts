@@ -102,13 +102,15 @@ export function seguir(
   bola: readonly [number, number],
   perigo: boolean,
   dt: number,
+  /** Nas cenas (entrada, fim), a aproximação vem da cena. */
+  zoomDaCena?: number,
 ): EstadoDaCamera {
   const [bx, by] = bola;
   if (Number.isNaN(bx) || Number.isNaN(by)) return e;
   const k = 1 - Math.exp(-dt / 450);
   const kZoom = 1 - Math.exp(-dt / 700);
   const pertoDoGol = bx < 24 || bx > COMPRIMENTO - 24;
-  const zoomAlvo = perigo ? 1.45 : pertoDoGol ? 1.18 : 1;
+  const zoomAlvo = zoomDaCena ?? (perigo ? 1.45 : pertoDoGol ? 1.18 : 1);
   return {
     cx: e.cx + (bx - e.cx) * k,
     cy: e.cy + (by - e.cy) * k,

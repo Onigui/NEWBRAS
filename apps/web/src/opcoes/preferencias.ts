@@ -35,6 +35,8 @@ export interface Preferencias {
   visaoPartida: VisaoDaPartida;
   /** Na 2.5D: câmera de TV ou do alto. */
   camera25d: CameraDa25D;
+  /** Na 2.5D: a entrada dos times, a saída e a volta do intervalo e o fim de jogo. */
+  cenas25d: boolean;
 }
 
 export const PADRAO: Preferencias = {
@@ -50,6 +52,7 @@ export const PADRAO: Preferencias = {
   moeda: "auto",
   visaoPartida: "mini",
   camera25d: "tv",
+  cenas25d: true,
 };
 
 const CHAVE = "newbras:preferencias";

@@ -30,6 +30,7 @@ import {
   type VisaoDaPartida,
 } from "../opcoes/preferencias";
 import { Campo25D } from "./Campo25D";
+import type { TipoDeCena } from "./cenas25d";
 import { Escudo } from "../components/Escudo";
 import { Botao, estiloCampo } from "../editor/ui";
 import { PainelDeTatica } from "../components/PainelDeTatica";
@@ -144,8 +145,15 @@ export function AoVivo({
   espera = false,
   historicoDe,
 }: Props) {
-  const ao = usePartidaAoVivo(opcoes, espera);
+  const prefs = usePreferencias();
+  // Cenas da 2.5D (entrada em campo, intervalo, fim de jogo): na visão 2.5D, sem "menos movimento"
+  // e fora dos coletivos. A entrada segura a partida até acabar (ou ser pulada).
+  const comCenas =
+    prefs.visaoPartida === "25d" && prefs.cenas25d && !prefs.menosMovimento && !opcoes.formato;
+  const [cena, setCena] = useState<TipoDeCena | null>(() => (comCenas ? "entrada" : null));
+  const ao = usePartidaAoVivo(opcoes, espera || cena === "entrada");
   const { controle: estado, partida } = ao;
+  const noIntervalo = !ao.rodando && !estado.resultado && acabouDeVirOIntervalo(estado.eventos);
   const [todos, setTodos] = useState(false);
   const [aba, setAba] = useState<AbaPrincipal>("aovivo");
   const [abaDoJogo, setAbaDoJogo] = useState<AbaDoJogo>("lances");
@@ -153,6 +161,27 @@ export function AoVivo({
   const [notasDe, setNotasDe] = useState<LadoCampo>(humano ?? "casa");
   // Jogador clicado nas notas: os mapas abrem nele (16c).
   const [mapaDe, setMapaDe] = useState("");
+  /** Continuar: no intervalo da 2.5D, os times voltam a campo antes da bola rolar. */
+  const continuar = () => {
+    if (cena === "entrada" || cena === "volta") {
+      setCena(null);
+      if (cena === "volta") ao.continuar();
+      return;
+    }
+    if (comCenas && noIntervalo) {
+      setCena("volta");
+      return;
+    }
+    ao.continuar();
+  };
+  const acabouACena = () => {
+    setCena(null);
+    if (cena === "volta") ao.continuar();
+    if (cena === "fim") {
+      setAba("jogo");
+      setAbaDoJogo("estatisticas");
+    }
+  };
   const fimDoJogo = !!estado.resultado;
   const abas: AbaPrincipal[] = [
     "aovivo",
@@ -169,7 +198,7 @@ export function AoVivo({
       ao.pausar();
       pausadoPelaAba.current = true;
     }
-    if (nova === "aovivo" && pausadoPelaAba.current && !ao.rodando) ao.continuar();
+    if (nova === "aovivo" && pausadoPelaAba.current && !ao.rodando) continuar();
     if (nova === "aovivo") pausadoPelaAba.current = false;
     setAba(nova);
   };
@@ -184,8 +213,12 @@ export function AoVivo({
     // Ajuste de estado durante a renderização (sem efeito): acontece uma vez por marco.
     setMarcoVisto(marco);
     if (marco === "fim") {
-      setAba("jogo");
-      setAbaDoJogo("estatisticas");
+      // Na 2.5D, a cena do fim de jogo vem antes das estatísticas.
+      if (comCenas && ativa === "aovivo") setCena("fim");
+      else {
+        setAba("jogo");
+        setAbaDoJogo("estatisticas");
+      }
     } else setAba("time");
   }
   const times: Record<LadoCampo, TimePartida> = { casa: opcoes.casa, fora: opcoes.fora };
@@ -193,7 +226,6 @@ export function AoVivo({
     () => new Map([...opcoes.casa.jogadores, ...opcoes.fora.jogadores].map((j) => [j.id, j])),
     [opcoes],
   );
-  const prefs = usePreferencias();
   const visao = prefs.visaoPartida;
   const classico = visao === "classico";
   const contexto = {
@@ -247,7 +279,7 @@ export function AoVivo({
         return;
       e.preventDefault();
       if (ao.rodando) ao.pausar();
-      else ao.continuar();
+      else continuar();
     };
     window.addEventListener("keydown", tecla);
     return () => window.removeEventListener("keydown", tecla);
@@ -367,7 +399,7 @@ export function AoVivo({
               {t("Pausar (espaço)")}
             </Botao>
           ) : (
-            <Botao variante="primario" onClick={ao.continuar}>
+            <Botao variante="primario" onClick={continuar}>
               {t("Continuar (espaço)")}
             </Botao>
           )}
@@ -425,7 +457,7 @@ export function AoVivo({
                 variante="primario"
                 onClick={() => {
                   estado.responderPlano(true);
-                  ao.continuar();
+                  continuar();
                 }}
               >
                 {t("Usar o plano {plano}", { plano: estado.sugestao.plano })}
@@ -434,7 +466,7 @@ export function AoVivo({
                 variante="secundario"
                 onClick={() => {
                   estado.responderPlano(false);
-                  ao.continuar();
+                  continuar();
                 }}
               >
                 {t("Seguir no plano {plano}", { plano: partida.planoAtivo(estado.sugestao.lado) })}
@@ -511,6 +543,11 @@ export function AoVivo({
                       camera={prefs.camera25d === "alto" ? "alto" : "tv"}
                       eventos={estado.eventos}
                       emCampo={emCampo}
+                      cena={
+                        espera ? null : (cena ?? (comCenas && noIntervalo ? "intervalo" : null))
+                      }
+                      vencedor={vencedorDe(partida.placar, estado.resultado?.penaltis)}
+                      onFimDaCena={acabouACena}
                       {...(opcoes.formato ? { escala: escalaDoFormato(opcoes.formato) } : {})}
                     />
                   ) : (
@@ -977,6 +1014,29 @@ function Gritos({
   );
 }
 
+/**
+ * A partida parou no intervalo (ou antes da prorrogação): o último lance de jogo foi o fim do
+ * período. Depois dele o motor já registra o reinício e as mudanças da CPU, que não contam.
+ */
+function acabouDeVirOIntervalo(eventos: readonly Evento[]): boolean {
+  for (let k = eventos.length - 1; k >= 0; k--) {
+    const tipo = eventos[k]!.tipo;
+    if (tipo === "intervalo" || tipo === "fim-tempo-normal") return true;
+    if (!["reinicio", "inicio-prorrogacao", "mudanca-tatica", "substituicao"].includes(tipo))
+      return false;
+  }
+  return false;
+}
+
+/** Quem ganhou o jogo (nos pênaltis, se empatou); null no empate. */
+function vencedorDe(
+  placar: readonly [number, number],
+  penaltis?: readonly [number, number],
+): LadoCampo | null {
+  const [c, f] = penaltis && placar[0] === placar[1] ? penaltis : placar;
+  return c > f ? "casa" : f > c ? "fora" : null;
+}
+
 /** A partida em 2.5D: as miniaturas no campo em perspectiva e a escolha da câmera (TV ou do alto). */
 function Vista25D({
   exibicao,
@@ -985,6 +1045,9 @@ function Vista25D({
   camera,
   eventos,
   emCampo,
+  cena,
+  vencedor,
+  onFimDaCena,
   escala,
 }: {
   exibicao: ReturnType<ControleAoVivo["exibicao"]>;
@@ -993,6 +1056,9 @@ function Vista25D({
   camera: CameraDa25D;
   eventos: readonly Evento[];
   emCampo: readonly (string | null | undefined)[];
+  cena: TipoDeCena | null;
+  vencedor: LadoCampo | null;
+  onFimDaCena: () => void;
   escala?: number;
 }) {
   // Perigo: lance com placa ("GOL!", defesa) ou a bola voando no lance congelado perto do gol.
@@ -1013,9 +1079,19 @@ function Vista25D({
         camera={camera}
         eventos={eventos}
         emCampo={emCampo}
+        cena={cena ? { tipo: cena, vencedor, onFim: onFimDaCena } : null}
         perigo={perigo}
         {...(escala ? { escala } : {})}
       />
+      {cena && cena !== "intervalo" && (
+        <button
+          type="button"
+          className="absolute bottom-2 right-2 rounded bg-placar/80 px-2 py-1 text-xs font-bold text-giz hover:bg-placar"
+          onClick={onFimDaCena}
+        >
+          {cena === "fim" ? t("Ver as estatísticas") : t("Pular a cena")}
+        </button>
+      )}
       <div className="absolute right-2 top-2 flex items-center gap-1">
         <span className="text-xs text-suave">{t("Câmera:")}</span>
         <button

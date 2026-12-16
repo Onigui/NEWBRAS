@@ -18,6 +18,13 @@ import {
   type NaTela,
 } from "./camera25d";
 import type { Evento } from "@newbras/engine";
+import {
+  ARBITROS,
+  DURACAO_DA_CENA,
+  quadroDaCena,
+  type QuadroDaCena,
+  type TipoDeCena,
+} from "./cenas25d";
 import { desenharEstadio } from "./estadio25d";
 import type { CorTime } from "./MiniCampo";
 import {
@@ -46,6 +53,11 @@ interface Props {
   perigo: boolean;
   /** Coletivo em campo reduzido: metros de verdade por metro do quadro (os jogadores ficam maiores). */
   escala?: number;
+  /**
+   * Cena fora do lance (entrada em campo, saída e volta do intervalo, fim de jogo). Enquanto ela
+   * roda, o campo mostra a coreografia em vez do quadro da partida; `onFim` avisa quando acaba.
+   */
+  cena?: { tipo: TipoDeCena; vencedor?: "casa" | "fora" | null; onFim?: () => void } | null;
 }
 
 const COMPRIMENTO = 105;
@@ -273,6 +285,10 @@ interface Figura {
   /** Para onde anda, em metros por segundo (do quadro anterior para o atual). */
   vx: number;
   vy: number;
+  /** Juiz ou assistente (só nas cenas). */
+  arbitro?: boolean;
+  /** Pose decidida pela cena (sem o animador). */
+  poseFixa?: Pose;
 }
 
 /** O que um jogador está fazendo agora: a animação, o quadro e para onde olha (ângulo no campo). */
@@ -785,6 +801,8 @@ function desenhar(
   props: Props,
   estado: EstadoDaCamera,
   animador: Animador,
+  daCena: QuadroDaCena | null,
+  escuro: number,
 ) {
   const { anterior, atual, fracao, altura, cores, numeros = [], camera, escala = 1 } = props;
   const cam = cameraDoModo(camera, estado);
@@ -807,7 +825,26 @@ function desenhar(
     const b = atual.posicoes[i] ?? NaN;
     return Number.isNaN(a) ? b : a + (b - a) * fracao;
   };
-  for (let i = 0; i < porTime * 2; i++) {
+  for (const a of daCena?.atores ?? []) {
+    const p = proj(a.x, a.y, 0);
+    if (!p) continue;
+    figuras.push({
+      i: a.i,
+      x: a.x,
+      y: a.y,
+      prof: p.prof,
+      lado: a.i >= porTime && a.i < ARBITROS ? "fora" : "casa",
+      goleiro: a.i === 0 || a.i === porTime,
+      comBola: false,
+      vx: 0,
+      vy: 0,
+      arbitro: a.i >= ARBITROS,
+      poseFixa: { anim: a.anim, quadro: 0, angulo: a.angulo, dx: 0, dy: 0 },
+    });
+  }
+  // Na cena, a tempo de cada ator vai no quadro (convertido pela duração da animação na folha).
+  const tempos = new Map(daCena?.atores.map((a) => [a.i, a]) ?? []);
+  for (let i = 0; i < (daCena ? 0 : porTime * 2); i++) {
     const x = mistura(i * 2);
     const y = mistura(i * 2 + 1);
     if (Number.isNaN(x) || Number.isNaN(y)) continue;
@@ -832,11 +869,13 @@ function desenhar(
   const bolaX = ax + (bx - ax) * fracao;
   const bolaY = ay + (by - ay) * fracao;
   const agora = performance.now();
-  animador.atualizar(agora, props, figuras, [bolaX, bolaY]);
+  if (!daCena) animador.atualizar(agora, props, figuras, [bolaX, bolaY]);
   // Uniformes: camisa e calção do time; o goleiro de cada time numa cor que não confunde.
   const gCasa = corDeGoleiro([cores.casa.fundo, cores.fora.fundo]);
   const gFora = corDeGoleiro([cores.casa.fundo, cores.fora.fundo], gCasa);
-  const uniforme = (lado: "casa" | "fora", goleiro: boolean): Uniforme => {
+  const juiz = corDeArbitro([cores.casa.fundo, cores.fora.fundo, gCasa, gFora]);
+  const uniforme = (lado: "casa" | "fora", goleiro: boolean, arbitro = false): Uniforme => {
+    if (arbitro) return { camisa: juiz, calcao: "#15181c", meia: "#15181c" };
     const c = cores[lado];
     if (goleiro) {
       const g = lado === "casa" ? gCasa : gFora;
@@ -849,13 +888,22 @@ function desenhar(
     desenha: () => {
       const folha = folhaPintada(
         camera,
-        f.goleiro ? "goleiro" : "linha",
-        uniforme(f.lado, f.goleiro),
+        f.goleiro && !f.arbitro ? "goleiro" : "linha",
+        uniforme(f.lado, f.goleiro, f.arbitro),
       );
       if (folha) {
-        desenharSprite(ctx, proj, f, animador.pose(agora, f, [bolaX, bolaY], folha), folha, t);
+        const ator = tempos.get(f.i);
+        const pose =
+          f.poseFixa && ator
+            ? {
+                ...f.poseFixa,
+                quadro: quadroDaCenaNaFolha(folha, ator.anim, ator.tempo, ator.repete),
+              }
+            : animador.pose(agora, f, [bolaX, bolaY], folha);
+        desenharSprite(ctx, proj, f, pose, folha, t);
         return;
       }
+      if (f.arbitro) return;
       // Até as folhas carregarem: a miniatura desenhada.
       const cor = cores[f.lado];
       const n = numeros[f.i] ?? (f.i % porTime) + 1;
@@ -875,7 +923,7 @@ function desenhar(
   const [bolaXv, bolaYv, alturaV] = goleiroComBola
     ? [goleiroComBola.x, goleiroComBola.y - 0.25, 1.15 * TAMANHO_DOS_JOGADORES * t]
     : [bolaX, bolaY, altura];
-  const pb = Number.isNaN(bolaXv) ? null : proj(bolaXv, bolaYv, 0);
+  const pb = Number.isNaN(bolaXv) || daCena ? null : proj(bolaXv, bolaYv, 0);
   if (pb)
     itens.push({
       prof: pb.prof - 0.3,
@@ -897,6 +945,37 @@ function desenhar(
   luz.addColorStop(1, "rgba(0, 0, 0, 0.45)");
   ctx.fillStyle = luz;
   ctx.fillRect(0, 0, w, h);
+  // Corte da cena para o pontapé inicial: a tela escurece e clareia.
+  if (escuro > 0) {
+    ctx.fillStyle = `rgba(4, 7, 10, ${Math.min(1, escuro)})`;
+    ctx.fillRect(0, 0, w, h);
+  }
+}
+
+/** O quadro da animação da cena, pelos segundos já tocados e a duração dela na folha. */
+function quadroDaCenaNaFolha(
+  folha: FolhaPintada,
+  anim: string,
+  tempo: number,
+  repete: boolean,
+): number {
+  const a = folha.anims[anim];
+  if (!a) return 0;
+  const k = Math.floor((tempo / Math.max(0.1, a.duracao)) * a.quadros);
+  return repete ? k % a.quadros : Math.min(a.quadros - 1, k);
+}
+
+/** Cor do juiz: a mais longe das camisas dos dois times e dos goleiros. */
+function corDeArbitro(evitar: readonly string[]): string {
+  const dist = (a: string, b: string) => {
+    const [r1, g1, b1] = rgb(a);
+    const [r2, g2, b2] = rgb(b);
+    return Math.hypot(r1 - r2, g1 - g2, b1 - b2);
+  };
+  return ["#15181c", "#f0d419", "#d6336c", "#3a8ee6"].sort(
+    (a, b) =>
+      Math.min(...evitar.map((e) => dist(b, e))) - Math.min(...evitar.map((e) => dist(a, e))),
+  )[0]!;
 }
 
 export function Campo25D(props: Props) {
@@ -905,6 +984,15 @@ export function Campo25D(props: Props) {
   const animador = useRef(new Animador());
   const ultimo = useRef<number | null>(null);
   const tamanho = useRef({ w: 0, h: 0, dpr: 1 });
+  const atuais = useRef(props);
+  // A cena em andamento: quando começou, de onde os jogadores partiram e se o fim já foi avisado.
+  const cena = useRef<{
+    tipo: TipoDeCena | null;
+    inicio: number;
+    base: readonly number[];
+    avisado: boolean;
+    clarearDesde: number;
+  }>({ tipo: null, inicio: 0, base: [], avisado: false, clarearDesde: -Infinity });
 
   useEffect(() => {
     const el = canvas.current;
@@ -922,26 +1010,69 @@ export function Campo25D(props: Props) {
     return () => obs.disconnect();
   }, []);
 
-  // Desenha a cada renderização (o ao vivo renderiza a cada quadro da animação).
-  useLayoutEffect(() => {
+  const desenharAgora = useRef(() => {
     const el = canvas.current;
     const ctx = el?.getContext("2d");
     if (!el || !ctx) return;
+    const p = atuais.current;
     const agora = performance.now();
     const dt = ultimo.current === null ? 1000 : Math.min(100, agora - ultimo.current);
     ultimo.current = agora;
-    const { anterior, atual, fracao } = props;
-    const bola: [number, number] = [
-      anterior.bola[0] + (atual.bola[0] - anterior.bola[0]) * fracao,
-      anterior.bola[1] + (atual.bola[1] - anterior.bola[1]) * fracao,
-    ];
-    estado.current = seguir(estado.current, bola, props.perigo, dt);
+    const c = cena.current;
+    const tipo = p.cena?.tipo ?? null;
+    if (tipo !== c.tipo) {
+      // Acabou uma cena que corta para o jogo: a tela clareia a partir do escuro.
+      if (c.tipo && c.tipo !== "intervalo" && c.tipo !== "fim") c.clarearDesde = agora;
+      c.tipo = tipo;
+      c.inicio = agora;
+      c.base = [...p.atual.posicoes];
+      c.avisado = false;
+    }
+    let daCena: QuadroDaCena | null = null;
+    if (tipo) {
+      const porTime = p.atual.posicoes.length / 4;
+      daCena = quadroDaCena(tipo, agora - c.inicio, c.base, porTime, p.cena?.vencedor ?? null);
+      if (daCena.acabou && !c.avisado && DURACAO_DA_CENA[tipo] < Infinity) {
+        c.avisado = true;
+        const onFim = p.cena?.onFim;
+        if (onFim) window.setTimeout(onFim, 0);
+      }
+    }
+    const { anterior, atual, fracao } = p;
+    const foco: [number, number] = daCena
+      ? [daCena.foco[0], daCena.foco[1]]
+      : [
+          anterior.bola[0] + (atual.bola[0] - anterior.bola[0]) * fracao,
+          anterior.bola[1] + (atual.bola[1] - anterior.bola[1]) * fracao,
+        ];
+    estado.current = seguir(estado.current, foco, p.perigo, dt, daCena?.zoom);
     const { w, h, dpr } = tamanho.current;
     if (!w || !h) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     dprAtual = dpr;
-    desenhar(ctx, w, h, props, estado.current, animador.current);
+    const clareando = 1 - (agora - c.clarearDesde) / 500;
+    const escuro = daCena ? daCena.escuro : Math.max(0, clareando);
+    desenhar(ctx, w, h, p, estado.current, animador.current, daCena, escuro);
   });
+
+  // Desenha a cada renderização (o ao vivo renderiza a cada quadro da animação).
+  useLayoutEffect(() => {
+    atuais.current = props;
+    desenharAgora.current();
+  });
+
+  // Na cena, a partida pode estar parada (entrada, intervalo, fim): a tela anima sozinha.
+  const tipoDaCena = props.cena?.tipo ?? null;
+  useEffect(() => {
+    if (!tipoDaCena) return;
+    let quadro = 0;
+    const passo = () => {
+      desenharAgora.current();
+      quadro = requestAnimationFrame(passo);
+    };
+    quadro = requestAnimationFrame(passo);
+    return () => cancelAnimationFrame(quadro);
+  }, [tipoDaCena]);
 
   return <canvas ref={canvas} className="block h-full w-full rounded-md" />;
 }
