@@ -154,7 +154,16 @@ export class ControleAoVivo {
   anterior: Instantaneo;
   atual: Instantaneo;
   fracao = 0;
+  /** Os lances já mostrados (o do chute em voo só entra quando a bola chega). */
   eventos: Evento[];
+  /** O placar da tela: o gol só conta quando a bola entra (o motor já marcou antes). */
+  placar: [number, number];
+  /** Lances do chute em voo, esperando a bola chegar para aparecer (narração, placar, som). */
+  private pendentes: Evento[] = [];
+  private placarPendente: [number, number] = [0, 0];
+  private revelarEm = 0;
+  /** O lance do último segundo do tempo está na tela: para no intervalo depois que ele acabar. */
+  private intervaloDepois: number | null = null;
   destaque: Evento | null = null;
   aviso: string | null = null;
   /** Gatilho do plano esperando a resposta do técnico. */
@@ -214,6 +223,7 @@ export class ControleAoVivo {
     this.atual = this.partida.instantaneo();
     this.anterior = this.atual;
     this.eventos = [...this.partida.eventos];
+    this.placar = [this.partida.placar[0], this.partida.placar[1]];
   }
 
   /**
@@ -299,7 +309,22 @@ export class ControleAoVivo {
     const p = this.partida;
     this.agora = agora;
     this.msReais += Math.min(250, dt);
+    if (this.pendentes.length && agora >= this.revelarEm) {
+      this.eventos = [...this.eventos, ...this.pendentes];
+      this.pendentes = [];
+      this.placar = this.placarPendente;
+    }
     if (this.seguraAte > agora) return "segue";
+    if (this.intervaloDepois !== null) {
+      const periodoAntes = this.intervaloDepois;
+      this.intervaloDepois = null;
+      if (this.pararNoIntervalo(periodoAntes)) {
+        this.voo = null;
+        this.congelado = null;
+        this.anterior = this.atual;
+        return "pausa";
+      }
+    }
     if (this.exibicaoDasJanelas !== exibicao) this.prever(exibicao);
     this.destaque = null;
     // Acabou o voo: a tela continua de onde a bola parou, sem repassar o que veio antes do chute.
@@ -397,6 +422,13 @@ export class ControleAoVivo {
                 : {}),
             };
           }
+          // O chute está voando: narração, placar e som esperam a bola chegar.
+          if (this.voo) {
+            this.eventos = this.eventos.slice(0, this.eventos.length - novos.length);
+            this.pendentes = [...novos];
+            this.placarPendente = [p.placar[0], p.placar[1]];
+            this.revelarEm = this.voo.inicio + this.voo.duracao;
+          }
           const espera =
             (this.voo ? this.voo.duracao + Math.max(0, this.voo.inicio - agora) : 0) +
             // Vários lances no mesmo segundo (cartão e troca, por exemplo): as placas saem uma
@@ -406,18 +438,22 @@ export class ControleAoVivo {
           this.seguraAte = agora + espera;
           this.msDePlacas += espera;
           this.acumulado = 0;
-          // O lance importante foi no último segundo do tempo: segura a tela e para no intervalo.
-          if (this.pararNoIntervalo(periodoAntes)) return "pausa";
+          // O lance importante foi no último segundo do tempo: a tela mostra o lance inteiro e
+          // só depois para no intervalo.
+          if (p.relogio.periodo !== periodoAntes && !p.terminada)
+            this.intervaloDepois = periodoAntes;
           break;
         }
       }
+      if (!this.pendentes.length) this.placar = [p.placar[0], p.placar[1]];
       if (this.pararNoIntervalo(periodoAntes)) {
         this.anterior = this.atual;
         return "pausa";
       }
     }
     this.fracao = Math.min(1, this.acumulado);
-    if (p.terminada) {
+    // O gol do apito final também espera a bola chegar antes do fim de jogo.
+    if (p.terminada && this.seguraAte <= agora) {
       this.terminar();
       return "pausa";
     }
@@ -545,7 +581,9 @@ export class ControleAoVivo {
   atualizar(): void {
     this.atual = this.partida.instantaneo();
     this.anterior = this.atual;
+    this.pendentes = [];
     this.eventos = [...this.partida.eventos];
+    this.placar = [this.partida.placar[0], this.partida.placar[1]];
     if (this.exibicaoDasJanelas) this.prever(this.exibicaoDasJanelas);
   }
 
@@ -567,7 +605,10 @@ export class ControleAoVivo {
 
   private terminar(): void {
     this.resultado = this.partida.resultado();
+    this.pendentes = [];
+    this.intervaloDepois = null;
     this.eventos = [...this.partida.eventos];
+    this.placar = [this.partida.placar[0], this.partida.placar[1]];
     this.atual = this.partida.instantaneo();
     this.anterior = this.atual;
     this.fracao = 0;

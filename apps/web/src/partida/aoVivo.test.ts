@@ -250,3 +250,44 @@ describe("goleiro no pênalti", () => {
     expect(mergulhoDoGoleiro(quadro, chute(40), "defesa").para[1]).toBeLessThanOrEqual(37.4);
   });
 });
+
+describe("o gol na tela", () => {
+  it("narração, placar e intervalo só vêm depois que a bola entra", { timeout: 120_000 }, () => {
+    let gols = 0;
+    for (const semente of ["tela-1", "tela-2", "tela-3"]) {
+      const c = new ControleAoVivo({ semente, casa: time("A"), fora: time("B") });
+      let agora = 0;
+      let vistos = 0;
+      let placarAntesDoVoo: [number, number] | null = null;
+      while (!c.resultado && agora < 30 * 60_000) {
+        agora += 16;
+        const situacao = c.passo(agora, 16, "rapida");
+        const voo = c.voo;
+        if (voo && agora < voo.inicio + voo.duracao) {
+          // A bola ainda voa: o placar da tela é o de antes do chute.
+          placarAntesDoVoo ??= [...c.placar];
+          expect(c.placar).toEqual(placarAntesDoVoo);
+          expect(situacao).toBe("segue");
+        } else placarAntesDoVoo = null;
+        const golsNaTela = c.eventos.filter(
+          (e) => e.tipo === "gol" || e.tipo === "gol-contra",
+        ).length;
+        if (golsNaTela > vistos) {
+          // O gol apareceu: a bola já está no fim do voo (dentro do gol).
+          if (voo) {
+            const bola = c.exibicao().anterior.bola;
+            expect(agora).toBeGreaterThanOrEqual(voo.inicio + voo.duracao);
+            expect(Math.min(voo.para[0], 105 - voo.para[0])).toBeLessThan(3);
+            expect(bola[0]).toBeCloseTo(voo.para[0], 5);
+            expect(bola[1]).toBeCloseTo(voo.para[1], 5);
+          }
+          expect(c.placar[0] + c.placar[1]).toBe(golsNaTela);
+          gols += golsNaTela - vistos;
+          vistos = golsNaTela;
+        }
+        if (situacao === "pausa") c.continuar();
+      }
+    }
+    expect(gols).toBeGreaterThan(2);
+  });
+});

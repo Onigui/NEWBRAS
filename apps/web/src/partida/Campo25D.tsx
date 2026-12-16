@@ -25,6 +25,7 @@ import {
   type QuadroDaCena,
   type TipoDeCena,
 } from "./cenas25d";
+import { CONTATO_DA_ACAO, deslocamentoDeContato } from "./contato25d";
 import { desenharEstadio } from "./estadio25d";
 import type { CorTime } from "./MiniCampo";
 import {
@@ -80,6 +81,9 @@ let dprAtual = 1;
  */
 const TAMANHO_DOS_JOGADORES = 1.35;
 const RAIO_DA_BOLA = 0.11 * 1.6;
+/** O rastro da bola: quanto tempo fica na tela (ms) e o salto que o apaga (metros). */
+const DURACAO_DO_RASTRO = 260;
+const SALTO_DO_RASTRO = 7;
 
 function poligono(
   ctx: CanvasRenderingContext2D,
@@ -306,6 +310,8 @@ interface Acao {
   inicio: number;
   duracao: number;
   angulo: number;
+  /** Na disputa (dividida, carrinho): o adversário em quem o corpo encosta. */
+  alvo?: number;
 }
 
 /** O goleiro está dentro da área dele (onde pode usar as mãos). */
@@ -347,6 +353,25 @@ class Animador {
   /** Ações em fila depois da atual (queda, caído e levantando). */
   private fila = new Map<number, string[]>();
   private eventosVistos = -1;
+  /** Onde cada um está agora (para o contato das disputas). */
+  private posicoes = new Map<number, { x: number; y: number }>();
+  /** Tamanho dos jogadores na tela (maior nos coletivos em campo reduzido). */
+  private tamanho = 1;
+  /** Onde a bola passou na tela nos últimos instantes, com a altura (o rastro atrás dela). */
+  rastro: { x: number; y: number; z: number; t: number }[] = [];
+
+  /** Guarda a bola para o rastro; um salto grande (bola reposta) apaga o que havia. */
+  guardarBola(agora: number, x: number, y: number, z: number) {
+    if (Number.isNaN(x) || Number.isNaN(y)) {
+      this.rastro = [];
+      return;
+    }
+    const ultimo = this.rastro[this.rastro.length - 1];
+    if (ultimo && Math.hypot(x - ultimo.x, y - ultimo.y, z - ultimo.z) > SALTO_DO_RASTRO)
+      this.rastro = [];
+    this.rastro.push({ x, y, z, t: agora });
+    this.rastro = this.rastro.filter((p) => agora - p.t <= DURACAO_DO_RASTRO);
+  }
   private ultimo: Instantaneo | null = null;
   private voando = false;
   private alturaAntes = 0;
@@ -361,12 +386,21 @@ class Animador {
   ) {
     const { anterior, atual, altura } = props;
     const porId = new Map(figuras.map((f) => [f.i, f]));
-    const comecar = (i: number, anim: string, angulo: number, depois: string[] = []) => {
+    for (const f of figuras) this.posicoes.set(f.i, f);
+    this.tamanho = Math.min(2.4, 1 / (props.escala ?? 1));
+    const comecar = (
+      i: number,
+      anim: string,
+      angulo: number,
+      depois: string[] = [],
+      alvo?: number,
+    ) => {
       this.acoes.set(i, {
         anim,
         inicio: agora,
         duracao: (DURACAO_DA_ACAO[anim] ?? 0.8) * 1000,
         angulo,
+        ...(alvo !== undefined ? { alvo } : {}),
       });
       this.fila.set(i, depois);
     };
@@ -410,6 +444,8 @@ class Animador {
             recebe.i,
             (recebe.i + Math.floor(agora / 1000)) % 4 === 0 ? "carrinho" : "dividida",
             anguloPara(recebe, quem.x, quem.y),
+            [],
+            quem.i,
           );
           this.acoes.delete(quem.i);
         } else if (recebe && !recebe.goleiro && antes.dono !== null)
@@ -485,7 +521,7 @@ class Animador {
   private lances(
     props: Props,
     porId: Map<number, Figura>,
-    comecar: (i: number, anim: string, angulo: number, depois?: string[]) => void,
+    comecar: (i: number, anim: string, angulo: number, depois?: string[], alvo?: number) => void,
     anguloPara: (f: Figura, x: number, y: number) => number,
   ) {
     const eventos = props.eventos ?? [];
@@ -499,7 +535,13 @@ class Animador {
       const quem = porId.get(indice(e.jogador));
       const outro = porId.get(indice(e.outro));
       if (e.tipo === "falta" && quem && outro) {
-        comecar(quem.i, k % 3 === 0 ? "carrinho" : "dividida", anguloPara(quem, outro.x, outro.y));
+        comecar(
+          quem.i,
+          k % 3 === 0 ? "carrinho" : "dividida",
+          anguloPara(quem, outro.x, outro.y),
+          [],
+          outro.i,
+        );
         comecar(outro.i, "queda", anguloPara(outro, quem.x, quem.y) + Math.PI, [
           "caido",
           "levantar",
@@ -548,6 +590,15 @@ class Animador {
         const sn = Math.sin(acao.angulo);
         dx = -sn * lx + c * -ly;
         dy = c * lx + sn * -ly;
+      }
+      // Disputa: o corpo vai até encostar no adversário e volta no fim da ação.
+      const alvo = acao.alvo !== undefined ? this.posicoes.get(acao.alvo) : undefined;
+      const contato = CONTATO_DA_ACAO[acao.anim];
+      if (alvo && contato !== undefined) {
+        // O deslocamento da pose é multiplicado pelo tamanho na hora de desenhar.
+        const [cx, cy] = deslocamentoDeContato(f, alvo, contato * this.tamanho, prog);
+        dx += cx / this.tamanho;
+        dy += cy / this.tamanho;
       }
       return { anim: acao.anim, quadro, angulo: acao.angulo, dx, dy };
     }
@@ -756,6 +807,44 @@ const clarear = (hex: string, q: number) => {
   return `rgb(${r + (255 - r) * q}, ${g + (255 - g) * q}, ${b + (255 - b) * q})`;
 };
 
+/**
+ * O rastro atrás da bola, no ar ou no chão: um traço que afina e some, só quando ela anda rápido
+ * (passe longo, cruzamento, chute). Na bola rolando devagar não aparece.
+ */
+function desenharRastro(
+  ctx: CanvasRenderingContext2D,
+  proj: Proj,
+  rastro: readonly { x: number; y: number; z: number; t: number }[],
+  agora: number,
+  t: number,
+) {
+  if (rastro.length < 2) return;
+  const a = rastro[0]!;
+  const b = rastro[rastro.length - 1]!;
+  const velocidade = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) / Math.max(1, b.t - a.t);
+  // Metros por milissegundo: 0,012 é uns 43 km/h.
+  if (velocidade < 0.012) return;
+  const forca = Math.min(1, (velocidade - 0.012) / 0.02);
+  const r = RAIO_DA_BOLA * t;
+  ctx.lineCap = "round";
+  for (let k = 1; k < rastro.length; k++) {
+    const p0 = rastro[k - 1]!;
+    const p1 = rastro[k]!;
+    const c0 = proj(p0.x, p0.y, p0.z + r);
+    const c1 = proj(p1.x, p1.y, p1.z + r);
+    const borda = proj(p1.x + r, p1.y, p1.z + r);
+    if (!c0 || !c1 || !borda) continue;
+    const raio = Math.max(2.2, Math.abs(borda.x - c1.x));
+    const vida = 1 - Math.min(1, (agora - p1.t) / DURACAO_DO_RASTRO);
+    ctx.strokeStyle = `rgba(255, 255, 255, ${0.3 * vida * forca})`;
+    ctx.lineWidth = raio * 1.3 * (0.3 + 0.7 * vida);
+    ctx.beginPath();
+    ctx.moveTo(c0.x, c0.y);
+    ctx.lineTo(c1.x, c1.y);
+    ctx.stroke();
+  }
+}
+
 function desenharBola(
   ctx: CanvasRenderingContext2D,
   proj: Proj,
@@ -924,10 +1013,17 @@ function desenhar(
     ? [goleiroComBola.x, goleiroComBola.y - 0.25, 1.15 * TAMANHO_DOS_JOGADORES * t]
     : [bolaX, bolaY, altura];
   const pb = Number.isNaN(bolaXv) || daCena ? null : proj(bolaXv, bolaYv, 0);
+  // Bola presa nas mãos do goleiro ou na cena não deixa rastro.
+  if (pb && !goleiroComBola) animador.guardarBola(agora, bolaXv, bolaYv, alturaV);
+  else animador.rastro = [];
+  const rastro = animador.rastro;
   if (pb)
     itens.push({
       prof: pb.prof - 0.3,
-      desenha: () => desenharBola(ctx, proj, bolaXv, bolaYv, alturaV, t),
+      desenha: () => {
+        desenharRastro(ctx, proj, rastro, agora, t);
+        desenharBola(ctx, proj, bolaXv, bolaYv, alturaV, t);
+      },
     });
   itens.sort((a, b) => b.prof - a.prof);
   for (const it of itens) it.desenha();

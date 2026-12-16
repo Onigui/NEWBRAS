@@ -298,7 +298,7 @@ export function AoVivo({
   // Números de agora: só calculados quando alguém vai olhar (aba aberta ou painel de trocas).
   const parcial = !fim && (ativa === "jogo" || ativa === "time") ? partida.parcial() : null;
   const numerosDoJogo = fim ?? parcial;
-  useSonsDaPartida(estado.eventos, partida.placar, ao.rodando, partida.terminada, humano);
+  useSonsDaPartida(estado.eventos, estado.placar, ao.rodando, partida.terminada, humano);
   const placas = (noCampo: boolean) => (
     <Placas
       noCampo={noCampo}
@@ -319,7 +319,7 @@ export function AoVivo({
 
   const agora = {
     minuto: partida.relogio.minuto,
-    placar: [partida.placar[0], partida.placar[1]] as [number, number],
+    placar: [estado.placar[0], estado.placar[1]] as [number, number],
     fim: !!fim,
   };
   const ultimoLance = [...estado.eventos].reverse().find((ev) => PRINCIPAIS.has(ev.tipo));
@@ -361,7 +361,7 @@ export function AoVivo({
             className="font-placar text-5xl font-black leading-none text-canarinho tabular-nums"
             aria-label={t("Placar")}
           >
-            {partida.placar[0]} x {partida.placar[1]}
+            {estado.placar[0]} x {estado.placar[1]}
           </span>
           <div className="flex min-w-0 items-center gap-3">
             {clubes.fora && <Escudo clube={clubes.fora} tamanho={44} />}
@@ -546,7 +546,7 @@ export function AoVivo({
                       cena={
                         espera ? null : (cena ?? (comCenas && noIntervalo ? "intervalo" : null))
                       }
-                      vencedor={vencedorDe(partida.placar, estado.resultado?.penaltis)}
+                      vencedor={vencedorDe(estado.placar, estado.resultado?.penaltis)}
                       onFimDaCena={acabouACena}
                       {...(opcoes.formato ? { escala: escalaDoFormato(opcoes.formato) } : {})}
                     />

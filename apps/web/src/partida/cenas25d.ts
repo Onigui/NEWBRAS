@@ -46,8 +46,12 @@ const PARA_A_CAMERA = -Math.PI / 2;
 /** Linha onde os times se perfilam, no campo do lado do túnel. */
 const LINHA_Y = 14;
 const ANDAR = 2.4;
+/** Distância entre o juiz e quem o cumprimenta (as mãos se encontram no meio). */
+export const DISTANCIA_DO_APERTO = 0.95;
+/** No cumprimento, os dois dão um passo à frente da fila. */
+const PASSO_A_FRENTE = 1.1;
 /** Na entrada andam mais rápido, para a cena não ficar longa. */
-const ANDAR_NA_ENTRADA = 2.8;
+const ANDAR_NA_ENTRADA = 3;
 const CORRER = 6.5;
 
 /** Quanto dura cada cena, em ms (o intervalo não acaba sozinho: termina quando o jogo volta). */
@@ -128,19 +132,45 @@ function andando(
 function entrada(s: number, base: Posicoes, porTime: number): QuadroDaCena {
   const atores: AtorDaCena[] = [];
   // Os árbitros saem na frente; cada time sai em fila, um atrás do outro.
-  const saida = (k: number) => 0.6 + k * 0.25;
+  const saida = (k: number) => 0.6 + k * 0.18;
   const aperto = 11.2;
   const aplauso = 12.6;
   for (let a = 0; a < 3; a++) {
     const de: Ponto = [TUNEL[0] + (a - 1) * 0.7, TUNEL[1]];
-    const c = caminho(de, LUGAR_DOS_ARBITROS[a]!, a * 0.3, ANDAR_NA_ENTRADA, s);
-    const juizAperta = a === 0 && s >= aperto && s < aplauso;
+    const lugar = LUGAR_DOS_ARBITROS[a]!;
+    const c = caminho(de, lugar, a * 0.3, ANDAR_NA_ENTRADA, s);
+    // O juiz dá um passo à frente para o cumprimento e volta para a fila.
+    if (a === 0 && s >= aperto - 0.9 && c.chegou) {
+      const frente: Ponto = [lugar[0], lugar[1] - PASSO_A_FRENTE];
+      const passo =
+        s >= aplauso
+          ? caminho(frente, lugar, aplauso, 1.6, s)
+          : caminho(lugar, frente, aperto - 0.9, 1.6, s);
+      if (passo.andando) {
+        atores.push(
+          andando(ARBITROS, passo, 1.6, { anim: "fila", tempo: s, repete: true, angulo: 0 }),
+        );
+        continue;
+      }
+      if (s < aplauso) {
+        atores.push({
+          i: ARBITROS,
+          x: frente[0],
+          y: frente[1],
+          anim: s >= aperto ? "apertoDeMao" : "fila",
+          tempo: Math.max(0, s - aperto),
+          repete: false,
+          angulo: Math.PI,
+        });
+        continue;
+      }
+    }
     atores.push(
       andando(ARBITROS + a, c, ANDAR_NA_ENTRADA, {
-        anim: juizAperta ? "apertoDeMao" : s >= aplauso ? "aplaudir" : "fila",
-        tempo: juizAperta ? s - aperto : s,
-        repete: !juizAperta,
-        angulo: juizAperta ? Math.PI : PARA_A_CAMERA,
+        anim: s >= aplauso ? "aplaudir" : "fila",
+        tempo: s,
+        repete: true,
+        angulo: PARA_A_CAMERA,
       }),
     );
   }
@@ -149,14 +179,36 @@ function entrada(s: number, base: Posicoes, porTime: number): QuadroDaCena {
     const fora = i >= porTime;
     const de: Ponto = [TUNEL[0] + (fora ? 0.8 : -0.8), TUNEL[1]];
     const c = caminho(de, lugarNaFila(i, porTime), saida(k), ANDAR_NA_ENTRADA, s);
-    // O capitão da casa (o mais perto do meio) cumprimenta o juiz; o resto espera na fila.
-    const capitao = !fora && k === 0 && s >= aperto && s < aplauso;
+    // O primeiro da fila da casa vai até o juiz, cumprimenta e volta; o resto espera na fila.
+    if (!fora && k === 0 && s >= aperto - 0.9 && c.chegou) {
+      const lugar = lugarNaFila(i, porTime);
+      const junto: Ponto = [MEIO_X - DISTANCIA_DO_APERTO, LINHA_Y - PASSO_A_FRENTE];
+      const vai = caminho(lugar, junto, aperto - 0.9, 1.6, s);
+      const volta = caminho(junto, lugar, aplauso, 1.6, s);
+      const passo = s >= aplauso ? volta : vai;
+      if (passo.andando) {
+        atores.push(andando(i, passo, 1.6, { anim: "fila", tempo: s, repete: true, angulo: 0 }));
+        continue;
+      }
+      if (s < aplauso) {
+        atores.push({
+          i,
+          x: junto[0],
+          y: junto[1],
+          anim: s >= aperto ? "apertoDeMao" : "fila",
+          tempo: Math.max(0, s - aperto),
+          repete: false,
+          angulo: 0,
+        });
+        continue;
+      }
+    }
     atores.push(
       andando(i, c, ANDAR_NA_ENTRADA, {
-        anim: capitao ? "apertoDeMao" : s >= aplauso ? "aplaudir" : "fila",
-        tempo: capitao ? s - aperto : s + k * 0.2,
-        repete: !capitao,
-        angulo: capitao ? 0 : PARA_A_CAMERA,
+        anim: s >= aplauso ? "aplaudir" : "fila",
+        tempo: s + k * 0.2,
+        repete: true,
+        angulo: PARA_A_CAMERA,
       }),
     );
   }
