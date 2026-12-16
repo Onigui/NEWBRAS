@@ -509,6 +509,8 @@ export function AoVivo({
                       cores={cores}
                       numeros={numeros}
                       camera={prefs.camera25d === "alto" ? "alto" : "tv"}
+                      eventos={estado.eventos}
+                      emCampo={emCampo}
                       {...(opcoes.formato ? { escala: escalaDoFormato(opcoes.formato) } : {})}
                     />
                   ) : (
@@ -981,12 +983,16 @@ function Vista25D({
   cores,
   numeros,
   camera,
+  eventos,
+  emCampo,
   escala,
 }: {
   exibicao: ReturnType<ControleAoVivo["exibicao"]>;
   cores: Record<LadoCampo, CorTime>;
   numeros: readonly (number | undefined)[];
   camera: CameraDa25D;
+  eventos: readonly Evento[];
+  emCampo: readonly (string | null | undefined)[];
   escala?: number;
 }) {
   // Perigo: lance com placa ("GOL!", defesa) ou a bola voando no lance congelado perto do gol.
@@ -1005,6 +1011,8 @@ function Vista25D({
         cores={cores}
         numeros={numeros}
         camera={camera}
+        eventos={eventos}
+        emCampo={emCampo}
         perigo={perigo}
         {...(escala ? { escala } : {})}
       />
