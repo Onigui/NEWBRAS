@@ -133,8 +133,11 @@ function quad(
 /**
  * Estica um pedaço da faixa da torcida (de u0 a u1, em fração) no degrau: o canto de baixo à
  * esquerda em `a`, o de baixo à direita em `b` e o de cima à esquerda em `c` (transformação afim).
+ * Os pontos estão em pixels de CSS; o canvas tem `dpr` pixels por pixel de CSS (tela com escala,
+ * zoom do navegador), então a transformação inclui o `dpr`. Sem ele, a torcida saía do lugar e
+ * escorregava para longe das arquibancadas conforme a câmera andava.
  */
-function esticar(
+export function esticar(
   ctx: CanvasRenderingContext2D,
   img: HTMLCanvasElement,
   u0: number,
@@ -142,16 +145,17 @@ function esticar(
   a: NaTela,
   b: NaTela,
   c: NaTela,
+  dpr: number,
 ) {
   const sw = (u1 - u0) * img.width;
   const sh = img.height;
   ctx.setTransform(
-    (b.x - a.x) / sw,
-    (b.y - a.y) / sw,
-    (c.x - a.x) / sh,
-    (c.y - a.y) / sh,
-    c.x,
-    c.y,
+    (dpr * (b.x - a.x)) / sw,
+    (dpr * (b.y - a.y)) / sw,
+    (dpr * (c.x - a.x)) / sh,
+    (dpr * (c.y - a.y)) / sh,
+    dpr * c.x,
+    dpr * c.y,
   );
   ctx.drawImage(img, u0 * img.width, 0, sw, sh, 0, 0, sw, sh);
 }
@@ -300,14 +304,14 @@ export function desenharEstadio(
         const u = (a0 * voltas) % 1;
         const du = (a1 - a0) * voltas;
         // O pedaço pode passar do fim da faixa: desenha em duas partes.
-        if (u + du <= 1) esticar(ctx, img, u, u + du, pa, pb, pc);
+        if (u + du <= 1) esticar(ctx, img, u, u + du, pa, pb, pc, dpr);
         else {
           const meio = (1 - u) / du;
           const pm = proj(...lado.ponto(a0 + (a1 - a0) * meio, afast + PISO * 0.45, z));
           const pmc = proj(...lado.ponto(a0 + (a1 - a0) * meio, afast + PISO * 0.45, z + 1.15));
           if (pm && pmc) {
-            esticar(ctx, img, u, 1, pa, pm, pc);
-            esticar(ctx, img, 0, u + du - 1, pm, pb, pmc);
+            esticar(ctx, img, u, 1, pa, pm, pc, dpr);
+            esticar(ctx, img, 0, u + du - 1, pm, pb, pmc, dpr);
           }
         }
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

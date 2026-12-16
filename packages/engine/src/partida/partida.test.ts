@@ -201,12 +201,49 @@ describe("partida", () => {
     const [reserva, outro] = p.reservas("casa").filter((id) => !id.endsWith("-0"));
     expect(p.substituir("casa", titular, "nao-existe")).toBe(false);
     expect(p.substituir("casa", titular, reserva!)).toBe(true);
-    expect(p.emCampo("casa")[vaga]).toBe(reserva);
     expect(p.substituir("casa", titular, outro!)).toBe(false);
+    // Com a bola rolando, a troca espera a próxima parada (regra 3).
+    for (let k = 0; k < 600 && p.trocasEsperando("casa").length; k++) p.avancar(1);
+    expect(p.trocasEsperando("casa")).toHaveLength(0);
+    expect(p.emCampo("casa")[vaga]).toBe(reserva);
     const r = p.simular();
     const trocasHumano = r.eventos.filter((e) => e.tipo === "substituicao" && e.time === "casa");
     const lesoes = r.eventos.filter((e) => e.tipo === "lesao" && e.time === "casa").length;
     expect(trocasHumano.length).toBeLessThanOrEqual(1 + lesoes);
+  });
+
+  it("troca pedida com a bola rolando só entra quando o jogo para, sem cortar a jogada", () => {
+    // Lateral e tiro de meta não viram evento: valem a cobrança armada (jogo parado).
+    const PARADAS = new Set(["gol", "gol-contra", "reinicio", "inicio-prorrogacao"]);
+    let vistas = 0;
+    for (const semente of ["troca-1", "troca-2", "troca-3", "troca-4"]) {
+      const humano = { ...timeDeTeste("H", 70), cpu: false };
+      const p = new Partida({ semente, casa: humano, fora: timeDeTeste("B", 70) });
+      p.avancar(60 * 20);
+      // Espera a bola rolar com alguém dominando, para pedir a troca no meio da jogada.
+      for (let k = 0; k < 300 && p.instantaneo().dono === null; k++) p.avancar(1);
+      const antes = p.instantaneo();
+      const vaga = p.emCampo("casa").findIndex((id, i) => i > 0 && id !== "");
+      const titular = p.emCampo("casa")[vaga]!;
+      const reserva = p.reservas("casa").find((id) => !id.endsWith("-0"))!;
+      expect(p.substituir("casa", titular, reserva)).toBe(true);
+      // Pedir a troca não mexe em nada da jogada: a bola, o dono e as posições continuam.
+      expect(p.instantaneo()).toEqual(antes);
+      expect(p.reservas("casa")).not.toContain(reserva);
+      let evento = null;
+      for (let k = 0; k < 900 && !evento; k++) {
+        const novos = p.avancar(1);
+        evento = novos.find((e) => e.tipo === "substituicao" && e.time === "casa") ?? null;
+        if (evento) {
+          // Entrou no mesmo segundo em que o jogo parou.
+          expect(novos.some((e) => PARADAS.has(e.tipo)) || p.jogoParado).toBe(true);
+          vistas++;
+        }
+      }
+      expect(evento).not.toBeNull();
+      expect(p.emCampo("casa")[vaga]).toBe(reserva);
+    }
+    expect(vistas).toBe(4);
   });
 
   it("controle ao vivo: posições, reservas, trocas restantes e nova formação", () => {

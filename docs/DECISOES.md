@@ -3178,3 +3178,31 @@ O dono viu as cenas e pediu ajustes. Também perguntou por que os testes não pe
   - **Árbitro durante o jogo:** o dono quer ver mais para frente. Dá para fazer com o mesmo sprite do trio das cenas: o juiz acompanha a jogada na diagonal, a uns 15 m da bola, e os assistentes correm na linha do impedimento. Entra no acabamento da 2.5D (16f), se o dono aprovar ao ver.
   - **Escolhas do jeito de jogar no novo jogo (16d):** na criação do jogo, uma etapa com as escolhas que hoje são padrões das Opções, cada uma com exemplo e explicação do que muda. São elas: a visão da partida (miniaturas ou 2.5D, com a câmera), a velocidade e a exibição (jogo inteiro ou lances), as cenas da 2.5D, as especialidades na partida e os sons. Tudo continua mudável depois nas Opções. Cabe na apresentação para jogadores novos da 16d.
   - **Modo história (17i):** as mesmas escolhas aparecem no começo do modo história.
+
+## Partida em 2.5D, parte 8: leva 1 dos ajustes do dono, a tela (16/12/2026)
+
+O dono mandou uma lista grande e ela foi dividida em duas levas. Esta é a primeira, só com a tela (e a regra da troca). A segunda é a do motor: regras, sincronia com a bola, jogador parado esperando a marcação e velocidade visível. Cada correção veio com um teste que vigia o problema.
+
+- **Torcida escorregando da arquibancada (corrigido):**
+  - **Causa:** a faixa da torcida era desenhada sem a escala da tela (`devicePixelRatio`). Em tela com escala ou zoom do navegador (125%, 150%, 200%), ela saía do degrau e se afastava conforme a câmera andava. Nos testes com escala 100% o erro não aparecia.
+  - **Teste:** com escalas 1; 1,25; 1,5 e 2 e a câmera andando, o pedaço da torcida fica preso no degrau.
+- **Bola duplicada no goleiro (corrigido):**
+  - Alguns quadros das folhas já trazem a bola desenhada: o goleiro segurando, a saída nos pés, a reposição, o domínio, o drible e a cobrança de lateral.
+  - A regra agora é uma bola só (`bolaNoSprite.ts`). Com a bola do jogo perto de quem está nesse quadro, vale a do sprite e a do jogo não é desenhada. Com a bola já longe, o quadro troca por um parecido sem bola.
+  - **Teste:** nenhum quadro com bola desenhada aparece junto da bola do jogo.
+- **Jogador deslizando (corrigido):**
+  - **Causa:** quem andava devagar (até 1 m/s) ficava na pose parada e deslizava.
+  - **Correção:** agora tem três faixas: parado, andando (de 0,25 a 2,2 m/s) e correndo. O passo acompanha a velocidade, com cada passada do andar cobrindo uns 1,5 m. A fase da passada anda pelo tempo, para a perna não pular quando a velocidade muda.
+  - **Teste:** `movimento25d.ts`.
+- **Rastro da bola (refeito):** o traço reto parecia 2D. Agora são algumas bolas fantasmas com volume, cada vez menores e mais transparentes, por onde a bola acabou de passar, mais uma esteira quase invisível. Só aparece com a bola rápida.
+- **Entrada em campo (refeita como na vida real):**
+  - Os times se perfilam com o trio no meio. Depois a fila do visitante passa à frente da fila parada cumprimentando o trio e cada jogador da casa, e a tela corta para o pontapé inicial.
+  - O cumprimento é sempre de frente e de costas para a câmera. De lado, o sprite espelhado dava a mão esquerda, que é o erro das "mãos espelhadas" que o dono viu.
+  - Sem o juiz cumprimentando um só jogador e sem ninguém comemorando ou aplaudindo na entrada.
+  - **Teste:** todo aperto de mão é de frente, com o par no lugar certo. São mais de 10 cumprimentos, o juiz entre eles.
+- **Substituição só com o jogo parado (regra 3, corrigido no motor, versão 0.97.0):**
+  - Com a bola rolando, a troca pedida fica esperando e entra na próxima parada: falta, lateral, escanteio, tiro de meta, gol ou pênalti. A jogada não some mais.
+  - **Causa do sumiço:** a troca imediata tirava o jogador de campo e, se ele estava com a bola, ela ficava solta.
+  - Na tela do time aparece "Fulano entra no lugar de Beltrano na próxima bola parada". As trocas da CPU por cansaço e as táticas seguem a mesma regra. A troca por lesão continua na hora, porque o jogo para pela lesão.
+  - **Teste:** pedir a troca não mexe na jogada, e ela entra no segundo em que o jogo para.
+  - **Ajuste:** como as trocas da CPU agora esperam a parada, os gols por jogo caíram de 2,20 para 2,195 no teste. O fator do chute de pé subiu de 1,28 para 1,29.

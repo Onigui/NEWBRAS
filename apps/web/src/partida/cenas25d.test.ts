@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { ARBITROS, DISTANCIA_DO_APERTO, DURACAO_DA_CENA, quadroDaCena, TUNEL } from "./cenas25d";
+import {
+  ARBITROS,
+  DURACAO_DA_CENA,
+  FRENTE_DO_CUMPRIMENTO,
+  LADO_DO_CUMPRIMENTO,
+  quadroDaCena,
+  TUNEL,
+} from "./cenas25d";
 
 // Onze de cada lado, espalhados pelo campo (o visitante sem um, expulso).
 const base = Array.from({ length: 44 }, (_, k) => (k % 2 ? 10 + (k % 7) * 7 : 8 + (k % 13) * 7));
@@ -46,19 +53,34 @@ describe("cenas da 2.5D", () => {
 });
 
 describe("cumprimento na entrada", () => {
-  it("o juiz e o primeiro da fila ficam perto, um de frente para o outro", () => {
-    const q = quadroDaCena("entrada", 11800, base, 11);
-    const juiz = q.atores.find((a) => a.i === ARBITROS)!;
-    const capitao = q.atores.find((a) => a.i === 0)!;
-    expect(juiz.anim).toBe("apertoDeMao");
-    expect(capitao.anim).toBe("apertoDeMao");
-    expect(Math.hypot(juiz.x - capitao.x, juiz.y - capitao.y)).toBeCloseTo(DISTANCIA_DO_APERTO, 5);
-    expect(Math.cos(juiz.angulo - capitao.angulo)).toBeCloseTo(-1, 5);
-    // Depois voltam para a fila, sem pulo.
-    const depois = quadroDaCena("entrada", 14000, base, 11);
-    expect(depois.atores.find((a) => a.i === 0)!.y).toBeCloseTo(
-      q.atores.find((a) => a.i === 5)!.y,
-      5,
-    );
+  it("a fila do visitante cumprimenta o trio e a casa, de frente e com a mão certa", () => {
+    const pares = new Set<string>();
+    for (let ms = 0; ms <= DURACAO_DA_CENA.entrada; ms += 50) {
+      const q = quadroDaCena("entrada", ms, base, 11);
+      const apertando = q.atores.filter((a) => a.anim === "apertoDeMao");
+      for (const a of apertando) {
+        // Só de frente ou de costas para a câmera: de lado, o espelho trocaria a mão.
+        expect(Math.abs(Math.cos(a.angulo))).toBeLessThan(1e-9);
+      }
+      for (const v of apertando.filter((a) => a.i >= 11 && a.i < ARBITROS)) {
+        // Quem está na fila e aperta junto: logo atrás, um pouco para o lado.
+        const outro = apertando.find(
+          (a) =>
+            (a.i < 11 || a.i >= ARBITROS) &&
+            Math.abs(a.y - v.y - FRENTE_DO_CUMPRIMENTO) < 1e-6 &&
+            Math.abs(a.x - v.x - LADO_DO_CUMPRIMENTO) < 1e-6,
+        );
+        expect(outro).toBeDefined();
+        expect(Math.sin(outro!.angulo)).toBeCloseTo(-1, 6);
+        expect(Math.sin(v.angulo)).toBeCloseTo(1, 6);
+        pares.add(`${v.i}-${outro!.i}`);
+      }
+    }
+    // Vários cumprimentos, incluindo o juiz; e ninguém comemora.
+    expect(pares.size).toBeGreaterThan(10);
+    expect([...pares].some((p) => p.endsWith(`-${ARBITROS}`))).toBe(true);
+    for (let ms = 0; ms <= DURACAO_DA_CENA.entrada; ms += 250)
+      for (const a of quadroDaCena("entrada", ms, base, 11).atores)
+        expect(["comemorar", "aplaudir"]).not.toContain(a.anim);
   });
 });
