@@ -3113,3 +3113,22 @@ O dono pediu ao Gemini as folhas da câmera do alto. Pedindo do zero, ou anexand
 - **O Mixamo sai:** o dono decidiu ficar com os sprites do Gemini. Saem do repositório as folhas renderizadas do Mixamo, os scripts do Blender e a escolha "Gemini / Mixamo" da partida.
 - **Os arquivos do Mixamo** continuam só no computador do dono (`newbras-privado\mixamo\` e uma cópia solta em `Downloads`), e podem ser apagados quando ele quiser.
 - **O que ficou da fase do Mixamo:** o jeito de pintar por máscara, a escolha da direção com espelho, a redução sem serrilhado e o animador que decide as ações. Tudo isso continua servindo às folhas do Gemini.
+
+## Partida em 2.5D, parte 5: as 28 folhas do Gemini e os lances animados (16/12/2026)
+
+O dono colocou as 21 folhas que faltavam (08 a 28). Com as 7 primeiras, o jogo agora tem as 28 folhas pedidas, com 620 quadros.
+
+- **Conversão (`ferramentas/sprites/gemini.py`):**
+  - aceita o nome do arquivo em maiúscula ou minúscula;
+  - tira o fundo branco das folhas que vieram em JPEG (8 das 21) pelas bordas, com a beirada suave;
+  - separa linhas e colunas que vieram grudadas, cortando no ponto mais vazio;
+  - reduz só o quadro que não cabe na célula, como o jogador deitado, sem mudar a escala dos outros.
+- **As ações que antes usavam a mais parecida** (domínio, queda, caído, levantando, lateral, dividida, drible, comemoração, lamento, goleiro agarrando, espalmando e na defesa rasteira) agora têm o quadro próprio.
+- **Os lances da partida viram animação:**
+  - **Falta:** quem fez entra na dividida (às vezes de carrinho); quem sofreu cai, fica no chão e levanta.
+  - **Desarme sem falta:** quem toma a bola de perto faz a dividida (às vezes de carrinho).
+  - **Lesão:** o jogador cai e fica mais tempo no chão antes de levantar.
+  - **Gol:** quem marcou e os companheiros perto comemoram; o goleiro e os defensores de quem sofreu lamentam.
+  - **Defesa:** quando o goleiro ainda não estava no voo, espalma ou faz a defesa rasteira.
+  - Ao abrir a 2.5D no meio do jogo, os lances antigos não são repetidos.
+- **Próximo:** as cenas fora do lance (entrada em campo em fila, aperto de mão, intervalo, volta e fim de jogo com aplausos), com o árbitro como o mesmo jogador pintado de outra cor.

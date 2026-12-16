@@ -17,6 +17,7 @@ import {
   type ModoDaCamera,
   type NaTela,
 } from "./camera25d";
+import type { Evento } from "@newbras/engine";
 import { desenharEstadio } from "./estadio25d";
 import type { CorTime } from "./MiniCampo";
 import {
@@ -37,6 +38,10 @@ interface Props {
   cores: { casa: CorTime; fora: CorTime };
   numeros?: readonly (number | undefined)[];
   camera: ModoDaCamera;
+  /** Os lances já mostrados (faltas, gols, defesas...), para as animações de cada um. */
+  eventos?: readonly Evento[];
+  /** Quem ocupa cada vaga (casa e depois visitante), para achar o jogador de cada lance. */
+  emCampo?: readonly (string | null | undefined)[];
   /** Lance de perigo na tela (a câmera aproxima). */
   perigo: boolean;
   /** Coletivo em campo reduzido: metros de verdade por metro do quadro (os jogadores ficam maiores). */
@@ -305,6 +310,15 @@ const DURACAO_DA_ACAO: Record<string, number> = {
   gAgarra: 0.9,
   gAgarraAlto: 0.9,
   gSaida: 1.1,
+  gRasteira: 1.1,
+  gEspalma: 1,
+  gArremesso: 0.9,
+  dividida: 0.8,
+  drible: 0.9,
+  caido: 1.6,
+  levantar: 1,
+  comemorar: 3,
+  lamentar: 2.4,
 };
 
 /**
@@ -314,6 +328,9 @@ const DURACAO_DA_ACAO: Record<string, number> = {
  */
 class Animador {
   private acoes = new Map<number, Acao>();
+  /** Ações em fila depois da atual (queda, caído e levantando). */
+  private fila = new Map<number, string[]>();
+  private eventosVistos = -1;
   private ultimo: Instantaneo | null = null;
   private voando = false;
   private alturaAntes = 0;
@@ -328,14 +345,31 @@ class Animador {
   ) {
     const { anterior, atual, altura } = props;
     const porId = new Map(figuras.map((f) => [f.i, f]));
-    const comecar = (i: number, anim: string, angulo: number) =>
+    const comecar = (i: number, anim: string, angulo: number, depois: string[] = []) => {
       this.acoes.set(i, {
         anim,
         inicio: agora,
         duracao: (DURACAO_DA_ACAO[anim] ?? 0.8) * 1000,
         angulo,
       });
+      this.fila.set(i, depois);
+    };
+    // A ação acabou e tem outra na fila: emenda (a queda vira caído, que vira levantando).
+    for (const [i, acao] of this.acoes) {
+      const prox = this.fila.get(i);
+      if (agora >= acao.inicio + acao.duracao && prox?.length) {
+        const [anim, ...resto] = prox;
+        this.acoes.set(i, {
+          anim: anim!,
+          inicio: acao.inicio + acao.duracao,
+          duracao: (DURACAO_DA_ACAO[anim!] ?? 0.8) * 1000,
+          angulo: acao.angulo,
+        });
+        this.fila.set(i, resto);
+      }
+    }
     const anguloPara = (f: Figura, x: number, y: number) => Math.atan2(y - f.y, x - f.x);
+    this.lances(props, porId, comecar, anguloPara);
     const voando = atual === anterior && atual.dono === null;
     if (atual !== this.ultimo && !voando) {
       const antes = this.ultimo;
@@ -349,7 +383,20 @@ class Animador {
             anguloPara(quem, atual.bola[0], atual.bola[1]),
           );
         const recebe = atual.dono !== null ? porId.get(atual.dono) : undefined;
-        if (recebe && !recebe.goleiro && antes.dono !== null)
+        const tomou =
+          !!recebe &&
+          !!quem &&
+          recebe.lado !== quem.lado &&
+          Math.hypot(recebe.x - quem.x, recebe.y - quem.y) < 3;
+        if (recebe && quem && tomou && !recebe.goleiro) {
+          // Desarme sem falta: dividida em pé (às vezes de carrinho).
+          comecar(
+            recebe.i,
+            (recebe.i + Math.floor(agora / 1000)) % 4 === 0 ? "carrinho" : "dividida",
+            anguloPara(recebe, quem.x, quem.y),
+          );
+          this.acoes.delete(quem.i);
+        } else if (recebe && !recebe.goleiro && antes.dono !== null)
           comecar(recebe.i, "dominio", anguloPara(recebe, antes.bola[0], antes.bola[1]));
         // O goleiro fica com a bola na área: agarra (no alto, se veio de cruzamento ou de longe).
         if (recebe?.goleiro && naAreaDoGoleiro(recebe) && antes.dono !== recebe.i) {
@@ -412,6 +459,57 @@ class Animador {
     }
     this.voando = voando;
     if (!voando) this.alturaAntes = altura;
+  }
+
+  /**
+   * Os lances do narrador viram animação: na falta, quem fez entra na dividida (ou de carrinho)
+   * e quem sofreu cai, fica no chão e levanta; no gol, quem marcou e os companheiros por perto
+   * comemoram, e o goleiro e os defensores de quem sofreu lamentam; na lesão, o jogador fica no chão.
+   */
+  private lances(
+    props: Props,
+    porId: Map<number, Figura>,
+    comecar: (i: number, anim: string, angulo: number, depois?: string[]) => void,
+    anguloPara: (f: Figura, x: number, y: number) => number,
+  ) {
+    const eventos = props.eventos ?? [];
+    const emCampo = props.emCampo ?? [];
+    // Ao abrir a vista no meio do jogo, os lances antigos não viram animação.
+    if (this.eventosVistos < 0 || eventos.length < this.eventosVistos)
+      this.eventosVistos = eventos.length;
+    const indice = (id?: string) => (id ? emCampo.indexOf(id) : -1);
+    for (let k = this.eventosVistos; k < eventos.length; k++) {
+      const e = eventos[k]!;
+      const quem = porId.get(indice(e.jogador));
+      const outro = porId.get(indice(e.outro));
+      if (e.tipo === "falta" && quem && outro) {
+        comecar(quem.i, k % 3 === 0 ? "carrinho" : "dividida", anguloPara(quem, outro.x, outro.y));
+        comecar(outro.i, "queda", anguloPara(outro, quem.x, quem.y) + Math.PI, [
+          "caido",
+          "levantar",
+        ]);
+      } else if (e.tipo === "lesao" && quem) {
+        comecar(quem.i, "queda", 0, ["caido", "caido", "caido", "levantar"]);
+      } else if ((e.tipo === "gol" || e.tipo === "gol-contra") && e.time) {
+        const marcou = e.tipo === "gol" ? quem : undefined;
+        for (const f of porId.values()) {
+          const doTime = f.lado === e.time;
+          const perto = !!marcou && Math.hypot(f.x - marcou.x, f.y - marcou.y) < 25;
+          if (doTime && !f.goleiro && (f === marcou || perto))
+            comecar(f.i, "comemorar", Math.atan2(MEIO_Y - f.y, 0));
+          else if (!doTime && (f.goleiro || Math.min(f.x, COMPRIMENTO - f.x) < 30))
+            comecar(f.i, "lamentar", Math.atan2(MEIO_Y - f.y, COMPRIMENTO / 2 - f.x));
+        }
+      } else if (e.tipo === "defesa" && quem?.goleiro && !this.acoes.has(quem.i)) {
+        // Defesa sem o goleiro ter decidido no voo: espalma ou defesa rasteira.
+        comecar(
+          quem.i,
+          k % 2 ? "gEspalma" : "gRasteira",
+          Math.atan2(MEIO_Y - quem.y, COMPRIMENTO / 2 - quem.x),
+        );
+      }
+    }
+    this.eventosVistos = eventos.length;
   }
 
   pose(

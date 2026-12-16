@@ -17,6 +17,7 @@ import sys
 
 import numpy as np
 from PIL import Image
+from scipy import ndimage
 
 ORIGEM, DESTINO = sys.argv[1], sys.argv[2]
 CELULA = 144
@@ -84,7 +85,9 @@ def segmentos(perfil: np.ndarray, minimo: int, juntar: int):
 
 
 def arquivo_da_folha(prefixo: str):
-    nomes = sorted(n for n in os.listdir(ORIGEM) if n.startswith(prefixo + "-") and n.endswith(".png"))
+    nomes = sorted(
+        n for n in os.listdir(ORIGEM) if n.startswith(prefixo + "-") and n.lower().endswith(".png")
+    )
     return nomes[0] if nomes else None
 
 
@@ -105,11 +108,50 @@ def do_alto(cel: Image.Image) -> Image.Image:
     return out
 
 
+def sem_fundo(img: Image.Image) -> np.ndarray:
+    """Folha sem transparência (o Gemini às vezes devolve JPEG com fundo branco): o branco ligado
+    às bordas vira transparente, e o branco de dentro (a bola) fica."""
+    rgb = np.array(img.convert("RGB")).astype(np.int16)
+    claro = (rgb.min(axis=2) > 226) & ((rgb.max(axis=2) - rgb.min(axis=2)) < 18)
+    rotulos, _ = ndimage.label(claro)
+    borda = np.unique(np.concatenate([rotulos[0], rotulos[-1], rotulos[:, 0], rotulos[:, -1]]))
+    fundo = np.isin(rotulos, borda[borda > 0])
+    # Borda suave: um pixel de transição em volta da figura.
+    perto = ndimage.binary_dilation(fundo) & ~fundo
+    alfa = np.where(fundo, 0, 255).astype(np.uint8)
+    alfa[perto] = 255
+    vizinho = ndimage.binary_dilation(~fundo) & fundo
+    alfa[vizinho] = 90
+    out = np.dstack([rgb.astype(np.uint8), alfa])
+    return out
+
+
+def completar(trechos, perfil: np.ndarray, quantos: int):
+    """Quando o Gemini encosta duas figuras (sem espaço entre elas), divide o trecho maior no
+    ponto mais vazio do meio dele, até ter a quantidade pedida."""
+    trechos = list(trechos)
+    while len(trechos) < quantos:
+        i = max(range(len(trechos)), key=lambda k: trechos[k][1] - trechos[k][0])
+        a, b = trechos[i]
+        meio = perfil[a + (b - a) * 3 // 10 : a + (b - a) * 7 // 10]
+        if len(meio) == 0:
+            break
+        corte = a + (b - a) * 3 // 10 + int(np.argmin(meio))
+        trechos[i : i + 1] = [(a, corte), (corte, b)]
+    return trechos
+
+
 def quadros_da_folha(arquivo: str, colunas: int):
-    im = np.array(Image.open(f"{ORIGEM}/{arquivo}").convert("RGBA"))
+    original = Image.open(f"{ORIGEM}/{arquivo}")
+    im = (
+        np.array(original.convert("RGBA"))
+        if original.mode == "RGBA"
+        else sem_fundo(original)
+    )
     alfa = im[:, :, 3] > 40
     linhas = segmentos(alfa.sum(axis=1), 2, 25)
     linhas = sorted(sorted(linhas, key=lambda t: t[1] - t[0], reverse=True)[:5])
+    linhas = completar(linhas, alfa.sum(axis=1), 5)
     assert len(linhas) == 5, (arquivo, linhas)
     resultado = []
     for y0, y1 in linhas:
@@ -117,6 +159,7 @@ def quadros_da_folha(arquivo: str, colunas: int):
         trechos = segmentos(faixa.sum(axis=0), 1, 18)
         # Fica com os maiores (a bola solta perto do jogador já foi juntada pelo "juntar").
         trechos = sorted(sorted(trechos, key=lambda t: t[1] - t[0], reverse=True)[:colunas])
+        trechos = completar(trechos, faixa.sum(axis=0), colunas)
         assert len(trechos) == colunas, (arquivo, len(trechos))
         quadros = []
         for x0, x1 in trechos:
@@ -166,11 +209,13 @@ for nome, (_, n, duracao) in presentes.items():
     for d, linha in enumerate(todas[nome]):
         chao = linha[0][2]  # os pés do primeiro quadro da linha
         for q, (rgba, topo, fundo) in enumerate(linha):
+            # Deitado, o jogador às vezes vem maior que a célula: encolhe só esse quadro para caber.
+            kq = min(k, (CELULA - 4) / rgba.shape[1])
             img = Image.fromarray(rgba).resize(
-                (max(1, round(rgba.shape[1] * k)), max(1, round(rgba.shape[0] * k))), Image.LANCZOS)
+                (max(1, round(rgba.shape[1] * kq)), max(1, round(rgba.shape[0] * kq))), Image.LANCZOS)
             cel = Image.new("RGBA", (CELULA, CELULA), (0, 0, 0, 0))
             # Pés na âncora; quem está no ar fica acima, na mesma proporção da folha.
-            base_y = ANCORA - (chao - fundo) * k
+            base_y = ANCORA - (chao - fundo) * kq
             x = round(CELULA / 2 - img.width / 2)
             y = round(base_y - img.height)
             cel.paste(img, (x, y), img)  # o PIL corta o que passar da célula
