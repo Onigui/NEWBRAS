@@ -788,6 +788,7 @@ function Comando({
   const humores = partida.humor(lado);
   const reservas = partida.reservas(lado);
   const restantes = partida.trocasRestantes(lado);
+  const esperando = partida.trocasEsperando(lado);
   const tatica = partida.tatica(lado);
   const vagas = partida.vagas(lado);
   const [selecionada, setSelecionada] = useState<number | null>(null);
@@ -880,6 +881,14 @@ function Comando({
                   })
                 : t("Sem trocas disponíveis.")}
             </p>
+            {esperando.map(([sai, entra]) => (
+              <p key={sai} className="rounded bg-canarinho/15 px-2 py-1 text-xs text-canarinho">
+                {t("{entra} entra no lugar de {sai} na próxima bola parada.", {
+                  entra: porId.get(entra)?.nome ?? "",
+                  sai: porId.get(sai)?.nome ?? "",
+                })}
+              </p>
+            ))}
           </div>
           <div className="min-h-0 flex-1">
             <EditorFormacao

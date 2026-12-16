@@ -25,6 +25,8 @@ import {
   type QuadroDaCena,
   type TipoDeCena,
 } from "./cenas25d";
+import { umaBolaSo } from "./bolaNoSprite";
+import { passoDoMovimento } from "./movimento25d";
 import { CONTATO_DA_ACAO, deslocamentoDeContato } from "./contato25d";
 import { desenharEstadio } from "./estadio25d";
 import type { CorTime } from "./MiniCampo";
@@ -355,6 +357,8 @@ class Animador {
   private eventosVistos = -1;
   /** Onde cada um está agora (para o contato das disputas). */
   private posicoes = new Map<number, { x: number; y: number }>();
+  /** Em que ponto da passada cada jogador está (0 a 1) e quando foi visto. */
+  private passos = new Map<number, { fase: number; t: number }>();
   /** Tamanho dos jogadores na tela (maior nos coletivos em campo reduzido). */
   private tamanho = 1;
   /** Onde a bola passou na tela nos últimos instantes, com a altura (o rastro atrás dela). */
@@ -603,12 +607,20 @@ class Animador {
       return { anim: acao.anim, quadro, angulo: acao.angulo, dx, dy };
     }
     if (acao) this.acoes.delete(f.i);
-    const v = Math.hypot(f.vx, f.vy);
-    if (v > 1) {
-      const a = folha?.anims.correr;
-      const ciclo = (a?.duracao ?? 0.83) * Math.min(1.6, Math.max(0.6, 5 / v)) * 1000;
-      const quadro = a ? Math.floor((((agora + f.i * 97) % ciclo) / ciclo) * a.quadros) : 0;
-      return { anim: "correr", quadro, angulo: Math.atan2(f.vy, f.vx), dx: 0, dy: 0 };
+    // Andando ou correndo, o passo acompanha a velocidade (sem deslizar parado).
+    const passo = passoDoMovimento(
+      Math.hypot(f.vx, f.vy),
+      folha?.anims.andar?.duracao,
+      folha?.anims.correr?.duracao,
+    );
+    if (passo) {
+      const a = folha?.anims[passo.anim];
+      // A fase anda pelo tempo dividido pelo ciclo: mudar a velocidade não faz a perna pular.
+      const antes = this.passos.get(f.i) ?? { fase: (f.i * 0.37) % 1, t: agora };
+      const fase = (antes.fase + Math.min(100, agora - antes.t) / passo.ciclo) % 1;
+      this.passos.set(f.i, { fase, t: agora });
+      const quadro = a ? Math.floor(fase * a.quadros) : 0;
+      return { anim: passo.anim, quadro, angulo: Math.atan2(f.vy, f.vx), dx: 0, dy: 0 };
     }
     // Goleiro com a bola na área: segurando nas mãos, olhando o campo.
     if (f.goleiro && f.comBola && naAreaDoGoleiro(f)) {
@@ -807,15 +819,32 @@ const clarear = (hex: string, q: number) => {
   return `rgb(${r + (255 - r) * q}, ${g + (255 - g) * q}, ${b + (255 - b) * q})`;
 };
 
+/** Onde a bola estava `ms` atrás, pelo rastro guardado (interpolando entre os pontos). */
+function bolaNoRastro(
+  rastro: readonly { x: number; y: number; z: number; t: number }[],
+  quando: number,
+): { x: number; y: number; z: number } | null {
+  for (let k = rastro.length - 1; k > 0; k--) {
+    const b = rastro[k]!;
+    const a = rastro[k - 1]!;
+    if (a.t <= quando && quando <= b.t) {
+      const f = b.t === a.t ? 0 : (quando - a.t) / (b.t - a.t);
+      return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f };
+    }
+  }
+  return null;
+}
+
 /**
- * O rastro atrás da bola, no ar ou no chão: um traço que afina e some, só quando ela anda rápido
- * (passe longo, cruzamento, chute). Na bola rolando devagar não aparece.
+ * O rastro atrás da bola, discreto: algumas bolas fantasmas, com volume e cada vez menores e mais
+ * transparentes, por onde ela acabou de passar (no ar ou no chão), e uma esteira bem fraca por
+ * baixo. Só aparece quando a bola anda rápido (passe longo, cruzamento, chute): é para dar a
+ * sensação de movimento e não perder a bola de vista, sem chamar a atenção.
  */
 function desenharRastro(
   ctx: CanvasRenderingContext2D,
   proj: Proj,
   rastro: readonly { x: number; y: number; z: number; t: number }[],
-  agora: number,
   t: number,
 ) {
   if (rastro.length < 2) return;
@@ -826,22 +855,43 @@ function desenharRastro(
   if (velocidade < 0.012) return;
   const forca = Math.min(1, (velocidade - 0.012) / 0.02);
   const r = RAIO_DA_BOLA * t;
-  ctx.lineCap = "round";
-  for (let k = 1; k < rastro.length; k++) {
-    const p0 = rastro[k - 1]!;
-    const p1 = rastro[k]!;
-    const c0 = proj(p0.x, p0.y, p0.z + r);
-    const c1 = proj(p1.x, p1.y, p1.z + r);
-    const borda = proj(p1.x + r, p1.y, p1.z + r);
-    if (!c0 || !c1 || !borda) continue;
-    const raio = Math.max(2.2, Math.abs(borda.x - c1.x));
-    const vida = 1 - Math.min(1, (agora - p1.t) / DURACAO_DO_RASTRO);
-    ctx.strokeStyle = `rgba(255, 255, 255, ${0.3 * vida * forca})`;
-    ctx.lineWidth = raio * 1.3 * (0.3 + 0.7 * vida);
+  const fantasmas = 5;
+  const pontos: { c: NaTela; raio: number; idade: number }[] = [];
+  for (let k = fantasmas; k >= 1; k--) {
+    const p = bolaNoRastro(rastro, b.t - k * 30);
+    if (!p) continue;
+    const c = proj(p.x, p.y, p.z + r);
+    const borda = proj(p.x + r, p.y, p.z + r);
+    if (!c || !borda) continue;
+    pontos.push({ c, raio: Math.max(2, Math.abs(borda.x - c.x)), idade: k / fantasmas });
+  }
+  if (pontos.length < 2) return;
+  const atual = proj(b.x, b.y, b.z + r);
+  // A esteira: um véu fino do fantasma mais velho até a bola, quase transparente.
+  if (atual) {
+    const velho = pontos[0]!;
+    const g = ctx.createLinearGradient(velho.c.x, velho.c.y, atual.x, atual.y);
+    g.addColorStop(0, "rgba(255, 255, 255, 0)");
+    g.addColorStop(1, `rgba(255, 255, 255, ${0.1 * forca})`);
+    ctx.strokeStyle = g;
+    ctx.lineCap = "round";
+    ctx.lineWidth = pontos[pontos.length - 1]!.raio * 1.2;
     ctx.beginPath();
-    ctx.moveTo(c0.x, c0.y);
-    ctx.lineTo(c1.x, c1.y);
+    ctx.moveTo(velho.c.x, velho.c.y);
+    ctx.lineTo(atual.x, atual.y);
     ctx.stroke();
+  }
+  // As bolas fantasmas, com luz de cima como a bola de verdade.
+  for (const { c, raio, idade } of pontos) {
+    const rr = raio * (1 - idade * 0.35);
+    const alfa = (1 - idade) * 0.32 * forca + 0.04 * forca;
+    const g = ctx.createRadialGradient(c.x - rr * 0.35, c.y - rr * 0.35, rr * 0.1, c.x, c.y, rr);
+    g.addColorStop(0, `rgba(255, 255, 255, ${alfa})`);
+    g.addColorStop(1, `rgba(200, 207, 214, ${alfa * 0.5})`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, rr, 0, Math.PI * 2);
+    ctx.fill();
   }
 }
 
@@ -972,24 +1022,38 @@ function desenhar(
     }
     return { camisa: c.fundo, calcao: c.calcao ?? c.fundo, meia: c.calcao ?? c.fundo };
   };
-  const itens: { prof: number; desenha: () => void }[] = figuras.map((f) => ({
-    prof: f.prof,
-    desenha: () => {
+  // As poses antes de desenhar: quadro com a bola já desenhada decide qual bola aparece.
+  let esconderBola = false;
+  const preparadas = new Map(
+    figuras.map((f) => {
       const folha = folhaPintada(
         camera,
         f.goleiro && !f.arbitro ? "goleiro" : "linha",
         uniforme(f.lado, f.goleiro, f.arbitro),
       );
-      if (folha) {
-        const ator = tempos.get(f.i);
-        const pose =
-          f.poseFixa && ator
-            ? {
-                ...f.poseFixa,
-                quadro: quadroDaCenaNaFolha(folha, ator.anim, ator.tempo, ator.repete),
-              }
-            : animador.pose(agora, f, [bolaX, bolaY], folha);
-        desenharSprite(ctx, proj, f, pose, folha, t);
+      if (!folha) return [f.i, null] as const;
+      const ator = tempos.get(f.i);
+      const bruta =
+        f.poseFixa && ator
+          ? {
+              ...f.poseFixa,
+              quadro: quadroDaCenaNaFolha(folha, ator.anim, ator.tempo, ator.repete),
+            }
+          : animador.pose(agora, f, [bolaX, bolaY], folha);
+      const longe = daCena
+        ? Infinity
+        : Math.hypot(f.x + bruta.dx * t - bolaX, f.y + bruta.dy * t - bolaY);
+      const { pose, esconderBola: esconde } = umaBolaSo(bruta, longe);
+      if (esconde) esconderBola = true;
+      return [f.i, { folha, pose }] as const;
+    }),
+  );
+  const itens: { prof: number; desenha: () => void }[] = figuras.map((f) => ({
+    prof: f.prof,
+    desenha: () => {
+      const pronta = preparadas.get(f.i);
+      if (pronta) {
+        desenharSprite(ctx, proj, f, pronta.pose, pronta.folha, t);
         return;
       }
       if (f.arbitro) return;
@@ -1012,7 +1076,7 @@ function desenhar(
   const [bolaXv, bolaYv, alturaV] = goleiroComBola
     ? [goleiroComBola.x, goleiroComBola.y - 0.25, 1.15 * TAMANHO_DOS_JOGADORES * t]
     : [bolaX, bolaY, altura];
-  const pb = Number.isNaN(bolaXv) || daCena ? null : proj(bolaXv, bolaYv, 0);
+  const pb = Number.isNaN(bolaXv) || daCena || esconderBola ? null : proj(bolaXv, bolaYv, 0);
   // Bola presa nas mãos do goleiro ou na cena não deixa rastro.
   if (pb && !goleiroComBola) animador.guardarBola(agora, bolaXv, bolaYv, alturaV);
   else animador.rastro = [];
@@ -1021,7 +1085,7 @@ function desenhar(
     itens.push({
       prof: pb.prof - 0.3,
       desenha: () => {
-        desenharRastro(ctx, proj, rastro, agora, t);
+        desenharRastro(ctx, proj, rastro, t);
         desenharBola(ctx, proj, bolaXv, bolaYv, alturaV, t);
       },
     });

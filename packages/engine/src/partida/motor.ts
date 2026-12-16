@@ -179,6 +179,11 @@ interface Time {
   papeis: (PapelEmCampo | null)[];
   trocas: number;
   paradas: Set<number>;
+  /**
+   * Trocas pedidas com a bola rolando (regra 3: só com o jogo parado). Entram na próxima parada
+   * (falta, lateral, escanteio, tiro de meta, gol, pênalti), sem cortar a jogada.
+   */
+  trocasPedidas: { sai: Atleta; entra: Atleta; reorganizar?: boolean }[];
   est: EstatisticasTime;
   /** Último plano da CPU (postura, estilo e marcação), para não mexer à toa. */
   planoCpu?: string;
@@ -483,6 +488,7 @@ export class Partida {
       papeis,
       trocas: 0,
       paradas: new Set(),
+      trocasPedidas: [],
       est: estatisticasVazias(),
       posturaCpu: 0,
       reavaliar: false,
@@ -675,14 +681,64 @@ export class Partida {
     });
   }
 
-  /** Substituição pedida pelo técnico. Vale com a bola em jogo ou parada; conta parada e troca. */
+  /**
+   * Substituição pedida pelo técnico. Com o jogo parado, entra na hora; com a bola rolando, fica
+   * pedida e entra na próxima parada (regra 3), sem cortar a jogada. Conta parada e troca.
+   */
   substituir(lado: LadoCampo, saiId: string, entraId: string): boolean {
     const time = this.times[lado];
-    const sai = time.atletas.find((a) => a.j.id === saiId && a.emCampo);
-    const entra = time.atletas.find((a) => a.j.id === entraId && !a.usado);
+    const pedida = (a: Atleta) => time.trocasPedidas.some((t) => t.sai === a || t.entra === a);
+    const sai = time.atletas.find((a) => a.j.id === saiId && a.emCampo && !pedida(a));
+    const entra = time.atletas.find((a) => a.j.id === entraId && !a.usado && !pedida(a));
     if (!sai || !entra || !this.podeTrocar(time)) return false;
-    this.trocar(time, sai, entra);
+    this.pedirTroca(time, sai, entra);
     return true;
+  }
+
+  /** Trocas pedidas que ainda esperam a bola parar: [quem sai, quem entra]. */
+  trocasEsperando(lado: LadoCampo): readonly (readonly [string, string])[] {
+    return this.times[lado].trocasPedidas.map((t) => [t.sai.j.id, t.entra.j.id] as const);
+  }
+
+  /** O jogo está parado (antes do pontapé, cobrança armada, pênalti marcado)? */
+  get jogoParado(): boolean {
+    return this.s === 0 || this.parada !== null || this.penaltiPendente !== null;
+  }
+
+  /**
+   * Troca agora se o jogo está parado; com a bola rolando, espera a próxima parada. Com
+   * `reorganizar`, o time se rearruma na formação depois da troca (troca tática da CPU). Fica um
+   * sinal, não uma função, para a cópia da previsão não mexer no jogo de verdade.
+   */
+  private pedirTroca(time: Time, sai: Atleta, entra: Atleta, reorganizar = false): void {
+    if (this.jogoParado) {
+      this.trocar(time, sai, entra);
+      if (reorganizar) this.reorganizar(time, time.formacao);
+      return;
+    }
+    time.trocasPedidas.push({ sai, entra, ...(reorganizar ? { reorganizar } : {}) });
+  }
+
+  /**
+   * A bola parou: entram as trocas pedidas (de quem ainda pode trocar). Devolve quem entrou no
+   * lugar de quem, para a cobrança passar ao que entrou se o batedor saiu.
+   */
+  private fazerTrocasPedidas(): Map<Atleta, Atleta> {
+    const feitas = new Map<Atleta, Atleta>();
+    for (const time of Object.values(this.times)) {
+      const pedidas = time.trocasPedidas;
+      if (!pedidas.length) continue;
+      time.trocasPedidas = [];
+      for (const { sai, entra, reorganizar } of pedidas) {
+        if (!sai.emCampo || entra.usado || !this.podeTrocar(time)) continue;
+        const comBola = this.dono === sai;
+        this.trocar(time, sai, entra);
+        if (comBola) this.darBola(entra, false);
+        if (reorganizar) this.reorganizar(time, time.formacao);
+        feitas.set(sai, entra);
+      }
+    }
+    return feitas;
   }
 
   /**
@@ -715,15 +771,20 @@ export class Partida {
       .map((a) => a.j.id);
   }
 
-  /** Reservas que ainda podem entrar. */
+  /** Reservas que ainda podem entrar (fora quem já está pedido para entrar). */
   reservas(lado: LadoCampo): readonly string[] {
-    return this.times[lado].atletas.filter((a) => !a.usado).map((a) => a.j.id);
+    const time = this.times[lado];
+    return time.atletas
+      .filter((a) => !a.usado && !time.trocasPedidas.some((t) => t.entra === a))
+      .map((a) => a.j.id);
   }
 
-  /** Trocas que o time ainda pode fazer (limite de trocas e de paradas). */
+  /** Trocas que o time ainda pode fazer (limite de trocas e de paradas), fora as já pedidas. */
   trocasRestantes(lado: LadoCampo): number {
     const time = this.times[lado];
-    return this.podeTrocar(time) ? this.maxTrocas - time.trocas : 0;
+    return this.podeTrocar(time)
+      ? Math.max(0, this.maxTrocas - time.trocas - time.trocasPedidas.length)
+      : 0;
   }
 
   /** Tática em uso. */
@@ -1550,6 +1611,7 @@ export class Partida {
 
   private saidaDeBola(lado: LadoCampo): void {
     this.parada = null;
+    this.fazerTrocasPedidas();
     this.bola = { x: MEIO_X, y: MEIO_Y };
     for (const time of Object.values(this.times))
       for (const a of this.emCampoDe(time.lado)) {
@@ -2528,6 +2590,8 @@ export class Partida {
    */
   private penalti(lado: LadoCampo): void {
     this.registrar("penalti", { time: lado });
+    // Jogo parado: as trocas pedidas entram antes de escolher o batedor.
+    this.fazerTrocasPedidas();
     const batedor = this.cobrador(lado, "penaltis", (a) => this.cobranca(a, "penaltis"));
     if (!batedor) return;
     batedor.pos = this.marcaDoPenalti(lado);
@@ -2679,6 +2743,8 @@ export class Partida {
     ponto: Ponto,
     espera: number,
   ): void {
+    // A bola parou: as trocas pedidas entram agora (e, se o batedor saiu, cobra quem entrou).
+    batedor = this.fazerTrocasPedidas().get(batedor) ?? batedor;
     const parada: BolaParadaPendente = {
       tipo,
       lado,
@@ -3118,7 +3184,7 @@ export class Partida {
       // Habilidade contra a marcação de quem está perto: craque contra zaga forte vale menos.
       const defesaPerto = this.marcacaoPerto(dono, this.emCampoDe(defesa));
       // Menos chutes, mais bem escolhidos: cada um converte um pouco mais (calibração com times reais).
-      xg *= (habilidade / Math.max(40, defesaPerto)) ** 1.6 * (tipo === "cabeca" ? 1.08 : 1.28);
+      xg *= (habilidade / Math.max(40, defesaPerto)) ** 1.6 * (tipo === "cabeca" ? 1.08 : 1.29);
       // Quem já marcou passa a ser vigiado de perto: o terceiro gol do mesmo jogador é raro.
       xg *= 0.62 ** dono.est.gols;
     }
@@ -3411,7 +3477,7 @@ export class Partida {
   }
 
   private podeTrocar(time: Time): boolean {
-    if (time.trocas >= this.maxTrocas) return false;
+    if (time.trocas + time.trocasPedidas.length >= this.maxTrocas) return false;
     const intervalo = this.s === 0;
     return intervalo || time.paradas.has(this.t) || time.paradas.size < 3;
   }
@@ -3490,7 +3556,8 @@ export class Partida {
         .slice(0, 2);
       for (const sai of cansados) {
         const entra = this.reservaPara(time, sai);
-        if (entra && this.podeTrocar(time)) this.trocar(time, sai, entra);
+        if (entra && this.podeTrocar(time) && !time.trocasPedidas.some((t) => t.sai === sai))
+          this.pedirTroca(time, sai, entra);
       }
     }
   }
@@ -3695,8 +3762,8 @@ export class Partida {
       .filter((a) => !a.usado && entra.includes(a.j.posicao))
       .sort((a, b) => b.j.forca - a.j.forca)[0];
     if (!quemSai || !quemEntra) return;
-    this.trocar(time, quemSai, quemEntra);
-    this.reorganizar(time, time.formacao);
+    if (time.trocasPedidas.some((t) => t.sai === quemSai || t.entra === quemEntra)) return;
+    this.pedirTroca(time, quemSai, quemEntra, true);
   }
 
   // ---------------------------------------------------------------- pênaltis

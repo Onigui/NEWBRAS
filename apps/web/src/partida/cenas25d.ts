@@ -46,17 +46,13 @@ const PARA_A_CAMERA = -Math.PI / 2;
 /** Linha onde os times se perfilam, no campo do lado do túnel. */
 const LINHA_Y = 14;
 const ANDAR = 2.4;
-/** Distância entre o juiz e quem o cumprimenta (as mãos se encontram no meio). */
-export const DISTANCIA_DO_APERTO = 0.95;
-/** No cumprimento, os dois dão um passo à frente da fila. */
-const PASSO_A_FRENTE = 1.1;
 /** Na entrada andam mais rápido, para a cena não ficar longa. */
 const ANDAR_NA_ENTRADA = 3;
 const CORRER = 6.5;
 
 /** Quanto dura cada cena, em ms (o intervalo não acaba sozinho: termina quando o jogo volta). */
 export const DURACAO_DA_CENA: Record<TipoDeCena, number> = {
-  entrada: 14500,
+  entrada: 18500,
   intervalo: Infinity,
   volta: 4500,
   fim: 10000,
@@ -90,8 +86,8 @@ function lugarNaFila(i: number, porTime: number): Ponto {
 
 const LUGAR_DOS_ARBITROS: readonly Ponto[] = [
   [MEIO_X, LINHA_Y],
-  [MEIO_X - 1, LINHA_Y + 0.2],
-  [MEIO_X + 1, LINHA_Y + 0.2],
+  [MEIO_X - 1, LINHA_Y],
+  [MEIO_X + 1, LINHA_Y],
 ];
 /** No intervalo e no fim, o trio sai do meio de campo. */
 const ARBITROS_NO_MEIO: readonly Ponto[] = [
@@ -129,94 +125,189 @@ function andando(
   return { i, x: c.x, y: c.y, ...parado };
 }
 
+/** Um trecho do caminho do visitante no cumprimento: até `x, y`, parando `parada` segundos. */
+interface PassoDaTrilha {
+  x: number;
+  y: number;
+  parada: number;
+  /** Com quem cumprimenta na parada (índice do ator), se for o caso. */
+  com?: number;
+}
+
+/** Onde está quem segue a trilha no instante `s`, andando a `v` e parando onde ela manda. */
+function naTrilha(
+  de: Ponto,
+  trilha: readonly PassoDaTrilha[],
+  inicio: number,
+  v: number,
+  s: number,
+) {
+  let t = inicio;
+  let atual: Ponto = de;
+  for (const passo of trilha) {
+    const dist = Math.hypot(passo.x - atual[0], passo.y - atual[1]);
+    const chega = t + dist / v;
+    if (s < chega) {
+      const f = s <= t ? 0 : (s - t) / (chega - t);
+      return {
+        x: atual[0] + (passo.x - atual[0]) * f,
+        y: atual[1] + (passo.y - atual[1]) * f,
+        andando: s > t,
+        angulo: Math.atan2(passo.y - atual[1], passo.x - atual[0]),
+        passos: Math.max(0, s - t),
+        cumprimenta: undefined as number | undefined,
+        desde: 0,
+      };
+    }
+    if (s < chega + passo.parada)
+      return {
+        x: passo.x,
+        y: passo.y,
+        andando: false,
+        angulo: Math.atan2(passo.y - atual[1], passo.x - atual[0]),
+        passos: 0,
+        cumprimenta: passo.com,
+        desde: s - chega,
+      };
+    t = chega + passo.parada;
+    atual = [passo.x, passo.y];
+  }
+  return {
+    x: atual[0],
+    y: atual[1],
+    andando: false,
+    angulo: Math.PI,
+    passos: 0,
+    cumprimenta: undefined,
+    desde: 0,
+  };
+}
+
+/** Os tempos da entrada (segundos). */
+const ENTRADA = {
+  /** A fila do visitante começa a passar cumprimentando o trio e a casa. */
+  cumprimento: 10.4,
+  /** Intervalo entre um visitante e o próximo na fila do cumprimento. */
+  entreVisitantes: 0.75,
+  /** Quanto dura cada aperto de mão. */
+  aperto: 0.4,
+  /** Andando de um cumprimento para o outro. */
+  andar: 1.9,
+};
+/** A fila do cumprimento passa à frente da fila parada, a esta distância (mais perto da câmera). */
+export const FRENTE_DO_CUMPRIMENTO = 1.0;
+/** Deslocamento de lado de quem cumprimenta: as duas mãos direitas se encontram no meio. */
+export const LADO_DO_CUMPRIMENTO = 0.45;
+
+/**
+ * A entrada em campo, como na transmissão: o trio e os dois times saem do túnel e se perfilam de
+ * frente para a câmera (casa à esquerda do trio, visitante à direita). Depois a fila do
+ * visitante passa à frente da fila parada cumprimentando o trio e cada jogador da casa (os dois
+ * de frente um para o outro, a mão direita de cada um), e a tela corta para o pontapé inicial.
+ */
 function entrada(s: number, base: Posicoes, porTime: number): QuadroDaCena {
   const atores: AtorDaCena[] = [];
-  // Os árbitros saem na frente; cada time sai em fila, um atrás do outro.
   const saida = (k: number) => 0.6 + k * 0.18;
-  const aperto = 11.2;
-  const aplauso = 12.6;
-  for (let a = 0; a < 3; a++) {
-    const de: Ponto = [TUNEL[0] + (a - 1) * 0.7, TUNEL[1]];
-    const lugar = LUGAR_DOS_ARBITROS[a]!;
-    const c = caminho(de, lugar, a * 0.3, ANDAR_NA_ENTRADA, s);
-    // O juiz dá um passo à frente para o cumprimento e volta para a fila.
-    if (a === 0 && s >= aperto - 0.9 && c.chegou) {
-      const frente: Ponto = [lugar[0], lugar[1] - PASSO_A_FRENTE];
-      const passo =
-        s >= aplauso
-          ? caminho(frente, lugar, aplauso, 1.6, s)
-          : caminho(lugar, frente, aperto - 0.9, 1.6, s);
-      if (passo.andando) {
-        atores.push(
-          andando(ARBITROS, passo, 1.6, { anim: "fila", tempo: s, repete: true, angulo: 0 }),
-        );
-        continue;
-      }
-      if (s < aplauso) {
-        atores.push({
-          i: ARBITROS,
-          x: frente[0],
-          y: frente[1],
-          anim: s >= aperto ? "apertoDeMao" : "fila",
-          tempo: Math.max(0, s - aperto),
-          repete: false,
-          angulo: Math.PI,
-        });
-        continue;
-      }
-    }
-    atores.push(
-      andando(ARBITROS + a, c, ANDAR_NA_ENTRADA, {
-        anim: s >= aplauso ? "aplaudir" : "fila",
-        tempo: s,
-        repete: true,
-        angulo: PARA_A_CAMERA,
-      }),
+  const jogadores = presentes(base, porTime);
+  const casa = jogadores.filter((i) => i < porTime);
+  const visitantes = jogadores.filter((i) => i >= porTime);
+  // Quem fica parado na fila e recebe os cumprimentos: o trio (do juiz para a esquerda) e a casa.
+  const parados: { i: number; lugar: Ponto }[] = [
+    { i: ARBITROS + 2, lugar: LUGAR_DOS_ARBITROS[2]! },
+    { i: ARBITROS, lugar: LUGAR_DOS_ARBITROS[0]! },
+    { i: ARBITROS + 1, lugar: LUGAR_DOS_ARBITROS[1]! },
+    ...casa.map((i) => ({ i, lugar: lugarNaFila(i, porTime) })),
+  ];
+  const yDaFrente = LINHA_Y - FRENTE_DO_CUMPRIMENTO;
+  const trilha: PassoDaTrilha[] = parados.map((p) => ({
+    x: p.lugar[0] - LADO_DO_CUMPRIMENTO,
+    y: yDaFrente,
+    parada: ENTRADA.aperto,
+    com: p.i,
+  }));
+  trilha.push({ x: MEIO_X - 22, y: yDaFrente, parada: 99 });
+  // Onde cada visitante está e com quem cumprimenta agora.
+  const apertando = new Map<number, number>();
+  const visitante = new Map<number, ReturnType<typeof naTrilha>>();
+  visitantes.forEach((i, ordem) => {
+    const lugar = lugarNaFila(i, porTime);
+    const inicio = ENTRADA.cumprimento + ordem * ENTRADA.entreVisitantes;
+    const n = naTrilha(
+      lugar,
+      [{ x: lugar[0], y: yDaFrente, parada: 0 }, ...trilha],
+      inicio,
+      ENTRADA.andar,
+      s,
     );
-  }
-  for (const i of presentes(base, porTime)) {
-    const k = i % porTime;
-    const fora = i >= porTime;
-    const de: Ponto = [TUNEL[0] + (fora ? 0.8 : -0.8), TUNEL[1]];
-    const c = caminho(de, lugarNaFila(i, porTime), saida(k), ANDAR_NA_ENTRADA, s);
-    // O primeiro da fila da casa vai até o juiz, cumprimenta e volta; o resto espera na fila.
-    if (!fora && k === 0 && s >= aperto - 0.9 && c.chegou) {
-      const lugar = lugarNaFila(i, porTime);
-      const junto: Ponto = [MEIO_X - DISTANCIA_DO_APERTO, LINHA_Y - PASSO_A_FRENTE];
-      const vai = caminho(lugar, junto, aperto - 0.9, 1.6, s);
-      const volta = caminho(junto, lugar, aplauso, 1.6, s);
-      const passo = s >= aplauso ? volta : vai;
-      if (passo.andando) {
-        atores.push(andando(i, passo, 1.6, { anim: "fila", tempo: s, repete: true, angulo: 0 }));
-        continue;
-      }
-      if (s < aplauso) {
-        atores.push({
-          i,
-          x: junto[0],
-          y: junto[1],
-          anim: s >= aperto ? "apertoDeMao" : "fila",
-          tempo: Math.max(0, s - aperto),
-          repete: false,
-          angulo: 0,
-        });
-        continue;
-      }
-    }
+    visitante.set(i, n);
+    if (n.cumprimenta !== undefined) apertando.set(n.cumprimenta, i);
+  });
+  // O trio e a casa: saem do túnel, ficam na fila e cumprimentam quem passa, de frente.
+  const naFila = (i: number, de: Ponto, lugar: Ponto, sai: number, k: number) => {
+    const c = caminho(de, lugar, sai, ANDAR_NA_ENTRADA, s);
+    const aperta = apertando.has(i);
     atores.push(
       andando(i, c, ANDAR_NA_ENTRADA, {
-        anim: s >= aplauso ? "aplaudir" : "fila",
-        tempo: s + k * 0.2,
-        repete: true,
+        anim: aperta ? "apertoDeMao" : "fila",
+        tempo: aperta ? 0.35 : s + k * 0.2,
+        repete: !aperta,
         angulo: PARA_A_CAMERA,
       }),
     );
+  };
+  for (let a = 0; a < 3; a++)
+    naFila(ARBITROS + a, [TUNEL[0] + (a - 1) * 0.7, TUNEL[1]], LUGAR_DOS_ARBITROS[a]!, a * 0.3, a);
+  for (const i of casa)
+    naFila(i, [TUNEL[0] - 0.8, TUNEL[1]], lugarNaFila(i, porTime), saida(i % porTime), i % porTime);
+  // O visitante: sai do túnel, perfila e depois passa cumprimentando, de costas para a câmera.
+  for (const i of visitantes) {
+    const k = i % porTime;
+    const lugar = lugarNaFila(i, porTime);
+    const c = caminho([TUNEL[0] + 0.8, TUNEL[1]], lugar, saida(k), ANDAR_NA_ENTRADA, s);
+    const n = visitante.get(i)!;
+    if (
+      s < ENTRADA.cumprimento ||
+      (!n.andando && n.cumprimenta === undefined && n.x === lugar[0] && n.y === lugar[1])
+    ) {
+      atores.push(
+        andando(i, c, ANDAR_NA_ENTRADA, {
+          anim: "fila",
+          tempo: s + k * 0.2,
+          repete: true,
+          angulo: PARA_A_CAMERA,
+        }),
+      );
+      continue;
+    }
+    if (n.andando) {
+      atores.push({
+        i,
+        x: n.x,
+        y: n.y,
+        anim: "andar",
+        tempo: n.passos * (ENTRADA.andar / 1.6),
+        repete: true,
+        angulo: n.angulo,
+      });
+      continue;
+    }
+    atores.push({
+      i,
+      x: n.x,
+      y: n.y,
+      anim: n.cumprimenta !== undefined ? "apertoDeMao" : "parado",
+      tempo: 0.35,
+      repete: false,
+      // De costas para a câmera, de frente para quem está na fila.
+      angulo: -PARA_A_CAMERA,
+    });
   }
   const ms = s * 1000;
   const fimDaCena = DURACAO_DA_CENA.entrada;
   return {
     atores,
-    foco: [MEIO_X, LINHA_Y + 2],
+    // No cumprimento, a câmera acompanha a fila do visitante passando.
+    foco: [MEIO_X - Math.min(7, Math.max(0, s - ENTRADA.cumprimento - 1) * 1.1), LINHA_Y + 2],
     zoom: s < 6 ? 1.2 : 1.55,
     escuro: Math.max(0, Math.min(1, (ms - (fimDaCena - CORTE)) / CORTE)),
     acabou: ms >= fimDaCena,
