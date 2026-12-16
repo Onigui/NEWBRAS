@@ -6,7 +6,9 @@
  *
  * Direções: 0 = de frente para a câmera, 2 = olhando para a direita da tela, 4 = de costas,
  * 6 = para a esquerda. A folha só tem de 0 a 4; as outras são o espelho (e, no espelho, o
- * mergulho para a esquerda vira o mergulho para a direita).
+ * mergulho para a esquerda vira o mergulho para a direita). Ações com a mão ou o pé direito
+ * (aperto de mão, chute, passe, reposição do goleiro) podem ter a versão "Esq", desenhada virada
+ * para a esquerda (linhas 7, 6 e 5), para o espelho não trocar a mão ou o pé.
  */
 import type { ModoDaCamera } from "./camera25d";
 
@@ -168,6 +170,13 @@ export function folhaPintada(
 
 /** A ação mais parecida, quando a folha não tem uma (as folhas do Gemini têm só as principais). */
 const RESERVA: Record<string, string> = {
+  // Folhas novas (34 a 39), enquanto não chegam.
+  ombro: "dividida",
+  tropeco: "queda",
+  cabeceioDisputa: "cabeceio",
+  recuar: "andar",
+  lateralDir: "andar",
+  lateralEsq: "andar",
   gParado: "parado",
   dominio: "parado",
   queda: "carrinho",
@@ -206,6 +215,18 @@ export function quadroDaFolha(
   direcao: number,
   quadro: number,
 ): { sx: number; sy: number; espelhar: boolean; anim: AnimDaFolha } | null {
+  // Virado para a esquerda, com a versão desenhada desse lado: sem espelho (linha 0 = direção 7).
+  const doLado = direcao > 4 ? f.anims[`${anim}Esq`] : undefined;
+  if (doLado) {
+    const q = Math.max(0, Math.min(doLado.quadros - 1, quadro));
+    const k = doLado.inicio + (7 - direcao) * doLado.quadros + q;
+    return {
+      sx: (k % f.colunas) * f.celula,
+      sy: Math.floor(k / f.colunas) * f.celula,
+      espelhar: false,
+      anim: doLado,
+    };
+  }
   let espelhar = direcao > 4;
   const d = espelhar ? 8 - direcao : direcao;
   // No espelho, o lado do mergulho troca.

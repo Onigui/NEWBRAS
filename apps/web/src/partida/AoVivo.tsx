@@ -1083,6 +1083,7 @@ function Vista25D({
         atual={exibicao.atual}
         fracao={exibicao.fracao}
         altura={exibicao.altura}
+        lance={exibicao.lance}
         cores={cores}
         numeros={numeros}
         camera={camera}

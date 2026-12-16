@@ -27,6 +27,7 @@ import {
 } from "./cenas25d";
 import { umaBolaSo } from "./bolaNoSprite";
 import { passoDoMovimento } from "./movimento25d";
+import { agendar } from "./sincronia25d";
 import { CONTATO_DA_ACAO, deslocamentoDeContato } from "./contato25d";
 import { desenharEstadio } from "./estadio25d";
 import type { CorTime } from "./MiniCampo";
@@ -45,6 +46,15 @@ interface Props {
   fracao: number;
   /** Altura da bola em metros. */
   altura: number;
+  /** Chute na tela: tempos e pontos da bola, para o gesto casar com ela (sincronia25d). */
+  lance?: {
+    saida: number;
+    chute: number;
+    chegada: number;
+    de: readonly [number, number];
+    onde: readonly [number, number];
+    para: readonly [number, number];
+  } | null;
   cores: { casa: CorTime; fora: CorTime };
   numeros?: readonly (number | undefined)[];
   camera: ModoDaCamera;
@@ -314,6 +324,8 @@ interface Acao {
   angulo: number;
   /** Na disputa (dividida, carrinho): o adversário em quem o corpo encosta. */
   alvo?: number;
+  /** No chute ou cabeceio: onde está a bola (o corpo vai até ela). */
+  ponto?: { x: number; y: number };
 }
 
 /** O goleiro está dentro da área dele (onde pode usar as mãos). */
@@ -361,6 +373,8 @@ class Animador {
   private passos = new Map<number, { fase: number; t: number }>();
   /** Tamanho dos jogadores na tela (maior nos coletivos em campo reduzido). */
   private tamanho = 1;
+  /** O goleiro com a bola está com ela nas mãos (pela regra)? */
+  private maos = false;
   /** Onde a bola passou na tela nos últimos instantes, com a altura (o rastro atrás dela). */
   rastro: { x: number; y: number; z: number; t: number }[] = [];
 
@@ -379,8 +393,9 @@ class Animador {
   private ultimo: Instantaneo | null = null;
   private voando = false;
   private alturaAntes = 0;
-  private goleiroDoLance: number | null = null;
-  private goleiroDecidiu = false;
+  /** Quanto dura cada quadro do motor na tela agora (ms): a bola leva isso de um dono a outro. */
+  private duracaoDoQuadro = 700;
+  private chegouQuadroEm = 0;
 
   atualizar(
     agora: number,
@@ -389,6 +404,7 @@ class Animador {
     bola: readonly [number, number],
   ) {
     const { anterior, atual, altura } = props;
+    this.maos = !!atual.maos;
     const porId = new Map(figuras.map((f) => [f.i, f]));
     for (const f of figuras) this.posicoes.set(f.i, f);
     this.tamanho = Math.min(2.4, 1 / (props.escala ?? 1));
@@ -398,13 +414,20 @@ class Animador {
       angulo: number,
       depois: string[] = [],
       alvo?: number,
+      contato?: { em: number; podeEsperar?: boolean; ponto?: { x: number; y: number } },
     ) => {
+      const normal = (DURACAO_DA_ACAO[anim] ?? 0.8) * 1000;
+      // Com hora de toque na bola, o gesto é agendado para o toque cair nessa hora.
+      const { inicio, duracao } = contato
+        ? agendar(anim, normal, agora, contato.em, contato.podeEsperar ?? true)
+        : { inicio: agora, duracao: normal };
       this.acoes.set(i, {
         anim,
-        inicio: agora,
-        duracao: (DURACAO_DA_ACAO[anim] ?? 0.8) * 1000,
+        inicio,
+        duracao,
         angulo,
         ...(alvo !== undefined ? { alvo } : {}),
+        ...(contato?.ponto ? { ponto: contato.ponto } : {}),
       });
       this.fila.set(i, depois);
     };
@@ -426,6 +449,13 @@ class Animador {
     this.lances(props, porId, comecar, anguloPara);
     const voando = atual === anterior && atual.dono === null;
     if (atual !== this.ultimo && !voando) {
+      // O ritmo da tela: quanto tempo cada quadro do motor está levando para passar.
+      if (this.chegouQuadroEm) {
+        const dq = agora - this.chegouQuadroEm;
+        if (dq > 50 && dq < 3000) this.duracaoDoQuadro += (dq - this.duracaoDoQuadro) * 0.3;
+      }
+      this.chegouQuadroEm = agora;
+      const dq = this.duracaoDoQuadro;
       const antes = this.ultimo;
       if (antes && antes.dono !== null && atual.dono !== antes.dono) {
         const quem = porId.get(antes.dono);
@@ -433,8 +463,19 @@ class Animador {
         if (quem && longe > 3)
           comecar(
             quem.i,
-            quem.goleiro ? (longe > 30 ? "gChutao" : "passe") : longe > 30 ? "chute" : "passe",
+            // Chutão de bate-pronto só com a bola nas mãos; no chão (tiro de meta, recuo), chute.
+            quem.goleiro && antes.maos
+              ? longe > 30
+                ? "gChutao"
+                : "gArremesso"
+              : longe > 30
+                ? "chute"
+                : "passe",
             anguloPara(quem, atual.bola[0], atual.bola[1]),
+            [],
+            undefined,
+            // A bola sai agora: o pé toca nela agora (o gesto já vem adiantado).
+            { em: agora, ponto: { x: antes.bola[0], y: antes.bola[1] } },
           );
         const recebe = atual.dono !== null ? porId.get(atual.dono) : undefined;
         const tomou =
@@ -450,67 +491,108 @@ class Animador {
             anguloPara(recebe, quem.x, quem.y),
             [],
             quem.i,
+            { em: agora + dq * 0.3 },
           );
           this.acoes.delete(quem.i);
         } else if (recebe && !recebe.goleiro && antes.dono !== null)
-          comecar(recebe.i, "dominio", anguloPara(recebe, antes.bola[0], antes.bola[1]));
+          // Domina quando a bola chega (no fim do quadro), não quando ela sai do outro pé.
+          comecar(
+            recebe.i,
+            "dominio",
+            anguloPara(recebe, antes.bola[0], antes.bola[1]),
+            [],
+            undefined,
+            {
+              em: agora + dq,
+            },
+          );
         // O goleiro fica com a bola na área: agarra (no alto, se veio de cruzamento ou de longe).
-        if (recebe?.goleiro && naAreaDoGoleiro(recebe) && antes.dono !== recebe.i) {
+        // Só com a regra: bola de um lance do adversário (recuo e tiro de meta são com os pés).
+        if (recebe?.goleiro && atual.maos && naAreaDoGoleiro(recebe) && antes.dono !== recebe.i) {
           const veio = Math.hypot(atual.bola[0] - antes.bola[0], atual.bola[1] - antes.bola[1]);
           comecar(
             recebe.i,
             veio > 14 ? "gAgarraAlto" : "gAgarra",
             anguloPara(recebe, antes.bola[0], antes.bola[1]),
+            [],
+            undefined,
+            { em: agora + dq },
           );
         }
       }
       this.ultimo = atual;
     }
     if (voando && !this.voando) {
-      // Começou o chute: quem estava mais perto da bola chuta (de cabeça, se a bola vinha alta).
-      let chutador: Figura | null = null;
-      let melhor = Infinity;
-      for (const f of figuras) {
-        if (f.goleiro) continue;
-        const d = Math.hypot(f.x - bola[0], f.y - bola[1]);
-        if (d < melhor) {
-          melhor = d;
-          chutador = f;
+      const lance = props.lance;
+      const golDireita = (lance?.para[0] ?? bola[0]) > COMPRIMENTO / 2;
+      const gol = { x: golDireita ? COMPRIMENTO : 0, y: MEIO_Y };
+      const maisPerto = (x: number, y: number, fora?: Figura | null) => {
+        let melhor: Figura | null = null;
+        let d = Infinity;
+        for (const f of figuras) {
+          if (f.goleiro || f === fora) continue;
+          const df = Math.hypot(f.x - x, f.y - y);
+          if (df < d) {
+            d = df;
+            melhor = f;
+          }
         }
-      }
-      const golDireita = bola[0] > COMPRIMENTO / 2;
-      if (chutador && melhor < 4)
-        comecar(
-          chutador.i,
-          this.alturaAntes > 1.4 ? "cabeceio" : "chute",
-          anguloPara(chutador, golDireita ? COMPRIMENTO : 0, MEIO_Y),
-        );
-      // O goleiro do gol atacado.
-      const goleiros = figuras.filter((f) => f.goleiro);
-      goleiros.sort(
-        (a, b) =>
-          Math.abs(a.x - (golDireita ? COMPRIMENTO : 0)) -
-          Math.abs(b.x - (golDireita ? COMPRIMENTO : 0)),
-      );
-      this.goleiroDoLance = goleiros[0]?.i ?? null;
-      this.goleiroDecidiu = false;
-    }
-    if (voando && this.goleiroDoLance !== null && !this.goleiroDecidiu) {
-      const g = porId.get(this.goleiroDoLance);
-      if (g && Math.hypot(bola[0] - g.x, bola[1] - g.y) < 9) {
-        // Para onde olha: para o meio do campo. A bola vem pela esquerda ou pela direita dele?
-        const angulo = Math.atan2(MEIO_Y - g.y, COMPRIMENTO / 2 - g.x);
-        const lado = -Math.sin(angulo) * (bola[0] - g.x) + Math.cos(angulo) * (bola[1] - g.y);
-        const anim =
-          altura > 1.9
-            ? "gAgarraAlto"
-            : Math.abs(lado) < 0.9
-              ? "gAgarra"
-              : lado > 0
-                ? "gMergulhoEsq"
-                : "gMergulhoDir";
-        comecar(g.i, anim, angulo);
-        this.goleiroDecidiu = true;
+        return { f: melhor, d };
+      };
+      if (lance) {
+        const cruzou = lance.chute > lance.saida + 1;
+        // Com cruzamento: quem cruza toca quando a bola sai, e quem finaliza (de cabeça) quando
+        // ela chega nele. Sem cruzamento: quem chuta toca quando a bola sai.
+        const [ox, oy] = lance.de;
+        const primeiro = maisPerto(ox, oy);
+        if (cruzou && primeiro.f && primeiro.d < 5)
+          comecar(
+            primeiro.f.i,
+            "chute",
+            anguloPara(primeiro.f, lance.onde[0], lance.onde[1]),
+            [],
+            undefined,
+            {
+              em: lance.saida,
+              ponto: { x: ox, y: oy },
+            },
+          );
+        const [fx, fy] = lance.onde;
+        const finaliza = cruzou ? maisPerto(fx, fy, primeiro.f) : primeiro;
+        if (finaliza.f && finaliza.d < 5)
+          comecar(
+            finaliza.f.i,
+            cruzou || this.alturaAntes > 1.4 ? "cabeceio" : "chute",
+            anguloPara(finaliza.f, gol.x, gol.y),
+            [],
+            undefined,
+            { em: lance.chute, ponto: { x: fx, y: fy } },
+          );
+        // O goleiro decide já no chute e se joga para chegar junto com a bola.
+        const g = figuras
+          .filter((f) => f.goleiro)
+          .sort((a, b) => Math.abs(a.x - gol.x) - Math.abs(b.x - gol.x))[0];
+        if (g) {
+          const angulo = Math.atan2(MEIO_Y - g.y, COMPRIMENTO / 2 - g.x);
+          const [px, py] = lance.para;
+          const lado = -Math.sin(angulo) * (px - g.x) + Math.cos(angulo) * (py - g.y);
+          // Bola muito longe dele (para fora, longe do gol): só acompanha.
+          if (Math.abs(lado) < 5 && Math.hypot(px - g.x, py - g.y) < 9) {
+            const anim = cruzou
+              ? "gAgarraAlto"
+              : Math.abs(lado) < 0.9
+                ? "gAgarra"
+                : lado > 0
+                  ? "gMergulhoEsq"
+                  : "gMergulhoDir";
+            comecar(g.i, anim, angulo, [], undefined, { em: lance.chegada, podeEsperar: false });
+          }
+        }
+      } else {
+        // Sem os tempos do lance (não deveria acontecer): quem está mais perto chuta agora.
+        const { f, d } = maisPerto(bola[0], bola[1]);
+        if (f && d < 4)
+          comecar(f.i, this.alturaAntes > 1.4 ? "cabeceio" : "chute", anguloPara(f, gol.x, gol.y));
       }
     }
     this.voando = voando;
@@ -581,7 +663,9 @@ class Animador {
     folha: FolhaPintada | null,
   ): Pose {
     const acao = this.acoes.get(f.i);
-    if (acao && agora < acao.inicio + acao.duracao) {
+    // Ação agendada para daqui a pouco (o toque na bola ainda vai acontecer): por enquanto, o
+    // movimento normal.
+    if (acao && agora >= acao.inicio && agora < acao.inicio + acao.duracao) {
       const a = folha?.anims[acao.anim];
       const prog = (agora - acao.inicio) / acao.duracao;
       const quadro = a ? Math.min(a.quadros - 1, Math.floor(prog * a.quadros)) : 0;
@@ -596,7 +680,8 @@ class Animador {
         dy = c * lx + sn * -ly;
       }
       // Disputa: o corpo vai até encostar no adversário e volta no fim da ação.
-      const alvo = acao.alvo !== undefined ? this.posicoes.get(acao.alvo) : undefined;
+      const alvo =
+        acao.alvo !== undefined ? this.posicoes.get(acao.alvo) : (acao.ponto ?? undefined);
       const contato = CONTATO_DA_ACAO[acao.anim];
       if (alvo && contato !== undefined) {
         // O deslocamento da pose é multiplicado pelo tamanho na hora de desenhar.
@@ -606,7 +691,7 @@ class Animador {
       }
       return { anim: acao.anim, quadro, angulo: acao.angulo, dx, dy };
     }
-    if (acao) this.acoes.delete(f.i);
+    if (acao && agora >= acao.inicio) this.acoes.delete(f.i);
     // Andando ou correndo, o passo acompanha a velocidade (sem deslizar parado).
     const passo = passoDoMovimento(
       Math.hypot(f.vx, f.vy),
@@ -623,7 +708,7 @@ class Animador {
       return { anim: passo.anim, quadro, angulo: Math.atan2(f.vy, f.vx), dx: 0, dy: 0 };
     }
     // Goleiro com a bola na área: segurando nas mãos, olhando o campo.
-    if (f.goleiro && f.comBola && naAreaDoGoleiro(f)) {
+    if (f.goleiro && f.comBola && this.maos && naAreaDoGoleiro(f)) {
       const a = folha?.anims.gAgarra;
       return {
         anim: "gAgarra",
@@ -1072,7 +1157,9 @@ function desenhar(
       });
   }
   // Com o goleiro segurando na área, a bola fica nas mãos dele (na altura do peito), não no pé.
-  const goleiroComBola = figuras.find((f) => f.goleiro && f.comBola && naAreaDoGoleiro(f));
+  const goleiroComBola = atual.maos
+    ? figuras.find((f) => f.goleiro && f.comBola && naAreaDoGoleiro(f))
+    : undefined;
   const [bolaXv, bolaYv, alturaV] = goleiroComBola
     ? [goleiroComBola.x, goleiroComBola.y - 0.25, 1.15 * TAMANHO_DOS_JOGADORES * t]
     : [bolaX, bolaY, altura];

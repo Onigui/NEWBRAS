@@ -16,7 +16,9 @@ Os jogadores da partida em 2.5D são um boneco genérico, sem rosto, desenhado n
 
 - **Uniforme em cores chave:** camisa magenta (#FF00FF), calção ciano (#00FFFF), meias amarelas (#FFFF00). O jogo repinta com as cores de cada time.
 - **Câmera de TV**, de lado, com uns 20° de inclinação. A câmera do alto sai das mesmas folhas, porque o Gemini não conseguiu desenhar outro ângulo.
-- **Nomes dos arquivos:** começam pelo número da folha (`01-parado.png`, `08-goleiro-agarra.png`...). A lista das 28 folhas, com o número de quadros de cada uma, está em `FOLHAS`, no começo de `gemini.py`.
+- **Folhas viradas para a esquerda (29 a 33):** têm só 3 linhas (diagonal de frente para a esquerda, perfil para a esquerda, diagonal de costas para a esquerda). Servem às ações com a mão ou o pé direito (aperto de mão, chute, passe, chutão e arremesso do goleiro), que no espelho virariam esquerdos. No jogo, a ação "X" virada para a esquerda usa a "XEsq" quando ela existe.
+- **Disputas e deslocamentos (34 a 39):** disputa de ombro, desarmado tropeçando, cabeceio disputado, andar de costas e passo lateral para os dois lados. Enquanto não chegam, o jogo usa a ação mais parecida.
+- **Nomes dos arquivos:** começam pelo número da folha (`01-parado.png`, `08-goleiro-agarra.png`...). A lista das folhas (28 de base e mais 11 pedidas em 16/12), com o número de quadros de cada uma, está em `FOLHAS`, no começo de `gemini.py`.
 
 ## Como converter
 

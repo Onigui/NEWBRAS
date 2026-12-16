@@ -221,7 +221,7 @@ describe("partida", () => {
       const p = new Partida({ semente, casa: humano, fora: timeDeTeste("B", 70) });
       p.avancar(60 * 20);
       // Espera a bola rolar com alguém dominando, para pedir a troca no meio da jogada.
-      for (let k = 0; k < 300 && p.instantaneo().dono === null; k++) p.avancar(1);
+      for (let k = 0; k < 300 && (p.instantaneo().dono === null || p.jogoParado); k++) p.avancar(1);
       const antes = p.instantaneo();
       const vaga = p.emCampo("casa").findIndex((id, i) => i > 0 && id !== "");
       const titular = p.emCampo("casa")[vaga]!;

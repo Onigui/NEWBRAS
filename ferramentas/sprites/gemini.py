@@ -57,6 +57,20 @@ FOLHAS = {
     "aplaudir": ("26", 4, 1.2),
     "apertoDeMao": ("27", 3, 1.0),
     "fila": ("28", 2, 2.0),
+    # Folhas de 3 linhas, viradas para a esquerda da tela (diagonal de frente, perfil, diagonal de
+    # costas): a ação com a mão ou o pé direito, que no espelho viraria o esquerdo.
+    "apertoDeMaoEsq": ("29", 3, 1.0, 3),
+    "chuteEsq": ("30", 5, 0.9, 3),
+    "passeEsq": ("31", 4, 0.7, 3),
+    "gChutaoEsq": ("32", 5, 1.0, 3),
+    "gArremessoEsq": ("33", 4, 0.9, 3),
+    # Disputas e deslocamentos de marcação.
+    "ombro": ("34", 4, 0.8),
+    "tropeco": ("35", 5, 0.9),
+    "cabeceioDisputa": ("36", 5, 1.0),
+    "recuar": ("37", 6, 1.0),
+    "lateralDir": ("38", 6, 0.9),
+    "lateralEsq": ("39", 6, 0.9),
 }
 # Câmera do alto (plano B, 15/12: o Gemini não conseguiu girar a câmera): a mesma figura da TV,
 # encurtada na vertical a partir dos pés (de 21° para 55°, um jogador de 1,75 m parece uns 77% da
@@ -141,7 +155,7 @@ def completar(trechos, perfil: np.ndarray, quantos: int):
     return trechos
 
 
-def quadros_da_folha(arquivo: str, colunas: int):
+def quadros_da_folha(arquivo: str, colunas: int, quantas: int = 5):
     original = Image.open(f"{ORIGEM}/{arquivo}")
     im = (
         np.array(original.convert("RGBA"))
@@ -150,9 +164,9 @@ def quadros_da_folha(arquivo: str, colunas: int):
     )
     alfa = im[:, :, 3] > 40
     linhas = segmentos(alfa.sum(axis=1), 2, 25)
-    linhas = sorted(sorted(linhas, key=lambda t: t[1] - t[0], reverse=True)[:5])
-    linhas = completar(linhas, alfa.sum(axis=1), 5)
-    assert len(linhas) == 5, (arquivo, linhas)
+    linhas = sorted(sorted(linhas, key=lambda t: t[1] - t[0], reverse=True)[:quantas])
+    linhas = completar(linhas, alfa.sum(axis=1), quantas)
+    assert len(linhas) == quantas, (arquivo, linhas)
     resultado = []
     for y0, y1 in linhas:
         faixa = alfa[y0:y1]
@@ -195,15 +209,16 @@ def separar(rgba: np.ndarray):
     return base, mascara
 
 
-presentes = {nome: (arquivo_da_folha(pre), n, dur) for nome, (pre, n, dur) in FOLHAS.items()}
+presentes = {nome: (arquivo_da_folha(v[0]), v[1], v[2], v[3] if len(v) > 3 else 5)
+             for nome, v in FOLHAS.items()}
 presentes = {nome: v for nome, v in presentes.items() if v[0]}
-todas = {nome: quadros_da_folha(arq, n) for nome, (arq, n, _) in presentes.items()}
+todas = {nome: quadros_da_folha(arq, n, q) for nome, (arq, n, _, q) in presentes.items()}
 alturas = [fundo - topo for linha in todas["parado"] for (_, topo, fundo) in linha]
 k = ALTURA_EM_PE / float(np.median(alturas))
 
 celulas = []  # (nome, direção, quadro, base, máscara, base do alto, máscara do alto)
 anims = {}
-for nome, (_, n, duracao) in presentes.items():
+for nome, (_, n, duracao, _q) in presentes.items():
     anims[nome] = {"inicio": len(celulas), "quadros": n, "duracao": duracao,
                    "deslocamento": [[0, 0]] * n}
     for d, linha in enumerate(todas[nome]):

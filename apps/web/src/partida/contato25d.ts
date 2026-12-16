@@ -35,4 +35,9 @@ export function deslocamentoDeContato(
 export const CONTATO_DA_ACAO: Readonly<Record<string, number>> = {
   dividida: 0.75,
   carrinho: 0.35,
+  // No chute, no passe e no cabeceio, o corpo vai até a bola (o pé ou a cabeça nela).
+  chute: 0.45,
+  passe: 0.45,
+  cabeceio: 0.25,
+  gChutao: 0.4,
 };

@@ -33,7 +33,7 @@ export const NOME_EXIBICAO: Record<Exibicao, string> = {
 /** Duração real de referência dos 90 minutos e acréscimos, em segundos. */
 export const DURACAO: Record<Velocidade, number> = { rapida: 180, normal: 300, lenta: 600 };
 /** Ritmo durante um lance: segundos de jogo por segundo real (perto do tempo real). */
-export const RITMO_LANCE: Record<Velocidade, number> = { rapida: 4.5, normal: 2.8, lenta: 1.6 };
+export const RITMO_LANCE: Record<Velocidade, number> = { rapida: 4.8, normal: 2.8, lenta: 1.6 };
 /** Quantos segundos de jogo a previsão roda à frente. */
 const PREVISAO = 20;
 /** Segundos de jogo mostrados antes do lance (a jogada se armando) e depois dele. */
@@ -94,6 +94,11 @@ const DISTANCIA_DO_PASSE_NO_VOO = 4;
  * nome na cor do nível); só depois vem o voo e o resultado.
  */
 export const ANUNCIO_DA_ESPECIALIDADE = 900;
+/**
+ * Preparo do chute na tela (ms): a bola espera no pé enquanto quem chuta arma a perna, para o
+ * contato da animação bater com a saída da bola (antes o chute saía e a perna vinha depois).
+ */
+export const PREPARO_DO_CHUTE = 150;
 /** Quanto o ritmo cai com a bola perto de um dos gols. */
 const RITMO_PERIGO = 0.55;
 /** Quanto tempo real a tela segura em cada lance (milissegundos). */
@@ -111,7 +116,8 @@ const SEGURAR: Partial<Record<Evento["tipo"], number>> = {
   ...DURACAO_DAS_PLACAS,
 };
 
-export type Instantaneo = Quadro & { dono: number | null };
+/** O quadro da tela: posições, bola, quem está com ela e se o goleiro a segura nas mãos. */
+export type Instantaneo = Quadro & { dono: number | null; maos?: boolean };
 
 /** Quanto tempo (ms reais) o rastro da bola leva para sumir. */
 export const DURACAO_DO_RASTRO = 280;
@@ -415,7 +421,7 @@ export class ControleAoVivo {
               de: cruzou ? [bx, by] : [chute.x, chute.y],
               ...(cruzou ? { via: [chute.x, chute.y] as const } : {}),
               para: [chute.destino.x, chute.destino.y],
-              inicio: agora + anuncio,
+              inicio: agora + anuncio + PREPARO_DO_CHUTE,
               duracao: cruzou ? VOO * 1.6 : VOO,
               ...(chute.penalti && chute.time
                 ? { mergulho: mergulhoDoGoleiro(this.anterior, chute, importante.tipo) }
@@ -473,6 +479,19 @@ export class ControleAoVivo {
     especial: { evento: Evento; ponto: readonly [number, number]; progresso: number } | null;
     /** Altura da bola em metros (só para a partida em 2.5D: sai do tamanho do lance). */
     altura: number;
+    /**
+     * Chute na tela (ms): quando a bola sai (do pé de quem cruza, se teve cruzamento), quando
+     * sai o chute e quando chega, para a 2.5D casar os gestos com a bola.
+     */
+    lance: {
+      saida: number;
+      chute: number;
+      chegada: number;
+      /** Onde a bola estava, onde sai o chute (o pé ou a cabeça) e para onde vai. */
+      de: readonly [number, number];
+      onde: readonly [number, number];
+      para: readonly [number, number];
+    } | null;
   } {
     if (this.voo && this.congelado) {
       const f = Math.max(0, Math.min(1, (this.agora - this.voo.inicio) / this.voo.duracao));
@@ -527,6 +546,14 @@ export class ControleAoVivo {
         destaque: f >= 1 ? this.destaque : null,
         especial,
         altura: m ? 0 : altura,
+        lance: {
+          saida: this.voo.inicio,
+          chute: this.voo.inicio + (via ? this.voo.duracao / 2 : 0),
+          chegada: this.voo.inicio + this.voo.duracao,
+          de: this.voo.de,
+          onde: via ?? this.voo.de,
+          para: this.voo.para,
+        },
       };
     }
     const [ax, ay] = this.anterior.bola;
@@ -540,6 +567,7 @@ export class ControleAoVivo {
       especial: null,
       // Salto grande demais é bola reposta (saída depois do gol), não lance: fica no chão.
       altura: salto > 45 || Number.isNaN(salto) ? 0 : alturaDoLance(salto, this.fracao, "passe"),
+      lance: null,
     };
   }
 

@@ -298,6 +298,8 @@ const SEGUNDOS_DE_TRANSICAO = 6;
 
 /** Quanto o mando de campo rende (torcida, gramado, viagem do adversário). */
 export const VANTAGEM_MANDO = 0.04;
+/** Quem dominou só avança com a bola se o adversário mais perto estiver a mais que isso (m). */
+const ESPACO_PARA_CONDUZIR = 7;
 /** O raro dia em que tudo dá certo para um jogador (escondido, como no Brasfoot). */
 export const CHANCE_DIA_ILUMINADO = 0.02;
 export const EFEITO_DIA_ILUMINADO = 0.1;
@@ -348,6 +350,15 @@ export class Partida {
    */
   private parada: BolaParadaPendente | null = null;
   private conducao: Ponto | null = null;
+  /** Segundo em que o dono pegou a bola (para o tempo de dominar antes de agir). */
+  private recebeuEm = 0;
+  /** Até quando o dono espera parado (reinícios: saída de bola, cobranças). */
+  private semConduzirAte = 0;
+  /**
+   * O goleiro está com a bola nas mãos: só quando a pegou de um lance do adversário, dentro da
+   * área dele. Recuo de um companheiro (regra 12) e tiro de meta são com os pés.
+   */
+  private maos = false;
   private ultimoPasse: { de: Atleta; t: number } | null = null;
   /**
    * Coletivo em campo reduzido (17m): metros de verdade por metro do quadro (1 no jogo oficial),
@@ -867,11 +878,11 @@ export class Partida {
   }
 
   /** Posição atual dos 22 e da bola, com quem está com a bola (índice da vaga, casa primeiro). */
-  instantaneo(): Quadro & { dono: number | null } {
+  instantaneo(): Quadro & { dono: number | null; maos?: boolean } {
     let dono: number | null = null;
     if (this.dono)
       dono = (this.dono.lado === "casa" ? 0 : this.times.casa.vagas.length) + this.dono.vaga;
-    return { ...this.montarQuadro(), dono };
+    return { ...this.montarQuadro(), dono, ...(this.maos && this.dono ? { maos: true } : {}) };
   }
 
   /** Se o técnico já pode gritar de novo (um grito a cada 10 minutos de jogo). */
@@ -1385,10 +1396,28 @@ export class Partida {
         let ty: number;
         let correndo = false;
         if (a === this.dono) {
-          if (!this.conducao) continue;
-          tx = this.conducao.x;
-          ty = this.conducao.y;
-          correndo = true;
+          if (this.conducao) {
+            tx = this.conducao.x;
+            ty = this.conducao.y;
+            correndo = true;
+          } else {
+            // Dominou e está decidindo: segue com a bola no passo, para a frente e para longe de
+            // quem chega (antes ficava parado esperando a marcação). Parado só nos reinícios, com
+            // a bola nas mãos do goleiro e no tempo de dominar (o primeiro segundo).
+            if (
+              a.vaga === 0 ||
+              this.maos ||
+              this.parada ||
+              this.penaltiPendente ||
+              this.t < this.semConduzirAte ||
+              this.t - this.recebeuEm < 1
+            )
+              continue;
+            const alvo = this.carregando(a, direita);
+            if (!alvo) continue;
+            tx = alvo.x;
+            ty = alvo.y;
+          }
         } else if (
           a === p1 ||
           a === p2 ||
@@ -1612,6 +1641,7 @@ export class Partida {
   private saidaDeBola(lado: LadoCampo): void {
     this.parada = null;
     this.fazerTrocasPedidas();
+    this.semConduzirAte = this.t + 3;
     this.bola = { x: MEIO_X, y: MEIO_Y };
     for (const time of Object.values(this.times))
       for (const a of this.emCampoDe(time.lado)) {
@@ -1630,6 +1660,25 @@ export class Partida {
     this.acaoEm = this.t + 2;
   }
 
+  /**
+   * Para onde vai quem dominou e está decidindo: uns 3 m à frente, puxando para longe do
+   * adversário mais perto (sem sair do campo).
+   */
+  private carregando(dono: Atleta, direita: boolean): Ponto | null {
+    // Com adversário por perto, segura a bola (protege) e não foge: quem decide a disputa é o
+    // motor, na hora da ação. Com espaço, avança devagar para o campo livre.
+    let dPerto = Infinity;
+    for (const o of this.emCampoDe(outro(dono.lado)))
+      dPerto = Math.min(dPerto, distancia(o.pos, dono.pos));
+    if (dPerto < ESPACO_PARA_CONDUZIR / this.escala) return null;
+    const q = noQuadro(dono.pos, direita);
+    const alvo = {
+      x: limitar(q.x + 3, 2, COMPRIMENTO - 2),
+      y: limitar(q.y + (MEIO_Y - q.y) * 0.05, 2, LARGURA - 2),
+    };
+    return noQuadro(alvo, direita);
+  }
+
   /** Posição na saída de bola: a vaga recuada para o próprio campo. */
   private ancoraDeSaida(a: Atleta, time: Time): Ponto {
     const vaga = time.formacao[a.vaga] as Vaga;
@@ -1643,8 +1692,17 @@ export class Partida {
    */
   private darBola(a: Atleta | null, jogada = true): void {
     if (jogada) this.parada = null;
+    const doAdversario = !!a && a.lado !== this.posse;
     this.dono = a;
     this.conducao = null;
+    this.recebeuEm = this.t;
+    if (jogada) this.semConduzirAte = 0;
+    this.maos =
+      !!a &&
+      jogada &&
+      doAdversario &&
+      a.vaga === 0 &&
+      naArea(noQuadro(a.pos, !this.paraDireita(a.lado)));
     if (a) {
       if (a.lado !== this.posse) {
         this.trocaDePosseEm = this.t;
@@ -1682,6 +1740,7 @@ export class Partida {
       )[0] ?? null;
     if (atleta) atleta.pos = { ...alvo };
     this.darBola(atleta, false);
+    this.semConduzirAte = this.t + pausa + 1;
     this.bola = alvo;
     this.ultimoPasse = null;
     this.acaoEm = this.t + pausa;
@@ -1694,6 +1753,7 @@ export class Partida {
     if (goleiro) {
       goleiro.pos = ponto;
       this.darBola(goleiro, false);
+      this.semConduzirAte = this.t + 7;
       this.acaoEm = this.t + 6;
       this.ultimoPasse = null;
       this.armarParada("tiro-de-meta", lado, goleiro, ponto, ESPERA_DA_PARADA["tiro-de-meta"]);
