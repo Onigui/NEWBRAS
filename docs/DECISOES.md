@@ -3335,3 +3335,21 @@ O dono achou três problemas e reforçou como a troca de motor deve ser feita.
   - **Teste novo:** em três tamanhos de tela, com e sem o zoom do lance, o jogador com a bola aparece inteiro (pés e cabeça) nos quatro cantos, nas laterais e nas linhas de fundo.
 - **Rastro mais visível:** seis bolas fantasmas, um pouco mais fortes, e a esteira mais clara. Continua discreto e só com a bola rápida.
 - **O sistema atual fica guardado (pedido do dono):** antes da 17p, o estado de agora ganha a etiqueta `antes-17p` no GitHub. O motor novo nasce em pasta separada, e o motor de hoje continua oficial e intacto até a troca (etapa 5). Mesmo depois da troca, ele fica guardado e pode voltar como estava, se o novo não ficar bom.
+
+## Partida em 2.5D, parte 12: o que ainda estava errado (17/12/2026)
+
+O dono viu que duas coisas dadas como resolvidas continuavam erradas, e achou mais duas.
+
+- **Troca antes da bola sair (corrigido, motor 0.99.0):**
+  - **Causa:** a troca pedida entrava no mesmo segundo em que o motor marcava a parada. Na tela, esse segundo ainda mostra a bola saindo, então o jogador trocava antes de a bola deixar o campo.
+  - **Correção:** agora a troca entra um segundo depois, com o jogo ainda parado e a bola já fora. Se quem saiu era o batedor, ou estava num lugar da jogada ensaiada, quem entrou assume.
+  - **Teste:** a troca nunca sai no mesmo segundo da parada.
+  - **Efeito:** com essa mudança, a taxa de empates do teste de calibração ficou exatamente no limite de 0,38. O limite passou a aceitar o 0,38; a calibração inteira é refeita na 17p.
+- **Jogador parado esperando a marcação (só em parte):**
+  - A parte 9 só resolveu o caso em que o jogador tem espaço (ninguém a menos de 7 m). Com o marcador chegando, ele ficava parado esperando, e isso foi dito como resolvido sem estar.
+  - **Tentativa de decidir antes de o marcador chegar (a 5 m), desfeita:** os passes por jogo foram de 1.180 para 3.100, as faltas de 28 para 68 e os gols de 2,2 para 2,9. O ritmo inteiro do motor de hoje depende desse tempo de espera de 2 a 4 segundos depois de dominar, com o passo de um segundo.
+  - **Correção de verdade:** é o centro da 17p, onde cada jogador decide na hora em que precisa.
+  - **Até lá, na 2.5D:** quem está com a bola e tem um adversário a menos de 6 m protege a bola com toques curtos, de costas para ele, em vez de ficar parado.
+- **Campo pequeno perto dos jogadores (corrigido):** os jogadores estavam 35% maiores que o tamanho de verdade (pedido de 14/12, quando eles sumiam de longe). Com isso, o campo parecia pequeno e tudo acontecia a poucos passos. Voltaram ao tamanho real; a bola fica só 30% maior, para não virar um ponto.
+- **Quem perde comemorando no fim (corrigido):** depois de 4 segundos, os dois times passavam a aplaudir, e a folha de aplaudir parece comemoração. Agora quem perde só lamenta, até sair de campo; quem ganha comemora e depois aplaude a torcida; no empate, todos aplaudem. O teste confere que quem perde nunca comemora nem aplaude.
+- **Sistema guardado:** a etiqueta `antes-17p` já existe no GitHub, no estado da parte 11.
