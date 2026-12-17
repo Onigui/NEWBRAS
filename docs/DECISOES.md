@@ -2516,6 +2516,7 @@ Isso troca a ordem de 03/12, em que a 17i vinha depois da 16f. Tutorial, traduç
   - futsal e society (com o campo reduzido da 17m);
   - novas histórias e desafios;
   - estilos visuais;
+  - comemorações famosas (pedido do dono, 17/12/2026);
   - mais para frente, o modo jogador.
 - **Consumíveis pagos:** a ideia de 30/11 sai. Num jogo pago de um jogador só, item que encurta o caminho costuma virar avaliação negativa na Steam. No lugar dela ficam os estilos visuais e as DLCs.
 
@@ -3264,3 +3265,13 @@ As 11 folhas novas do Gemini estão no jogo, e o atlas foi de 620 para 838 quadr
   - **Tropeço:** quem perde a bola num desarme tropeça sem cair.
   - **Disputa de ombro:** o marcador que corre colado ao lado de quem conduz entra na disputa de ombro, encostando nele.
   - **Cabeceio disputado:** no cruzamento, o adversário mais perto de quem cabeceia sobe junto, no mesmo tempo da bola.
+
+## DLC de comemorações famosas (pedido do dono, 17/12/2026)
+
+- **O que é:** comemorações de gol famosas para a partida em 2.5D, por exemplo a corrida com salto e giro no ar e o grito que o Cristiano Ronaldo popularizou. São vendidas uma por uma ou em pacotes com algumas.
+- **Como se usa:** cada jogador do elenco pode ter a sua. Na ficha do jogador, nas abas pessoais, entra a escolha "Comemoração", com as compradas e as que vêm de graça (as de hoje). No gol dele, a 2.5D mostra a escolhida.
+- **Como se faz:** cada comemoração é uma folha nova do Gemini, no mesmo boneco genérico das outras, com as 5 direções e a corrida antes do gesto. A partida já sabe quem marcou e já tem as cenas de comemoração (parte 5).
+- **Cuidado com direitos:**
+  - Na versão vendida, as comemorações têm nomes genéricos inspirados no gesto, como "Salto com giro", e nunca o nome do jogador nem o grito dele. Alguns jogadores registram como marca o nome ou o grito da comemoração.
+  - O gesto em si costuma ser livre, mas isso é conversa para quando a DLC for feita, perto da loja da Steam. A mesma regra vale para todos os nomes do jogo.
+- **Quando:** depois do lançamento, junto das outras DLCs; a ordem é decidida depois.

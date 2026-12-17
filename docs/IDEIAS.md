@@ -48,6 +48,7 @@ Onde ficaram (revisão de 10/12/2026): o modo Jornada virou o modo história (17
 | Futsal e society, com o campo reduzido da 17m                                                                                        | DLC                     |
 | Novas histórias e desafios                                                                                                           | DLC pequena             |
 | Estilos visuais (cartas, estádios, camisas)                                                                                          | DLC pequena             |
+| Comemorações famosas (uma por uma ou em pacotes), escolhidas na ficha de cada jogador                                                | DLC pequena             |
 | Modo jogador                                                                                                                         | DLC, mais adiante       |
 
 Os consumíveis pagos (30/11) saíram do plano: no lugar deles ficam os estilos visuais e as DLCs.
