@@ -40,4 +40,6 @@ export const CONTATO_DA_ACAO: Readonly<Record<string, number>> = {
   passe: 0.45,
   cabeceio: 0.25,
   gChutao: 0.4,
+  ombro: 0.7,
+  cabeceioDisputa: 0.6,
 };

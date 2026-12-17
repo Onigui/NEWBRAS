@@ -20,6 +20,9 @@ export const BOLA_NO_QUADRO: Readonly<Record<string, readonly number[]>> = {
   gEspalma: [2],
   gChutao: [0, 1, 2, 3, 4],
   gArremesso: [0, 1, 2],
+  // Versões viradas para a esquerda (folhas 32 e 33): a bola só nos primeiros quadros.
+  gChutaoEsq: [0, 1, 2],
+  gArremessoEsq: [0, 1],
   gMergulhoEsq: [3, 4],
   gMergulhoDir: [3, 4],
   lateral: [0, 1, 2],
@@ -40,6 +43,8 @@ const SEM_BOLA: Readonly<Record<string, (q: number) => PoseComQuadro>> = {
   gEspalma: () => ({ anim: "gEspalma", quadro: 3 }),
   gChutao: (q) => ({ anim: "chute", quadro: Math.min(q, 4) }),
   gArremesso: (q) => ({ anim: "passe", quadro: Math.min(q + 1, 3) }),
+  gChutaoEsq: (q) => ({ anim: "chute", quadro: Math.min(q + 1, 4) }),
+  gArremessoEsq: () => ({ anim: "gArremesso", quadro: 3 }),
   gMergulhoEsq: () => ({ anim: "gMergulhoEsq", quadro: 2 }),
   gMergulhoDir: () => ({ anim: "gMergulhoDir", quadro: 2 }),
   lateral: () => ({ anim: "lateral", quadro: 3 }),
@@ -55,9 +60,11 @@ const SEM_BOLA: Readonly<Record<string, (q: number) => PoseComQuadro>> = {
 export function umaBolaSo<P extends PoseComQuadro>(
   pose: P,
   distanciaDaBola: number,
+  /** Nome da animação que a folha vai desenhar de fato (a versão "Esq", virado para a esquerda). */
+  desenhada = pose.anim,
 ): { pose: P; esconderBola: boolean } {
-  if (!BOLA_NO_QUADRO[pose.anim]?.includes(pose.quadro)) return { pose, esconderBola: false };
+  if (!BOLA_NO_QUADRO[desenhada]?.includes(pose.quadro)) return { pose, esconderBola: false };
   if (distanciaDaBola <= PERTO_DA_BOLA) return { pose, esconderBola: true };
-  const troca = SEM_BOLA[pose.anim]?.(pose.quadro);
+  const troca = SEM_BOLA[desenhada]?.(pose.quadro);
   return { pose: troca ? { ...pose, ...troca } : pose, esconderBola: false };
 }

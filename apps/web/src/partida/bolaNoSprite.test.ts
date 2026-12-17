@@ -9,11 +9,14 @@ describe("uma bola só na tela", () => {
   });
 
   it("bola já longe: o quadro troca por um sem bola (nunca duas bolas)", () => {
-    for (const [anim, quadros] of Object.entries(BOLA_NO_QUADRO))
+    for (const [desenhada, quadros] of Object.entries(BOLA_NO_QUADRO))
       for (const quadro of quadros) {
-        const r = umaBolaSo({ anim, quadro }, PERTO_DA_BOLA + 5);
+        const anim = desenhada.replace(/Esq$/, "");
+        const r = umaBolaSo({ anim, quadro }, PERTO_DA_BOLA + 5, desenhada);
         expect(r.esconderBola).toBe(false);
-        expect(BOLA_NO_QUADRO[r.pose.anim]?.includes(r.pose.quadro) ?? false).toBe(false);
+        // O quadro novo não tem bola desenhada (nem na versão para a esquerda).
+        for (const nome of [r.pose.anim, `${r.pose.anim}Esq`])
+          expect(BOLA_NO_QUADRO[nome]?.includes(r.pose.quadro) ?? false).toBe(false);
       }
   });
 

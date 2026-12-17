@@ -26,12 +26,13 @@ import {
   type TipoDeCena,
 } from "./cenas25d";
 import { umaBolaSo } from "./bolaNoSprite";
-import { passoDoMovimento } from "./movimento25d";
+import { jeitoDeAndar, passoDoMovimento } from "./movimento25d";
 import { agendar } from "./sincronia25d";
 import { CONTATO_DA_ACAO, deslocamentoDeContato } from "./contato25d";
 import { desenharEstadio } from "./estadio25d";
 import type { CorTime } from "./MiniCampo";
 import {
+  COM_LADO,
   direcaoNaTela,
   folhaPintada,
   quadroDaFolha,
@@ -334,6 +335,9 @@ const naAreaDoGoleiro = (f: { x: number; y: number }) =>
 
 /** Quanto dura cada ação na tela (segundos), mais curto que a animação inteira. */
 const DURACAO_DA_ACAO: Record<string, number> = {
+  ombro: 0.8,
+  tropeco: 0.9,
+  cabeceioDisputa: 1,
   passe: 0.7,
   chute: 0.9,
   gChutao: 1,
@@ -369,6 +373,8 @@ class Animador {
   private eventosVistos = -1;
   /** Onde cada um está agora (para o contato das disputas). */
   private posicoes = new Map<number, { x: number; y: number }>();
+  /** Até quando cada marcador espera para outra disputa de ombro. */
+  private ombroAte = new Map<number, number>();
   /** Em que ponto da passada cada jogador está (0 a 1) e quando foi visto. */
   private passos = new Map<number, { fase: number; t: number }>();
   /** Tamanho dos jogadores na tela (maior nos coletivos em campo reduzido). */
@@ -447,6 +453,21 @@ class Animador {
     }
     const anguloPara = (f: Figura, x: number, y: number) => Math.atan2(y - f.y, x - f.x);
     this.lances(props, porId, comecar, anguloPara);
+    // Marcador correndo colado ao lado de quem conduz: disputa de ombro (de tempos em tempos).
+    const dono = figuras.find((f) => f.comBola && !f.goleiro);
+    if (dono && Math.hypot(dono.vx, dono.vy) > 3)
+      for (const f of figuras) {
+        if (f.lado === dono.lado || f.goleiro || this.acoes.has(f.i)) continue;
+        if ((this.ombroAte.get(f.i) ?? 0) > agora) continue;
+        const d = Math.hypot(f.x - dono.x, f.y - dono.y);
+        const v = Math.hypot(f.vx, f.vy);
+        const juntos =
+          v > 3 && (f.vx * dono.vx + f.vy * dono.vy) / (v * Math.hypot(dono.vx, dono.vy)) > 0.7;
+        if (d < 1.6 && juntos) {
+          comecar(f.i, "ombro", Math.atan2(f.vy, f.vx), [], dono.i);
+          this.ombroAte.set(f.i, agora + 2500);
+        }
+      }
     const voando = atual === anterior && atual.dono === null;
     if (atual !== this.ultimo && !voando) {
       // O ritmo da tela: quanto tempo cada quadro do motor está levando para passar.
@@ -493,7 +514,12 @@ class Animador {
             quem.i,
             { em: agora + dq * 0.3 },
           );
-          this.acoes.delete(quem.i);
+          // Quem perdeu a bola tropeça no desarme (sem cair).
+          comecar(
+            quem.i,
+            "tropeco",
+            Math.atan2(quem.vy, quem.vx) || anguloPara(quem, recebe.x, recebe.y),
+          );
         } else if (recebe && !recebe.goleiro && antes.dono !== null)
           // Domina quando a bola chega (no fim do quadro), não quando ela sai do outro pé.
           comecar(
@@ -559,6 +585,19 @@ class Animador {
           );
         const [fx, fy] = lance.onde;
         const finaliza = cruzou ? maisPerto(fx, fy, primeiro.f) : primeiro;
+        // No cruzamento, o adversário mais perto de quem cabeceia sobe junto na disputa.
+        if (cruzou && finaliza.f) {
+          const quem = finaliza.f;
+          const rival = figuras
+            .filter((f) => !f.goleiro && f.lado !== quem.lado)
+            .map((f) => ({ f, d: Math.hypot(f.x - fx, f.y - fy) }))
+            .sort((a, b) => a.d - b.d)[0];
+          if (rival && rival.d < 3)
+            comecar(rival.f.i, "cabeceioDisputa", anguloPara(rival.f, fx, fy), [], undefined, {
+              em: lance.chute,
+              ponto: { x: fx, y: fy },
+            });
+        }
         if (finaliza.f && finaliza.d < 5)
           comecar(
             finaliza.f.i,
@@ -699,13 +738,21 @@ class Animador {
       folha?.anims.correr?.duracao,
     );
     if (passo) {
-      const a = folha?.anims[passo.anim];
+      // Sem a bola e devagar, olhando o lance: recua de costas ou anda de lado.
+      const jeito =
+        f.comBola || f.goleiro
+          ? { anim: passo.anim, angulo: Math.atan2(f.vy, f.vx) }
+          : (jeitoDeAndar(f.vx, f.vy, Math.atan2(bola[1] - f.y, bola[0] - f.x), {
+              recuar: !!folha?.anims.recuar,
+              deLado: !!folha?.anims.passoDir && !!folha?.anims.passoEsq,
+            }) ?? { anim: passo.anim, angulo: Math.atan2(f.vy, f.vx) });
+      const a = folha?.anims[jeito.anim];
       // A fase anda pelo tempo dividido pelo ciclo: mudar a velocidade não faz a perna pular.
       const antes = this.passos.get(f.i) ?? { fase: (f.i * 0.37) % 1, t: agora };
       const fase = (antes.fase + Math.min(100, agora - antes.t) / passo.ciclo) % 1;
       this.passos.set(f.i, { fase, t: agora });
       const quadro = a ? Math.floor(fase * a.quadros) : 0;
-      return { anim: passo.anim, quadro, angulo: Math.atan2(f.vy, f.vx), dx: 0, dy: 0 };
+      return { anim: jeito.anim, quadro, angulo: jeito.angulo, dx: 0, dy: 0 };
     }
     // Goleiro com a bola na área: segurando nas mãos, olhando o campo.
     if (f.goleiro && f.comBola && this.maos && naAreaDoGoleiro(f)) {
@@ -1128,7 +1175,18 @@ function desenhar(
       const longe = daCena
         ? Infinity
         : Math.hypot(f.x + bruta.dx * t - bolaX, f.y + bruta.dy * t - bolaY);
-      const { pose, esconderBola: esconde } = umaBolaSo(bruta, longe);
+      // Virado para a esquerda, a folha desenha a versão "Esq" (com outros quadros de bola).
+      const px = f.x + bruta.dx * t;
+      const py = f.y + bruta.dy * t;
+      const pp = proj(px, py, 0);
+      const frente = proj(px + Math.cos(bruta.angulo), py + Math.sin(bruta.angulo), 0);
+      const direcao =
+        pp && frente ? direcaoNaTela(Math.atan2(pp.y - frente.y, frente.x - pp.x)) : 0;
+      const desenhada =
+        direcao > 4 && COM_LADO.has(bruta.anim) && folha.anims[`${bruta.anim}Esq`]
+          ? `${bruta.anim}Esq`
+          : bruta.anim;
+      const { pose, esconderBola: esconde } = umaBolaSo(bruta, longe, desenhada);
       if (esconde) esconderBola = true;
       return [f.i, { folha, pose }] as const;
     }),
