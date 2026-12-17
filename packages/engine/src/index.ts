@@ -340,3 +340,4 @@ export {
 } from "./mercado/situacao";
 /** Motor em tempo real (17p), em construção: ainda não é usado pelo jogo. */
 export * as tempoReal from "./tempo-real/fisica";
+export * as duelosTempoReal from "./tempo-real/duelos";
