@@ -43,6 +43,39 @@ export interface Corpo {
   /** Velocidade máxima (m/s) e aceleração máxima (m/s²), já calculadas pelos atributos. */
   maxima: number;
   aceleracao: number;
+  /**
+   * Energia de 1 (inteiro) a 0 (esgotado). Cansado, corre e arranca menos. Sem ela, o corpo não
+   * cansa (testes de física pura).
+   */
+  energia?: number;
+}
+
+/**
+ * A partida de 10 minutos vale 90 do relógio: o cansaço corre na escala do relógio, para o ala
+ * que sobe e desce o jogo inteiro chegar ao fim cansado como num jogo de verdade.
+ */
+export const ESCALA_DO_RELOGIO = 9;
+
+/** Quanto a energia pesa na velocidade máxima e na aceleração (cansado de tudo: 80% e 75%). */
+export const fatorDoCansaco = (energia = 1) => ({
+  velocidade: 0.8 + 0.2 * energia,
+  aceleracao: 0.75 + 0.25 * energia,
+});
+
+/**
+ * Gasta (ou recupera) a energia de um passo, pela velocidade em que o corpo está: andar quase não
+ * gasta, trotar gasta aos poucos, o pique gasta muito (cresce com o quadrado). O fôlego diminui o gasto; a
+ * recuperação devolve energia quando ele para ou anda.
+ */
+export function cansar(c: Corpo, folego: number, recuperacao: number, dt = PASSO): void {
+  if (c.energia === undefined) return;
+  const v = Math.hypot(c.vel.x, c.vel.y);
+  // Trotar gasta aos poucos; o pique (acima de 4 m/s) gasta muito, crescendo com o quadrado.
+  const trote = Math.max(0, v - 2);
+  const pique = Math.max(0, v - 4);
+  const gasto = (1e-5 + 1.5e-5 * trote + 2e-5 * pique * pique) * (1.4 - (0.8 * folego) / 100);
+  const recupera = v < 1.6 ? 1.2e-5 * (0.5 + recuperacao / 100) : 0;
+  c.energia = Math.max(0, Math.min(1, c.energia - ESCALA_DO_RELOGIO * (gasto - recupera) * dt));
 }
 
 /**
@@ -54,23 +87,26 @@ export function moverCorpo(c: Corpo, alvo: Vetor, ritmo: Ritmo, dt = PASSO): voi
   const dx = alvo.x - c.pos.x;
   const dy = alvo.y - c.pos.y;
   const d = Math.hypot(dx, dy);
-  const desejada = ritmo === "pique" ? c.maxima : Math.min(c.maxima, VELOCIDADE_DO_RITMO[ritmo]);
+  const cansaco = fatorDoCansaco(c.energia);
+  const maxima = c.maxima * cansaco.velocidade;
+  const aceleracao = c.aceleracao * cansaco.aceleracao;
+  const desejada = ritmo === "pique" ? maxima : Math.min(maxima, VELOCIDADE_DO_RITMO[ritmo]);
   // Para chegar sem passar: não vai mais rápido do que dá para frear no que falta.
-  const frear = Math.sqrt(2 * c.aceleracao * d);
+  const frear = Math.sqrt(2 * aceleracao * d);
   const v = d < 0.05 ? 0 : Math.min(desejada, frear);
   const ax = d < 0.05 ? -c.vel.x / dt : ((dx / d) * v - c.vel.x) / dt;
   const ay = d < 0.05 ? -c.vel.y / dt : ((dy / d) * v - c.vel.y) / dt;
   // Frear é mais fácil que arrancar (1,2 vezes a aceleração).
   const acelerando = ax * c.vel.x + ay * c.vel.y > 0;
-  const limite = c.aceleracao * (acelerando ? 1 : 1.2);
+  const limite = aceleracao * (acelerando ? 1 : 1.2);
   const a = Math.hypot(ax, ay);
   const k = a > limite ? limite / a : 1;
   c.vel.x += ax * k * dt;
   c.vel.y += ay * k * dt;
   const sv = Math.hypot(c.vel.x, c.vel.y);
-  if (sv > c.maxima) {
-    c.vel.x *= c.maxima / sv;
-    c.vel.y *= c.maxima / sv;
+  if (sv > maxima) {
+    c.vel.x *= maxima / sv;
+    c.vel.y *= maxima / sv;
   }
   c.pos.x += c.vel.x * dt;
   c.pos.y += c.vel.y * dt;
