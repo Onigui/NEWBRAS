@@ -11,6 +11,7 @@
  * para a esquerda (linhas 7, 6 e 5), para o espelho não trocar a mão ou o pé.
  */
 import type { ModoDaCamera } from "./camera25d";
+import { pintarPixels, type Uniforme } from "./pintura";
 
 export interface AnimDaFolha {
   inicio: number;
@@ -37,17 +38,13 @@ interface Indice {
 
 export type TipoDeFolha = "linha" | "goleiro";
 
-export interface Uniforme {
-  camisa: string;
-  calcao: string;
-  meia: string;
-}
+export type { Uniforme } from "./pintura";
 
 /** Uma folha pronta para desenhar: a imagem já pintada e o índice. */
 export interface FolhaPintada {
-  imagem: HTMLCanvasElement;
+  imagem: CanvasImageSource & { width: number; height: number };
   /** A mesma folha reduzida pela metade e por um quarto (para reduzir sem serrilhar). */
-  niveis: HTMLCanvasElement[];
+  niveis: (CanvasImageSource & { width: number; height: number })[];
   celula: number;
   /** Pixels por metro na folha. */
   pxPorMetro: number;
@@ -75,13 +72,7 @@ function carregarImagem(nome: string): Promise<HTMLImageElement> {
   return p;
 }
 
-const rgb = (hex: string): [number, number, number] => {
-  const h = hex.replace("#", "");
-  const n = h.length === 3 ? [...h].map((c) => c + c).join("") : h;
-  return [0, 2, 4].map((i) => parseInt(n.slice(i, i + 2), 16) || 0) as [number, number, number];
-};
-
-/** Pinta a base com as cores do uniforme, pela máscara (multiplica a luz da base pela cor). */
+/** Pinta na própria página (reserva para navegadores sem `OffscreenCanvas` no Worker). */
 function pintar(base: HTMLImageElement, mascara: HTMLImageElement, u: Uniforme): HTMLCanvasElement {
   const w = base.width;
   const h = base.height;
@@ -94,29 +85,64 @@ function pintar(base: HTMLImageElement, mascara: HTMLImageElement, u: Uniforme):
   ctx.clearRect(0, 0, w, h);
   ctx.drawImage(base, 0, 0);
   const img = ctx.getImageData(0, 0, w, h);
-  const b = img.data;
-  const [cr, cg, cb] = rgb(u.camisa);
-  const [kr, kg, kb] = rgb(u.calcao);
-  const [mr, mg, mb] = rgb(u.meia);
-  for (let i = 0; i < b.length; i += 4) {
-    if (b[i + 3] === 0) continue;
-    const r = m[i]! / 255;
-    const g = m[i + 1]! / 255;
-    const a = m[i + 2]! / 255;
-    const resto = Math.max(0, 1 - r - g - a);
-    if (resto >= 0.999) continue;
-    // A base do uniforme é branca (0,86): dividir por ela devolve a luz, e a cor multiplica.
-    const luz = 1 / 0.86 / 255;
-    b[i] = b[i]! * (resto + luz * (r * cr + g * kr + a * mr));
-    b[i + 1] = b[i + 1]! * (resto + luz * (r * cg + g * kg + a * mg));
-    b[i + 2] = b[i + 2]! * (resto + luz * (r * cb + g * kb + a * mb));
-  }
+  pintarPixels(img.data, m, u);
   ctx.putImageData(img, 0, 0);
   return tela;
 }
 
+/** O Worker que pinta as folhas (um só para a página), ou null sem `OffscreenCanvas`. */
+let pintor: Worker | null | undefined;
+let proximoPedido = 1;
+const esperando = new Map<number, (img: ImageBitmap | null) => void>();
+function oPintor(): Worker | null {
+  if (pintor !== undefined) return pintor;
+  try {
+    pintor =
+      typeof OffscreenCanvas === "undefined" || typeof Worker === "undefined"
+        ? null
+        : new Worker(new URL("./pintura.worker.ts", import.meta.url), { type: "module" });
+    pintor?.addEventListener(
+      "message",
+      (e: MessageEvent<{ id: number; imagem?: ImageBitmap; erro?: boolean }>) => {
+        esperando.get(e.data.id)?.(e.data.imagem ?? null);
+        esperando.delete(e.data.id);
+      },
+    );
+  } catch {
+    pintor = null;
+  }
+  return pintor;
+}
+
+function pintarNoPintor(base: string, mascara: string, u: Uniforme): Promise<ImageBitmap | null> {
+  const w = oPintor();
+  if (!w) return Promise.resolve(null);
+  const id = proximoPedido++;
+  return new Promise((ok) => {
+    esperando.set(id, ok);
+    const url = (nome: string) => new URL(BASE + nome, location.href).href;
+    w.postMessage({ id, base: url(base), mascara: url(mascara), uniforme: u });
+  });
+}
+
+/**
+ * Começa a baixar o índice e as imagens das folhas antes da partida em 2.5D aparecer, para os
+ * jogadores ficarem prontos mais rápido.
+ */
+export function aquecerFolhas(camera: ModoDaCamera = "tv"): void {
+  indice ??= fetch(`${BASE}gemini.json`).then((r) => r.json() as Promise<Indice>);
+  void indice.then((ind) => {
+    const nome = ind.folhas[`${camera}-linha`]?.arquivo ?? `gemini-${camera}`;
+    const arquivos = [`${nome}-base.webp`, `${nome}-mascara.webp`];
+    const w = oPintor();
+    if (w)
+      w.postMessage({ id: 0, aquecer: arquivos.map((a) => new URL(BASE + a, location.href).href) });
+    else for (const a of arquivos) void carregarImagem(a);
+  });
+}
+
 /** Metade do tamanho, com a redução de qualidade do navegador. */
-function reduzir(img: HTMLCanvasElement): HTMLCanvasElement {
+function reduzir(img: CanvasImageSource & { width: number; height: number }): HTMLCanvasElement {
   const t = document.createElement("canvas");
   t.width = Math.ceil(img.width / 2);
   t.height = Math.ceil(img.height / 2);
@@ -142,18 +168,21 @@ export function folhaPintada(
   pintadas.set(chave, "carregando");
   indice ??= fetch(`${BASE}gemini.json`).then((r) => r.json() as Promise<Indice>);
   void indice
-    .then((ind) => {
+    .then(async (ind) => {
       const f = ind.folhas[`${camera}-${tipo}`]!;
       const nome = f.arquivo ?? `gemini-${camera}`;
-      return Promise.all([
-        ind,
-        f,
-        carregarImagem(`${nome}-base.webp`),
-        carregarImagem(`${nome}-mascara.webp`),
-      ]);
+      // Pinta no Worker (sem travar a tela); sem ele, na própria página.
+      const doPintor = await pintarNoPintor(`${nome}-base.webp`, `${nome}-mascara.webp`, u);
+      const imagem =
+        doPintor ??
+        pintar(
+          await carregarImagem(`${nome}-base.webp`),
+          await carregarImagem(`${nome}-mascara.webp`),
+          u,
+        );
+      return [ind, f, imagem] as const;
     })
-    .then(([ind, f, base, mascara]) => {
-      const imagem = pintar(base, mascara, u);
+    .then(([ind, f, imagem]) => {
       pintadas.set(chave, {
         imagem,
         niveis: [imagem, reduzir(imagem), reduzir(reduzir(imagem))],

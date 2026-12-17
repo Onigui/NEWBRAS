@@ -118,23 +118,35 @@ export function seguir(
   };
 }
 
+/** Abaixo disso (metros da lateral de perto), a câmera de TV ajusta o olhar para o canto. */
+const PERTO_DA_LATERAL = 16;
+
 /** A câmera de cada modo, a partir do estado suavizado. */
 export function cameraDoModo(modo: ModoDaCamera, e: EstadoDaCamera): Camera {
   if (modo === "alto") {
     // Do alto, quase de cima, um pouco inclinada para dar volume.
-    const cx = limitar(e.cx, 24, COMPRIMENTO - 24);
+    // Nos cantos e nas laterais, a câmera vai mais para o lado e acompanha mais a bola.
+    const cx = limitar(e.cx, 12, COMPRIMENTO - 12);
     return {
-      pos: { x: cx, y: -8 + (e.cy - LARGURA / 2) * 0.3, z: 50 },
-      alvo: { x: cx, y: LARGURA / 2 - 2 + (e.cy - LARGURA / 2) * 0.3, z: 0 },
+      pos: { x: cx, y: -8 + (e.cy - LARGURA / 2) * 0.7, z: 50 },
+      alvo: { x: cx, y: LARGURA / 2 - 2 + (e.cy - LARGURA / 2) * 0.7, z: 0 },
       foco: 1.6 * e.zoom,
     };
   }
-  // TV: do alto da arquibancada, na lateral, acompanhando a bola.
-  const cx = limitar(e.cx, 18, COMPRIMENTO - 18);
+  // TV: do alto da arquibancada, na lateral, acompanhando a bola. Perto da lateral de baixo
+  // (a mais perto da câmera) o campo visível é mais estreito: a câmera desce o olhar e chega mais
+  // perto do canto, para quem bate o escanteio ou cobra o lateral aparecer inteiro.
+  const perto = limitar((PERTO_DA_LATERAL - e.cy) / PERTO_DA_LATERAL, 0, 1);
+  const margem = 18 - 16 * perto;
+  const cx = limitar(e.cx, margem, COMPRIMENTO - margem);
   return {
     pos: { x: cx, y: -24, z: 21 },
-    alvo: { x: cx, y: LARGURA * 0.44 + (e.cy - LARGURA / 2) * 0.4, z: 0 },
-    foco: 1.75 * e.zoom,
+    alvo: {
+      x: cx,
+      y: LARGURA * 0.44 + (e.cy - LARGURA / 2) * 0.4 - 14 * perto,
+      z: 0,
+    },
+    foco: 1.75 * e.zoom * (1 - 0.18 * perto),
   };
 }
 

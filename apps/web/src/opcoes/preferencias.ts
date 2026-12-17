@@ -50,7 +50,7 @@ export const PADRAO: Preferencias = {
   comemoracoes: true,
   especialidadesNaPartida: true,
   moeda: "auto",
-  visaoPartida: "mini",
+  visaoPartida: "25d",
   camera25d: "tv",
   cenas25d: true,
 };
