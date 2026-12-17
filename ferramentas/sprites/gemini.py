@@ -68,9 +68,9 @@ FOLHAS = {
     "ombro": ("34", 4, 0.8),
     "tropeco": ("35", 5, 0.9),
     "cabeceioDisputa": ("36", 5, 1.0),
-    "recuar": ("37", 6, 1.0),
-    "lateralDir": ("38", 6, 0.9),
-    "lateralEsq": ("39", 6, 0.9),
+    "recuar": ("37", 5, 1.0),
+    "passoDir": ("38", 6, 0.9),
+    "passoEsq": ("39", 6, 0.9),
 }
 # Câmera do alto (plano B, 15/12: o Gemini não conseguiu girar a câmera): a mesma figura da TV,
 # encurtada na vertical a partir dos pés (de 21° para 55°, um jogador de 1,75 m parece uns 77% da
@@ -100,7 +100,7 @@ def segmentos(perfil: np.ndarray, minimo: int, juntar: int):
 
 def arquivo_da_folha(prefixo: str):
     nomes = sorted(
-        n for n in os.listdir(ORIGEM) if n.startswith(prefixo + "-") and n.lower().endswith(".png")
+        n for n in os.listdir(ORIGEM) if n.startswith(prefixo + "-") and n.lower().endswith((".png", ".jpg", ".jpeg"))
     )
     return nomes[0] if nomes else None
 

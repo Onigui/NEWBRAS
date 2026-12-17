@@ -3248,3 +3248,19 @@ Segunda leva da lista do dono, a do motor (versão 0.98.0), com as regras revist
   - versões viradas para a esquerda (3 linhas) do aperto de mão, do chute, do passe, do chutão e do arremesso, para o espelho não trocar a mão ou o pé;
   - disputa de ombro, desarmado tropeçando, cabeceio disputado, andar de costas e passo lateral.
     Enquanto não chegam, vale a ação mais parecida.
+
+## Partida em 2.5D, parte 10: as folhas 29 a 39 no jogo (17/12/2026)
+
+As 11 folhas novas do Gemini estão no jogo, e o atlas foi de 620 para 838 quadros.
+
+- **Conversor:**
+  - aceita também JPEG (a 39 veio assim);
+  - a folha 37 (andar de costas) veio com 5 quadros em vez de 6;
+  - o passo lateral ganhou os nomes `passoDir` e `passoEsq`, para não se confundir com a cobrança de lateral (`lateral`).
+- **Viradas para a esquerda (29 a 33):** aperto de mão, chute, passe, chutão e arremesso do goleiro. Virado para a esquerda, o jogo usa a versão desenhada desse lado no lugar do espelho, e a mão e o pé são os direitos. Só essas cinco ações têm a versão (`COM_LADO`).
+- **Bola desenhada nas folhas novas:** o chutão (bola nos 3 primeiros quadros) e o arremesso (nos 2 primeiros) vieram com a bola, como pedido. Entraram na regra de uma bola só, olhando a versão que a folha desenha de fato. Com a bola longe, o quadro troca por um sem bola, e o teste confere que nenhuma das duas versões fica com bola dupla.
+- **Usos novos:**
+  - **Andar olhando o lance:** quem está sem a bola e anda devagar (até 3,6 m/s) olhando o lance recua de costas ou anda de lado (`jeitoDeAndar`, com teste). Isso inclui o zagueiro voltando, que não dá mais as costas para a jogada.
+  - **Tropeço:** quem perde a bola num desarme tropeça sem cair.
+  - **Disputa de ombro:** o marcador que corre colado ao lado de quem conduz entra na disputa de ombro, encostando nele.
+  - **Cabeceio disputado:** no cruzamento, o adversário mais perto de quem cabeceia sobe junto, no mesmo tempo da bola.

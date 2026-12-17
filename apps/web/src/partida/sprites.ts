@@ -175,8 +175,8 @@ const RESERVA: Record<string, string> = {
   tropeco: "queda",
   cabeceioDisputa: "cabeceio",
   recuar: "andar",
-  lateralDir: "andar",
-  lateralEsq: "andar",
+  passoDir: "andar",
+  passoEsq: "andar",
   gParado: "parado",
   dominio: "parado",
   queda: "carrinho",
@@ -208,6 +208,9 @@ export function direcaoNaTela(angulo: number): number {
   return (((2 + passo) % 8) + 8) % 8;
 }
 
+/** Ações com a mão ou o pé direito que têm a versão desenhada virada para a esquerda ("Esq"). */
+export const COM_LADO = new Set(["apertoDeMao", "chute", "passe", "gChutao", "gArremesso"]);
+
 /** O retângulo do quadro na folha e se desenha espelhado. */
 export function quadroDaFolha(
   f: FolhaPintada,
@@ -216,7 +219,7 @@ export function quadroDaFolha(
   quadro: number,
 ): { sx: number; sy: number; espelhar: boolean; anim: AnimDaFolha } | null {
   // Virado para a esquerda, com a versão desenhada desse lado: sem espelho (linha 0 = direção 7).
-  const doLado = direcao > 4 ? f.anims[`${anim}Esq`] : undefined;
+  const doLado = direcao > 4 && COM_LADO.has(anim) ? f.anims[`${anim}Esq`] : undefined;
   if (doLado) {
     const q = Math.max(0, Math.min(doLado.quadros - 1, quadro));
     const k = doLado.inicio + (7 - direcao) * doLado.quadros + q;
