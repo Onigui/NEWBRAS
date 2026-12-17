@@ -3378,3 +3378,38 @@ Sobre os números: no motor novo, o que aumenta é o que se vê, e cada lance pa
   - bola alta só é alcançada quando desce.
 
 **Próximo (etapa 2):** as decisões contínuas, com e sem a bola. Entra o movimento sem bola que o dono quer ver: laterais subindo para o ataque, pontas abrindo, volantes cobrindo, tudo pela tática.
+
+## 17p, etapa 2 (primeira parte): as disputas pelos atributos dos dois lados (17/12/2026)
+
+**Princípio do dono:** o realismo não pode valer só para atacantes, finalizadores, dribladores e velocistas. Os atributos de zagueiros e volantes também pesam, e cada coisa tem a sua desvantagem:
+
+- velocidade sozinha não basta para conduzir rápido; outros atributos somam;
+- a dividida e o jogo de ombro tiram velocidade e são decididos por outros atributos;
+- a velocidade pura só se sobressai na bola lançada sem disputa e sem impedimento, como no futebol de verdade;
+- a tática equilibra: uma linha alta deixa o velocista que só vive de bola enfiada impedido quase sempre.
+
+**Feito (`packages/engine/src/tempo-real/duelos.ts`, ainda fora do jogo):**
+
+- **Condução:**
+  - com a bola, ninguém corre no máximo;
+  - quem controla e dribla bem chega a 95% da velocidade dele, e o rápido sem toque fica em 72%;
+  - controle, drible, agilidade e equilíbrio decidem; o habilidoso mais lento conduz mais rápido que o velocista sem toque.
+- **Ombro a ombro:**
+  - força, equilíbrio, pique e agressividade decidem;
+  - os dois perdem velocidade no choque, e quem perde perde muito mais;
+  - o zagueiro forte ganha do ponta rápido e franzino em mais de 70% das vezes.
+- **Desarme e carrinho:**
+  - desarme, carrinho, marcação, reação, força e agilidade contra drible, controle, agilidade e equilíbrio;
+  - chegar por trás ou atrasado (o atacante já passou) piora a chance e aumenta a falta;
+  - o carrinho ganha mais vezes, mas erra feio e faz mais falta;
+  - a agressividade aumenta as faltas, e o bom desarme diminui.
+- **Drible no um contra um:**
+  - drible, agilidade, controle, aceleração e equilíbrio contra marcação, reação, agilidade e desarme;
+  - sem vantagem, o marcador leva um pouco, porque driblar é risco;
+  - o craque passa pelo marcador comum, mas não pelo de elite.
+- **Bola dividida no alto:** impulsão, tempo de bola, força e precisão de cabeça; o zagueiro tem leve vantagem de frente para a bola.
+- **Reação para cortar o passe:** quem tem interceptação e reação sai até uns 0,3 s antes.
+- **Impedimento (regra 11):** vale na hora do passe, pelo penúltimo defensor, e nunca no próprio campo nem atrás da bola. A linha alta pega o rápido da bola enfiada.
+- **Testes (7):** cada regra acima conferida em 2.000 lances com o `Rng`.
+
+**Próximo:** o movimento sem a bola pela tática (laterais subindo, pontas abrindo, volantes cobrindo, linha alta ou baixa) e as decisões de quem está com a bola.
