@@ -350,6 +350,8 @@ export class Partida {
    */
   private parada: BolaParadaPendente | null = null;
   private conducao: Ponto | null = null;
+  /** Quando as trocas pedidas entram (um segundo depois de a bola parar). */
+  private trocaNaParadaEm: number | null = null;
   /** Segundo em que o dono pegou a bola (para o tempo de dominar antes de agir). */
   private recebeuEm = 0;
   /** Até quando o dono espera parado (reinícios: saída de bola, cobranças). */
@@ -706,6 +708,37 @@ export class Partida {
     return true;
   }
 
+  /**
+   * Um segundo depois de a bola parar, com o jogo ainda parado: entram as trocas pedidas. Se quem
+   * saiu era o batedor ou estava num lugar da jogada ensaiada, quem entrou assume.
+   */
+  private trocasNaParada(): void {
+    this.trocaNaParadaEm = null;
+    const aindaParado = this.jogoParado || this.t < this.semConduzirAte;
+    if (!aindaParado) return;
+    const feitas = this.fazerTrocasPedidas();
+    if (!feitas.size) return;
+    const p = this.parada;
+    if (p) {
+      p.batedor = feitas.get(p.batedor) ?? p.batedor;
+      for (const [sai, entra] of feitas) {
+        const lugar = p.lugares.get(sai);
+        if (lugar) {
+          p.lugares.delete(sai);
+          p.lugares.set(entra, lugar);
+        }
+        p.naArea = p.naArea.map((a) => (a === sai ? entra : a));
+        if (p.curto === sai) p.curto = entra;
+      }
+    }
+    const batedor = this.penaltiPendente && feitas.get(this.penaltiPendente);
+    if (batedor) {
+      batedor.pos = { ...this.bola };
+      this.darBola(batedor, false);
+      this.penaltiPendente = batedor;
+    }
+  }
+
   /** Trocas pedidas que ainda esperam a bola parar: [quem sai, quem entra]. */
   trocasEsperando(lado: LadoCampo): readonly (readonly [string, string])[] {
     return this.times[lado].trocasPedidas.map((t) => [t.sai.j.id, t.entra.j.id] as const);
@@ -1005,6 +1038,7 @@ export class Partida {
 
   private passo(): void {
     this.espDoLance.clear();
+    if (this.trocaNaParadaEm !== null && this.t >= this.trocaNaParadaEm) this.trocasNaParada();
     this.movimentar();
     if (this.t >= this.acaoEm) {
       this.emAcao = true;
@@ -1640,7 +1674,7 @@ export class Partida {
 
   private saidaDeBola(lado: LadoCampo): void {
     this.parada = null;
-    this.fazerTrocasPedidas();
+    this.trocaNaParadaEm = this.t + 1;
     this.semConduzirAte = this.t + 3;
     this.bola = { x: MEIO_X, y: MEIO_Y };
     for (const time of Object.values(this.times))
@@ -2650,8 +2684,7 @@ export class Partida {
    */
   private penalti(lado: LadoCampo): void {
     this.registrar("penalti", { time: lado });
-    // Jogo parado: as trocas pedidas entram antes de escolher o batedor.
-    this.fazerTrocasPedidas();
+    this.trocaNaParadaEm = this.t + 1;
     const batedor = this.cobrador(lado, "penaltis", (a) => this.cobranca(a, "penaltis"));
     if (!batedor) return;
     batedor.pos = this.marcaDoPenalti(lado);
@@ -2803,8 +2836,8 @@ export class Partida {
     ponto: Ponto,
     espera: number,
   ): void {
-    // A bola parou: as trocas pedidas entram agora (e, se o batedor saiu, cobra quem entrou).
-    batedor = this.fazerTrocasPedidas().get(batedor) ?? batedor;
+    // As trocas pedidas entram um segundo depois de a bola parar (passo), com ela já fora.
+    this.trocaNaParadaEm = this.t + 1;
     const parada: BolaParadaPendente = {
       tipo,
       lado,

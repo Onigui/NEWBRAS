@@ -389,9 +389,16 @@ function fim(
     const de: Ponto = [base[i * 2]!, base[i * 2 + 1]!];
     const c = caminho(de, TUNEL, saida + (i % 4) * 0.3, ANDAR, s);
     if (c.chegou) continue;
-    // Quem ganhou comemora, quem perdeu lamenta; no empate, todos aplaudem a torcida.
+    // Quem ganhou comemora e depois aplaude a torcida; quem perdeu só lamenta, até sair; no
+    // empate, todos aplaudem a torcida.
     const anim =
-      s >= reacao || vencedor === null ? "aplaudir" : vencedor === lado ? "comemorar" : "lamentar";
+      vencedor === null
+        ? "aplaudir"
+        : vencedor !== lado
+          ? "lamentar"
+          : s >= reacao
+            ? "aplaudir"
+            : "comemorar";
     atores.push(
       andando(i, c, ANDAR, {
         anim,

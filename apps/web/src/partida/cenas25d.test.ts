@@ -45,6 +45,10 @@ describe("cenas da 2.5D", () => {
     const q = quadroDaCena("fim", 1000, base, 11, "casa");
     expect(q.atores.find((a) => a.i === 3)?.anim).toBe("comemorar");
     expect(q.atores.find((a) => a.i === 14)?.anim).toBe("lamentar");
+    // Quem perdeu nunca comemora nem aplaude: lamenta até sair de campo.
+    for (let ms = 0; ms <= DURACAO_DA_CENA.fim; ms += 250)
+      for (const a of quadroDaCena("fim", ms, base, 11, "casa").atores)
+        if (a.i >= 11 && a.i < ARBITROS) expect(["lamentar", "andar"]).toContain(a.anim);
     const empate = quadroDaCena("fim", 1000, base, 11, null);
     expect(empate.atores.filter((a) => a.i < ARBITROS).every((a) => a.anim === "aplaudir")).toBe(
       true,

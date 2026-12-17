@@ -89,11 +89,12 @@ let pxPorMetro = 1000;
 /** Pixels da tela por pixel do desenho (telas de alta densidade). */
 let dprAtual = 1;
 /**
- * Jogadores e bola um pouco maiores que o tamanho de verdade (pedido do dono, 14/12): no tamanho
- * real, de longe, o jogador some e a bola vira um ponto. Os dois crescem juntos, em proporção.
+ * Jogadores no tamanho de verdade em relação ao campo (pedido do dono, 17/12: com eles 35%
+ * maiores, o campo parecia pequeno e tudo acontecia a poucos passos). A bola fica um pouco maior
+ * que a real, só para não virar um ponto de longe.
  */
-const TAMANHO_DOS_JOGADORES = 1.35;
-const RAIO_DA_BOLA = 0.11 * 1.6;
+const TAMANHO_DOS_JOGADORES = 1;
+const RAIO_DA_BOLA = 0.11 * 1.3;
 /** O rastro da bola: quanto tempo fica na tela (ms) e o salto que o apaga (metros). */
 const DURACAO_DO_RASTRO = 260;
 const SALTO_DO_RASTRO = 7;
@@ -373,6 +374,8 @@ class Animador {
   private eventosVistos = -1;
   /** Onde cada um está agora (para o contato das disputas). */
   private posicoes = new Map<number, { x: number; y: number }>();
+  /** Os jogadores do quadro atual (para quem protege a bola achar o adversário mais perto). */
+  private figuras: readonly Figura[] = [];
   /** Até quando cada marcador espera para outra disputa de ombro. */
   private ombroAte = new Map<number, number>();
   /** Em que ponto da passada cada jogador está (0 a 1) e quando foi visto. */
@@ -413,6 +416,7 @@ class Animador {
     this.maos = !!atual.maos;
     const porId = new Map(figuras.map((f) => [f.i, f]));
     for (const f of figuras) this.posicoes.set(f.i, f);
+    this.figuras = figuras;
     this.tamanho = Math.min(2.4, 1 / (props.escala ?? 1));
     const comecar = (
       i: number,
@@ -764,6 +768,31 @@ class Animador {
         dx: 0,
         dy: 0,
       };
+    }
+    // Com a bola e um adversário chegando: protege a bola com toques curtos, de costas para ele
+    // (antes ficava parado, esperando a marcação).
+    if (f.comBola && !f.goleiro && folha?.anims.drible) {
+      let perto: Figura | null = null;
+      let d = 6;
+      for (const o of this.figuras)
+        if (o.lado !== f.lado) {
+          const dd = Math.hypot(o.x - f.x, o.y - f.y);
+          if (dd < d) {
+            d = dd;
+            perto = o;
+          }
+        }
+      if (perto) {
+        const a = folha.anims.drible;
+        const quadro = Math.floor((agora / (a.duracao * 1000 * 1.4)) * a.quadros) % a.quadros;
+        return {
+          anim: "drible",
+          quadro,
+          angulo: Math.atan2(f.y - perto.y, f.x - perto.x),
+          dx: 0,
+          dy: 0,
+        };
+      }
     }
     const parado = f.goleiro ? "gParado" : "parado";
     const a = folha?.anims[parado];
