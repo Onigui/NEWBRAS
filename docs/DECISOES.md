@@ -3432,3 +3432,29 @@ Feito em `packages/engine/src/tempo-real/forma.ts`, ainda fora do jogo. Cada jog
 - **Testes (7):** o ala sobe mais que o lateral defensivo; linha e bloco; deslizar para o lado da bola; largura e as pontas; centroavante sempre em condição; goleiro perto do gol; ritmo.
 
 **Próximo:** as decisões de quem está com a bola, e o laço que junta física, disputas e forma numa partida de 10 minutos.
+
+## 17p, etapa 2 (terceira parte): personalidade, cansaço e a leitura da linha (17/12/2026)
+
+O dono pediu três coisas:
+
+- **Impedimento:** o mais rápido não fica sempre impedido. Depende da leitura de jogo de quem sai atrás da linha contra a habilidade dos zagueiros de deixar a linha perigosa.
+- **Laterais:** sobem ou ficam conforme a tática do técnico, e subir cansa mais, com prós e contras como na vida real.
+- **Personalidade:** cada jogador tem a sua, e não pode ser um jogo engessado, com todos os bonecos repetindo as mesmas coisas.
+
+**Feito (ainda fora do jogo):**
+
+- **Personalidade (`personalidade.ts`):** seis traços de 0 a 1 — ousadia, egoísmo, disciplina, arrisca, inquieto e leitura da linha.
+  - 60% de cada traço vêm dos atributos (o driblador tende a ser ousado, o marcador disciplinado) e 40% de um traço só do jogador, fixo pelo id. Dois jogadores com os mesmos números não jogam igual, e cada um joga sempre do mesmo jeito, em toda partida e em todo save.
+  - Sem a bola, cada um passeia devagar em volta do lugar da tática, do seu jeito. O inquieto e o pouco disciplinado passeiam mais; o disciplinado quase não sai do lugar. Quem joga na linha de impedimento não passeia para a frente. O desvio vem do tempo e de fases fixas do jogador, sem sorteio.
+  - Os traços vão pesar nas decisões com a bola, que é a próxima parte.
+- **Cansaço (`cansar`):**
+  - a energia vai de 1 a 0 e corre na escala do relógio (10 minutos valem 90);
+  - andar quase não gasta, trotar gasta aos poucos e o pique gasta muito;
+  - o fôlego diminui o gasto, e a recuperação devolve energia quando o jogador para ou anda;
+  - cansado, a velocidade cai até 80% e a aceleração até 75%;
+  - o ala que dispara 45 m a cada 30 s termina bem mais cansado que o lateral fixo, e com mais fôlego cansa menos. É o custo de mandar o lateral atacar.
+- **Leitura da linha (`arrancada`):**
+  - quem lê a linha (visão, posicionamento, reação) sai no tempo certo, fica em condição e ganha metros enquanto a zaga reage;
+  - do outro lado, a organização da zaga (marcação, reação e interceptação dos defensores) e a linha adiantada deixam a linha perigosa;
+  - o atacante que lê bem fica em condição em mais de 85% das vezes contra uma zaga comum, e o que lê mal cai muito contra uma zaga organizada e adiantada.
+- **Testes:** 5 novos. São 30 no motor em tempo real.

@@ -198,3 +198,35 @@ export function impedido(
   const penultimo = ordenados[1] ?? ordenados[0] ?? 105;
   return recebedor > Math.max(bolaX, penultimo);
 }
+
+/**
+ * A arrancada atrás da linha na hora do passe: quem lê a linha (visão, posicionamento, reação)
+ * sai no tempo certo e fica em condição, com metros de vantagem; quem lê mal sai antes (impedido)
+ * ou depois (sem vantagem). Do outro lado, a organização da zaga (marcação, reação e
+ * posicionamento dos defensores) e a linha adiantada deixam a linha perigosa para o atacante.
+ * O velocista não fica sempre impedido: depende de quem é melhor nessa leitura.
+ */
+export function arrancada(
+  atacante: { leituraDaLinha: number; aceleracao: number },
+  zaga: { organizacao: number; linha: -1 | 0 | 1 },
+  rng: Rng,
+): { emCondicao: boolean; vantagem: number } {
+  const p = chanceDeVencer(atacante.leituraDaLinha, zaga.organizacao, 6, 1.1 - 0.7 * zaga.linha);
+  if (!rng.chance(p)) return { emCondicao: false, vantagem: 0 };
+  // Em condição: sai junto com o passe e ganha metros enquanto a zaga reage.
+  const vantagem =
+    (0.4 + 2.6 * atacante.leituraDaLinha) * (0.6 + 0.4 * (atacante.aceleracao / 100));
+  return { emCondicao: true, vantagem };
+}
+
+/** Organização da linha (0 a 1) pelos defensores: marcação, reação e posicionamento. */
+export function organizacaoDaZaga(
+  defensores: readonly { marcacao: number; reacao: number; interceptacao: number }[],
+): number {
+  if (!defensores.length) return 0.5;
+  const soma = defensores.reduce(
+    (t, d) => t + 0.45 * d.marcacao + 0.35 * d.reacao + 0.2 * d.interceptacao,
+    0,
+  );
+  return soma / defensores.length / 100;
+}

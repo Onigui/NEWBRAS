@@ -9,6 +9,7 @@ import type { Comportamento } from "../partida/funcoes";
 import type { Vaga } from "../partida/formacoes";
 import type { Instrucoes } from "../partida/tatica";
 import type { Ritmo, Vetor } from "./fisica";
+import { desvioPessoal, type Personalidade } from "./personalidade";
 
 export const COMPRIMENTO = 105;
 export const LARGURA = 68;
@@ -54,6 +55,8 @@ export function alvoSemBola(
   comp: Comportamento,
   inst: Instrucoes,
   s: SituacaoDoTime,
+  /** O jeito do jogador: passeia em volta do lugar da tática (menos, se for disciplinado). */
+  pessoal?: { id: string; p: Personalidade; t: number },
 ): Vetor {
   const { bola, fase } = s;
   if (vaga.posicao === "G") {
@@ -92,6 +95,12 @@ export function alvoSemBola(
   // (nem atrás dela esperando: encostado no último zagueiro, pronto para a bola nas costas).
   if (comp.linha && fase === "ataque") x = s.linhaDoAdversario - 0.6 - comp.recua;
   if (comp.recua > 0 && fase === "ataque") x = Math.min(x, s.linhaDoAdversario - comp.recua);
+  if (pessoal) {
+    const d = desvioPessoal(pessoal.id, pessoal.p, pessoal.t);
+    // Quem joga na linha de impedimento não passeia para a frente (ficaria impedido).
+    x += comp.linha && fase === "ataque" ? Math.min(0, d.x) : d.x;
+    y += d.y;
+  }
   return { x: limitar(x, 3, COMPRIMENTO - 3), y: limitar(y, 2, LARGURA - 2) };
 }
 

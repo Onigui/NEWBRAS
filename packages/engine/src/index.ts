@@ -342,3 +342,4 @@ export {
 export * as tempoReal from "./tempo-real/fisica";
 export * as duelosTempoReal from "./tempo-real/duelos";
 export * as formaTempoReal from "./tempo-real/forma";
+export * as personalidadeTempoReal from "./tempo-real/personalidade";
