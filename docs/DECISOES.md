@@ -3353,3 +3353,28 @@ O dono viu que duas coisas dadas como resolvidas continuavam erradas, e achou ma
 - **Campo pequeno perto dos jogadores (corrigido):** os jogadores estavam 35% maiores que o tamanho de verdade (pedido de 14/12, quando eles sumiam de longe). Com isso, o campo parecia pequeno e tudo acontecia a poucos passos. Voltaram ao tamanho real; a bola fica só 30% maior, para não virar um ponto.
 - **Quem perde comemorando no fim (corrigido):** depois de 4 segundos, os dois times passavam a aplaudir, e a folha de aplaudir parece comemoração. Agora quem perde só lamenta, até sair de campo; quem ganha comemora e depois aplaude a torcida; no empate, todos aplaudem. O teste confere que quem perde nunca comemora nem aplaude.
 - **Sistema guardado:** a etiqueta `antes-17p` já existe no GitHub, no estado da parte 11.
+
+## 17p, etapa 1: a física do motor em tempo real (17/12/2026)
+
+O dono reforçou a decisão: a partida em tempo real de 10 minutos, como no FIFA e no PES, com cada jogada acompanhada e os atributos fazendo efeito de verdade.
+
+Sobre os números: no motor novo, o que aumenta é o que se vê, e cada lance passa a depender dos atributos (quem é rápido ganha a corrida, quem dribla bem passa mais vezes). Os números de um jogo de verdade (gols, chutes, faltas) continuam sendo a meta da calibração (etapa 4). Sem isso, o placar ficaria de handebol e a carreira perderia o sentido.
+
+**Feito na etapa 1 (pasta `packages/engine/src/tempo-real`, ainda fora do jogo):**
+
+- **Passo de 0,1 s.**
+- **Velocidade máxima pelo pique:** de 6,4 a 9,6 m/s, contra 4,2 a 7,5 no motor de hoje.
+- **Aceleração pela aceleração:** de 3 a 6,5 m/s².
+- **Ritmos:** parado, andar (1,5 m/s), trote (3,5), correr (6) e pique (o máximo de cada um). O jogador freia para chegar ao ponto sem passar e vira com a aceleração que tem.
+- **Bola:** gravidade, resistência do ar, curva pelo efeito, quique que perde força e atrito na grama até parar. Tem a força certa do passe rasteiro (chegar dominável) e a do lançamento (cair no ponto, no tempo pedido).
+- **Corridas:** quem chega primeiro à bola, seguindo a trajetória dela no futuro. É o que decide a bola em profundidade, a sobra e o lançamento, e por onde a velocidade de cada um aparece.
+- **Testes (11):**
+  - velocidade máxima pelo pique;
+  - 30 m no tempo de um profissional (de 4 a 5 s), com o rápido ganhando e o que acelera melhor saindo na frente;
+  - chegar sem passar do ponto, e a estimativa de tempo batendo com o movimento;
+  - passe dominável e bola rolando até parar;
+  - lançamento caindo no ponto, efeito curvando e quique diminuindo;
+  - o ponta rápido ganha a bola em profundidade do lateral lento, mesmo saindo atrás;
+  - bola alta só é alcançada quando desce.
+
+**Próximo (etapa 2):** as decisões contínuas, com e sem a bola. Entra o movimento sem bola que o dono quer ver: laterais subindo para o ataque, pontas abrindo, volantes cobrindo, tudo pela tática.

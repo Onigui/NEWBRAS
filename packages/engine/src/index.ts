@@ -338,3 +338,5 @@ export {
   type RespostaDeVenda,
   type SituacaoDoClube,
 } from "./mercado/situacao";
+/** Motor em tempo real (17p), em construção: ainda não é usado pelo jogo. */
+export * as tempoReal from "./tempo-real/fisica";
