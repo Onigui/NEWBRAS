@@ -3413,3 +3413,22 @@ Sobre os números: no motor novo, o que aumenta é o que se vê, e cada lance pa
 - **Testes (7):** cada regra acima conferida em 2.000 lances com o `Rng`.
 
 **Próximo:** o movimento sem a bola pela tática (laterais subindo, pontas abrindo, volantes cobrindo, linha alta ou baixa) e as decisões de quem está com a bola.
+
+## 17p, etapa 2 (segunda parte): o movimento sem a bola pela tática (17/12/2026)
+
+Feito em `packages/engine/src/tempo-real/forma.ts`, ainda fora do jogo. Cada jogador sai da vaga da formação e usa o que já existe no jogo: as funções (`COMPORTAMENTO`: avanço, largura, chegada, linha, recuo) e as instruções do time (linha, bloco, largura).
+
+- **Atacando:**
+  - o time sobe, e os laterais sobem mais (12 m, mais o avanço da função: o ala sobe uns 19 m, o lateral defensivo quase nada);
+  - a largura aberta espalha o time; a ponta abre e o ponta invertido fecha para dentro;
+  - quem tem chegada entra na área quando a bola está no último terço;
+  - o centroavante e os pontas jogam encostados na linha de impedimento deles, sempre em condição. O falso 9 fica atrás dela.
+- **Defendendo:**
+  - o time fica compacto e desliza para o lado da bola;
+  - o bloco baixo recua todo mundo uns 10 m, e o alto adianta uns 12;
+  - a linha recuada ou adiantada move a zaga uns 7 a 8 m (essa é a defesa contra o velocista da bola enfiada).
+- **Goleiro:** acompanha pouco e fica no meio do gol, puxando para o lado da bola; o goleiro-líbero sai mais.
+- **Ritmo:** perto, ajusta andando; um pouco longe, trota; longe, corre. Só dispara no pique na transição, quando o time acabou de ganhar ou perder a bola.
+- **Testes (7):** o ala sobe mais que o lateral defensivo; linha e bloco; deslizar para o lado da bola; largura e as pontas; centroavante sempre em condição; goleiro perto do gol; ritmo.
+
+**Próximo:** as decisões de quem está com a bola, e o laço que junta física, disputas e forma numa partida de 10 minutos.
