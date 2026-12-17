@@ -58,3 +58,41 @@ describe("câmera da partida em 2.5D", () => {
     expect(alturaDoLance(40, 1, "cruzamento")).toBe(0);
   });
 });
+
+describe("câmera mostra o lance inteiro, até nos cantos", () => {
+  it("o jogador com a bola aparece inteiro (pés e cabeça) em qualquer canto e lateral", () => {
+    const pontos: [number, number][] = [
+      [0.5, 0.5],
+      [104.5, 0.5],
+      [0.5, 67.5],
+      [104.5, 67.5],
+      [52.5, 0.5],
+      [52.5, 67.5],
+      [0.5, 34],
+      [104.5, 34],
+      [11, 34],
+      [20, 3],
+    ];
+    for (const modo of ["tv", "alto"] as ModoDaCamera[])
+      for (const [w, h] of [
+        [1600, 900],
+        [1280, 800],
+        [1000, 700],
+      ] as const)
+        for (const perigo of [false, true])
+          for (const [x, y] of pontos) {
+            let e = estadoInicial();
+            for (let i = 0; i < 400; i++) e = seguir(e, [x, y], perigo, 16);
+            const p = projetor(cameraDoModo(modo, e), w, h);
+            const rotulo = `${modo} ${w}x${h} perigo=${perigo} (${x}, ${y})`;
+            for (const z of [0, 2.6]) {
+              const q = p(x, y, z);
+              expect(q, rotulo).not.toBeNull();
+              expect(q!.x, rotulo).toBeGreaterThan(w * 0.04);
+              expect(q!.x, rotulo).toBeLessThan(w * 0.96);
+              expect(q!.y, rotulo).toBeGreaterThan(h * 0.04);
+              expect(q!.y, rotulo).toBeLessThan(h * 0.96);
+            }
+          }
+  });
+});

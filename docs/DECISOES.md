@@ -3319,3 +3319,19 @@ As 11 folhas novas do Gemini estão no jogo, e o atlas foi de 620 para 838 quadr
    - Os testes e os números de todo o jogo são revistos.
 
 **O que fica para depois:** as regras que faltavam na leva 2 (parte 9) e a "velocidade visível" entram direto no motor novo e não são feitas no de hoje.
+
+## Partida em 2.5D, parte 11: padrão, carregamento e câmera nos cantos (17/12/2026)
+
+O dono achou três problemas e reforçou como a troca de motor deve ser feita.
+
+- **A 2.5D é a visão padrão:** jogo novo começa nela, com a cena de entrada. Quem trocou para a 2D nas Opções continua na 2D. As escolhas no começo do jogo continuam anotadas para a 16d.
+- **Visual antigo aparecendo por alguns segundos (corrigido):**
+  - **Causa:** pintar as folhas com as cores dos uniformes é pesado e era feito na própria página. Até acabar, a tela desenhava as miniaturas antigas.
+  - **Agora:** a pintura é feita num Worker (`pintura.worker.ts`), sem travar a tela. As imagens começam a carregar já ao abrir a partida, mesmo na 2D. Enquanto os jogadores não ficam prontos, aparece "Preparando os jogadores..." e ninguém é desenhado; a cena de entrada espera para começar.
+  - As miniaturas antigas saíram da 2.5D. Navegadores sem `OffscreenCanvas` pintam na própria página, como antes.
+- **Escanteio e lateral do lado de baixo cortados (corrigido):**
+  - **Câmera de TV:** perto da lateral de baixo (a mais perto da câmera), desce o olhar, abre um pouco e chega mais perto do canto.
+  - **Câmera do alto:** acompanha mais a bola nas laterais e nos cantos.
+  - **Teste novo:** em três tamanhos de tela, com e sem o zoom do lance, o jogador com a bola aparece inteiro (pés e cabeça) nos quatro cantos, nas laterais e nas linhas de fundo.
+- **Rastro mais visível:** seis bolas fantasmas, um pouco mais fortes, e a esteira mais clara. Continua discreto e só com a bola rápida.
+- **O sistema atual fica guardado (pedido do dono):** antes da 17p, o estado de agora ganha a etiqueta `antes-17p` no GitHub. O motor novo nasce em pasta separada, e o motor de hoje continua oficial e intacto até a troca (etapa 5). Mesmo depois da troca, ele fica guardado e pode voltar como estava, se o novo não ficar bom.

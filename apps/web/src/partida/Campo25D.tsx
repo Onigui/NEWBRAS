@@ -6,7 +6,8 @@
  *
  * Leve de propósito: canvas 2D, sem biblioteca, roda no navegador de PC fraco e no celular.
  */
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { t } from "@newbras/textos";
 import {
   cameraDoModo,
   escalaDaTela,
@@ -80,7 +81,6 @@ const MEIO_X = COMPRIMENTO / 2;
 const MEIO_Y = LARGURA / 2;
 const GRAMA = ["#2f8a3e", "#2a7c37"] as const;
 const LINHA = "rgba(244, 248, 240, 0.92)";
-const PELES = ["#f1c7a5", "#d9a37c", "#b9805a", "#8d5a3b", "#6b4229", "#e8b896"] as const;
 
 type Proj = (x: number, y: number, z?: number) => NaTela | null;
 
@@ -843,94 +843,6 @@ function desenharSprite(
   ctx.restore();
 }
 
-/** Miniatura: o bonequinho pintado (base, pernas, calção, camisa com o número e cabeça). */
-function desenharMiniatura(
-  ctx: CanvasRenderingContext2D,
-  proj: Proj,
-  f: Figura,
-  cor: CorTime,
-  numero: number,
-  t: number,
-) {
-  const chao = proj(f.x, f.y, 0);
-  if (!chao) return;
-  const y = (h: number) => proj(f.x, f.y, h * t)?.y ?? chao.y;
-  const lado = proj(f.x + 0.5 * t, f.y, 0);
-  const ppm = lado ? Math.abs(lado.x - chao.x) * 2 : 4;
-  const x = chao.x;
-  // Sombra e base.
-  ctx.fillStyle = "rgba(0, 0, 0, 0.34)";
-  if (elipse(ctx, proj, f.x + 0.45 * t, f.y - 0.35 * t, 0.62 * t)) ctx.fill();
-  ctx.fillStyle = "#1b232c";
-  if (elipse(ctx, proj, f.x, f.y, 0.55 * t, 0.1 * t)) ctx.fill();
-  if (f.comBola) {
-    ctx.strokeStyle = "#f4c430";
-    ctx.lineWidth = 2.5;
-    if (elipse(ctx, proj, f.x, f.y, 0.85 * t, 0.02)) ctx.stroke();
-  }
-  const camisa = f.goleiro ? "#e8e1cf" : cor.fundo;
-  const calcao = f.goleiro ? "#2b3440" : (cor.calcao ?? escurecer(cor.fundo, 0.5));
-  const meia = calcao;
-  // Pernas.
-  const perna = 0.14 * ppm;
-  ctx.fillStyle = meia;
-  ctx.fillRect(x - 0.17 * ppm, y(0.85), perna, y(0.12) - y(0.85));
-  ctx.fillRect(x + 0.03 * ppm, y(0.85), perna, y(0.12) - y(0.85));
-  // Calção.
-  ctx.fillStyle = calcao;
-  ctx.fillRect(x - 0.23 * ppm, y(1.06), 0.46 * ppm, y(0.82) - y(1.06));
-  // Camisa com luz da esquerda.
-  const topo = y(1.6);
-  const base = y(1.02);
-  const larg = 0.56 * ppm;
-  const g = ctx.createLinearGradient(x - larg / 2, 0, x + larg / 2, 0);
-  g.addColorStop(0, clarear(camisa, 0.25));
-  g.addColorStop(0.55, camisa);
-  g.addColorStop(1, escurecer(camisa, 0.3));
-  ctx.fillStyle = g;
-  arredondado(ctx, x - larg / 2, topo, larg, base - topo, 0.12 * ppm);
-  ctx.fill();
-  // Braços.
-  ctx.fillStyle = escurecer(camisa, 0.12);
-  ctx.fillRect(x - larg / 2 - 0.1 * ppm, y(1.55), 0.1 * ppm, y(1.12) - y(1.55));
-  ctx.fillRect(x + larg / 2, y(1.55), 0.1 * ppm, y(1.12) - y(1.55));
-  // Número na camisa.
-  if (ppm > 14) {
-    ctx.fillStyle = f.goleiro ? "#18202a" : cor.texto;
-    ctx.font = `700 ${0.3 * ppm}px "Oswald", "Bebas Neue", system-ui, sans-serif`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(String(numero), x, (topo + base) / 2);
-  }
-  // Cabeça.
-  ctx.fillStyle = PELES[f.i % PELES.length]!;
-  ctx.beginPath();
-  ctx.arc(x, y(1.75), 0.13 * ppm, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#2a1d14";
-  ctx.beginPath();
-  ctx.arc(x, y(1.79), 0.13 * ppm, Math.PI, Math.PI * 2);
-  ctx.fill();
-}
-
-function arredondado(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number,
-) {
-  const rr = Math.max(0, Math.min(r, w / 2, h / 2));
-  ctx.beginPath();
-  ctx.moveTo(x + rr, y);
-  ctx.arcTo(x + w, y, x + w, y + h, rr);
-  ctx.arcTo(x + w, y + h, x, y + h, rr);
-  ctx.arcTo(x, y + h, x, y, rr);
-  ctx.arcTo(x, y, x + w, y, rr);
-  ctx.closePath();
-}
-
 function rgb(hex: string): [number, number, number] {
   const h = hex.replace("#", "");
   const n =
@@ -942,15 +854,6 @@ function rgb(hex: string): [number, number, number] {
       : h;
   return [0, 2, 4].map((i) => parseInt(n.slice(i, i + 2), 16) || 0) as [number, number, number];
 }
-const escurecer = (hex: string, q: number) => {
-  const [r, g, b] = rgb(hex);
-  return `rgb(${r * (1 - q)}, ${g * (1 - q)}, ${b * (1 - q)})`;
-};
-const clarear = (hex: string, q: number) => {
-  const [r, g, b] = rgb(hex);
-  return `rgb(${r + (255 - r) * q}, ${g + (255 - g) * q}, ${b + (255 - b) * q})`;
-};
-
 /** Onde a bola estava `ms` atrás, pelo rastro guardado (interpolando entre os pontos). */
 function bolaNoRastro(
   rastro: readonly { x: number; y: number; z: number; t: number }[],
@@ -987,10 +890,10 @@ function desenharRastro(
   if (velocidade < 0.012) return;
   const forca = Math.min(1, (velocidade - 0.012) / 0.02);
   const r = RAIO_DA_BOLA * t;
-  const fantasmas = 5;
+  const fantasmas = 6;
   const pontos: { c: NaTela; raio: number; idade: number }[] = [];
   for (let k = fantasmas; k >= 1; k--) {
-    const p = bolaNoRastro(rastro, b.t - k * 30);
+    const p = bolaNoRastro(rastro, b.t - k * 28);
     if (!p) continue;
     const c = proj(p.x, p.y, p.z + r);
     const borda = proj(p.x + r, p.y, p.z + r);
@@ -1004,7 +907,7 @@ function desenharRastro(
     const velho = pontos[0]!;
     const g = ctx.createLinearGradient(velho.c.x, velho.c.y, atual.x, atual.y);
     g.addColorStop(0, "rgba(255, 255, 255, 0)");
-    g.addColorStop(1, `rgba(255, 255, 255, ${0.1 * forca})`);
+    g.addColorStop(1, `rgba(255, 255, 255, ${0.18 * forca})`);
     ctx.strokeStyle = g;
     ctx.lineCap = "round";
     ctx.lineWidth = pontos[pontos.length - 1]!.raio * 1.2;
@@ -1016,7 +919,7 @@ function desenharRastro(
   // As bolas fantasmas, com luz de cima como a bola de verdade.
   for (const { c, raio, idade } of pontos) {
     const rr = raio * (1 - idade * 0.35);
-    const alfa = (1 - idade) * 0.32 * forca + 0.04 * forca;
+    const alfa = (1 - idade) * 0.5 * forca + 0.06 * forca;
     const g = ctx.createRadialGradient(c.x - rr * 0.35, c.y - rr * 0.35, rr * 0.1, c.x, c.y, rr);
     g.addColorStop(0, `rgba(255, 255, 255, ${alfa})`);
     g.addColorStop(1, `rgba(200, 207, 214, ${alfa * 0.5})`);
@@ -1074,8 +977,10 @@ function desenhar(
   animador: Animador,
   daCena: QuadroDaCena | null,
   escuro: number,
-) {
-  const { anterior, atual, fracao, altura, cores, numeros = [], camera, escala = 1 } = props;
+  /** Texto enquanto os jogadores ficam prontos (já traduzido). */
+  aviso: string,
+): boolean {
+  const { anterior, atual, fracao, altura, cores, camera, escala = 1 } = props;
   const cam = cameraDoModo(camera, estado);
   const proj = projetor(cam, w, h);
   pxPorMetro = cam.foco * escalaDaTela(w, h);
@@ -1199,13 +1104,10 @@ function desenhar(
         desenharSprite(ctx, proj, f, pronta.pose, pronta.folha, t);
         return;
       }
-      if (f.arbitro) return;
-      // Até as folhas carregarem: a miniatura desenhada.
-      const cor = cores[f.lado];
-      const n = numeros[f.i] ?? (f.i % porTime) + 1;
-      desenharMiniatura(ctx, proj, f, cor, n, t);
+      // Até as folhas ficarem prontas, ninguém aparece (antes aparecia o visual antigo).
     },
   }));
+  const prontos = figuras.every((f) => preparadas.get(f.i));
   for (const lado of [0, 1] as const) {
     const p = proj(lado ? COMPRIMENTO : 0, MEIO_Y, 1);
     if (p)
@@ -1255,6 +1157,16 @@ function desenhar(
     ctx.fillStyle = `rgba(4, 7, 10, ${Math.min(1, escuro)})`;
     ctx.fillRect(0, 0, w, h);
   }
+  if (!prontos) {
+    ctx.fillStyle = "rgba(4, 7, 10, 0.55)";
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#f4f8f0";
+    ctx.font = "600 15px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(aviso, w / 2, h / 2);
+    ctx.textAlign = "start";
+  }
+  return prontos;
 }
 
 /** O quadro da animação da cena, pelos segundos já tocados e a duração dela na folha. */
@@ -1290,6 +1202,9 @@ export function Campo25D(props: Props) {
   const ultimo = useRef<number | null>(null);
   const tamanho = useRef({ w: 0, h: 0, dpr: 1 });
   const atuais = useRef(props);
+  const jogadoresProntos = useRef(false);
+  const avisoDeCarregando = useRef(t("Preparando os jogadores..."));
+  const [prontos, setProntos] = useState(false);
   // A cena em andamento: quando começou, de onde os jogadores partiram e se o fim já foi avisado.
   const cena = useRef<{
     tipo: TipoDeCena | null;
@@ -1333,6 +1248,8 @@ export function Campo25D(props: Props) {
       c.base = [...p.atual.posicoes];
       c.avisado = false;
     }
+    // Enquanto os jogadores não ficam prontos, a cena espera para começar.
+    if (tipo && !jogadoresProntos.current) c.inicio = agora;
     let daCena: QuadroDaCena | null = null;
     if (tipo) {
       const porTime = p.atual.posicoes.length / 4;
@@ -1357,7 +1274,21 @@ export function Campo25D(props: Props) {
     dprAtual = dpr;
     const clareando = 1 - (agora - c.clarearDesde) / 500;
     const escuro = daCena ? daCena.escuro : Math.max(0, clareando);
-    desenhar(ctx, w, h, p, estado.current, animador.current, daCena, escuro);
+    const prontos = desenhar(
+      ctx,
+      w,
+      h,
+      p,
+      estado.current,
+      animador.current,
+      daCena,
+      escuro,
+      avisoDeCarregando.current,
+    );
+    if (prontos !== jogadoresProntos.current) {
+      jogadoresProntos.current = prontos;
+      setProntos(prontos);
+    }
   });
 
   // Desenha a cada renderização (o ao vivo renderiza a cada quadro da animação).
@@ -1366,10 +1297,11 @@ export function Campo25D(props: Props) {
     desenharAgora.current();
   });
 
-  // Na cena, a partida pode estar parada (entrada, intervalo, fim): a tela anima sozinha.
+  // Na cena, a partida pode estar parada (entrada, intervalo, fim): a tela anima sozinha. O
+  // mesmo enquanto os jogadores ficam prontos.
   const tipoDaCena = props.cena?.tipo ?? null;
   useEffect(() => {
-    if (!tipoDaCena) return;
+    if (!tipoDaCena && prontos) return;
     let quadro = 0;
     const passo = () => {
       desenharAgora.current();
@@ -1377,7 +1309,7 @@ export function Campo25D(props: Props) {
     };
     quadro = requestAnimationFrame(passo);
     return () => cancelAnimationFrame(quadro);
-  }, [tipoDaCena]);
+  }, [tipoDaCena, prontos]);
 
   return <canvas ref={canvas} className="block h-full w-full rounded-md" />;
 }

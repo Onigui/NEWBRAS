@@ -30,6 +30,7 @@ import {
   type VisaoDaPartida,
 } from "../opcoes/preferencias";
 import { Campo25D } from "./Campo25D";
+import { aquecerFolhas } from "./sprites";
 import type { TipoDeCena } from "./cenas25d";
 import { Escudo } from "../components/Escudo";
 import { Botao, estiloCampo } from "../editor/ui";
@@ -146,6 +147,9 @@ export function AoVivo({
   historicoDe,
 }: Props) {
   const prefs = usePreferencias();
+  // Os jogadores da 2.5D começam a carregar já ao abrir a partida (mesmo na 2D), para a troca
+  // de visão não esperar.
+  useEffect(() => aquecerFolhas(prefs.camera25d), [prefs.camera25d]);
   // Cenas da 2.5D (entrada em campo, intervalo, fim de jogo): na visão 2.5D, sem "menos movimento"
   // e fora dos coletivos. A entrada segura a partida até acabar (ou ser pulada).
   const comCenas =
