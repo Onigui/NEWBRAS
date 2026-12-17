@@ -62,6 +62,15 @@ export function alvoSemBola(
   if (vaga.posicao === "G") {
     // O goleiro acompanha pouco: sai um pouco com a linha e fica no meio do gol, puxando para a bola.
     const sai = comp.avanco > 0 ? 6 + comp.avanco : 6;
+    // Com a bola perto do gol, fecha o ângulo: na linha entre a bola e o meio do gol, saindo mais
+    // quanto mais longe a bola estiver (até uns 4 m).
+    const dx = bola.x;
+    const dy = bola.y - MEIO_Y;
+    const d = Math.hypot(dx, dy);
+    if (bola.x < 32 && d > 0.5) {
+      const sair = limitar(0.8 + d * 0.16, 0.8, 4);
+      return { x: (dx / d) * sair, y: MEIO_Y + (dy / d) * sair };
+    }
     return {
       x: limitar(5 + (bola.x - MEIO_X) * ACOMPANHA.G, 2, sai + 6),
       y: limitar(MEIO_Y + (bola.y - MEIO_Y) * 0.15, MEIO_Y - 4, MEIO_Y + 4),

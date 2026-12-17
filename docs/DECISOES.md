@@ -3458,3 +3458,55 @@ O dono pediu três coisas:
   - do outro lado, a organização da zaga (marcação, reação e interceptação dos defensores) e a linha adiantada deixam a linha perigosa;
   - o atacante que lê bem fica em condição em mais de 85% das vezes contra uma zaga comum, e o que lê mal cai muito contra uma zaga organizada e adiantada.
 - **Testes:** 5 novos. São 30 no motor em tempo real.
+
+## 17p, etapa 2 (última parte): a partida de 10 minutos (17/12/2026)
+
+**Feito (ainda fora do jogo):** `tempo-real/partida.ts` junta a física, as disputas, a forma e a personalidade numa partida inteira. São 600 segundos de jogo em passos de 0,1 s, e o relógio mostra 90 minutos.
+
+- **Com a bola:** quem está com a bola olha o jogo um instante depois de dominar. Quem lê melhor o jogo olha por menos tempo. Depois decide:
+  - **chutar:** perto do gol e com ângulo. O egoísta e o bom finalizador arriscam mais. A mira vai num canto, e o erro cresce com a distância, a pressão e a falta de finalização ou chute de longe;
+  - **cruzar:** pelos lados no último terço, quando tem gente na área;
+  - **passar:** para o pé ou em profundidade. O passe só sai se o companheiro chega com folga antes de qualquer adversário, e quem arrisca aceita folga menor. O passador não procura quem está impedido; quem tem pouca visão às vezes erra. O passe erra pela nota de passe curto ou longo e pela pressão;
+  - **driblar:** pressionado, o ousado parte para cima;
+  - **conduzir:** a velocidade depende do controle e do drible. Quem conduz foge de quem chega e só dispara com espaço livre.
+- **Bola em profundidade:** usa a leitura da linha. Quem lê bem sai no tempo certo e já embalado; quem lê mal fica impedido.
+- **Sem a bola:**
+  - cada um vai ao seu lugar pela tática;
+  - um ou dois pressionam entre quem tem a bola e o gol, conforme a pressão escolhida;
+  - na bola solta, vai quem chega primeiro;
+  - no passe, vai quem o passe procurou, e quem passou não corre atrás da própria bola.
+- **Disputas:** o desarme vem pela instrução de bote e pela agressividade. Pode ser por trás, atrasado ou de carrinho, e termina em falta, em bola roubada ou em bola que sobra. Dominar bola forte depende do controle.
+- **Goleiro:**
+  - com a bola perto, fecha o ângulo, na linha entre a bola e o gol;
+  - bem colocado, cobre mais do gol parado;
+  - no chute, reage pelos reflexos e mergulha pela elasticidade;
+  - no limite, às vezes não chega;
+  - agarra ou espalma, muitas vezes para escanteio.
+- **Bloqueio:** o defensor no caminho do chute se joga na frente. A bola sobra ou vai para escanteio.
+- **Saídas:** gol (entre as traves e abaixo do travessão), lateral, escanteio, tiro de meta, falta, impedimento e saída de bola. No intervalo os times trocam de lado e recuperam parte da energia.
+- **Testes (4):**
+  - a partida inteira roda, com todos dentro do campo;
+  - é determinística;
+  - os dois times têm a bola, passam e chutam;
+  - os gols ficam num número de futebol, e o mais forte vence mais.
+  - São 34 testes no motor em tempo real.
+
+**Como está hoje** (média de 8 partidas entre times iguais, força 70):
+
+| Item         | Hoje                | Alvo da etapa 4            |
+| ------------ | ------------------- | -------------------------- |
+| Gols         | 1,5                 | ~2,6                       |
+| Chutes       | 12 (6 no gol)       | ~24 (8 no gol)             |
+| Passes       | 224, com 71% certos | proporcionais, ~82% certos |
+| Faltas       | 9                   | ~24                        |
+| Escanteios   | 2                   | ~10                        |
+| Impedimentos | 0,8                 | ~4                         |
+
+- Entre times de 85 e 55, o forte vence todas, com quase nenhum chute do fraco. O atributo está pesando demais e vai ser equilibrado na calibração.
+- **Ainda não tem:**
+  - bola parada de verdade: barreira, cobrança ensaiada, pênalti;
+  - vantagem, bola ao chão, tiro indireto, cobrança rápida e os 8 segundos do goleiro;
+  - cartões e substituições.
+  - Isso é a etapa 3.
+
+**Próximo:** etapa 3, a bola parada e as regras que faltam.
