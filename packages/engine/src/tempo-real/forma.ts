@@ -65,7 +65,7 @@ export function alvoSemBola(
     };
   }
   let x = vaga.x + (bola.x - MEIO_X) * ACOMPANHA[vaga.posicao];
-  let y = vaga.y;
+  let y: number;
   if (fase === "ataque") {
     x += SOBE_NO_ATAQUE[vaga.posicao] + comp.avanco + (bola.x > 70 ? comp.avancoFinal : 0);
     // Largura: aberto espalha o time; a função abre (ponta) ou fecha (ponta invertido) mais.
