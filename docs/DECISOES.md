@@ -3275,3 +3275,47 @@ As 11 folhas novas do Gemini estão no jogo, e o atlas foi de 620 para 838 quadr
   - Na versão vendida, as comemorações têm nomes genéricos inspirados no gesto, como "Salto com giro", e nunca o nome do jogador nem o grito dele. Alguns jogadores registram como marca o nome ou o grito da comemoração.
   - O gesto em si costuma ser livre, mas isso é conversa para quando a DLC for feita, perto da loja da Steam. A mesma regra vale para todos os nomes do jogo.
 - **Quando:** depois do lançamento, junto das outras DLCs; a ordem é decidida depois.
+
+## 17p. Motor em tempo real (decisão do dono, 17/12/2026)
+
+**Decisão:** o dono pediu e aprovou trocar o motor agora, antes da vitrine e do modo história. A partida passa a ser em tempo real, no estilo arcade:
+
+- **10 minutos:** a partida é vista inteira na velocidade de verdade, como na TV ou no videogame. As táticas fazem efeito na hora, e quem dribla, quem corre mais e quem chuta bem de fora da área se destaca de fato.
+- **3 e 5 minutos:** a mesma partida, acelerada (3,3 e 2 vezes).
+- **Relógio:** mostra os 90 minutos (e os acréscimos) correndo mais rápido que a ação, como no FIFA e no PES.
+- **Números (escolha do dono: volume proporcional):**
+  - gols, chutes, chutes no gol, escanteios, faltas, cartões e impedimentos ficam nos números de um jogo real;
+  - posse e acerto de passe, em porcentagem, também;
+  - passes e distância percorrida mostram o que aconteceu na tela, menos que nos 90 minutos de verdade.
+- **Por que agora:** a partida é o centro do jogo. Trocar o motor depois do modo história e do tutorial obrigaria a refazer a calibração, a tela e os textos duas vezes. O modo de jogar com controles, anotado para o fim, também nasce deste motor.
+
+**Como o motor muda:**
+
+- **Passo de 0,1 s** (hoje é 1 s): posições contínuas e jogadores com aceleração e velocidade máxima de verdade. A velocidade máxima vem do pique, de uns 7 m/s a 9,6 m/s (hoje vai de 4,2 a 7,5); o arranque vem da aceleração. O trote passa a ser o movimento normal de quem acompanha a jogada, e o pique fica para os momentos decisivos.
+- **Bola com física:** velocidade, altura, efeito, quique e atrito, no lugar dos voos de um segundo. A corrida pela bola em profundidade é decidida por quem chega primeiro.
+- **Decisões na hora certa:** cada jogador decide quando precisa (ao dominar, sob pressão, quando abre um espaço), não num relógio de segundos.
+- **O que continua:**
+  - todos os atributos, sub-atributos, especialidades, táticas em camadas, instruções individuais, humor, condição física e entrosamento;
+  - todas as regras, mais as que faltam: lei da vantagem, bola ao chão, tiro livre indireto, cobrança rápida e os 8 segundos do goleiro;
+  - os coletivos em campo reduzido, a determinação (`Rng`, mesma semente dá o mesmo jogo) e os jogos das outras rodadas no Worker, sem tela.
+- **A 2.5D e a 2D** leem o motor dez vezes por segundo. Somem a interpolação de um segundo e os atrasos de gesto que ela causava.
+- **Versão:** `ENGINE_VERSION` 1.0.0. Os resultados de cada semente mudam.
+
+**Etapas** (o motor de hoje continua oficial até a etapa 5):
+
+1. **Base física:** passo de 0,1 s, movimento com aceleração, velocidade real pelos atributos e a bola com física.
+2. **Decisões contínuas:**
+   - todas as ações com a bola: passe curto, longo e em profundidade com corrida, condução, drible, chute, cruzamento e cabeceio;
+   - a defesa: desarme, interceptação e goleiro;
+   - tudo pelos atributos, especialidades, táticas e instruções.
+3. **Bola parada e regras:** tudo o que já existe e as regras que faltam.
+4. **Calibração dos 10 minutos** com testes:
+   - por jogo, uns 2,6 gols, 24 chutes (8 no gol), 10 escanteios, 24 faltas, 4 cartões e 4 impedimentos;
+   - posse e acerto de passe realistas;
+   - o time forte vence mais, sem garantia.
+5. **Troca:** o motor novo vira o oficial no ao vivo, na 2D, na 2.5D, na simulação de fundo e nos coletivos.
+   - Entram as opções de 3, 5 e 10 minutos e as estatísticas proporcionais.
+   - O modo por lances é revisto, já que a partida inteira cabe em 10 minutos.
+   - Os testes e os números de todo o jogo são revistos.
+
+**O que fica para depois:** as regras que faltavam na leva 2 (parte 9) e a "velocidade visível" entram direto no motor novo e não são feitas no de hoje.
