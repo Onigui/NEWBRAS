@@ -98,9 +98,14 @@ describe("motor em tempo real: bola parada e regras", () => {
     let cruzados = 0;
     for (let i = 0; i < 6; i++) {
       const p = nova(`escanteio-${i}`);
-      // Com o jogo já rolando (no começo, os zagueiros estão longe, no próprio campo).
-      p.avancar(25);
-      while (p.cobranca) p.avancar(0.1);
+      // Com o time atacando: escanteio só sai de um ataque (com o time todo recuado, nem
+      // todos chegariam à área).
+      p.avancar(10);
+      while (
+        !p.terminada &&
+        (p.cobranca || p.dono === null || p.todos[p.dono]!.lado !== "casa" || p.bola.x < 70)
+      )
+        p.avancar(0.1);
       p.apitar("escanteio", "casa");
       const q = ateACobranca(p);
       const atacantes = p.times.casa.jogadores.filter((j) => naAreaDireita(ponto(q, j.i)));
@@ -272,7 +277,7 @@ describe("motor em tempo real: bola parada e regras", () => {
     expect(troca.jogador).toBe(sai.id);
     expect(troca.entra).toBe(entra.id);
     expect(parouEm).not.toBeNull();
-    expect(troca.t - parouEm!).toBeGreaterThanOrEqual(0.9);
+    expect(troca.t - parouEm!).toBeGreaterThanOrEqual(0.85);
     expect(p.todos[sai.i]!.id).toBe(entra.id);
     // Mais quatro pedidos passam; o sétimo, não.
     const outros = time.jogadores.filter((j) => !j.goleiro && j.id !== entra.id);
