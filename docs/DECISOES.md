@@ -3713,3 +3713,65 @@ Entre times iguais (70 contra 70), o resto fica nos números de futebol: 9 a 10 
 O teste de calibração vale só para o jogo entre times médios e iguais. São 55 testes no motor em tempo real.
 
 **Próximo:** etapa 5, a troca.
+
+## 17p, etapa 5 (primeira parte): a partida oficial do motor novo (18/12/2026)
+
+A troca (etapa 5) ficou dividida em partes, porque a partida de hoje faz muito mais do que jogar:
+
+- relógio com acréscimos, prorrogação e pênaltis;
+- trocas, tática, formação e funções durante o jogo;
+- planos B e C com gatilhos e o grito do técnico;
+- o técnico da CPU;
+- notas, estatísticas, mapas e quadros;
+- a previsão usada pelo modo por lances.
+
+**As partes da troca:**
+
+1. **A partida oficial do motor novo** (esta parte): por fora, as mesmas perguntas e ordens do motor de hoje; por dentro, a partida de 10 minutos. O jogo ainda não usa.
+2. **A tela:** ao vivo, 2D e 2.5D lendo o motor novo dez vezes por segundo; as durações de 3, 5 e 10 minutos; o modo por lances revisto; `ENGINE_VERSION` 1.0.0.
+3. **Coletivos** no motor novo (campo reduzido).
+4. **Os testes e os números de todo o jogo** revistos. O motor de lances fica guardado para voltar, se for preciso.
+
+**Feito nesta parte** (`tempo-real/oficial.ts`, classe `PartidaTR`):
+
+- **Relógio:**
+  - `avancar(n)` anda n segundos do relógio de 90 minutos, que corre 9 vezes mais rápido que a ação;
+  - **acréscimos** como no motor de hoje (gols, trocas, cartões e lesões do período): a placa sobe aos 45 e aos 90, e o juiz não apita no meio de um ataque perigoso nem com pênalti, escanteio ou falta perto da área armados;
+  - **prorrogação** de 2 × 15 minutos (100 s de jogo cada) e **disputa de pênaltis**, com os cobradores do técnico abrindo a fila. O placar agregado do jogo de volta conta.
+- **Lances no formato do jogo:**
+  - o chute vira lance quando termina: gol, gol contra, para fora, na trave, defesa, bloqueio ou pênalti perdido. Cada um leva quem chutou, de onde, a chance de gol (xG) e onde a bola terminou;
+  - a **trave e o travessão** agora existem: a bola bate e volta;
+  - a falta leva quem sofreu e o lugar;
+  - a troca leva quem sai e quem entra.
+- **Números de cada jogador:**
+  - gols, gols contra, assistências, chutes, passes (certos e decisivos), dribles, desarmes, interceptações, faltas (feitas e sofridas), defesas, gols sofridos, cartões, distância, minutos e condição no fim;
+  - a **nota** usa a mesma conta do motor de hoje, agora num arquivo só (`partida/notas.ts`), usado pelos dois motores.
+- **Números do time:** os de antes, mais xG, dribles tentados e certos, interceptações, defesas, substituições, altura média da linha e bolas roubadas no ataque.
+- **Durante o jogo:**
+  - substituições (pedidas, esperando, reservas, trocas que restam);
+  - tática e instruções;
+  - formação, troca de vaga e função (a função muda o comportamento na hora e o goleiro segue a vaga);
+  - planos B e C com gatilhos;
+  - o grito do técnico (mesmos efeitos, vale 10 minutos);
+  - decidir na hora e entregar para a CPU.
+- **O técnico da CPU** lê placar e minuto como no motor de hoje: perdendo no fim vai para cima, ganhando segura, levando goleada recua. Cada mudança vira lance de mudança tática.
+- **Previsão, quadros e mapas:**
+  - a previsão é uma cópia que avança sozinha e mostra exatamente o mesmo futuro;
+  - os quadros são gravados a cada segundo do relógio, com a altura da bola;
+  - também ficam os mapas de calor e de passes.
+- **Cobradores do técnico** (pênalti, falta e escanteio) também valem no motor novo.
+
+**Calibração refeita:**
+
+- com a trave, os acréscimos e o rebote depois da espalmada (antes, o goleiro continuava "no chute" depois de espalmar), a defesa do goleiro ficou mais forte e a vontade de chutar, menor;
+- entre times de 70: gols 2,3 a 2,4, chutes 25, escanteios 9, faltas 19 a 22, impedimentos 4.
+
+**Ainda não entra no motor novo (anotado para as próximas partes):**
+
+- instruções individuais: são guardadas, mas ainda não mudam o jogo;
+- marcação individual do pré-jogo;
+- especialidades nos lances;
+- leitura do adversário pelo técnico da CPU com perfil;
+- coletivo em campo reduzido.
+
+**Testes:** 10 novos (`oficial.test.ts`), cobrindo o jogo inteiro, o relógio, os chutes, os pênaltis e a prorrogação, as trocas, a formação, o grito, os planos, a previsão e os mapas. São 65 no motor em tempo real; o motor de hoje continua com os testes dele passando.
