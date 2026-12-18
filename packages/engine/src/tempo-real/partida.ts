@@ -18,9 +18,13 @@ import { detalhesDosAtributos, type Detalhes, type PapelEmCampo } from "@newbras
 import {
   CHANCE_HUMOR,
   EFEITO_HUMOR,
+  type Desempate,
   type Humor,
+  MAPA_COLUNAS,
+  MAPA_LINHAS,
   type JogadorPartida,
   type LadoCampo,
+  type PasseGravado,
   type TimePartida,
 } from "../partida/tipos";
 import { CHANCE_DIA_ILUMINADO, EFEITO_DIA_ILUMINADO, VANTAGEM_MANDO } from "../partida/motor";
@@ -62,8 +66,12 @@ import { personalidade, type Personalidade } from "./personalidade";
 
 /** Segundos de jogo na tela por tempo (2 tempos de 5 minutos = 90 do relógio). */
 export const SEGUNDOS_POR_TEMPO = 300;
+/** Segundos de jogo de cada período, sem acréscimos: 45 minutos e, na prorrogação, 15. */
+const SEGUNDOS_DO_PERIODO: Record<1 | 2 | 3 | 4, number> = { 1: 300, 2: 300, 3: 100, 4: 100 };
+/** Minuto do relógio em que cada período começa. */
+const MINUTO_INICIAL: Record<1 | 2 | 3 | 4 | 5, number> = { 1: 0, 2: 45, 3: 90, 4: 105, 5: 120 };
 /** O relógio corre nove vezes mais rápido que a ação (10 minutos valem 90). */
-const RELOGIO = 9;
+export const RELOGIO = 9;
 const MEIO_X = COMPRIMENTO / 2;
 const MEIO_Y = LARGURA / 2;
 /** O gol: traves em y = 34 ± 3,66, travessão a 2,44 m. */
@@ -75,8 +83,69 @@ export const MAX_TROCAS = 5;
 export type TipoDeCobranca =
   "saida" | "lateral" | "escanteio" | "meta" | "falta" | "indireto" | "penalti" | "bola-ao-chao";
 
+/** O que cada jogador fez na partida (para as notas e a tela depois do jogo). */
+export interface FeitosDoJogador {
+  gols: number;
+  golsContra: number;
+  assistencias: number;
+  chutes: number;
+  chutesNoGol: number;
+  passes: number;
+  passesCertos: number;
+  passesDecisivos: number;
+  dribles: number;
+  desarmes: number;
+  interceptacoes: number;
+  faltas: number;
+  faltasSofridas: number;
+  defesas: number;
+  golsSofridos: number;
+  /** Metros percorridos. */
+  distancia: number;
+  /** Segundos do relógio (desde o começo) em que entrou e saiu (null = ainda em campo). */
+  entrouEm: number;
+  saiuEm: number | null;
+}
+
+const feitosVazios = (entrouEm: number): FeitosDoJogador => ({
+  gols: 0,
+  golsContra: 0,
+  assistencias: 0,
+  chutes: 0,
+  chutesNoGol: 0,
+  passes: 0,
+  passesCertos: 0,
+  passesDecisivos: 0,
+  dribles: 0,
+  desarmes: 0,
+  interceptacoes: 0,
+  faltas: 0,
+  faltasSofridas: 0,
+  defesas: 0,
+  golsSofridos: 0,
+  distancia: 0,
+  entrouEm,
+  saiuEm: null,
+});
+
+/** Chance de gol do chute (xG): distância, ângulo do gol visto de onde sai e o tipo. */
+export function xgDoChute(q: Vetor, tipo: "jogo" | "falta" | "cabeca" | "penalti"): number {
+  if (tipo === "penalti") return 0.76;
+  const dx = Math.max(0.5, COMPRIMENTO - q.x);
+  const dy = Math.abs(q.y - MEIO_Y);
+  let angulo = Math.atan2(2 * MEIA_BOCA * dx, dx * dx + dy * dy - MEIA_BOCA * MEIA_BOCA);
+  if (angulo < 0) angulo += Math.PI;
+  let v = 1 / (1 + Math.exp(-(-2.3 + 2.4 * angulo - 0.045 * Math.hypot(dx, dy))));
+  if (tipo === "cabeca") v *= 0.6;
+  if (tipo === "falta") v = Math.min(v, 0.08);
+  return Math.round(Math.max(0.01, Math.min(0.95, v)) * 1000) / 1000;
+}
+
 export interface Jogador {
   id: string;
+  /** Os dados do jogador (para mudar de vaga e de função durante o jogo). */
+  dados: JogadorPartida;
+  feitos: FeitosDoJogador;
   nome: string;
   lado: LadoCampo;
   /** Índice na lista de 22 (casa de 0 a 10, fora de 11 a 21). */
@@ -109,7 +178,18 @@ export interface Jogador {
 }
 
 export type TipoDeEventoTR =
+  | "inicio"
   | "gol"
+  | "gol-contra"
+  | "chute-fora"
+  | "chute-trave"
+  | "bloqueio"
+  | "penalti-perdido"
+  | "acrescimo"
+  | "reinicio"
+  | "fim-tempo-normal"
+  | "inicio-prorrogacao"
+  | "disputa-penaltis"
   | "chute"
   | "defesa"
   | "fora"
@@ -132,14 +212,32 @@ export type TipoDeEventoTR =
   | "fim";
 
 export interface EventoTR {
-  /** Segundo de jogo (0 a 600) e minuto do relógio. */
+  /** Segundo de jogo (0 a 600, mais acréscimos e prorrogação) e minuto do relógio. */
   t: number;
   minuto: number;
+  /** Período (1 e 2; 3 e 4 na prorrogação; 5 na disputa de pênaltis). */
+  periodo: 1 | 2 | 3 | 4 | 5;
+  /** Segundos do relógio desde o começo do período. */
+  segundo: number;
+  /** Minuto de acréscimo, quando o lance foi depois do tempo regulamentar. */
+  acrescimo?: number;
   tipo: TipoDeEventoTR;
   lado: LadoCampo;
   jogador?: string;
   /** Na substituição: quem entra (`jogador` é quem sai). */
   entra?: string;
+  /** Segundo jogador: quem deu a assistência, quem sofreu a falta, o goleiro que defendeu. */
+  outro?: string;
+  /** Onde foi o lance (o chute sai daqui). */
+  x?: number;
+  y?: number;
+  /** Chance de gol do chute (xG); nos acréscimos, os minutos; na disputa, 1 = convertido. */
+  valor?: number;
+  /** Onde a bola do chute terminou. */
+  destino?: { x: number; y: number };
+  penalti?: boolean;
+  /** Placar logo depois do lance. */
+  placar?: readonly [number, number];
 }
 
 export interface EstatisticasTR {
@@ -159,6 +257,18 @@ export interface EstatisticasTR {
   amarelos: number;
   vermelhos: number;
   penaltis: number;
+  /** Chance de gol somada dos chutes (xG). */
+  xg: number;
+  /** Dribles tentados (os certos ficam em `dribles`). */
+  driblesTentados: number;
+  interceptacoes: number;
+  defesas: number;
+  substituicoes: number;
+  /** Bolas roubadas no campo do adversário. */
+  recuperacoesNoAtaque: number;
+  /** Soma e contagem da altura da linha de zagueiros e laterais (para a média). */
+  linhaSoma: number;
+  linhaVezes: number;
   /** Segundos com a bola. */
   posse: number;
 }
@@ -179,6 +289,14 @@ const estatisticasVazias = (): EstatisticasTR => ({
   amarelos: 0,
   vermelhos: 0,
   penaltis: 0,
+  xg: 0,
+  driblesTentados: 0,
+  interceptacoes: 0,
+  defesas: 0,
+  substituicoes: 0,
+  recuperacoesNoAtaque: 0,
+  linhaSoma: 0,
+  linhaVezes: 0,
   posse: 0,
 });
 
@@ -186,6 +304,8 @@ const estatisticasVazias = (): EstatisticasTR => ({
 export interface QuadroTR {
   t: number;
   minuto: number;
+  periodo: 1 | 2 | 3 | 4 | 5;
+  acrescimo?: number;
   /** x e y de cada um dos 22, na ordem dos índices. */
   posicoes: number[];
   bola: [number, number, number];
@@ -205,6 +325,10 @@ interface Time {
   reservas: JogadorPartida[];
   /** O dia do time: dia (escondido), mando, moral e ajuste. */
   forma: number;
+  /** O grito do técnico valendo: multiplica o rendimento e as faltas. */
+  grito: { fator: number; faltas: number } | null;
+  /** Cobradores escolhidos pelo técnico (o primeiro em campo bate). */
+  cobradores: TimePartida["cobradores"];
   trocas: number;
   pedidas: { sai: string; entra: string }[];
 }
@@ -217,6 +341,12 @@ export interface OpcoesTempoReal {
   trocasAutomaticas?: LadoCampo[];
   /** Campo neutro: ninguém tem a vantagem de jogar em casa. */
   neutro?: boolean;
+  /** Mata-mata: pênaltis direto ou prorrogação e depois pênaltis, se empatar. */
+  desempate?: Desempate;
+  /** Jogo de volta: gols da ida, na ordem [casa, fora] deste jogo. */
+  agregado?: readonly [number, number];
+  /** Guarda o mapa de calor de cada jogador e os passes do jogo (não muda o resultado). */
+  gravarMapas?: boolean;
 }
 
 /**
@@ -242,9 +372,9 @@ const EFEITO_DA_CONFIANCA = 0.1;
  */
 export const CALIBRAGEM = {
   /** Multiplica a vontade de chutar de quem está em posição. */
-  chute: 3.2,
+  chute: 2.0,
   /** Multiplica o erro de pontaria. */
-  erroDoChute: 1.55,
+  erroDoChute: 1.75,
   /** Chance de falta (puxão, calço) a mais quando o bote chega junto e não ganha. */
   faltaNoBote: 0.6,
   /** Multiplica a procura pela bola em profundidade. */
@@ -274,7 +404,7 @@ export const CALIBRAGEM = {
   /** Quanto o passe em profundidade é evitado por quem não gosta de arriscar. */
   riscoDaProfundidade: 0.08,
   /** Multiplica a chance de o goleiro encaixar (o resto ele espalma). */
-  encaixe: 0.85,
+  encaixe: 1,
   /** Chance de a bola desarmada perto da própria linha de fundo sair para escanteio. */
   escanteioNoDesarme: 0.55,
   /** Segundos de vantagem de quem corre na bola em profundidade (sai antes, a zaga reage). */
@@ -284,7 +414,7 @@ export const CALIBRAGEM = {
   /** Alcance do goleiro parado (m), antes da colocação. */
   bracoDoGoleiro: 0.75,
   /** Facilidade da defesa do goleiro quando a bola chega nele (base da disputa). */
-  defesa: 1.9,
+  defesa: 2.5,
   /** Chance de o chute resvalar em quem estava no caminho e não travou. */
   desvio: 0.5,
   /** Chance de, na própria área, o defensor tirar o pé e não fazer a falta. */
@@ -328,11 +458,21 @@ export class PartidaTempoReal {
   readonly rng: Rng;
   readonly times: Record<LadoCampo, Time>;
   readonly todos: Jogador[] = [];
+  /** Quem saiu de campo numa troca (para as estatísticas de quem jogou). */
+  readonly saidos: Jogador[] = [];
   readonly eventos: EventoTR[] = [];
   bola: Bola = { x: MEIO_X, y: MEIO_Y, z: 0, vx: 0, vy: 0, vz: 0, efeito: 0 };
   /** Segundo de jogo (0 a 600). */
   t = 0;
-  periodo: 1 | 2 = 1;
+  periodo: 1 | 2 | 3 | 4 | 5 = 1;
+  /** Segundo de jogo em que o período atual começou. */
+  private inicioDoPeriodo = 0;
+  /** Minutos de acréscimo do período, dados no fim do tempo regulamentar. */
+  acrescimo: number | null = null;
+  /** Placar da disputa de pênaltis, se houve. */
+  penaltis: [number, number] | null = null;
+  private readonly desempate: Desempate;
+  private readonly agregado: readonly [number, number];
   placar: [number, number] = [0, 0];
   /** Quem está com a bola no pé (índice) ou null com a bola solta/viajando. */
   dono: number | null = null;
@@ -359,7 +499,15 @@ export class PartidaTempoReal {
   private cartoesPendentes: { j: Jogador; tipo: "amarelo" | "vermelho" }[] = [];
   /** Quando entram as substituições pedidas (1 s depois de a bola parar). */
   private trocasEm: number | null = null;
-  private readonly trocasAutomaticas: ReadonlySet<LadoCampo>;
+  private readonly trocasAutomaticas: Set<LadoCampo>;
+  /** Substituições permitidas por time. */
+  maxTrocas = MAX_TROCAS;
+
+  /** Liga ou desliga as trocas automáticas (lesionados e cansados) de um time. */
+  trocarSozinho(lado: LadoCampo, sim: boolean): void {
+    if (sim) this.trocasAutomaticas.add(lado);
+    else this.trocasAutomaticas.delete(lado);
+  }
   /** O pênalti batido: se o goleiro defende e para onde ele pula. */
   private penalti: { defende: boolean; mergulho: Vetor } | null = null;
   /** Passe em andamento: para quem (para o impedimento e a estatística). */
@@ -385,12 +533,19 @@ export class PartidaTempoReal {
     this.rng = new Rng(`tr:${opcoes.semente}`);
     this.rngDoDia = new Rng(`tr:${opcoes.semente}:dia`);
     this.neutro = !!opcoes.neutro;
+    this.desempate = opcoes.desempate ?? "nenhum";
+    this.agregado = opcoes.agregado ?? [0, 0];
+    if (opcoes.gravarMapas) {
+      this.calor = {};
+      this.passesGravados = [];
+    }
     this.trocasAutomaticas = new Set(opcoes.trocasAutomaticas ?? []);
     this.times = {
       casa: this.montar("casa", opcoes.casa),
       fora: this.montar("fora", opcoes.fora),
     };
     this.todos.push(...this.times.casa.jogadores, ...this.times.fora.jogadores);
+    this.evento("inicio", "casa");
     this.saidaDeBola("casa");
   }
 
@@ -418,6 +573,8 @@ export class PartidaTempoReal {
         return j ? [j] : [];
       }),
       forma,
+      grito: null,
+      cobradores: dados.cobradores,
       trocas: 0,
       pedidas: [],
     };
@@ -444,6 +601,8 @@ export class PartidaTempoReal {
     const papel = papelNaVaga(j, vaga, escolhido);
     return {
       id: j.id,
+      dados: j,
+      feitos: feitosVazios(Math.round(this.t * RELOGIO)),
       nome: j.nome,
       lado,
       i: (lado === "casa" ? 0 : 11) + k,
@@ -503,7 +662,7 @@ export class PartidaTempoReal {
 
   /** O jogador agora: a confiança do momento muda o que ele tenta. */
   private noMomento(j: Jogador): number {
-    return 1 + EFEITO_DA_CONFIANCA * j.confianca;
+    return (1 + EFEITO_DA_CONFIANCA * j.confianca) * (this.times[j.lado].grito?.fator ?? 1);
   }
 
   /** As valências de quem tenta a jogada, com a confiança do momento. */
@@ -520,7 +679,7 @@ export class PartidaTempoReal {
 
   /** O time ataca para x crescente? (a casa no 1º tempo; troca no intervalo). */
   private atacaParaDireita(lado: LadoCampo): boolean {
-    return (lado === "casa") === (this.periodo === 1);
+    return (lado === "casa") === (this.periodo === 1 || this.periodo === 3);
   }
 
   /** Ponto do campo no quadro do time (atacando para x crescente) e de volta (é o mesmo cálculo). */
@@ -539,22 +698,62 @@ export class PartidaTempoReal {
     return this.q(lado, { x: COMPRIMENTO, y: MEIO_Y });
   }
 
-  private evento(tipo: TipoDeEventoTR, lado: LadoCampo, jogador?: Jogador): void {
-    this.eventos.push({
+  private evento(
+    tipo: TipoDeEventoTR,
+    lado: LadoCampo,
+    jogador?: Jogador,
+    extra: Partial<EventoTR> = {},
+  ): EventoTR {
+    const r = this.relogio;
+    const e: EventoTR = {
       t: this.t,
-      minuto: Math.min(90, Math.floor((this.t * RELOGIO) / 60)),
+      minuto: r.minuto,
+      periodo: r.periodo,
+      segundo: r.segundo,
+      ...(r.acrescimo ? { acrescimo: r.acrescimo } : {}),
       tipo,
       lado,
       ...(jogador ? { jogador: jogador.id } : {}),
-    });
+      ...extra,
+    };
+    this.eventos.push(e);
+    return e;
+  }
+
+  /**
+   * O relógio: período, minuto (1 a 45 no 1º tempo, 46 a 90 no 2º, mais os acréscimos) e os
+   * segundos de relógio desde o começo do período.
+   */
+  get relogio(): {
+    periodo: 1 | 2 | 3 | 4 | 5;
+    minuto: number;
+    segundo: number;
+    acrescimo?: number;
+  } {
+    const p = this.periodo;
+    const segundo = Math.round((this.t - this.inicioDoPeriodo) * RELOGIO);
+    if (p === 5) return { periodo: 5, minuto: 120, segundo };
+    const regulamentar = SEGUNDOS_DO_PERIODO[p] * RELOGIO;
+    const base = MINUTO_INICIAL[p];
+    if (segundo < regulamentar)
+      return { periodo: p, minuto: base + Math.floor(segundo / 60) + 1, segundo };
+    return {
+      periodo: p,
+      minuto: base + regulamentar / 60,
+      segundo,
+      acrescimo: Math.floor((segundo - regulamentar) / 60) + 1,
+    };
   }
 
   quadro(): QuadroTR {
     const posicoes: number[] = [];
     for (const j of this.todos) posicoes.push(j.corpo.pos.x, j.corpo.pos.y);
+    const r = this.relogio;
     return {
       t: this.t,
-      minuto: Math.min(90, Math.floor((this.t * RELOGIO) / 60)),
+      minuto: r.minuto,
+      periodo: r.periodo,
+      ...(r.acrescimo ? { acrescimo: r.acrescimo } : {}),
       posicoes,
       bola: [this.bola.x, this.bola.y, this.bola.z],
       dono: this.dono,
@@ -647,12 +846,24 @@ export class PartidaTempoReal {
     const linha = time.filter((j) => !j.goleiro);
     const melhor = (f: (j: Jogador) => number) =>
       linha.reduce((a, b) => (f(b) > f(a) ? b : a), linha[0]!);
+    // Os cobradores do técnico: bate o primeiro da lista que estiver em campo.
+    const cobradores = this.times[lado].cobradores;
+    const escolhido = (lista?: readonly string[]) =>
+      lista?.map((id) => time.find((j) => j.id === id)).find((j) => !!j);
     if (tipo === "meta" && goleiro) return goleiro;
     if (tipo === "bola-ao-chao" && goleiro && this.naArea(lado, ponto)) return goleiro;
-    if (tipo === "penalti") return melhor((j) => nota(j.d, "finalizacao"));
-    if (tipo === "escanteio") return melhor((j) => nota(j.d, "cruzamento") + nota(j.d, "efeito"));
+    if (tipo === "penalti")
+      return escolhido(cobradores?.penaltis) ?? melhor((j) => nota(j.d, "finalizacao"));
+    if (tipo === "escanteio")
+      return (
+        escolhido(cobradores?.escanteios) ??
+        melhor((j) => nota(j.d, "cruzamento") + nota(j.d, "efeito"))
+      );
     if (tipo === "falta" && dist(ponto, this.golQueAtaca(lado)) < 32)
-      return melhor((j) => nota(j.d, "chuteLonge") + nota(j.d, "efeito"));
+      return (
+        escolhido(cobradores?.faltas) ??
+        melhor((j) => nota(j.d, "chuteLonge") + nota(j.d, "efeito"))
+      );
     return this.maisPerto(lado, ponto, false);
   }
 
@@ -812,26 +1023,158 @@ export class PartidaTempoReal {
     for (const j of this.todos) {
       if (j.expulso) continue;
       cansar(j.corpo, j.folego, j.recuperacao);
+      j.feitos.distancia += Math.hypot(j.corpo.vel.x, j.corpo.vel.y) * PASSO;
+      if (this.calor) this.esquentar(j);
       // A confiança volta devagar para zero (meia-vida de uns 4 minutos de jogo).
       j.confianca *= 0.9997;
     }
+    // A altura da linha de zagueiros e laterais, uma vez por segundo.
+    if (Math.round(this.t * 10) % 10 === 0)
+      for (const lado of ["casa", "fora"] as const) {
+        const linha = this.times[lado].jogadores.filter(
+          (j) => j.vaga.posicao === "Z" || j.vaga.posicao === "L",
+        );
+        if (!linha.length) continue;
+        const est = this.times[lado].est;
+        est.linhaSoma += linha.reduce((t, j) => t + this.q(lado, j.corpo.pos).x, 0) / linha.length;
+        est.linhaVezes++;
+      }
     this.t = Math.round((this.t + PASSO) * 10) / 10;
-    if (this.periodo === 1 && this.t >= SEGUNDOS_POR_TEMPO && !parado) {
-      this.periodo = 2;
-      this.evento("intervalo", "casa");
-      // No intervalo, todos recuperam parte da energia.
-      for (const j of this.todos)
-        j.corpo.energia = Math.min(1, (j.corpo.energia ?? 1) + 0.12 * (0.5 + j.recuperacao / 100));
-      // No intervalo também dá para trocar.
-      this.trocasAutomaticasAgora();
-      for (const lado of ["casa", "fora"] as const)
-        if (this.times[lado].pedidas.length) this.trocasEm = this.t;
-      if (this.trocasEm !== null) this.fazerTrocas();
-      this.saidaDeBola("fora");
-    } else if (this.t >= 2 * SEGUNDOS_POR_TEMPO && !parado) {
-      this.terminada = true;
-      this.evento("fim", "casa");
+    this.verificarFimDoPeriodo(parado);
+  }
+
+  /**
+   * Fim do tempo regulamentar: o quarto árbitro mostra os acréscimos (gols, trocas, cartões e
+   * lesões do período). Acabados os acréscimos, com a bola parada ou longe do gol, o juiz apita
+   * (pênalti, escanteio e falta perto da área armados saem antes do apito).
+   */
+  private verificarFimDoPeriodo(parado: boolean): void {
+    if (this.periodo === 5 || this.terminada) return;
+    const noPeriodo = this.t - this.inicioDoPeriodo;
+    const regulamentar = SEGUNDOS_DO_PERIODO[this.periodo];
+    if (this.acrescimo === null && noPeriodo >= regulamentar) {
+      this.acrescimo = this.calcularAcrescimo();
+      // A placa sobe no último minuto regulamentar, não no primeiro do acréscimo.
+      delete this.evento("acrescimo", "casa", undefined, { valor: this.acrescimo }).acrescimo;
     }
+    if (this.acrescimo === null || noPeriodo < regulamentar + (this.acrescimo * 60) / RELOGIO)
+      return;
+    if (parado && this.cobranca && ["penalti", "escanteio", "falta"].includes(this.cobranca.tipo))
+      return;
+    // Não apita no meio de um ataque perigoso (até um minuto a mais).
+    const passou = noPeriodo - regulamentar - (this.acrescimo * 60) / RELOGIO;
+    if (!parado && this.dono !== null && passou < 60 / RELOGIO) {
+      const j = this.todos[this.dono]!;
+      if (this.q(j.lado, j.corpo.pos).x > 75) return;
+    }
+    this.encerrarPeriodo();
+  }
+
+  private calcularAcrescimo(): number {
+    const doPeriodo = this.eventos.filter((e) => e.periodo === this.periodo);
+    const peso = doPeriodo.reduce((soma, e) => {
+      if (e.tipo === "gol" || e.tipo === "gol-contra" || e.tipo === "substituicao")
+        return soma + 0.5;
+      if (e.tipo === "lesao" || e.tipo === "cartao-vermelho") return soma + 1;
+      if (e.tipo === "cartao-amarelo") return soma + 0.25;
+      return soma;
+    }, 0);
+    const curto = this.periodo >= 3;
+    return Math.max(
+      curto ? 0 : 1,
+      Math.min(curto ? 3 : 7, Math.round((curto ? 0 : 1) + peso + this.rngDoDia.float(0, 1))),
+    );
+  }
+
+  private novoPeriodo(p: 1 | 2 | 3 | 4 | 5): void {
+    this.periodo = p;
+    this.inicioDoPeriodo = this.t;
+    this.acrescimo = null;
+  }
+
+  /** No intervalo (e antes da prorrogação), todos recuperam parte da energia e dá para trocar. */
+  private descanso(fracao: number): void {
+    for (const j of this.todos)
+      j.corpo.energia = Math.min(1, (j.corpo.energia ?? 1) + fracao * (0.5 + j.recuperacao / 100));
+    this.trocasAutomaticasAgora();
+    for (const lado of ["casa", "fora"] as const)
+      if (this.times[lado].pedidas.length) this.trocasEm = this.t;
+    if (this.trocasEm !== null) this.fazerTrocas();
+  }
+
+  private encerrarPeriodo(): void {
+    // Jogo de volta: o empate que conta é o do placar agregado.
+    const [ac, af] = this.agregado;
+    const empate = this.placar[0] + ac === this.placar[1] + af;
+    if (this.periodo === 1 || this.periodo === 3) {
+      this.evento("intervalo", "casa");
+      this.descanso(this.periodo === 1 ? 0.12 : 0.04);
+      this.novoPeriodo(this.periodo === 1 ? 2 : 4);
+      this.evento("reinicio", "casa");
+      this.saidaDeBola("fora");
+      return;
+    }
+    if (this.periodo === 2 && empate && this.desempate === "prorrogacao") {
+      this.evento("fim-tempo-normal", "casa");
+      this.descanso(0.06);
+      this.novoPeriodo(3);
+      this.evento("inicio-prorrogacao", "casa");
+      this.saidaDeBola("casa");
+      return;
+    }
+    if (empate && this.desempate !== "nenhum") this.disputaDePenaltis();
+    this.terminada = true;
+    this.evento("fim", "casa", undefined, { placar: [...this.placar] });
+  }
+
+  /**
+   * Disputa de pênaltis: cinco para cada lado (para antes se não der mais para alcançar) e depois
+   * as alternadas. Batem os melhores finalizadores; a chance vem do batedor contra o goleiro.
+   */
+  private disputaDePenaltis(): void {
+    this.novoPeriodo(5);
+    this.limparLance();
+    const placar: [number, number] = [0, 0];
+    // A fila: os cobradores de pênalti do técnico, na ordem, e depois os melhores finalizadores.
+    const fila = (lado: LadoCampo) => {
+      const emCampo = this.times[lado].jogadores;
+      const escolhidos = (this.times[lado].cobradores?.penaltis ?? [])
+        .map((id) => emCampo.find((j) => j.id === id))
+        .filter((j): j is Jogador => !!j);
+      const resto = emCampo
+        .filter((j) => !escolhidos.includes(j))
+        .sort((a, b) => nota(b.d, "finalizacao") - nota(a.d, "finalizacao"));
+      return [...escolhidos, ...resto];
+    };
+    const filas = { casa: fila("casa"), fora: fila("fora") };
+    const cobrar = (lado: LadoCampo, n: number) => {
+      const batedores = filas[lado];
+      const batedor = batedores[n % Math.max(1, batedores.length)];
+      if (!batedor) return;
+      const g = this.times[this.outro(lado)].jogadores.find((o) => o.goleiro);
+      const goleiro = g ? 0.7 * nota(g.d, "penalti") + 0.3 * nota(g.d, "reflexo") : 30;
+      const chance = Math.max(
+        0.55,
+        Math.min(0.93, 0.75 + (nota(batedor.d, "finalizacao") - 70) / 300 - (goleiro - 70) / 300),
+      );
+      const convertido = this.rngDoDia.chance(chance);
+      if (convertido) placar[lado === "casa" ? 0 : 1]++;
+      this.evento("disputa-penaltis", lado, batedor, {
+        valor: convertido ? 1 : 0,
+        placar: [...placar],
+      });
+    };
+    for (let n = 0; n < 5; n++) {
+      cobrar("casa", n);
+      if (placar[0] > placar[1] + (5 - n) || placar[1] > placar[0] + (5 - n - 1)) break;
+      cobrar("fora", n);
+      if (placar[0] > placar[1] + (5 - n - 1) || placar[1] > placar[0] + (5 - n - 1)) break;
+    }
+    for (let n = 5; placar[0] === placar[1] && n < 60; n++) {
+      cobrar("casa", n);
+      cobrar("fora", n);
+    }
+    this.penaltis = placar;
   }
 
   // ---------------------------------------------------------------- sem a bola
@@ -1021,7 +1364,8 @@ export class PartidaTempoReal {
         !this.naArea(o.lado, j.corpo.pos) &&
         this.rng.chance(
           (r.venceu === "ataque" ? CALIBRAGEM.faltaNoBote : CALIBRAGEM.faltaNoBote / 3) *
-            (0.5 + o.v.agressividade / 100),
+            (0.5 + o.v.agressividade / 100) *
+            (this.times[o.lado].grito?.faltas ?? 1),
         )
       )
         r.falta = true;
@@ -1032,6 +1376,8 @@ export class PartidaTempoReal {
       if (r.falta) return this.cometerFalta(o, j, jeito);
       if (r.venceu === "defesa") {
         this.times[o.lado].est.desarmes++;
+        o.feitos.desarmes++;
+        if (this.q(o.lado, o.corpo.pos).x > MEIO_X) this.times[o.lado].est.recuperacoesNoAtaque++;
         this.evento("desarme", o.lado, o);
         this.confiar(o, 0.06);
         this.confiar(j, -0.04);
@@ -1113,8 +1459,10 @@ export class PartidaTempoReal {
       const marcador = this.marcadorMaisPerto(j);
       if (marcador && dist(marcador.corpo.pos, j.corpo.pos) < 2.5) {
         const r = dribleUmContraUm(this.valenciasNoMomento(j), marcador.v, this.rng);
+        this.times[j.lado].est.driblesTentados++;
         if (r.venceu === "ataque") {
           this.times[j.lado].est.dribles++;
+          j.feitos.dribles++;
           this.evento("drible", j.lado, j);
           this.confiar(j, 0.15);
           this.confiar(marcador, -0.05);
@@ -1127,6 +1475,7 @@ export class PartidaTempoReal {
         if (r.falta)
           return this.cometerFalta(marcador, j, { porTras: false, carrinho: false, atrasado: 0 });
         this.times[marcador.lado].est.desarmes++;
+        marcador.feitos.desarmes++;
         this.confiar(j, -0.06);
         this.confiar(marcador, 0.06);
         j.atordoadoAte = this.t + 0.6;
@@ -1348,6 +1697,8 @@ export class PartidaTempoReal {
     this.maosDesde = null;
     this.times[j.lado].est.passes++;
     this.passe = { de: j.i, para: para.i };
+    j.feitos.passes++;
+    this.gravarPasse(j, para, destino);
     this.dono = null;
     this.bateuEm = this.t;
     this.ultimoToque = j.lado;
@@ -1468,12 +1819,31 @@ export class PartidaTempoReal {
       efeito: 0,
     };
     this.times[j.lado].est.chutes++;
+    j.feitos.chutes++;
     this.evento("chute", j.lado, j);
     if (tipo === "cabeca") this.d("cabeceio-gol");
-    this.chute = { em: this.t, lado: j.lado };
+    const xg = xgDoChute(this.q(j.lado, j.corpo.pos), tipo);
+    this.times[j.lado].est.xg += xg;
+    const up = this.ultimoPasse;
+    const assistencia =
+      up && up.para === j.i && this.t - up.t < 5 && tipo !== "penalti" && tipo !== "falta"
+        ? up.de
+        : null;
+    if (assistencia !== null) this.todos[assistencia]!.feitos.passesDecisivos++;
+    this.chute = {
+      em: this.t,
+      lado: j.lado,
+      de: j.i,
+      xg,
+      x: Math.round(j.corpo.pos.x * 10) / 10,
+      y: Math.round(j.corpo.pos.y * 10) / 10,
+      penalti: tipo === "penalti",
+      assistencia,
+    };
     this.bateuEm = this.t;
     if (Math.abs(alvo.y - MEIO_Y) < MEIA_BOCA && altura(d) < TRAVESSAO && altura(d) >= 0) {
       this.times[j.lado].est.chutesNoGol++;
+      j.feitos.chutesNoGol++;
       this.confiar(j, 0.03);
     } else this.confiar(j, -0.03);
     this.passe = null;
@@ -1506,6 +1876,7 @@ export class PartidaTempoReal {
         continue;
       }
       this.d("bloqueio");
+      this.eventoDoChute("bloqueio", o, { x: o.corpo.pos.x, y: o.corpo.pos.y });
       this.chute = null;
       this.ultimoToque = o.lado;
       this.ultimoJogador = o.i;
@@ -1742,7 +2113,13 @@ export class PartidaTempoReal {
   ): void {
     const ponto = { x: j.corpo.pos.x, y: j.corpo.pos.y };
     this.times[o.lado].est.faltas++;
-    this.evento("falta", o.lado, o);
+    o.feitos.faltas++;
+    j.feitos.faltasSofridas++;
+    this.evento("falta", o.lado, o, {
+      outro: j.id,
+      x: Math.round(ponto.x * 10) / 10,
+      y: Math.round(ponto.y * 10) / 10,
+    });
     const penalti = this.naArea(o.lado, ponto);
     const qj = this.q(j.lado, ponto);
     const golDele = this.golQueAtaca(j.lado);
@@ -1834,6 +2211,7 @@ export class PartidaTempoReal {
   private expulsar(o: Jogador): void {
     const time = this.times[o.lado];
     o.expulso = true;
+    o.feitos.saiuEm = Math.round(this.t * RELOGIO);
     time.jogadores = time.jogadores.filter((x) => x !== o);
     time.pedidas = time.pedidas.filter((p) => p.sai !== o.id);
     o.corpo.pos = { x: o.corpo.pos.x, y: o.corpo.pos.y < MEIO_Y ? -0.9 : LARGURA + 0.9 };
@@ -1845,7 +2223,8 @@ export class PartidaTempoReal {
     novo.goleiro = true;
     novo.vaga = o.vaga;
     const reserva = time.reservas.find((r) => r.posicao === "G");
-    if (reserva && time.trocas + time.pedidas.length < MAX_TROCAS) this.trocar(time, novo, reserva);
+    if (reserva && time.trocas + time.pedidas.length < this.maxTrocas)
+      this.trocar(time, novo, reserva);
   }
 
   private lesionar(j: Jogador): void {
@@ -1882,7 +2261,7 @@ export class PartidaTempoReal {
    */
   pedirTroca(lado: LadoCampo, sai: string, entra: string): boolean {
     const time = this.times[lado];
-    if (time.trocas + time.pedidas.length >= MAX_TROCAS) return false;
+    if (time.trocas + time.pedidas.length >= this.maxTrocas) return false;
     if (!time.jogadores.some((j) => j.id === sai)) return false;
     if (!time.reservas.some((r) => r.id === entra)) return false;
     if (time.pedidas.some((p) => p.sai === sai || p.entra === entra)) return false;
@@ -1903,7 +2282,7 @@ export class PartidaTempoReal {
     for (const lado of this.trocasAutomaticas) {
       const time = this.times[lado];
       for (const j of time.jogadores) {
-        if (time.trocas + time.pedidas.length >= MAX_TROCAS) break;
+        if (time.trocas + time.pedidas.length >= this.maxTrocas) break;
         if (time.pedidas.some((p) => p.sai === j.id)) continue;
         const cansado = !j.goleiro && this.t > 330 && (j.corpo.energia ?? 1) < 0.75;
         if (!j.lesionado && !cansado) continue;
@@ -1924,7 +2303,7 @@ export class PartidaTempoReal {
       for (const p of time.pedidas) {
         const sai = time.jogadores.find((j) => j.id === p.sai);
         const entra = time.reservas.find((r) => r.id === p.entra);
-        if (sai && entra && time.trocas < MAX_TROCAS) this.trocar(time, sai, entra);
+        if (sai && entra && time.trocas < this.maxTrocas) this.trocar(time, sai, entra);
       }
       time.pedidas = [];
     }
@@ -1939,10 +2318,15 @@ export class PartidaTempoReal {
     time.jogadores[time.jogadores.indexOf(sai)] = novo;
     this.todos[sai.i] = novo;
     time.reservas = time.reservas.filter((r) => r.id !== entra.id);
+    this.saidos.push(sai);
     time.trocas++;
+    time.est.substituicoes++;
+    sai.feitos.saiuEm = Math.round(this.t * RELOGIO);
     this.eventos.push({
       t: this.t,
-      minuto: Math.min(90, Math.floor((this.t * RELOGIO) / 60)),
+      minuto: this.relogio.minuto,
+      periodo: this.relogio.periodo,
+      segundo: this.relogio.segundo,
       tipo: "substituicao",
       lado: time.lado,
       jogador: sai.id,
@@ -2100,12 +2484,21 @@ export class PartidaTempoReal {
       j.atordoadoAte = this.t + 0.3;
       return;
     }
-    if (this.passe && this.passe.de !== j.i && this.todos[this.passe.de]!.lado === j.lado)
+    if (this.passe && this.passe.de !== j.i && this.todos[this.passe.de]!.lado === j.lado) {
       this.times[j.lado].est[this.passe.cruzamento ? "cruzamentosCertos" : "passesCertos"]++;
+      if (!this.passe.cruzamento) this.todos[this.passe.de]!.feitos.passesCertos++;
+      this.ultimoPasse = { de: this.passe.de, para: j.i, t: this.t };
+      this.marcarPasseGravado(true);
+    }
     if (this.passe) {
       const doCompanheiro = this.todos[this.passe.de]!.lado === j.lado;
       this.d(doCompanheiro ? "rec-companheiro" : "rec-adversario");
-      if (!doCompanheiro) this.confiar(this.todos[this.passe.de], -0.03);
+      if (!doCompanheiro) {
+        this.confiar(this.todos[this.passe.de], -0.03);
+        j.feitos.interceptacoes++;
+        this.times[j.lado].est.interceptacoes++;
+        if (this.q(j.lado, j.corpo.pos).x > MEIO_X) this.times[j.lado].est.recuperacoesNoAtaque++;
+      }
     }
     this.darBola(j);
   }
@@ -2114,7 +2507,75 @@ export class PartidaTempoReal {
   /** Quem acabou de bater na bola não toca nela de novo logo em seguida. */
   private bateuEm = 0;
   /** O último chute: quando saiu e de que time (o goleiro reage e mergulha). */
-  private chute: { em: number; lado: LadoCampo } | null = null;
+  private chute: {
+    em: number;
+    lado: LadoCampo;
+    de: number;
+    xg: number;
+    x: number;
+    y: number;
+    penalti: boolean;
+    /** Quem deu o passe para o chute (a assistência, se for gol). */
+    assistencia: number | null;
+  } | null = null;
+  /** Mapa de calor (segundos de relógio em cada célula, por jogador) e os passes, se pedidos. */
+  calor: Record<string, number[]> | null = null;
+  passesGravados: PasseGravado[] | null = null;
+  private passeAberto: number | null = null;
+
+  private esquentar(j: Jogador): void {
+    const q = this.q(j.lado, j.corpo.pos);
+    const col = Math.max(
+      0,
+      Math.min(MAPA_COLUNAS - 1, Math.floor((q.x / COMPRIMENTO) * MAPA_COLUNAS)),
+    );
+    const lin = Math.max(0, Math.min(MAPA_LINHAS - 1, Math.floor((q.y / LARGURA) * MAPA_LINHAS)));
+    const mapa = (this.calor![j.id] ??= new Array<number>(MAPA_COLUNAS * MAPA_LINHAS).fill(0));
+    mapa[lin * MAPA_COLUNAS + col]! += PASSO * RELOGIO;
+  }
+
+  private gravarPasse(j: Jogador, para: Jogador, destino: Vetor): void {
+    if (!this.passesGravados) return;
+    const a = this.q(j.lado, j.corpo.pos);
+    const b = this.q(j.lado, destino);
+    const um = (n: number) => Math.round(n * 10) / 10;
+    this.passeAberto = this.passesGravados.length;
+    this.passesGravados.push({
+      t: Math.round(this.t * RELOGIO),
+      time: j.lado,
+      de: j.id,
+      para: para.id,
+      x1: um(a.x),
+      y1: um(a.y),
+      x2: um(b.x),
+      y2: um(b.y),
+      certo: false,
+    });
+  }
+
+  private marcarPasseGravado(certo: boolean): void {
+    if (this.passeAberto === null || !this.passesGravados) return;
+    this.passesGravados[this.passeAberto]!.certo = certo;
+    this.passeAberto = null;
+  }
+
+  /** Lance do chute (desfecho): quem chutou, de onde, a chance de gol e onde a bola terminou. */
+  private eventoDoChute(tipo: TipoDeEventoTR, outro?: Jogador, destino?: Vetor): void {
+    const c = this.chute;
+    if (!c) return;
+    const um = (n: number) => Math.round(n * 10) / 10;
+    this.evento(tipo, c.lado, this.todos[c.de], {
+      ...(outro ? { outro: outro.id } : {}),
+      x: c.x,
+      y: c.y,
+      valor: c.xg,
+      ...(destino ? { destino: { x: um(destino.x), y: um(destino.y) } } : {}),
+      ...(c.penalti ? { penalti: true } : {}),
+    });
+  }
+
+  /** O último passe certo (para a assistência e o passe decisivo). */
+  private ultimoPasse: { de: number; para: number; t: number } | null = null;
 
   /** Chute em andamento contra este goleiro. */
   private chuteContra(g: Jogador): boolean {
@@ -2166,18 +2627,24 @@ export class PartidaTempoReal {
     const reflexo = (nota(g.d, "reflexo") + nota(g.d, "elasticidade") + nota(g.d, "encaixe")) / 300;
     const agarra = chanceDeVencer(reflexo, v / 32, 6, 0.6);
     const chuteDeAdversario = this.ultimoToque !== g.lado;
-    if (chuteDeAdversario) {
-      this.evento("defesa", g.lado, g);
-    }
+    const dePenalti = !!this.chute?.penalti;
     // Mergulhando no limite, nem sempre chega: a bola passa.
     const esticada = dist(g.corpo.pos, b) / Math.max(1, this.alcanceDoGoleiro(g));
     // A defesa: reflexos contra a força do chute e o quanto ele precisou se esticar.
     const defende = chanceDeVencer(reflexo, (v / 30) * 0.6 + esticada * 0.5, 5, CALIBRAGEM.defesa);
     if (chuteDeAdversario && !this.penalti && !this.rng.chance(defende)) {
       g.atordoadoAte = this.t + 1.5;
-      this.eventos.pop();
       return;
     }
+    // Defesa de chute (não conta o cruzamento que ele agarra).
+    if (chuteDeAdversario && this.chute && this.chute.lado !== g.lado) {
+      g.feitos.defesas++;
+      this.times[g.lado].est.defesas++;
+      this.eventoDoChute("defesa", g, { x: g.corpo.pos.x, y: g.corpo.pos.y });
+      if (dePenalti) this.eventoDoChute("penalti-perdido", g);
+      this.confiar(g, 0.05);
+    }
+    this.chute = null;
     const noPenalti = !!this.penalti;
     this.penalti = null;
     if (!noPenalti && this.rng.chance(agarra * (1.2 - 0.5 * esticada) * CALIBRAGEM.encaixe)) {
@@ -2235,17 +2702,59 @@ export class PartidaTempoReal {
     if (b.x >= 0 && b.x <= COMPRIMENTO) return;
     // Passou a linha de fundo: de quem é esse gol?
     const doLado: LadoCampo = b.x > COMPRIMENTO === this.atacaParaDireita("casa") ? "fora" : "casa";
-    const entre = Math.abs(b.y - MEIO_Y) < MEIA_BOCA && b.z < TRAVESSAO;
+    const longe = Math.abs(b.y - MEIO_Y);
+    // Na trave ou no travessão a bola volta.
+    const naTrave = longe > MEIA_BOCA - 0.11 && longe < MEIA_BOCA + 0.23 && b.z < TRAVESSAO + 0.12;
+    const noTravessao = longe <= MEIA_BOCA && b.z >= TRAVESSAO - 0.11 && b.z < TRAVESSAO + 0.23;
+    if (naTrave || noTravessao) {
+      const linha = b.x > COMPRIMENTO ? COMPRIMENTO : 0;
+      b.x = linha === 0 ? 0.3 : COMPRIMENTO - 0.3;
+      b.vx *= -0.55;
+      if (naTrave) b.vy += (b.y > MEIO_Y ? 1 : -1) * this.rng.float(0.5, 3);
+      else b.vz = -Math.abs(b.vz) * 0.5;
+      if (this.chute) {
+        this.eventoDoChute("chute-trave", undefined, { x: linha, y: b.y });
+        if (this.chute.penalti) this.eventoDoChute("penalti-perdido");
+        this.chute = null;
+      }
+      return;
+    }
+    const entre = longe < MEIA_BOCA && b.z < TRAVESSAO;
     if (entre) {
       const marcou = this.outro(doLado);
       this.placar[marcou === "casa" ? 0 : 1]++;
       this.times[marcou].est.gols++;
       const autor = this.ultimoJogador !== null ? this.todos[this.ultimoJogador] : undefined;
-      this.evento("gol", marcou, autor);
+      const contra = !!autor && autor.lado !== marcou;
+      const c = this.chute && this.chute.lado === marcou ? this.chute : null;
+      if (autor && !contra) autor.feitos.gols++;
+      if (autor && contra) autor.feitos.golsContra++;
+      const assistencia =
+        !contra && c && autor && c.de === autor.i && c.assistencia !== null
+          ? this.todos[c.assistencia]
+          : undefined;
+      if (assistencia) assistencia.feitos.assistencias++;
+      for (const o of this.times[doLado].jogadores) o.feitos.golsSofridos++;
+      const um = (n: number) => Math.round(n * 10) / 10;
+      this.evento(contra ? "gol-contra" : "gol", marcou, autor, {
+        ...(assistencia ? { outro: assistencia.id } : {}),
+        x: c?.x ?? um(b.x),
+        y: c?.y ?? um(b.y),
+        ...(c ? { valor: c.xg } : {}),
+        destino: { x: b.x > COMPRIMENTO ? COMPRIMENTO + 1 : -1, y: um(b.y) },
+        ...(c?.penalti ? { penalti: true } : {}),
+        placar: [...this.placar],
+      });
       if (autor?.lado === marcou) this.confiar(autor, 0.35);
-      this.d(this.chute && this.chute.lado === marcou ? "gol-de-chute" : "gol-outro");
+      this.d(c ? "gol-de-chute" : "gol-outro");
       if (this.chute) this.d("gol-t" + Math.round(this.t - this.chute.em));
       return this.saidaDeBola(doLado);
+    }
+    // Chute para fora.
+    if (this.chute && this.chute.lado !== doLado) {
+      this.eventoDoChute("chute-fora", undefined, { x: b.x, y: b.y });
+      if (this.chute.penalti) this.eventoDoChute("penalti-perdido");
+      this.chute = null;
     }
     if (this.ultimoToque === doLado) {
       // Quem defende tocou por último: escanteio.
