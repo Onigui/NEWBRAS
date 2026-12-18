@@ -9,11 +9,9 @@
  */
 import { DADOS_FUNCAO, type PapelEmCampo } from "@newbras/data";
 import { clonarProfundo } from "../partida/clonar";
-import { papelNaVaga } from "../partida/escalacao";
 import { FORMACOES, type Formacao, type Vaga } from "../partida/formacoes";
-import { COMPORTAMENTO } from "../partida/funcoes";
 import type { GritoDoTecnico, ReacaoAoGrito } from "../partida/motor";
-import type { InstrucoesIndividuais } from "../partida/individuais";
+import { limparIndividuais, type InstrucoesIndividuais } from "../partida/individuais";
 import { notaDoJogador } from "../partida/notas";
 import { gatilhoBate, normalizarPlanos, type LetraDoPlano, type Planos } from "../partida/planos";
 import {
@@ -36,7 +34,8 @@ import type {
   ResultadoPartida,
   TipoEvento,
 } from "../partida/tipos";
-import { vagasDaEscalacao } from "../partida/escalacao";
+import { atribuicaoOtima, valorNaVaga, vagasDaEscalacao } from "../partida/escalacao";
+import { lerAdversario, taticaDaCpu } from "../partida/leitura";
 import { chave } from "@newbras/textos";
 import { PartidaTempoReal, RELOGIO, type EventoTR, type Jogador } from "./partida";
 
@@ -90,14 +89,23 @@ interface Comando {
   planoSugerido: LetraDoPlano | null;
   gatilhosUsados: Set<number>;
   papeisEscolhidos: (PapelEmCampo | null)[];
-  individuais: Record<string, InstrucoesIndividuais>;
   cpu: boolean;
   decideNaHora: boolean;
   grito: { tipo: GritoDoTecnico; ate: number } | null;
   ultimoGrito: number | null;
   /** Último minuto em que o técnico da CPU olhou o jogo. */
   cpuOlhou: number;
+  planoCpu?: string;
+  posturaCpu?: number;
 }
+
+/** Formação do técnico da CPU por postura (a mesma do motor de lances). */
+const FORMACAO_POR_POSTURA: Readonly<Record<number, Formacao>> = {
+  2: "4-3-3",
+  1: "4-4-2",
+  [-1]: "4-5-1",
+  [-2]: "4-5-1",
+};
 
 export class PartidaTR {
   readonly motor: PartidaTempoReal;
@@ -136,7 +144,6 @@ export class PartidaTR {
         papeisEscolhidos: vagasDaEscalacao(dados.escalacao).map(
           (_, i) => dados.escalacao.papeis?.[i] ?? null,
         ),
-        individuais: { ...(dados.individuais ?? {}) },
         cpu: !!dados.cpu,
         decideNaHora: false,
         grito: null,
@@ -145,6 +152,17 @@ export class PartidaTR {
       };
     };
     this.comando = { casa: comando("casa"), fora: comando("fora") };
+    // O técnico da CPU com perfil lê o adversário e monta a tática do jogo.
+    for (const lado of LADOS) {
+      const perfil = opcoes[lado].tecnico;
+      if (!opcoes[lado].cpu || !perfil) continue;
+      const tatica = taticaDaCpu(
+        perfil,
+        lerAdversario(opcoes[lado], opcoes[lado === "casa" ? "fora" : "casa"]),
+      );
+      this.mudarTatica(lado, tatica);
+      this.comando[lado].planoA = { ...this.comando[lado].planoA, tatica };
+    }
     this.lerEventos();
     if (opcoes.gravarQuadros) this.quadros.push(this.instantaneo());
   }
@@ -263,6 +281,7 @@ export class PartidaTR {
         ...(e.destino ? { destino: e.destino } : {}),
         ...(e.penalti ? { penalti: true } : {}),
         ...(e.placar ? { placar: e.placar } : {}),
+        ...(e.especialidade ? { especialidade: e.especialidade } : {}),
       };
       this.eventosRegistrados.push(ev);
       // Gol e expulsão: o técnico da CPU relê o jogo na hora.
@@ -287,6 +306,9 @@ export class PartidaTR {
         c.cpuOlhou = minuto;
         this.tecnicoCpu(lado, minuto);
       }
+      // O técnico da CPU com perfil também lê as estatísticas a cada 15 minutos.
+      if (c.cpu && this.opcoes[lado].tecnico && minuto >= 15 && minuto % 15 === 0)
+        this.lerOJogo(lado);
     }
   }
 
@@ -364,46 +386,198 @@ export class PartidaTR {
   }
 
   /**
-   * O técnico da CPU lê placar e minuto, como no motor de lances: perdendo no fim vai para cima,
-   * ganhando segura, levando goleada recua.
+   * O técnico da CPU, como no motor de lances: olha placar, minuto, diferença de força e número
+   * de jogadores e decide uma postura de -2 (fechar a casinha) a +2 (todo mundo no ataque).
+   * Muda estilo, marcação, formação e, se der, faz uma troca tática. Sem sorteio.
    */
   private tecnicoCpu(lado: LadoCampo, minuto: number): void {
+    const c = this.comando[lado];
+    const outroLado: LadoCampo = lado === "casa" ? "fora" : "casa";
     const [gc, gf] = this.motor.placar;
     const saldo = lado === "casa" ? gc - gf : gf - gc;
+    const forca = (l: LadoCampo) => {
+      const em = this.doTime(l).filter((j) => !j.expulso);
+      return (
+        (em.reduce((t, j) => t + j.dados.forca, 0) / Math.max(1, em.length)) *
+        (this.opcoes[l].ajuste ?? 1)
+      );
+    };
+    const diferenca = forca(lado) - forca(outroLado);
     const final = minuto >= 60;
+    if (!final && Math.abs(saldo) < 2 && c.planoCpu === undefined) return;
+
+    let postura = diferenca > 6 ? 1 : diferenca < -6 ? -1 : 0;
     let estilo: EstiloPronto | null = null;
-    let motivo = "";
+    let motivo: string;
+    let umAMenos = false;
     if (final) {
-      if (saldo === -1 && minuto >= 65) {
-        estilo = minuto >= 82 ? "ataque-total" : "pressao-alta";
+      if (saldo === 0) {
+        postura = diferenca >= 3 && minuto >= 70 ? Math.max(postura, 1) : postura;
         motivo =
-          minuto >= 82
+          postura > 0
+            ? chave("vai para cima em busca da vitória")
+            : chave("aceita o empate e se protege");
+      } else if (saldo === -1) {
+        postura = minuto >= 82 ? 2 : minuto >= 65 ? 1 : 0;
+        motivo =
+          postura === 2
             ? chave("vai para o tudo ou nada atrás do empate")
             : chave("adianta o time atrás do empate");
       } else if (saldo === -2) {
-        estilo = "ataque-total";
+        postura = minuto >= 80 ? 1 : 2;
         motivo = chave("se lança ao ataque para tentar a virada");
       } else if (saldo <= -3) {
+        postura = -1;
         estilo = "contra-ataque";
         motivo = chave("recua para não tomar uma goleada ainda maior");
-      } else if (saldo === 1 && minuto >= 80) {
-        estilo = "segurar";
+      } else if (saldo === 1) {
+        postura = minuto >= 85 ? -1 : 0;
+        estilo = minuto >= 80 ? "segurar" : "equilibrado";
         motivo = chave("fecha a defesa para segurar a vantagem");
-      } else if (saldo >= 2) {
+      } else {
+        postura = -1;
         estilo = "segurar";
         motivo = chave("cadencia o jogo com a vantagem garantida");
       }
     } else if (saldo <= -2) {
-      estilo = "pressao-alta";
+      postura = Math.max(postura, 1);
       motivo = chave("adianta o time para diminuir o placar");
     } else if (saldo >= 2) {
-      estilo = "posse";
+      postura = Math.min(postura, 0);
+      estilo = "segurar";
       motivo = chave("toca a bola e administra o placar");
+    } else motivo = chave("volta ao equilíbrio");
+    const meus = this.emCampo(lado).filter(Boolean).length;
+    if (meus < this.emCampo(outroLado).filter(Boolean).length && !(saldo < 0 && minuto >= 70)) {
+      postura -= 1;
+      umAMenos = true;
     }
+    postura = Math.max(-2, Math.min(2, postura));
+    const perfil = this.opcoes[lado].tecnico;
+    estilo ??=
+      postura >= 2
+        ? "ataque-total"
+        : postura >= 1
+          ? "pressao-alta"
+          : postura <= -1
+            ? "contra-ataque"
+            : (perfil?.estilo ?? "equilibrado");
+    const amarelados = this.doTime(lado).filter((j) => !j.expulso && j.amarelos > 0).length;
+    const marcacao = postura >= 2 && amarelados < 2 ? "pesada" : "leve";
+    const plano = `${postura}|${estilo}|${marcacao}`;
+    if (plano === c.planoCpu) return;
+    c.planoCpu = plano;
+    // De volta ao equilíbrio, o técnico com perfil volta à tática que montou para o jogo.
+    const doJogo = postura === 0 && estilo === perfil?.estilo;
+    this.mudarTatica(
+      lado,
+      comInstrucoes(doJogo ? c.planoA.tatica : taticaDoEstilo(estilo, c.tatica), {
+        pressao: marcacao,
+      }),
+    );
+    const mudouPostura = postura !== c.posturaCpu;
+    c.posturaCpu = postura;
+    let nomeFormacao = "";
+    if (mudouPostura) {
+      const formacao = postura === 0 ? null : FORMACAO_POR_POSTURA[postura];
+      this.reorganizar(lado, formacao ? FORMACOES[formacao] : c.planoA.vagas);
+      nomeFormacao = formacao ?? "original";
+      // Troca tática: atacante no lugar de defensor para buscar o gol; o contrário para segurar.
+      if (minuto >= 55 && postura >= 2) this.trocaTatica(lado, ["Z", "M"], ["A"]);
+      if (minuto >= 70 && postura <= -1 && saldo > 0) this.trocaTatica(lado, ["A"], ["Z", "M"]);
+    }
+    const r = this.motor.relogio;
+    this.eventosRegistrados.push({
+      tipo: "mudanca-tatica",
+      periodo: r.periodo,
+      segundo: r.segundo,
+      minuto: r.minuto,
+      ...(r.acrescimo ? { acrescimo: r.acrescimo } : {}),
+      time: lado,
+      detalhe: motivo,
+      tatica: {
+        ...(umAMenos ? { umAMenos } : {}),
+        ...(nomeFormacao ? { formacao: nomeFormacao } : {}),
+        estilo,
+      },
+    });
+  }
+
+  /**
+   * Leitura durante o jogo (técnico da CPU com perfil e flexível): sofrendo muitos cruzamentos,
+   * fecha as pontas; levando muitos chutes, recua o bloco; com pouca posse e sem estar ganhando,
+   * aperta a marcação. Uma mudança por vez, que fica na tática do jogo.
+   */
+  private lerOJogo(lado: LadoCampo): void {
+    const perfil = this.opcoes[lado].tecnico;
+    if (!perfil || perfil.flexibilidade < 0.35) return;
     const c = this.comando[lado];
-    if (!estilo || c.tatica.estilo === estilo) return;
-    this.mudarTatica(lado, taticaDoEstilo(estilo, c.tatica));
+    const outroLado: LadoCampo = lado === "casa" ? "fora" : "casa";
+    const i = c.tatica.instrucoes;
+    const e = this.motor.times[lado].est;
+    const ea = this.motor.times[outroLado].est;
+    const [gc, gf] = this.motor.placar;
+    const saldo = lado === "casa" ? gc - gf : gf - gc;
+    const posse = e.posse / Math.max(1, e.posse + ea.posse);
+    let mudanca: Partial<Instrucoes> | null = null;
+    let motivo = "";
+    if (
+      ea.cruzamentos >= 8 &&
+      ea.cruzamentos > 1.5 * Math.max(1, e.cruzamentos) &&
+      i.fechar !== "pontas"
+    ) {
+      mudanca = { fechar: "pontas" };
+      motivo = chave("fecha as pontas para parar os cruzamentos");
+    } else if (ea.chutes >= 2 * Math.max(3, e.chutes) && i.bloco !== -1) {
+      mudanca = { bloco: -1 };
+      motivo = chave("recua o bloco para segurar a pressão");
+    } else if (posse < 0.38 && saldo <= 0 && i.pressao === "leve") {
+      mudanca = { pressao: "pesada" };
+      motivo = chave("aperta a marcação para recuperar a bola");
+    }
+    if (!mudanca) return;
+    this.mudarTatica(lado, comInstrucoes(c.tatica, mudanca));
+    c.planoA = { ...c.planoA, tatica: comInstrucoes(c.planoA.tatica, mudanca) };
     this.mudancaTatica(lado, motivo);
+  }
+
+  /**
+   * Redistribui quem está em campo nas vagas de outra formação: o arranjo que soma mais, com cada
+   * um de preferência no setor e na posição dele (a mesma conta da escalação automática).
+   */
+  private reorganizar(lado: LadoCampo, vagas: readonly Vaga[]): void {
+    const time = this.doTime(lado);
+    const goleiro = time.find((j) => j.goleiro && !j.expulso);
+    const livres = time.filter((j) => j !== goleiro && !j.expulso);
+    const linhas = vagas.map((v, i) => ({ v, i })).filter(({ i }) => i !== 0);
+    const colunas = Math.max(livres.length, linhas.length);
+    const tabela = linhas.map(({ v }) =>
+      Array.from({ length: colunas }, (_, k) => {
+        const j = livres[k];
+        return j ? valorNaVaga(j.dados, v) : 0;
+      }),
+    );
+    const c = this.comando[lado];
+    c.papeisEscolhidos = vagas.map(() => null);
+    if (goleiro) this.colocar(goleiro, vagas[0]!, null);
+    atribuicaoOtima(tabela).forEach((k, linha) => {
+      const j = livres[k];
+      const vaga = linhas[linha];
+      if (j && vaga) this.colocar(j, vaga.v, null);
+    });
+  }
+
+  private trocaTatica(lado: LadoCampo, sai: readonly string[], entra: readonly string[]): void {
+    if (this.trocasRestantes(lado) <= 0) return;
+    const quemSai = this.doTime(lado)
+      .filter((j) => !j.expulso && !j.goleiro && sai.includes(j.posicao))
+      .sort(
+        (a, b) => a.dados.forca * (a.corpo.energia ?? 1) - b.dados.forca * (b.corpo.energia ?? 1),
+      )[0];
+    const quemEntra = this.motor.times[lado].reservas
+      .filter((r) => entra.includes(r.posicao))
+      .sort((a, b) => b.forca - a.forca)[0];
+    if (quemSai && quemEntra) this.motor.pedirTroca(lado, quemSai.id, quemEntra.id);
   }
 
   // ---------------------------------------------------------------- trocas
@@ -451,11 +625,16 @@ export class PartidaTR {
   mudarInstrucoes(lado: LadoCampo, mudancas: Partial<Instrucoes>): void {
     this.mudarTatica(lado, comInstrucoes(this.comando[lado].tatica, mudancas));
   }
+  /** Instruções individuais de quem está no time (por id). */
   individuais(lado: LadoCampo): Record<string, InstrucoesIndividuais> {
-    return { ...this.comando[lado].individuais };
+    const saida: Record<string, InstrucoesIndividuais> = {};
+    for (const j of this.doTime(lado)) if (Object.keys(j.ind).length) saida[j.id] = j.ind;
+    return saida;
   }
+  /** Muda as instruções individuais de um jogador (limpas e com o limite de 3). */
   mudarIndividuais(lado: LadoCampo, id: string, ind: InstrucoesIndividuais): void {
-    this.comando[lado].individuais[id] = ind;
+    const j = this.doTime(lado).find((x) => x.id === id);
+    if (j) this.motor.definirIndividuais(j, limparIndividuais(ind));
   }
 
   /** As vagas de agora, na ordem das vagas do time. */
@@ -477,10 +656,7 @@ export class PartidaTR {
 
   /** Põe o jogador numa vaga (e a função que cabe nela). */
   private colocar(j: Jogador, vaga: Vaga, escolhido: PapelEmCampo | null): void {
-    j.vaga = vaga;
-    j.papel = papelNaVaga(j.dados, vaga, escolhido);
-    j.comp = COMPORTAMENTO[j.papel.funcao];
-    j.goleiro = vaga.posicao === "G";
+    this.motor.definirPapel(j, vaga, escolhido);
   }
 
   /** Muda a formação: quem está na vaga i passa para a nova vaga i. */

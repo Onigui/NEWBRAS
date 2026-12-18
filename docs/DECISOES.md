@@ -3775,3 +3775,48 @@ A troca (etapa 5) ficou dividida em partes, porque a partida de hoje faz muito m
 - coletivo em campo reduzido.
 
 **Testes:** 10 novos (`oficial.test.ts`), cobrindo o jogo inteiro, o relógio, os chutes, os pênaltis e a prorrogação, as trocas, a formação, o grito, os planos, a previsão e os mapas. São 65 no motor em tempo real; o motor de hoje continua com os testes dele passando.
+
+## 17p, etapa 5: o que faltava no motor novo antes da tela (18/12/2026)
+
+Antes de o motor novo virar o oficial, ele precisava fazer tudo o que o motor de hoje já faz.
+
+- **Instruções individuais** (as mesmas, até 3 por jogador; dá para mudar durante o jogo):
+  - posição (aberto ou por dentro), avanço (mais atrás ou pisando na área), drible, passe e bote mudam o comportamento da função (`tempo-real/individuais.ts`);
+  - pressão: quem pressiona mais sai antes na pressão e quem segura a posição sai depois;
+  - chute de fora: "mais" arrisca de longe e "menos" quase não chuta, mandando até sobre a especialidade;
+  - passe: o arriscado aceita menos folga e procura mais a bola em profundidade; o seguro, o contrário;
+  - bote: o duro dá mais botes e faz mais falta; o cuidadoso, o contrário;
+  - sem voltar para marcar: o jogador fica na frente esperando o contra-ataque;
+  - quem entra numa troca já vem com as instruções dele.
+- **Marcação individual do pré-jogo:** quando o time defende, o marcador segue o alvo, entre ele e o nosso gol. Nos testes, fica a menos de 60% da distância que ficaria sem a marcação.
+- **Especialidades** (as 31, com a mesma regra de nível e anulação do motor de hoje: +3% por nível no valor usado no lance, +10% por nível na vontade de fazer a jogada):
+  - **chute:** matador (na área), chute colocado (16 a 25 m), bomba (de fora, também mais forte), finalização de primeira (logo depois de receber), cabeceador, cobrador de falta, pênalti frio (no jogo e na disputa);
+  - **passe e cruzamento:** enfiada (passa melhor e procura mais a bola em profundidade), lançador (passe longo), tabela (passe sob pressão), cruzamento preciso, batedor de escanteio, goleiro armador (reposição);
+  - **com a bola:** drible (no duelo e na vontade), domínio, protege a bola, trombador, condução (velocidade com a bola);
+  - **físicas:** explosão (arranque), velocista (velocidade máxima), incansável (cansa menos e se recupera mais);
+  - **defesa:** desarmador e carrinho preciso (acertam mais e fazem menos falta), marcação implacável (no drible), dono da área (pelo alto), interceptação (reage antes ao passe), bloqueio;
+  - **goleiro:** paredão (defesa), mãos seguras (encaixe), goleiro de saída (alcance), pegador de pênalti.
+  - Como no motor de hoje, os lances decisivos (gol, trave, defesa, bloqueio, pênalti perdido) mostram a especialidade que pesou.
+- **O técnico da CPU,** igual ao motor de hoje:
+  - com perfil, lê o adversário antes do jogo e monta a tática;
+  - durante o jogo, decide a postura (de -2 a +2) pelo placar, pelo minuto, pela diferença de força e por estar com um a menos;
+  - muda estilo, marcação e formação, rearrumando o time nas vagas novas pela mesma conta da escalação automática;
+  - faz troca tática: atacante para buscar o gol, defensor para segurar;
+  - a cada 15 minutos, o técnico flexível lê as estatísticas: fecha as pontas, recua o bloco ou aperta a marcação.
+
+**Números entre times de 70 depois disso:** 2,4 gols, 27 chutes, 10 escanteios, 20 faltas, 3 cartões, 3 impedimentos e 73% de passes certos.
+
+**Testes:** 8 novos (`comando.test.ts`):
+
+- instruções no comportamento;
+- drible mais e menos;
+- chute de fora mais e menos;
+- mudar a instrução no jogo, com o limite de 3;
+- marcação individual;
+- anulação de especialidade;
+- especialidade nos lances;
+- técnico da CPU.
+
+São 73 no motor em tempo real.
+
+**Próximo:** a parte 2, a tela (o motor novo vira o oficial).

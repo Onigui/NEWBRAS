@@ -97,7 +97,7 @@ export const ESP_POR_NIVEL = 0.03;
 export const PUXADA_POR_NIVEL = 0.1;
 
 /** Especialidades de quem vem sem elas: calculadas pelos sub-atributos (sem histerese). */
-function especialidadesDoJogador(j: JogadorPartida): Especialidades {
+export function especialidadesDoJogador(j: JogadorPartida): Especialidades {
   const d = detalhesDosAtributos(
     j.id,
     j.posicao,
