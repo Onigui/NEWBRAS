@@ -3590,3 +3590,76 @@ O dono pediu três coisas:
 Escanteios ainda são poucos, e o cansaço gasta pouco: a energia média termina em 0,92. Por isso, por enquanto, a troca automática por cansaço usa um limite de 0,75. As duas coisas entram na etapa 4.
 
 **Próximo:** etapa 4, a calibração (números de futebol, peso dos atributos e cansaço).
+
+## 17p, etapa 4: calibração do motor em tempo real (18/12/2026)
+
+O alvo combinado: em 10 minutos de jogo de verdade, os números decisivos são os de uma partida real. Passes e distância percorrida ficam proporcionais ao tempo.
+
+**Como ficou** (média de 40 partidas entre times de força 70, os dois times somados):
+
+| Item                                    | Antes (etapa 3) | Agora       | Partida real       |
+| --------------------------------------- | --------------- | ----------- | ------------------ |
+| Gols                                    | 1,5             | 2,2 a 2,6   | ~2,6               |
+| Chutes                                  | 13              | 23          | ~24                |
+| Chutes no gol                           | 6               | 7,5 a 8     | ~8                 |
+| Escanteios                              | 1,5             | 8 a 9       | ~10                |
+| Faltas                                  | 12,5            | 21          | ~24                |
+| Cartões                                 | 2               | 3           | ~4                 |
+| Impedimentos                            | 1,1             | 3           | ~4                 |
+| Energia no fim (média / o mais cansado) | 0,92 / 0,85     | 0,56 / 0,42 | cansado, mas de pé |
+| Passes certos                           | 70%             | 67 a 73%    | ~82%               |
+
+**O que mudou:**
+
+- **Peso dos atributos (`PESO_DOS_ATRIBUTOS = 0,55`):** no tempo real, o jogador disputa a bola muitas vezes por minuto, e a pequena vantagem de cada disputa se soma. Sem o peso, 75 contra 65 terminava quase sempre 3 a 0, com o pior chutando duas vezes. Agora as notas se aproximam de 50 antes de entrar nas disputas:
+  - 75 contra 65: o melhor vence bem mais do que perde, e o pior chuta umas 8 vezes;
+  - 85 contra 55: o melhor ganha quase sempre, como no motor de lances (que também dá 30 vitórias em 30).
+- **`CALIBRAGEM`:** todos os ajustes ficam num lugar só, cada um com a sua explicação:
+  - vontade de chutar e erro de pontaria;
+  - puxão e calço a mais nos botes;
+  - procura e largada da bola em profundidade;
+  - leitura do passador;
+  - cruzamento travado e corte na área;
+  - erro e folga do passe;
+  - abrir o jogo pelos lados;
+  - escanteio no bloqueio, na espalmada, no corte de cabeça e no desarme perto da linha;
+  - domínio;
+  - alcance e defesa do goleiro;
+  - desvio do chute;
+  - cuidado na área;
+  - vermelho na chance clara.
+- **Condução:** o puxão para o meio vem do `corta` da função. Estava invertido: o ponta ia para o meio e o ponta invertido ficava aberto. Agora o ponta segue aberto até a linha de fundo.
+- **Passe:**
+  - a bola em profundidade é procurada de vez em quando, por quem arrisca e tem visão;
+  - quem corre sai antes, na hora do passe, e a zaga demora a reagir;
+  - o passe rasteiro chega mais forte, e há menos domínio errado;
+  - no último terço, abrir o jogo para quem está aberto vale mais, para sair o cruzamento.
+- **Escanteios novos, como no futebol:**
+  - cruzamento travado por quem está colado;
+  - defensor que corta o passe na própria área;
+  - corte de cabeça que desvia pela linha de fundo;
+  - bola que sobra do desarme perto da linha;
+  - chute que resvala em quem estava no caminho;
+  - mais espalmadas do goleiro.
+- **Goleiro:** a defesa agora é uma disputa entre os reflexos dele e a força do chute mais o quanto ele precisou se esticar. Antes, toda bola ao alcance era defendida.
+- **Faltas:**
+  - além do bote, o puxão e o calço de quem chega junto;
+  - na própria área, o defensor tira o pé mais vezes;
+  - a chance clara de gol impedida dá vermelho em 70% das vezes, e o carrinho violento por trás é mais raro.
+- **Cansaço:** trotar gasta mais. Quem anda e trota a partida inteira chega ao fim por volta de 0,55; os que mais correm, por volta de 0,4. A troca automática por cansaço segue com o limite de 0,75.
+- **Bola parada:** quem vai para o lugar na bola parada trota no fim (antes andava), e a espera considera 5 m/s.
+
+**Testes:**
+
+- novos, em `calibracao.test.ts`:
+  - os números das 16 partidas ficam dentro das faixas de futebol;
+  - o time melhor vence mais, e o pior ainda chuta;
+- no teste do escanteio, a cobrança agora sai de um ataque, com o time no campo adversário.
+- São 51 testes no motor em tempo real.
+
+**Ficou para depois (anotado):**
+
+- Passes certos em 67 a 73%, abaixo dos ~82% reais. O que pesa é a interceptação de quem chega na hora. Dá para melhorar quando a partida for vista na tela (etapa 5), ajustando junto com o movimento.
+- Pênaltis em 0,1 a 0,3 por jogo (o real é ~0,25), e o jogo pelos lados ainda é pouco: a maior parte das jogadas no último terço é pelo meio.
+
+**Próximo:** etapa 5, a troca. O motor novo passa a ser o oficial ao vivo, no 2D, no 2.5D, nos jogos de fundo e nos coletivos, com as durações de 3, 5 e 10 minutos, e o modo lances é revisto.
