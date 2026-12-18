@@ -11,7 +11,7 @@ import {
   partidaDoColetivo,
   partidaDoCompromisso,
   registrarJogo,
-  simularPartida,
+  simularPartidaTR,
   type Carreira,
 } from "@newbras/engine";
 import { montarBanco } from "./index";
@@ -38,7 +38,7 @@ describe("jogos do treino no motor (17m)", () => {
         const x = compromissoDoDia(c);
         if (!x) break;
         const m = mundoNaData(base, c, c.data);
-        c = registrarJogo(c, m, x.id, simularPartida(partidaDoCompromisso(c, m, x)));
+        c = registrarJogo(c, m, x.id, simularPartidaTR(partidaDoCompromisso(c, m, x)));
         c = avancarDia(c, base).carreira;
       }
       const vistos = new Set<string>();
@@ -48,7 +48,7 @@ describe("jogos do treino no motor (17m)", () => {
         const x = compromissoDoDia(c);
         if (x) {
           const m = mundoNaData(base, c, c.data);
-          c = registrarJogo(c, m, x.id, simularPartida(partidaDoCompromisso(c, m, x)));
+          c = registrarJogo(c, m, x.id, simularPartidaTR(partidaDoCompromisso(c, m, x)));
         }
         const antes = c;
         c = avancarDia(c, base).carreira;
@@ -67,7 +67,7 @@ describe("jogos do treino no motor (17m)", () => {
         vistos.add(hoje.jogos[0]!.formato);
         if (!comparado) {
           const m = mundoNaData(base, c, c.data);
-          const r = simularPartida(partidaDoColetivo(c, m)!);
+          const r = simularPartidaTR(partidaDoColetivo(c, m)!);
           expect([r.placar[0], r.placar[1]]).toEqual(hoje.jogos[0]!.placar);
           comparado = true;
         }

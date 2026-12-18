@@ -67,9 +67,19 @@ export const fatorDoCansaco = (energia = 1) => ({
  * gasta, trotar gasta aos poucos, o pique gasta muito (cresce com o quadrado). O fôlego diminui o gasto; a
  * recuperação devolve energia quando ele para ou anda.
  */
-export function cansar(c: Corpo, folego: number, recuperacao: number, dt = PASSO): void {
+/**
+ * `escala` (nas funções abaixo): metros de verdade por metro do quadro. O coletivo em campo reduzido
+ * roda no quadro de 105 × 68, e a física continua em metros de verdade (velocidade, atrito, ar).
+ */
+export function cansar(
+  c: Corpo,
+  folego: number,
+  recuperacao: number,
+  dt = PASSO,
+  escala = 1,
+): void {
   if (c.energia === undefined) return;
-  const v = Math.hypot(c.vel.x, c.vel.y);
+  const v = Math.hypot(c.vel.x, c.vel.y) * escala;
   // Trotar gasta aos poucos; o pique (acima de 4 m/s) gasta muito, crescendo com o quadrado.
   const trote = Math.max(0, v - 2);
   const pique = Math.max(0, v - 4);
@@ -83,14 +93,15 @@ export function cansar(c: Corpo, folego: number, recuperacao: number, dt = PASSO
  * pela máxima dele), freia para chegar sem passar do ponto e muda de direção com a aceleração que
  * tem (quem é mais lento para arrancar também demora mais para virar).
  */
-export function moverCorpo(c: Corpo, alvo: Vetor, ritmo: Ritmo, dt = PASSO): void {
+export function moverCorpo(c: Corpo, alvo: Vetor, ritmo: Ritmo, dt = PASSO, escala = 1): void {
   const dx = alvo.x - c.pos.x;
   const dy = alvo.y - c.pos.y;
   const d = Math.hypot(dx, dy);
   const cansaco = fatorDoCansaco(c.energia);
   const maxima = c.maxima * cansaco.velocidade;
   const aceleracao = c.aceleracao * cansaco.aceleracao;
-  const desejada = ritmo === "pique" ? maxima : Math.min(maxima, VELOCIDADE_DO_RITMO[ritmo]);
+  const desejada =
+    ritmo === "pique" ? maxima : Math.min(maxima, VELOCIDADE_DO_RITMO[ritmo] / escala);
   // Para chegar sem passar: não vai mais rápido do que dá para frear no que falta.
   const frear = Math.sqrt(2 * aceleracao * d);
   const v = d < 0.05 ? 0 : Math.min(desejada, frear);
@@ -134,12 +145,13 @@ export const CURVA_DO_EFEITO = 0.035;
  * Um passo da bola: no ar, gravidade, ar e a curva do efeito; no chão, quica (perdendo energia)
  * e rola com o atrito da grama até parar.
  */
-export function moverBola(b: Bola, dt = PASSO): void {
+export function moverBola(b: Bola, dt = PASSO, escala = 1): void {
   // Subdivide o passo para o quique e a curva saírem precisos.
   const partes = 4;
   const h = dt / partes;
   for (let i = 0; i < partes; i++) {
-    const v = Math.hypot(b.vx, b.vy, b.vz);
+    // A altura fica em metros de verdade; o chão, no quadro.
+    const v = Math.hypot(b.vx * escala, b.vy * escala, b.vz);
     if (b.z > 0 || b.vz > 0) {
       // No ar.
       const arrasto = AR * v;
@@ -170,11 +182,12 @@ export function moverBola(b: Bola, dt = PASSO): void {
     } else {
       // Rolando: o atrito tira velocidade até parar.
       const vh = Math.hypot(b.vx, b.vy);
-      if (vh <= ATRITO_NA_GRAMA * h) {
+      const atrito = ATRITO_NA_GRAMA / escala;
+      if (vh <= atrito * h) {
         b.vx = 0;
         b.vy = 0;
       } else {
-        const k = (vh - ATRITO_NA_GRAMA * h) / vh;
+        const k = (vh - atrito * h) / vh;
         b.vx *= k;
         b.vy *= k;
       }
@@ -189,8 +202,8 @@ export function moverBola(b: Bola, dt = PASSO): void {
  * Velocidade de saída de um passe rasteiro para a bola chegar a `distancia` metros ainda com
  * `chegada` m/s (a força certa para o companheiro dominar).
  */
-export function forcaDoPasseRasteiro(distancia: number, chegada = 3): number {
-  return Math.sqrt(chegada * chegada + 2 * ATRITO_NA_GRAMA * distancia);
+export function forcaDoPasseRasteiro(distancia: number, chegada = 3, escala = 1): number {
+  return Math.sqrt(chegada * chegada + 2 * ATRITO_NA_GRAMA * distancia * escala) / escala;
 }
 
 /**
@@ -246,10 +259,11 @@ export function interceptacao(
   c: Corpo,
   bola: Bola,
   horizonte = 5,
+  escala = 1,
 ): { tempo: number; ponto: Vetor } | null {
   const b = { ...bola };
   for (let t = PASSO; t <= horizonte + 1e-9; t += PASSO) {
-    moverBola(b);
+    moverBola(b, PASSO, escala);
     if (b.z > ALCANCE_DE_ALTURA) continue;
     const ponto = { x: b.x, y: b.y };
     if (tempoAte(c, ponto) <= t) return { tempo: t, ponto };
@@ -262,10 +276,11 @@ export function quemChegaPrimeiro(
   corpos: readonly Corpo[],
   bola: Bola,
   horizonte = 5,
+  escala = 1,
 ): { indice: number; tempo: number; ponto: Vetor } | null {
   let melhor: { indice: number; tempo: number; ponto: Vetor } | null = null;
   corpos.forEach((c, indice) => {
-    const r = interceptacao(c, bola, horizonte);
+    const r = interceptacao(c, bola, horizonte, escala);
     if (r && (!melhor || r.tempo < melhor.tempo)) melhor = { indice, ...r };
   });
   return melhor;

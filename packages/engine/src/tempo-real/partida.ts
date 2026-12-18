@@ -28,6 +28,7 @@ import {
   CHANCE_HUMOR,
   EFEITO_HUMOR,
   type Desempate,
+  type FormatoDoJogo,
   type Humor,
   MAPA_COLUNAS,
   MAPA_LINHAS,
@@ -45,6 +46,7 @@ import {
   especialidadesDoJogador,
 } from "../partida/motor";
 import { papelNaVaga, vagasDaEscalacao } from "../partida/escalacao";
+import { escalaDoFormato } from "../partida/formatos";
 import type { Vaga } from "../partida/formacoes";
 import { COMPORTAMENTO, type Comportamento } from "../partida/funcoes";
 import { normalizarTatica, type Instrucoes } from "../partida/tatica";
@@ -374,6 +376,8 @@ export interface OpcoesTempoReal {
   agregado?: readonly [number, number];
   /** Guarda o mapa de calor de cada jogador e os passes do jogo (não muda o resultado). */
   gravarMapas?: boolean;
+  /** Coletivo em campo reduzido (5 contra 5, 8 contra 8...): medidas, impedimento e tempo. */
+  formato?: FormatoDoJogo;
 }
 
 /**
@@ -516,6 +520,11 @@ export class PartidaTempoReal {
   /** Placar da disputa de pênaltis, se houve. */
   penaltis: [number, number] | null = null;
   private readonly desempate: Desempate;
+  /** Coletivo: o formato e quantos metros de verdade vale um metro do quadro. */
+  readonly formato: FormatoDoJogo | null;
+  readonly escala: number;
+  /** Jogadores de cada time (11, ou 5 e 8 no coletivo). */
+  readonly porTime: number;
   private readonly agregado: readonly [number, number];
   placar: [number, number] = [0, 0];
   /** Quem está com a bola no pé (índice) ou null com a bola solta/viajando. */
@@ -581,6 +590,9 @@ export class PartidaTempoReal {
     this.rngDoCorpo = new Rng(`tr:${opcoes.semente}:corpo`);
     this.neutro = !!opcoes.neutro;
     this.desempate = opcoes.desempate ?? "nenhum";
+    this.formato = opcoes.formato ?? null;
+    this.escala = this.formato ? escalaDoFormato(this.formato) : 1;
+    this.porTime = vagasDaEscalacao(opcoes.casa.escalacao).length;
     this.agregado = opcoes.agregado ?? [0, 0];
     if (opcoes.gravarMapas) {
       this.calor = {};
@@ -662,15 +674,16 @@ export class PartidaTempoReal {
     const esp = j.especialidades ?? especialidadesDoJogador(j);
     // Especialidades do corpo: o velocista corre um pouco mais, a explosão arranca melhor.
     const corpo = corpoDoJogador({ x: MEIO_X, y: MEIO_Y }, v.pique, v.aceleracao);
-    corpo.maxima *= 1 + ESP_POR_NIVEL * (esp.velocista ?? 0);
-    corpo.aceleracao *= 1 + 2 * ESP_POR_NIVEL * (esp.explosao ?? 0);
+    // No coletivo, a velocidade fica em metros do quadro (campo menor, a corrida vale mais).
+    corpo.maxima *= (1 + ESP_POR_NIVEL * (esp.velocista ?? 0)) / this.escala;
+    corpo.aceleracao *= (1 + 2 * ESP_POR_NIVEL * (esp.explosao ?? 0)) / this.escala;
     return {
       id: j.id,
       dados: j,
       feitos: feitosVazios(Math.round(this.t * RELOGIO)),
       nome: j.nome,
       lado,
-      i: (lado === "casa" ? 0 : 11) + k,
+      i: (lado === "casa" ? 0 : this.porTime) + k,
       goleiro: vaga.posicao === "G",
       posicao: j.posicao,
       vaga,
@@ -871,8 +884,8 @@ export class PartidaTempoReal {
     const p = this.periodo;
     const segundo = Math.round((this.t - this.inicioDoPeriodo) * RELOGIO);
     if (p === 5) return { periodo: 5, minuto: 120, segundo };
-    const regulamentar = SEGUNDOS_DO_PERIODO[p] * RELOGIO;
-    const base = MINUTO_INICIAL[p];
+    const regulamentar = this.duracaoDoPeriodo(p) * RELOGIO;
+    const base = this.minutoInicial(p);
     if (segundo < regulamentar)
       return { periodo: p, minuto: base + Math.floor(segundo / 60) + 1, segundo };
     return {
@@ -1156,12 +1169,12 @@ export class PartidaTempoReal {
       this.bola.z = 0;
       this.times[j.lado].est.posse += PASSO;
     } else if (!parado) {
-      moverBola(this.bola);
+      moverBola(this.bola, PASSO, this.escala);
       this.verificarSaida();
     }
     for (const j of this.todos) {
       if (j.expulso) continue;
-      cansar(j.corpo, j.folego, j.recuperacao);
+      cansar(j.corpo, j.folego, j.recuperacao, PASSO, this.escala);
       // Lesão muscular: o cansaço e o risco (posição, idade, físico, fragilidade e recaída) pesam
       // inteiros, como no motor de lances.
       if (
@@ -1172,7 +1185,7 @@ export class PartidaTempoReal {
         if (this.cobranca === null) this.pararPorLesao(j);
         else this.lesionar(j);
       }
-      j.feitos.distancia += Math.hypot(j.corpo.vel.x, j.corpo.vel.y) * PASSO;
+      j.feitos.distancia += Math.hypot(j.corpo.vel.x, j.corpo.vel.y) * PASSO * this.escala;
       if (this.calor) this.esquentar(j);
       // A confiança volta devagar para zero (meia-vida de uns 4 minutos de jogo).
       j.confianca *= 0.9997;
@@ -1200,11 +1213,12 @@ export class PartidaTempoReal {
   private verificarFimDoPeriodo(parado: boolean): void {
     if (this.periodo === 5 || this.terminada) return;
     const noPeriodo = this.t - this.inicioDoPeriodo;
-    const regulamentar = SEGUNDOS_DO_PERIODO[this.periodo];
+    const regulamentar = this.duracaoDoPeriodo(this.periodo);
     if (this.acrescimo === null && noPeriodo >= regulamentar) {
       this.acrescimo = this.calcularAcrescimo();
       // A placa sobe no último minuto regulamentar, não no primeiro do acréscimo.
-      delete this.evento("acrescimo", "casa", undefined, { valor: this.acrescimo }).acrescimo;
+      if (this.acrescimo > 0)
+        delete this.evento("acrescimo", "casa", undefined, { valor: this.acrescimo }).acrescimo;
     }
     if (this.acrescimo === null || noPeriodo < regulamentar + (this.acrescimo * 60) / RELOGIO)
       return;
@@ -1219,7 +1233,21 @@ export class PartidaTempoReal {
     this.encerrarPeriodo();
   }
 
+  /** Segundos de jogo do período (no coletivo, os minutos do formato). */
+  private duracaoDoPeriodo(p: 1 | 2 | 3 | 4): number {
+    const f = this.formato;
+    return f ? (f.minutosPorTempo * 60) / RELOGIO : SEGUNDOS_DO_PERIODO[p];
+  }
+
+  /** Minuto do relógio em que o período começa. */
+  private minutoInicial(p: 1 | 2 | 3 | 4 | 5): number {
+    const m = this.formato?.minutosPorTempo;
+    return m ? (p === 1 ? 0 : p === 2 ? m : 2 * m) : MINUTO_INICIAL[p];
+  }
+
   private calcularAcrescimo(): number {
+    // No coletivo, o técnico apita na hora.
+    if (this.formato) return 0;
     const doPeriodo = this.eventos.filter((e) => e.periodo === this.periodo);
     const peso = doPeriodo.reduce((soma, e) => {
       if (e.tipo === "gol" || e.tipo === "gol-contra" || e.tipo === "substituicao")
@@ -1359,6 +1387,7 @@ export class PartidaTempoReal {
           candidatos.map((j) => j.corpo),
           this.bola,
           4,
+          this.escala,
         );
         if (r) caca.add(candidatos[r.indice]!.i);
       }
@@ -1389,7 +1418,7 @@ export class PartidaTempoReal {
       for (const j of time.jogadores) {
         if (j.i === this.dono) continue;
         if (j.atordoadoAte > this.t) {
-          moverCorpo(j.corpo, j.corpo.pos, "parado");
+          moverCorpo(j.corpo, j.corpo.pos, "parado", PASSO, this.escala);
           continue;
         }
         let alvo: Vetor;
@@ -1403,7 +1432,7 @@ export class PartidaTempoReal {
           alvo = this.penalti ? this.penalti.mergulho : this.destinoDoChute(j);
           ritmo = "pique";
         } else if (caca.has(j.i)) {
-          const r = quemChegaPrimeiro([j.corpo], this.bola, 4);
+          const r = quemChegaPrimeiro([j.corpo], this.bola, 4, this.escala);
           alvo = r ? r.ponto : bola;
           ritmo = "pique";
         } else if (pressionam.has(j.i) && dono) {
@@ -1447,16 +1476,22 @@ export class PartidaTempoReal {
           }
           ritmo = parado ? "trote" : ritmoAte(dist(j.corpo.pos, alvo), transicao);
         }
-        moverCorpo(j.corpo, alvo, ritmo);
+        moverCorpo(j.corpo, alvo, ritmo, PASSO, this.escala);
         this.dentro(j.corpo);
       }
     }
     if (dono && !parado && this.maosDesde !== null) {
       // Com a bola nas mãos, o goleiro anda até a frente da área para repor.
       const q = this.q(dono.lado, dono.corpo.pos);
-      moverCorpo(dono.corpo, this.q(dono.lado, { x: Math.min(14.5, q.x + 3), y: q.y }), "andar");
+      moverCorpo(
+        dono.corpo,
+        this.q(dono.lado, { x: Math.min(14.5, q.x + 3), y: q.y }),
+        "andar",
+        PASSO,
+        this.escala,
+      );
     } else if (dono && !parado) this.conduzir(dono);
-    else if (dono) moverCorpo(dono.corpo, dono.corpo.pos, "parado");
+    else if (dono) moverCorpo(dono.corpo, dono.corpo.pos, "parado", PASSO, this.escala);
   }
 
   private dentro(c: Corpo): void {
@@ -1500,10 +1535,16 @@ export class PartidaTempoReal {
     const c = conducao(j.v);
     const corpo: Corpo = {
       ...j.corpo,
-      maxima: c.maxima * (1 + ESP_POR_NIVEL * (j.esp.conducao ?? 0)),
-      aceleracao: c.aceleracao,
+      maxima: (c.maxima * (1 + ESP_POR_NIVEL * (j.esp.conducao ?? 0))) / this.escala,
+      aceleracao: c.aceleracao / this.escala,
     };
-    moverCorpo(corpo, this.destinoDaConducao(j), this.rumoLivre(j) ? "pique" : "correr");
+    moverCorpo(
+      corpo,
+      this.destinoDaConducao(j),
+      this.rumoLivre(j) ? "pique" : "correr",
+      PASSO,
+      this.escala,
+    );
     j.corpo.pos = corpo.pos;
     j.corpo.vel = corpo.vel;
     this.dentro(j.corpo);
@@ -1522,7 +1563,7 @@ export class PartidaTempoReal {
     // Disputas: quem pressiona colado tenta o desarme (o goleiro com a bola nas mãos, não).
     for (const o of this.maosDesde !== null ? [] : this.times[this.outro(j.lado)].jogadores) {
       if (o.goleiro || o.atordoadoAte > this.t) continue;
-      if (dist(o.corpo.pos, j.corpo.pos) > CALIBRAGEM.alcanceDoBote) continue;
+      if (dist(o.corpo.pos, j.corpo.pos) > CALIBRAGEM.alcanceDoBote / this.escala) continue;
       if ((this.proximoBote.get(o.i) ?? 0) > this.t) continue;
       this.proximoBote.set(o.i, this.t + 1.2);
       // Vontade de dar o bote: a instrução e a agressividade.
@@ -1674,7 +1715,7 @@ export class PartidaTempoReal {
       this.rng.chance(0.35 * j.p.ousadia * j.comp.drible * this.puxa(j, "drible"));
     if (querDriblar) {
       const marcador = this.marcadorMaisPerto(j);
-      if (marcador && dist(marcador.corpo.pos, j.corpo.pos) < 2.5) {
+      if (marcador && dist(marcador.corpo.pos, j.corpo.pos) < 2.5 / this.escala) {
         const r = dribleUmContraUm(
           this.comEsp(
             this.valenciasNoMomento(j),
@@ -1789,16 +1830,17 @@ export class PartidaTempoReal {
         const tolerancia = CALIBRAGEM.leituraDoPassador * (1 - nota(j.d, "visao") / 100);
         if (dq.x > linha - 0.3 + tolerancia) continue;
         const bola = peloAlto
-          ? bolaPeloAlto(j.corpo.pos, op.alvo, 0.9 + d / 30)
+          ? bolaPeloAlto(j.corpo.pos, op.alvo, 0.9 + (d * this.escala) / 30)
           : this.passeRasteiro(j.corpo.pos, op.alvo, d, this.chegadaDoPasse(j, d));
         // Seguro: o companheiro chega com folga antes de qualquer adversário (quem lê melhor o
         // jogo exige menos folga e arrisca o passe mais apertado).
-        const meu = interceptacao(c.corpo, bola, 4);
+        const meu = interceptacao(c.corpo, bola, 4, this.escala);
         if (!meu) continue;
         const deles = quemChegaPrimeiro(
           adversarios.map((o) => o.corpo),
           bola,
           meu.tempo,
+          this.escala,
         );
         // Quem lê mal o jogo às vezes acha que o passe está livre e não está.
         const leitura = this.rng.normal(
@@ -1848,7 +1890,7 @@ export class PartidaTempoReal {
   }
 
   private passeRasteiro(de: Vetor, para: Vetor, d: number, chegada = 5): Bola {
-    const v = forcaDoPasseRasteiro(d, chegada);
+    const v = forcaDoPasseRasteiro(d, chegada, this.escala);
     return {
       x: de.x,
       y: de.y,
@@ -1862,7 +1904,7 @@ export class PartidaTempoReal {
 
   /** Quem recebe está impedido na hora do passe? (lateral, tiro de meta e escanteio, nunca). */
   private marcarImpedimento(j: Jogador, para: Jogador): void {
-    if (this.semImpedimento) {
+    if (this.semImpedimento || this.formato?.impedimento === false) {
       this.semImpedimento = false;
       this.estavaImpedido = false;
       return;
@@ -1887,7 +1929,7 @@ export class PartidaTempoReal {
     const isento = this.semImpedimento;
     this.marcarImpedimento(j, para);
     this.d(arremesso ? "lateral" : profundidade ? "passe-prof" : "passe-pe");
-    if (profundidade && !this.estavaImpedido && !isento) {
+    if (profundidade && !this.estavaImpedido && !isento && this.formato?.impedimento !== false) {
       const zagueiros = adversarios.filter((o) => o.vaga.posicao === "Z" || o.vaga.posicao === "L");
       const r = arrancada(
         { leituraDaLinha: para.p.leituraDaLinha, aceleracao: para.v.aceleracao },
@@ -1936,9 +1978,9 @@ export class PartidaTempoReal {
     const dd = dist(j.corpo.pos, destino);
     // O lateral vai com a mão, por cima, em curva curta.
     this.bola = arremesso
-      ? bolaPeloAlto(j.corpo.pos, destino, 0.5 + dd / 22)
+      ? bolaPeloAlto(j.corpo.pos, destino, 0.5 + (dd * this.escala) / 22)
       : peloAlto
-        ? bolaPeloAlto(j.corpo.pos, destino, 0.9 + dd / 30)
+        ? bolaPeloAlto(j.corpo.pos, destino, 0.9 + (dd * this.escala) / 30)
         : this.passeRasteiro(j.corpo.pos, destino, dd, this.chegadaDoPasse(j, dd));
     this.maosDesde = null;
     this.times[j.lado].est.passes++;
@@ -1994,7 +2036,11 @@ export class PartidaTempoReal {
       }
       return this.soltar(j, marcador);
     }
-    this.bola = bolaPeloAlto(j.corpo.pos, destino, 1.1 + dist(j.corpo.pos, destino) / 35);
+    this.bola = bolaPeloAlto(
+      j.corpo.pos,
+      destino,
+      1.1 + (dist(j.corpo.pos, destino) * this.escala) / 35,
+    );
     this.times[j.lado].est.cruzamentos++;
     this.passe = { de: j.i, para: alvo.i, cruzamento: true };
     this.dono = null;
@@ -2056,7 +2102,8 @@ export class PartidaTempoReal {
       this.rng.normal(altoMirado, (0.6 + distGol * 0.05) * (1.4 - habilidade)),
     );
     const v =
-      tipo === "cabeca" ? 9 + 7 * forca : tipo === "falta" ? 19 + 8 * forca : 17 + 13 * forca;
+      (tipo === "cabeca" ? 9 + 7 * forca : tipo === "falta" ? 19 + 8 * forca : 17 + 13 * forca) /
+      this.escala;
     this.lancar(j, alvo, alto, v, tipo === "cabeca" ? Math.max(1.2, this.bola.z) : 0.1, tipo);
   }
 
@@ -2212,7 +2259,7 @@ export class PartidaTempoReal {
       j,
       { x: gol.x, y },
       alto,
-      22 + 6 * (nota(j.d, "forcaDoChute") / 100),
+      (22 + 6 * (nota(j.d, "forcaDoChute") / 100)) / this.escala,
       0.1,
       "penalti",
     );
@@ -2226,7 +2273,7 @@ export class PartidaTempoReal {
         o.lado !== j.lado &&
         !o.goleiro &&
         o.atordoadoAte <= this.t &&
-        dist(o.corpo.pos, j.corpo.pos) < 1.8,
+        dist(o.corpo.pos, j.corpo.pos) < 1.8 / this.escala,
     );
     let quem = j;
     if (rival) {
@@ -2284,7 +2331,7 @@ export class PartidaTempoReal {
     const alvo = melhor
       ? melhor.corpo.pos
       : this.q(j.lado, { x: q.x + 10, y: q.y + this.rng.float(-6, 6) });
-    const b = bolaPeloAlto(j.corpo.pos, alvo, 0.6 + dist(j.corpo.pos, alvo) / 20);
+    const b = bolaPeloAlto(j.corpo.pos, alvo, 0.6 + (dist(j.corpo.pos, alvo) * this.escala) / 20);
     this.bola = { ...b, z };
     if (melhor) {
       this.times[j.lado].est.passes++;
@@ -2608,7 +2655,7 @@ export class PartidaTempoReal {
 
   /** Quem entra pega a vaga e a função de quem sai e entra pelo meio do campo, na lateral. */
   private trocar(time: Time, sai: Jogador, entra: JogadorPartida): void {
-    const k = sai.i - (time.lado === "casa" ? 0 : 11);
+    const k = sai.i - (time.lado === "casa" ? 0 : this.porTime);
     const novo = this.criar(
       entra,
       sai.vaga,
@@ -2712,7 +2759,8 @@ export class PartidaTempoReal {
           !j.expulso &&
           j.atordoadoAte <= this.t &&
           !(j.i === this.ultimoJogador && this.t - this.bateuEm < 1.0) &&
-          (j.goleiro ? this.alcanceDoGoleiro(j) : b.z <= ALCANCE_DE_ALTURA ? 0.9 : 0) >
+          (j.goleiro ? this.alcanceDoGoleiro(j) : b.z <= ALCANCE_DE_ALTURA ? 0.9 : 0) /
+            this.escala >
             dist(j.corpo.pos, b),
       )
       .sort((a, c) => dist(a.corpo.pos, b) - dist(c.corpo.pos, b));
@@ -2764,7 +2812,10 @@ export class PartidaTempoReal {
       const emArea = (q.x > 88.5 || q.x < 22) && Math.abs(q.y - MEIO_Y) < 24;
       const rivalPerto = this.todos.some(
         (o) =>
-          !o.expulso && o.lado !== j.lado && !o.goleiro && dist(o.corpo.pos, j.corpo.pos) < 1.8,
+          !o.expulso &&
+          o.lado !== j.lado &&
+          !o.goleiro &&
+          dist(o.corpo.pos, j.corpo.pos) < 1.8 / this.escala,
       );
       if (emArea || rivalPerto) {
         if (this.passe?.cruzamento && this.todos[this.passe.de]!.lado === j.lado)

@@ -3851,3 +3851,29 @@ Os testes do motor antigo continuam valendo para ele.
 - coletivos em campo reduzido (parte 3);
 - os testes e os números de todo o jogo (parte 4);
 - na 2.5D, o gesto do chute casado com a saída da bola: no motor antigo vinha do voo desenhado; no novo vai ser ajustado vendo a partida.
+
+## 17p, etapa 5 (parte 3): coletivos em campo reduzido no motor novo (18/12/2026)
+
+Os coletivos e jogos reduzidos do treino (5 contra 5, 8 contra 8, 11 contra 11) agora rodam no motor em tempo real (`ENGINE_VERSION` 1.0.1), o mesmo da partida oficial. A simulação do dia e o jogo assistido ao vivo dão o mesmo resultado.
+
+- **Campo menor de verdade:** o motor continua no quadro de 105 × 68, e a física é convertida para os metros reais do formato. No 5 contra 5 (40 × 26), cada metro do quadro vale uns 0,38 metro:
+  - a corrida, a aceleração, o cansaço e o atrito da bola contam em metros reais;
+  - a força do passe e do chute, o alcance do bote, do domínio, da disputa pelo alto e do goleiro também;
+  - a distância percorrida de cada jogador sai em metros reais (no 5 contra 5 cada um corre menos que no campo inteiro).
+- **Tempo do formato:** 10 minutos por tempo no 5 contra 5, 15 no 8 contra 8, 20 no 11 contra 11. Sem acréscimo: o técnico apita na hora.
+- **Impedimento:** só onde o formato tem (no 5 contra 5 não há).
+- **Times de 5 e 8:** o motor passou a contar os jogadores de cada time pelo tamanho da escalação, e não mais por 11.
+
+**Testes:** 4 novos (`tempo-real/formatos.test.ts`). Eles conferem:
+
+- a proporção das medidas;
+- o tempo de cada formato, com o número certo de jogadores e sem acréscimo;
+- 5 contra 5 sem impedimento e com mais gols por minuto que o campo inteiro (entre 1 e 4 gols a cada 20 minutos);
+- menos metros corridos no campo pequeno.
+
+O teste dos dias de treino no banco agora compara com o motor novo.
+
+**Ainda nas próximas partes:**
+
+- os testes e os números de todo o jogo (parte 4);
+- na 2.5D, o gesto do chute casado com a saída da bola.
