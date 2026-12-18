@@ -3663,3 +3663,53 @@ O alvo combinado: em 10 minutos de jogo de verdade, os números decisivos são o
 - Pênaltis em 0,1 a 0,3 por jogo (o real é ~0,25), e o jogo pelos lados ainda é pouco: a maior parte das jogadas no último terço é pelo meio.
 
 **Próximo:** etapa 5, a troca. O motor novo passa a ser o oficial ao vivo, no 2D, no 2.5D, nos jogos de fundo e nos coletivos, com as durações de 3, 5 e 10 minutos, e o modo lances é revisto.
+
+## 17p: a qualidade de cada jogador decide, sem nivelar por médias (18/12/2026)
+
+**Pedido do dono:** os números não podem ser puxados para uma média geral. Passes certos, chutes, precisão, faltas e ataques dependem dos jogadores, dos recursos de cada um e da tática do técnico. O time melhor tem que acertar mais passes do que o pior. E o que mais encanta no futebol tem que existir: o jogador diferenciado que, num dia bom, decide o jogo sozinho. Alguns times têm um jogador assim; Real e Barça têm vários.
+
+**O que estava errado:** na etapa 4, o `PESO_DOS_ATRIBUTOS` (0,55) aproximava todas as notas de 50 antes das disputas. Era exatamente o nivelamento por média: tirava a diferença entre o craque e o jogador comum.
+
+**Feito:**
+
+- **Fim do achatamento:** as notas entram inteiras. A calibração agora só acerta o nível de um jogo entre dois times médios e iguais; a diferença entre os jogadores fica toda.
+- **Dia do jogador**, igual ao motor de lances:
+  - humor (o dia ruim pesa mais do que o dia bom ajuda);
+  - o raro dia iluminado (2%, escondido);
+  - o dia do time (±6%, escondido), o mando de campo e a moral.
+  - Isso multiplica as notas sem aproximá-las de nada. Há também a opção de campo neutro.
+- **Confiança do momento** (de -1 a 1, efeito de ±10% no que o jogador tenta):
+  - sobe com o drible que dá certo, o gol, o chute no gol e o desarme;
+  - desce com a bola perdida, o passe cortado e o chute torto;
+  - volta devagar para zero, com meia-vida de uns 4 minutos de jogo.
+  - É o jogador que "entra no jogo" e passa a fazer tudo dar certo.
+- **O time procura o craque:** no ataque, o passe para quem desequilibra (finalização, drible, controle e visão, mais a confiança do momento) vale mais. O craque pede a bola.
+- **Passe pela qualidade de quem passa:**
+  - quem passa bem passa firme: a bola chega mais forte e dá menos tempo ao corte;
+  - quem lê mal o jogo às vezes acha o passe livre e não está;
+  - a pressão atrapalha mais quem passa pior;
+  - no corte de um passe do adversário, cada um só sai depois de reagir, e quem tem reação e interceptação boas sai antes.
+- **Cruzamentos à parte dos passes,** como nas estatísticas de verdade. Antes, os cruzamentos de quem atacava mais derrubavam os passes certos do time melhor.
+- **Bote** a 1,6 m (antes 1,3 m).
+
+**Resultado** (médias; a diferença entre os times vem dos jogadores):
+
+| Jogo                                       | Passes certos  | Gols      | Chutes                                                               |
+| ------------------------------------------ | -------------- | --------- | -------------------------------------------------------------------- |
+| 70 contra 70                               | 72%            | 2,3       | 26                                                                   |
+| 75 contra 65                               | 75% contra 71% | 3,3 a 0,5 | 21 a 6                                                               |
+| 85 contra 55                               | 75% contra 66% | 5,9 a 0,2 | 32 a 2 (como o motor de lances, que dá 5,4 a 0)                      |
+| Time 70 com um atacante 93, contra time 70 | —              | 2,7 a 0,9 | o craque faz um terço dos gols ou mais, e o time dele vence 11 de 16 |
+
+Entre times iguais (70 contra 70), o resto fica nos números de futebol: 9 a 10 chutes no gol, 8 escanteios, 20 faltas, 4 cartões e 3 impedimentos. Os vermelhos estão um pouco altos e a chance clara de gol impedida agora dá vermelho em 45% das vezes.
+
+**Testes (4 novos, em `desequilibrio.test.ts`):**
+
+- o time melhor acerta mais passes;
+- o craque faz o time dele vencer mais e marca pelo menos um quarto dos gols;
+- no dia ótimo as notas sobem e no péssimo caem;
+- a confiança sobe e fica entre -1 e 1.
+
+O teste de calibração vale só para o jogo entre times médios e iguais. São 55 testes no motor em tempo real.
+
+**Próximo:** etapa 5, a troca.

@@ -64,7 +64,8 @@ describe("motor em tempo real: a partida de 10 minutos", () => {
       if (r.placar[0] < r.placar[1]) fraco++;
     }
     expect(gols / n).toBeGreaterThan(0.5);
-    expect(gols / n).toBeLessThan(6);
+    // 85 contra 55 é goleada (o motor de lances também dá uns 5 a 0 de média).
+    expect(gols / n).toBeLessThan(8);
     expect(forte).toBeGreaterThan(fraco);
   });
 });
