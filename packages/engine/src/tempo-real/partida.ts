@@ -14,7 +14,16 @@
  * Ainda fora do jogo: a calibração dos números é a etapa 4 e a troca é a etapa 5. Toda sorte
  * passa pelo `Rng` (mesma semente, mesma partida).
  */
-import { detalhesDosAtributos, type Detalhes, type PapelEmCampo } from "@newbras/data";
+import {
+  DADOS_ESPECIALIDADE,
+  detalhesDosAtributos,
+  type Detalhes,
+  type Especialidade,
+  type Especialidades,
+  type PapelEmCampo,
+} from "@newbras/data";
+import type { InstrucoesIndividuais } from "../partida/individuais";
+import { comportamentoComIndividuais } from "./individuais";
 import {
   CHANCE_HUMOR,
   EFEITO_HUMOR,
@@ -27,7 +36,14 @@ import {
   type PasseGravado,
   type TimePartida,
 } from "../partida/tipos";
-import { CHANCE_DIA_ILUMINADO, EFEITO_DIA_ILUMINADO, VANTAGEM_MANDO } from "../partida/motor";
+import {
+  CHANCE_DIA_ILUMINADO,
+  EFEITO_DIA_ILUMINADO,
+  ESP_POR_NIVEL,
+  PUXADA_POR_NIVEL,
+  VANTAGEM_MANDO,
+  especialidadesDoJogador,
+} from "../partida/motor";
 import { papelNaVaga, vagasDaEscalacao } from "../partida/escalacao";
 import type { Vaga } from "../partida/formacoes";
 import { COMPORTAMENTO, type Comportamento } from "../partida/funcoes";
@@ -154,7 +170,12 @@ export interface Jogador {
   posicao: JogadorPartida["posicao"];
   vaga: Vaga;
   papel: PapelEmCampo;
+  /** Como joga: a função com as instruções individuais por cima. */
   comp: Comportamento;
+  /** Instruções individuais do técnico (até 3). */
+  ind: InstrucoesIndividuais;
+  /** Especialidades com o nível (1 bronze, 2 prata, 3 ouro). */
+  esp: Especialidades;
   v: Valencias;
   /** Outros sub-atributos usados nas decisões (passe, chute, goleiro). */
   d: Detalhes;
@@ -238,6 +259,8 @@ export interface EventoTR {
   penalti?: boolean;
   /** Placar logo depois do lance. */
   placar?: readonly [number, number];
+  /** A especialidade que decidiu o lance (gol, trave, defesa, bloqueio, pênalti perdido). */
+  especialidade?: { jogador: string; nome: Especialidade; nivel: number };
 }
 
 export interface EstatisticasTR {
@@ -329,6 +352,10 @@ interface Time {
   grito: { fator: number; faltas: number } | null;
   /** Cobradores escolhidos pelo técnico (o primeiro em campo bate). */
   cobradores: TimePartida["cobradores"];
+  /** Marcação individual: o nosso `marcador` segue o `alvo` deles sem a bola. */
+  marcacao: { alvo: string; marcador: string } | null;
+  /** Instruções individuais de todo o elenco (quem entra já vem com as dele). */
+  individuais: Record<string, InstrucoesIndividuais>;
   trocas: number;
   pedidas: { sai: string; entra: string }[];
 }
@@ -360,6 +387,23 @@ function aplicarDia(d: Detalhes, fator: number): Detalhes {
   for (const [k, n] of Object.entries(d as Record<string, number>))
     r[k] = typeof n === "number" ? Math.max(1, Math.min(100, n * fator)) : n;
   return r as Detalhes;
+}
+
+/**
+ * Nível da especialidade no lance (0 a 3): o do jogador menos o da melhor especialidade do
+ * adversário direto que anula esta (a mesma regra do motor de lances).
+ */
+export function nivelDaEspecialidade(
+  meu: Especialidades,
+  e: Especialidade,
+  contra?: Especialidades,
+): number {
+  const n = meu[e] ?? 0;
+  if (!n) return 0;
+  let tira = 0;
+  if (contra)
+    for (const x of DADOS_ESPECIALIDADE[e].anuladaPor) tira = Math.max(tira, contra[x] ?? 0);
+  return Math.max(0, n - tira);
 }
 
 /** Quanto a confiança do momento (de -1 a 1) muda o que o jogador tenta (±10%). */
@@ -561,7 +605,17 @@ export class PartidaTempoReal {
       const j = porId.get(id);
       const vaga = vagas[k];
       if (!j || !vaga) return;
-      jogadores.push(this.criar(j, vaga, lado, k, dados.escalacao.papeis?.[k] ?? null, forma));
+      jogadores.push(
+        this.criar(
+          j,
+          vaga,
+          lado,
+          k,
+          dados.escalacao.papeis?.[k] ?? null,
+          forma,
+          dados.individuais?.[j.id],
+        ),
+      );
     });
     return {
       lado,
@@ -575,6 +629,8 @@ export class PartidaTempoReal {
       forma,
       grito: null,
       cobradores: dados.cobradores,
+      marcacao: dados.marcacaoIndividual ?? null,
+      individuais: { ...(dados.individuais ?? {}) },
       trocas: 0,
       pedidas: [],
     };
@@ -587,6 +643,7 @@ export class PartidaTempoReal {
     k: number,
     escolhido: PapelEmCampo | null,
     formaDoTime: number,
+    ind: InstrucoesIndividuais = {},
   ): Jogador {
     const humores = Object.entries(CHANCE_HUMOR) as [Humor, number][];
     const humor = j.humor ?? this.rngDoDia.weighted(humores, ([, p]) => p)[0];
@@ -599,6 +656,11 @@ export class PartidaTempoReal {
     );
     const v = valencias(d);
     const papel = papelNaVaga(j, vaga, escolhido);
+    const esp = j.especialidades ?? especialidadesDoJogador(j);
+    // Especialidades do corpo: o velocista corre um pouco mais, a explosão arranca melhor.
+    const corpo = corpoDoJogador({ x: MEIO_X, y: MEIO_Y }, v.pique, v.aceleracao);
+    corpo.maxima *= 1 + ESP_POR_NIVEL * (esp.velocista ?? 0);
+    corpo.aceleracao *= 1 + 2 * ESP_POR_NIVEL * (esp.explosao ?? 0);
     return {
       id: j.id,
       dados: j,
@@ -610,7 +672,9 @@ export class PartidaTempoReal {
       posicao: j.posicao,
       vaga,
       papel,
-      comp: COMPORTAMENTO[papel.funcao],
+      comp: comportamentoComIndividuais(COMPORTAMENTO[papel.funcao], ind),
+      ind,
+      esp,
       v,
       d,
       p: personalidade(j.id, {
@@ -626,12 +690,13 @@ export class PartidaTempoReal {
         posicionamento: nota(d, "posicionamento"),
         reacao: v.reacao,
       }),
-      corpo: {
-        ...corpoDoJogador({ x: MEIO_X, y: MEIO_Y }, v.pique, v.aceleracao),
-        energia: (j.condicao ?? 100) / 100,
-      },
-      folego: nota(d, "folego"),
-      recuperacao: nota(d, "recuperacao"),
+      corpo: { ...corpo, energia: (j.condicao ?? 100) / 100 },
+      // O incansável gasta menos e se recupera mais rápido.
+      folego: Math.min(100, nota(d, "folego") * (1 + 2 * ESP_POR_NIVEL * (esp.incansavel ?? 0))),
+      recuperacao: Math.min(
+        100,
+        nota(d, "recuperacao") * (1 + 2 * ESP_POR_NIVEL * (esp.incansavel ?? 0)),
+      ),
       atordoadoAte: 0,
       amarelos: 0,
       expulso: false,
@@ -640,6 +705,73 @@ export class PartidaTempoReal {
       iluminado,
       confianca: 0,
     };
+  }
+
+  /** Põe o jogador numa vaga, com a função que cabe nela e as instruções individuais. */
+  definirPapel(j: Jogador, vaga: Vaga, escolhido: PapelEmCampo | null): void {
+    j.vaga = vaga;
+    j.papel = papelNaVaga(j.dados, vaga, escolhido);
+    j.comp = comportamentoComIndividuais(COMPORTAMENTO[j.papel.funcao], j.ind);
+    j.goleiro = vaga.posicao === "G";
+  }
+
+  definirIndividuais(j: Jogador, ind: InstrucoesIndividuais): void {
+    j.ind = ind;
+    j.comp = comportamentoComIndividuais(COMPORTAMENTO[j.papel.funcao], ind);
+  }
+
+  // ---------------------------------------------------------------- especialidades
+
+  /** A especialidade que pesou na ação de cada jogador (para a tela mostrar no lance). */
+  private espUsada = new Map<string, { nome: Especialidade; nivel: number }>();
+
+  /**
+   * Nível da especialidade no lance (0 a 3): o do jogador menos o da melhor especialidade do
+   * adversário direto que anula esta (a mesma regra do motor de lances).
+   */
+  private nivelEsp(j: Jogador, e: Especialidade, contra?: Jogador | null): number {
+    return nivelDaEspecialidade(j.esp, e, contra?.esp);
+  }
+
+  /** Multiplicador do valor usado no lance (vale a mais forte das que cabem nele). */
+  private espNoLance(
+    j: Jogador,
+    es: Especialidade | readonly Especialidade[],
+    contra?: Jogador | null,
+  ): number {
+    let melhor: { nome: Especialidade; nivel: number } | null = null;
+    for (const e of typeof es === "string" ? [es] : es) {
+      const nivel = this.nivelEsp(j, e, contra);
+      if (nivel > 0 && (!melhor || nivel > melhor.nivel)) melhor = { nome: e, nivel };
+    }
+    if (!melhor) return 1;
+    this.espUsada.set(j.id, melhor);
+    return 1 + ESP_POR_NIVEL * melhor.nivel;
+  }
+
+  /** Puxada na decisão: a jogada da especialidade fica 10% mais provável por nível. */
+  private puxa(j: Jogador, e: Especialidade): number {
+    return 1 + PUXADA_POR_NIVEL * this.nivelEsp(j, e);
+  }
+
+  /** As valências com algumas notas multiplicadas pela especialidade do lance. */
+  private comEsp(
+    v: Valencias,
+    j: Jogador,
+    es: Especialidade | readonly Especialidade[],
+    chaves: readonly (keyof Valencias)[],
+    contra?: Jogador | null,
+  ): Valencias {
+    const m = this.espNoLance(j, es, contra);
+    if (m === 1) return v;
+    const nova = { ...v };
+    for (const k of chaves) nova[k] = Math.min(110, nova[k] * m);
+    return nova;
+  }
+
+  private especialidadeDe(j: Jogador | undefined): EventoTR["especialidade"] | undefined {
+    const e = j ? this.espUsada.get(j.id) : undefined;
+    return e && j ? { jogador: j.id, ...e } : undefined;
   }
 
   /** Muda a confiança do momento (de -1 a 1). */
@@ -657,7 +789,10 @@ export class PartidaTempoReal {
 
   /** Quanto o jogador demora para sair no corte de um passe do adversário (s). */
   private reacaoAoPasse(j: Jogador): number {
-    return 0.1 + 0.4 * (1 - (j.v.reacao + j.v.interceptacao) / 200);
+    return (
+      (0.1 + 0.4 * (1 - (j.v.reacao + j.v.interceptacao) / 200)) *
+      (1 - 0.08 * (j.esp.interceptacao ?? 0))
+    );
   }
 
   /** O jogador agora: a confiança do momento muda o que ele tenta. */
@@ -973,6 +1108,7 @@ export class PartidaTempoReal {
 
   private darBola(j: Jogador, maos = false): void {
     this.maosDesde = maos ? this.t : null;
+    this.recebeuEm = this.t;
     if (this.posse !== j.lado) this.posseMudouEm = this.t;
     this.dono = j.i;
     this.posse = j.lado;
@@ -1154,8 +1290,15 @@ export class PartidaTempoReal {
       const g = this.times[this.outro(lado)].jogadores.find((o) => o.goleiro);
       const goleiro = g ? 0.7 * nota(g.d, "penalti") + 0.3 * nota(g.d, "reflexo") : 30;
       const chance = Math.max(
-        0.55,
-        Math.min(0.93, 0.75 + (nota(batedor.d, "finalizacao") - 70) / 300 - (goleiro - 70) / 300),
+        0.5,
+        Math.min(
+          0.95,
+          0.75 +
+            (nota(batedor.d, "finalizacao") - 70) / 300 -
+            (goleiro - 70) / 300 +
+            0.03 * this.nivelEsp(batedor, "penaltiFrio", g) -
+            (g ? 0.03 * this.nivelEsp(g, "pegadorDePenalti", batedor) : 0),
+        ),
       );
       const convertido = this.rngDoDia.chance(chance);
       if (convertido) placar[lado === "casa" ? 0 : 1]++;
@@ -1218,7 +1361,15 @@ export class PartidaTempoReal {
       if (dono && dono.lado !== lado && !parado) {
         const perto = [...time.jogadores]
           .filter((j) => !j.goleiro)
-          .sort((a, b) => dist(a.corpo.pos, dono.corpo.pos) - dist(b.corpo.pos, dono.corpo.pos));
+          .sort((a, b) => {
+            // Pressionar mais (ou segurar a posição) muda quem sai na pressão.
+            const peso = (x: Jogador) =>
+              x.ind.pressao === 1 ? 0.7 : x.ind.pressao === -1 ? 1.6 : 1;
+            return (
+              dist(a.corpo.pos, dono.corpo.pos) * peso(a) -
+              dist(b.corpo.pos, dono.corpo.pos) * peso(b)
+            );
+          });
         const quantos = time.inst.pressao === "leve" ? 1 : time.inst.pressao === "pesada" ? 1 : 2;
         for (const j of perto.slice(0, quantos)) pressionam.add(j.i);
       }
@@ -1263,7 +1414,24 @@ export class PartidaTempoReal {
               t: this.t,
             },
           );
+          // Sem voltar para marcar: fica na frente esperando o contra-ataque.
+          if (fase === "defesa" && !j.goleiro && j.ind.voltar === false) q.x = Math.max(q.x, 66);
           alvo = this.q(lado, q);
+          // Marcação individual: segue o alvo, entre ele e o nosso gol.
+          const m = time.marcacao;
+          if (fase === "defesa" && m && m.marcador === j.id && !parado) {
+            const alvoDeles = this.times[this.outro(lado)].jogadores.find((o) => o.id === m.alvo);
+            if (alvoDeles) {
+              const meuGol = this.q(lado, { x: 0, y: MEIO_Y });
+              const dx = meuGol.x - alvoDeles.corpo.pos.x;
+              const dy = meuGol.y - alvoDeles.corpo.pos.y;
+              const n = Math.hypot(dx, dy) || 1;
+              alvo = {
+                x: alvoDeles.corpo.pos.x + (dx / n) * 1.3,
+                y: alvoDeles.corpo.pos.y + (dy / n) * 1.3,
+              };
+            }
+          }
           ritmo = parado ? "trote" : ritmoAte(dist(j.corpo.pos, alvo), transicao);
         }
         moverCorpo(j.corpo, alvo, ritmo);
@@ -1317,7 +1485,11 @@ export class PartidaTempoReal {
 
   private conduzir(j: Jogador): void {
     const c = conducao(j.v);
-    const corpo: Corpo = { ...j.corpo, maxima: c.maxima, aceleracao: c.aceleracao };
+    const corpo: Corpo = {
+      ...j.corpo,
+      maxima: c.maxima * (1 + ESP_POR_NIVEL * (j.esp.conducao ?? 0)),
+      aceleracao: c.aceleracao,
+    };
     moverCorpo(corpo, this.destinoDaConducao(j), this.rumoLivre(j) ? "pique" : "correr");
     j.corpo.pos = corpo.pos;
     j.corpo.vel = corpo.vel;
@@ -1342,7 +1514,9 @@ export class PartidaTempoReal {
       this.proximoBote.set(o.i, this.t + 1.2);
       // Vontade de dar o bote: a instrução e a agressividade.
       const time = this.times[o.lado];
-      const vontade = 0.55 + 0.15 * time.inst.bote + 0.25 * (o.v.agressividade / 100);
+      const vontade =
+        (0.55 + 0.15 * time.inst.bote + 0.25 * (o.v.agressividade / 100)) *
+        Math.min(1.4, o.comp.bote);
       if (!this.rng.chance(vontade)) continue;
       // Por trás: o defensor está atrás do atacante em relação ao gol dele.
       const golDele = this.golQueAtaca(j.lado);
@@ -1354,7 +1528,25 @@ export class PartidaTempoReal {
         atrasado: Math.max(0, (vj - vo) / 6),
         carrinho: o.v.carrinho > 70 && this.rng.chance(0.2),
       };
-      const r = desarme(this.valenciasNoMomento(j), o.v, this.rng, jeito);
+      // Especialidades: quem protege a bola e o trombador seguram; o desarmador e o carrinho
+      // preciso acertam mais (e fazem menos falta).
+      const vj2 = this.comEsp(
+        this.valenciasNoMomento(j),
+        j,
+        ["protegeABola", "trombador"],
+        ["equilibrio", "forca", "controle"],
+        o,
+      );
+      const espDefesa: Especialidade = jeito.carrinho ? "carrinhoPreciso" : "desarmador";
+      const vo2 = this.comEsp(
+        this.comEsp(o.v, o, "trombador", ["forca"], j),
+        o,
+        espDefesa,
+        jeito.carrinho ? ["carrinho"] : ["desarme"],
+        j,
+      );
+      const r = desarme(vj2, vo2, this.rng, jeito);
+      if (r.falta && this.rng.chance(0.1 * this.nivelEsp(o, espDefesa, j))) r.falta = false;
       // Na própria área, quem defende se cuida mais para não fazer pênalti.
       if (r.falta && this.naArea(o.lado, j.corpo.pos) && this.rng.chance(CALIBRAGEM.cuidadoNaArea))
         r.falta = false;
@@ -1365,7 +1557,8 @@ export class PartidaTempoReal {
         this.rng.chance(
           (r.venceu === "ataque" ? CALIBRAGEM.faltaNoBote : CALIBRAGEM.faltaNoBote / 3) *
             (0.5 + o.v.agressividade / 100) *
-            (this.times[o.lado].grito?.faltas ?? 1),
+            (this.times[o.lado].grito?.faltas ?? 1) *
+            (o.ind.bote === 1 ? 1.15 : o.ind.bote === -1 ? 0.8 : 1),
         )
       )
         r.falta = true;
@@ -1437,8 +1630,17 @@ export class PartidaTempoReal {
       const angulo = Math.abs(Math.atan2(q.y - MEIO_Y, COMPRIMENTO - q.x));
       const qualidade = (1 - distGol / 36) * (1 - angulo / 1.6);
       const habilidade = distGol > 18 ? nota(j.d, "chuteLonge") : nota(j.d, "finalizacao");
+      // Chute de fora: a instrução manda até sobre a especialidade; Bomba e Matador puxam.
+      const deFora = distGol > 18;
+      const instrucao = deFora
+        ? j.ind.chuteDeFora === 1
+          ? 1.8
+          : j.ind.chuteDeFora === -1
+            ? 0.3
+            : this.puxa(j, "bomba")
+        : this.puxa(j, "matador");
       const vontade =
-        qualidade * (0.6 + 0.8 * j.p.egoismo) * j.comp.chute * (0.5 + habilidade / 100);
+        qualidade * (0.6 + 0.8 * j.p.egoismo) * j.comp.chute * (0.5 + habilidade / 100) * instrucao;
       if (this.rng.chance(Math.min(0.9, vontade * CALIBRAGEM.chute)))
         return this.chutar(j, distGol);
     }
@@ -1454,11 +1656,23 @@ export class PartidaTempoReal {
     // Passe: escolhe o melhor companheiro (avanço e segurança), com o jeito dele.
     const passe = this.melhorPasse(j);
     const querDriblar =
-      !j.goleiro && pressao > 0.5 && this.rng.chance(0.35 * j.p.ousadia * j.comp.drible);
+      !j.goleiro &&
+      pressao > 0.5 &&
+      this.rng.chance(0.35 * j.p.ousadia * j.comp.drible * this.puxa(j, "drible"));
     if (querDriblar) {
       const marcador = this.marcadorMaisPerto(j);
       if (marcador && dist(marcador.corpo.pos, j.corpo.pos) < 2.5) {
-        const r = dribleUmContraUm(this.valenciasNoMomento(j), marcador.v, this.rng);
+        const r = dribleUmContraUm(
+          this.comEsp(
+            this.valenciasNoMomento(j),
+            j,
+            "drible",
+            ["drible", "agilidade", "controle"],
+            marcador,
+          ),
+          this.comEsp(marcador.v, marcador, "marcacaoImplacavel", ["marcacao", "desarme"], j),
+          this.rng,
+        );
         this.times[j.lado].est.driblesTentados++;
         if (r.venceu === "ataque") {
           this.times[j.lado].est.dribles++;
@@ -1533,7 +1747,11 @@ export class PartidaTempoReal {
     } | null = null;
     // De vez em quando, quem arrisca e tem visão procura a bola nas costas da zaga.
     const procuraProfundidade = this.rng.chance(
-      CALIBRAGEM.profundidade * (0.4 + 0.6 * j.p.arrisca) * (nota(j.d, "visao") / 100),
+      CALIBRAGEM.profundidade *
+        (0.4 + 0.6 * j.p.arrisca) *
+        (nota(j.d, "visao") / 100) *
+        this.puxa(j, "enfiada") *
+        (j.ind.passe === 1 ? 1.5 : j.ind.passe === -1 ? 0.5 : 1),
     );
     for (const c of time.jogadores) {
       if (c === j) continue;
@@ -1574,7 +1792,12 @@ export class PartidaTempoReal {
           0,
           CALIBRAGEM.leituraDoPasse * (1 - nota(j.d, "visao") / 100),
         );
-        const folga = CALIBRAGEM.folgaDoPasse - 0.2 * j.p.arrisca - Math.max(0, leitura);
+        // Passe mais arriscado ou mais seguro (instrução individual).
+        const folga =
+          CALIBRAGEM.folgaDoPasse -
+          0.2 * j.p.arrisca -
+          Math.max(0, leitura) -
+          (j.ind.passe === 1 ? 0.15 : j.ind.passe === -1 ? -0.15 : 0);
         // Na bola em profundidade, quem corre já sai na hora do passe e os zagueiros, virados
         // para o outro lado, demoram a reagir: a folga é a favor do atacante.
         const largada = op.profundidade ? CALIBRAGEM.largadaNaProfundidade : 0;
@@ -1675,9 +1898,19 @@ export class PartidaTempoReal {
     }
     const d = dist(j.corpo.pos, alvo);
     // Erro do passe: passe curto ou longo, pressão e cansaço.
+    // Especialidades do passe: enfiada, lançamento, toque sob pressão e reposição do goleiro.
+    const espDoPasse: Especialidade[] = j.goleiro
+      ? ["goleiroArmador"]
+      : [
+          ...(profundidade ? (["enfiada"] as const) : []),
+          ...(d > 30 ? (["lancador"] as const) : []),
+          ...(this.pressaoEm(j) > 0.5 ? (["tabela"] as const) : []),
+        ];
     const qualidade = Math.min(
-      1,
-      (nota(j.d, d > 25 ? "passeLongo" : "passeCurto") / 100) * this.noMomento(j),
+      1.1,
+      (nota(j.d, d > 25 ? "passeLongo" : "passeCurto") / 100) *
+        this.noMomento(j) *
+        (espDoPasse.length ? this.espNoLance(j, espDoPasse, this.marcadorMaisPerto(j)) : 1),
     );
     const erro =
       (0.04 + 0.12 * (1 - qualidade) + 0.25 * (1.1 - qualidade) * this.pressaoEm(j)) *
@@ -1708,7 +1941,16 @@ export class PartidaTempoReal {
   private cruzar(j: Jogador, naArea: Jogador[]): void {
     const alvo = naArea[this.rng.int(0, naArea.length - 1)]!;
     const ponto = { x: alvo.corpo.pos.x, y: alvo.corpo.pos.y };
-    const qualidade = nota(j.d, "cruzamento") / 100;
+    const qualidade = Math.min(
+      1.1,
+      (nota(j.d, "cruzamento") / 100) *
+        this.espNoLance(
+          j,
+          this.cobranca === null && this.chute === null && this.q(j.lado, j.corpo.pos).x > 104
+            ? "batedorDeEscanteio"
+            : ["cruzamentoPreciso", "batedorDeEscanteio"],
+        ),
+    );
     const destino = {
       x: ponto.x + this.rng.normal(0, 2.5 * (1.3 - qualidade)),
       y: ponto.y + this.rng.normal(0, 2.5 * (1.3 - qualidade)),
@@ -1754,16 +1996,38 @@ export class PartidaTempoReal {
    */
   private chutar(j: Jogador, distGol: number, tipo: "jogo" | "falta" | "cabeca" = "jogo"): void {
     const gol = this.golQueAtaca(j.lado);
+    // Especialidades do chute (vale a mais forte que cabe no lance; o marcador mais perto pode
+    // anular).
+    const qj = this.q(j.lado, j.corpo.pos);
+    const naArea = qj.x > 88.5 && Math.abs(qj.y - MEIO_Y) < 20.16;
+    const doChute: Especialidade[] =
+      tipo === "cabeca"
+        ? ["cabeceador"]
+        : tipo === "falta"
+          ? ["cobradorDeFalta"]
+          : [
+              ...(naArea ? (["matador"] as const) : []),
+              ...(distGol >= 16 && distGol <= 25 ? (["chuteColocado"] as const) : []),
+              ...(distGol > 18 ? (["bomba"] as const) : []),
+              ...(this.t - this.recebeuEm < 1.2 ? (["finalizacaoDePrimeira"] as const) : []),
+            ];
+    this.espUsada.delete(j.id);
+    const comEspecialidade = doChute.length
+      ? this.espNoLance(j, doChute, this.marcadorMaisPerto(j))
+      : 1;
     const habilidade = Math.min(
-      1,
-      (nota(
-        j.d,
-        tipo === "cabeca" ? "precisaoDeCabeca" : distGol > 18 ? "chuteLonge" : "finalizacao",
-      ) /
-        100) *
+      1.1,
+      comEspecialidade *
+        (nota(
+          j.d,
+          tipo === "cabeca" ? "precisaoDeCabeca" : distGol > 18 ? "chuteLonge" : "finalizacao",
+        ) /
+          100) *
         this.noMomento(j),
     );
-    const forca = nota(j.d, tipo === "cabeca" ? "impulsao" : "forcaDoChute") / 100;
+    const forca =
+      (nota(j.d, tipo === "cabeca" ? "impulsao" : "forcaDoChute") / 100) *
+      (distGol > 18 ? 1 + ESP_POR_NIVEL * this.nivelEsp(j, "bomba") : 1);
     const canto = this.rng.chance(0.5) ? 1 : -1;
     const miraY = gol.y + canto * MEIA_BOCA * 0.75;
     const pressao = tipo === "falta" ? 0 : this.pressaoEm(j);
@@ -1839,6 +2103,7 @@ export class PartidaTempoReal {
       y: Math.round(j.corpo.pos.y * 10) / 10,
       penalti: tipo === "penalti",
       assistencia,
+      ...(this.especialidadeDe(j) ? { especialidade: this.especialidadeDe(j) } : {}),
     };
     this.bateuEm = this.t;
     if (Math.abs(alvo.y - MEIO_Y) < MEIA_BOCA && altura(d) < TRAVESSAO && altura(d) >= 0) {
@@ -1862,7 +2127,10 @@ export class PartidaTempoReal {
       const lateral = Math.abs(rx * (alvo.y - j.corpo.pos.y) - ry * (alvo.x - j.corpo.pos.x)) / d;
       if (lateral > (this.arranjo.barreira.includes(o) ? 0.45 : 1.4)) continue;
       if (altura(ao) > 1.75 + 0.35 * (o.v.impulsao / 100)) continue;
-      const chance = this.arranjo.barreira.includes(o) ? 0.85 : 0.25 + 0.35 * (o.v.marcacao / 100);
+      this.espUsada.delete(o.id);
+      const chance =
+        (this.arranjo.barreira.includes(o) ? 0.85 : 0.25 + 0.35 * (o.v.marcacao / 100)) *
+        this.espNoLance(o, "bloqueio", j);
       if (!this.rng.chance(chance)) {
         // Não travou, mas resvalou: a bola muda um pouco de rumo e, se sair pela linha de
         // fundo, é escanteio.
@@ -1909,14 +2177,19 @@ export class PartidaTempoReal {
   private baterPenalti(j: Jogador): void {
     const g = this.times[this.outro(j.lado)].jogadores.find((o) => o.goleiro);
     const gol = this.golQueAtaca(j.lado);
-    const hab = nota(j.d, "finalizacao") / 100;
+    this.espUsada.delete(j.id);
+    const hab = (nota(j.d, "finalizacao") / 100) * this.espNoLance(j, "penaltiFrio", g);
     const canto = this.rng.chance(0.5) ? 1 : -1;
     const fora = this.rng.chance(0.13 - 0.07 * hab);
     const y =
       gol.y + canto * (fora ? MEIA_BOCA + this.rng.float(0.3, 1.2) : this.rng.float(1.2, 3.2));
     const alto = fora && this.rng.chance(0.3) ? this.rng.float(2.6, 3.2) : this.rng.float(0.2, 1.8);
     const qg = g ? (nota(g.d, "reflexo") + nota(g.d, "elasticidade")) / 200 : 0;
-    const acerta = !!g && this.rng.chance(0.38 + 0.25 * (nota(g.d, "penalti") / 100));
+    const acerta =
+      !!g &&
+      this.rng.chance(
+        0.38 + 0.25 * (nota(g.d, "penalti") / 100) + 0.06 * this.nivelEsp(g, "pegadorDePenalti", j),
+      );
     const ladoDoPulo = acerta ? canto : -canto;
     const defende = !fora && acerta && this.rng.chance(0.2 + 0.35 * qg - 0.2 * hab + 0.15);
     const golX = gol.x === 0 ? 0.4 : COMPRIMENTO - 0.4;
@@ -1944,7 +2217,11 @@ export class PartidaTempoReal {
     );
     let quem = j;
     if (rival) {
-      const r = cabeceioDividido(j.v, rival.v, this.rng);
+      const r = cabeceioDividido(
+        this.comEsp(j.v, j, "cabeceador", ["precisaoDeCabeca", "impulsao"], rival),
+        this.comEsp(rival.v, rival, "donoDaArea", ["precisaoDeCabeca", "impulsao", "forca"], j),
+        this.rng,
+      );
       if (r.falta)
         return this.cometerFalta(rival, j, { porTras: false, carrinho: false, atrasado: 0 });
       quem = r.venceu === "ataque" ? j : rival;
@@ -2312,7 +2589,15 @@ export class PartidaTempoReal {
   /** Quem entra pega a vaga e a função de quem sai e entra pelo meio do campo, na lateral. */
   private trocar(time: Time, sai: Jogador, entra: JogadorPartida): void {
     const k = sai.i - (time.lado === "casa" ? 0 : 11);
-    const novo = this.criar(entra, sai.vaga, time.lado, k, null, time.forma);
+    const novo = this.criar(
+      entra,
+      sai.vaga,
+      time.lado,
+      k,
+      null,
+      time.forma,
+      time.individuais[entra.id],
+    );
     novo.goleiro = sai.goleiro;
     novo.corpo.pos = { x: MEIO_X, y: -0.5 };
     time.jogadores[time.jogadores.indexOf(sai)] = novo;
@@ -2470,7 +2755,7 @@ export class PartidaTempoReal {
     const velocidade = Math.hypot(b.vx, b.vy);
     // Dominar bola forte depende do controle.
     const domina = chanceDeVencer(
-      j.v.controle / 100,
+      (j.v.controle / 100) * this.espNoLance(j, "dominio"),
       Math.min(1, velocidade / 22),
       5,
       CALIBRAGEM.dominio,
@@ -2517,6 +2802,8 @@ export class PartidaTempoReal {
     penalti: boolean;
     /** Quem deu o passe para o chute (a assistência, se for gol). */
     assistencia: number | null;
+    /** A especialidade de quem chutou que pesou no chute. */
+    especialidade?: EventoTR["especialidade"];
   } | null = null;
   /** Mapa de calor (segundos de relógio em cada célula, por jogador) e os passes, se pedidos. */
   calor: Record<string, number[]> | null = null;
@@ -2564,6 +2851,9 @@ export class PartidaTempoReal {
     const c = this.chute;
     if (!c) return;
     const um = (n: number) => Math.round(n * 10) / 10;
+    // Na defesa e no bloqueio, a especialidade de quem defendeu; nos outros, a de quem chutou.
+    const defende = tipo === "defesa" || tipo === "bloqueio" || tipo === "penalti-perdido";
+    const especialidade = (defende ? this.especialidadeDe(outro) : undefined) ?? c.especialidade;
     this.evento(tipo, c.lado, this.todos[c.de], {
       ...(outro ? { outro: outro.id } : {}),
       x: c.x,
@@ -2571,8 +2861,12 @@ export class PartidaTempoReal {
       valor: c.xg,
       ...(destino ? { destino: { x: um(destino.x), y: um(destino.y) } } : {}),
       ...(c.penalti ? { penalti: true } : {}),
+      ...(especialidade ? { especialidade } : {}),
     });
   }
+
+  /** Quando quem está com a bola a recebeu (para a finalização de primeira). */
+  private recebeuEm = 0;
 
   /** O último passe certo (para a assistência e o passe decisivo). */
   private ultimoPasse: { de: number; para: number; t: number } | null = null;
@@ -2594,7 +2888,9 @@ export class PartidaTempoReal {
   private alcanceDoGoleiro(g: Jogador): number {
     if (!this.naAreaDe(g)) return 0.9;
     // Bem colocado, o goleiro já cobre mais do gol antes de se mexer.
-    const base = CALIBRAGEM.bracoDoGoleiro + 0.5 * (nota(g.d, "colocacao") / 100);
+    const base =
+      (CALIBRAGEM.bracoDoGoleiro + 0.5 * (nota(g.d, "colocacao") / 100)) *
+      (1 + ESP_POR_NIVEL * this.nivelEsp(g, "goleiroDeSaida"));
     if (!this.chuteContra(g)) return base;
     if (this.penalti) return this.penalti.defende ? 4 : 0;
     const reacao = 0.26 - 0.12 * (nota(g.d, "reflexo") / 100);
@@ -2624,8 +2920,12 @@ export class PartidaTempoReal {
   private defender(g: Jogador): void {
     const b = this.bola;
     const v = Math.hypot(b.vx, b.vy, b.vz);
-    const reflexo = (nota(g.d, "reflexo") + nota(g.d, "elasticidade") + nota(g.d, "encaixe")) / 300;
-    const agarra = chanceDeVencer(reflexo, v / 32, 6, 0.6);
+    const chutador = this.chute ? this.todos[this.chute.de] : undefined;
+    this.espUsada.delete(g.id);
+    const reflexo =
+      ((nota(g.d, "reflexo") + nota(g.d, "elasticidade") + nota(g.d, "encaixe")) / 300) *
+      this.espNoLance(g, "paredao", chutador);
+    const agarra = chanceDeVencer(reflexo * this.espNoLance(g, "maosSeguras"), v / 32, 6, 0.6);
     const chuteDeAdversario = this.ultimoToque !== g.lado;
     const dePenalti = !!this.chute?.penalti;
     // Mergulhando no limite, nem sempre chega: a bola passa.
@@ -2743,6 +3043,9 @@ export class PartidaTempoReal {
         ...(c ? { valor: c.xg } : {}),
         destino: { x: b.x > COMPRIMENTO ? COMPRIMENTO + 1 : -1, y: um(b.y) },
         ...(c?.penalti ? { penalti: true } : {}),
+        ...(c?.especialidade && autor && c.de === autor.i
+          ? { especialidade: c.especialidade }
+          : {}),
         placar: [...this.placar],
       });
       if (autor?.lado === marcou) this.confiar(autor, 0.35);
