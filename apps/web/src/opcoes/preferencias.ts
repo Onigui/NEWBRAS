@@ -9,6 +9,7 @@ export type VelocidadeDoAvanco = "lenta" | "normal" | "rapida";
 export type ExibicaoDaPartida = "principais" | "estendidos" | "inteiro";
 export type VisaoDaPartida = "mini" | "25d" | "classico";
 export type CameraDa25D = "tv" | "alto";
+export type MotorDaPartida = "tempo-real" | "lances";
 
 export interface Preferencias {
   /** Velocidade com que a partida ao vivo começa. */
@@ -37,6 +38,8 @@ export interface Preferencias {
   camera25d: CameraDa25D;
   /** Na 2.5D: a entrada dos times, a saída e a volta do intervalo e o fim de jogo. */
   cenas25d: boolean;
+  /** Motor da partida ao vivo: o novo, em tempo real (padrão), ou o antigo, por lances. */
+  motorPartida: MotorDaPartida;
 }
 
 export const PADRAO: Preferencias = {
@@ -53,6 +56,7 @@ export const PADRAO: Preferencias = {
   visaoPartida: "25d",
   camera25d: "tv",
   cenas25d: true,
+  motorPartida: "tempo-real",
 };
 
 const CHAVE = "newbras:preferencias";

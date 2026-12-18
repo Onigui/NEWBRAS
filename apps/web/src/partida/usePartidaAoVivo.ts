@@ -6,6 +6,11 @@
  * cópia do motor roda 20 segundos de jogo à frente e avisa quando vem um lance; o tempo morto passa
  * rápido e o lance chega perto do tempo real. Os 3, 5 ou 10 minutos continuam sendo o total: o ritmo
  * do tempo morto se ajusta sozinho ao que sobra. "Jogo inteiro" é o ritmo antigo, por igual.
+ *
+ * Motor em tempo real (17p, padrão): a partida acontece de verdade em 10 minutos, então "lenta"
+ * mostra tudo no tempo real (9 segundos do relógio por segundo), "normal" acelera 2 vezes e
+ * "rápida" 3,3. Por lances, os lances passam no tempo real e o tempo morto acelera. A bola voa nos
+ * quadros do motor (com a altura), sem o voo desenhado por cima que o motor por lances precisava.
  */
 import { alturaDoLance } from "./camera25d";
 import { preferencias } from "../opcoes/preferencias";
@@ -18,7 +23,7 @@ import type {
   Quadro,
   ResultadoPartida,
 } from "@newbras/engine";
-import { LARGURA, Partida } from "@newbras/engine";
+import { LARGURA, Partida, PartidaTR } from "@newbras/engine";
 import { t } from "@newbras/textos";
 import { DURACAO_DAS_PLACAS, FATOR_DA_PLACA } from "./Placas";
 
@@ -80,6 +85,13 @@ export function ehLance(ev: Evento, exibicao: Exibicao): boolean {
 
 /** Segundos de jogo por segundo real, já contando que os lances de perigo andam devagar. */
 export const RITMO: Record<Velocidade, number> = { rapida: 50, normal: 28, lenta: 13.5 };
+/**
+ * Motor em tempo real: segundos do relógio por segundo real. Na lenta, o tempo real da ação (os 90
+ * minutos em 10); a normal acelera 2 vezes e a rápida 3,3 (5 e 3 minutos).
+ */
+export const RITMO_TEMPO_REAL: Record<Velocidade, number> = { rapida: 30, normal: 18, lenta: 9 };
+/** Motor em tempo real, por lances: o lance passa no tempo real da ação. */
+const LANCE_TEMPO_REAL = 9;
 export const NOME_VELOCIDADE: Record<Velocidade, string> = {
   rapida: t("Rápida (3 min)"),
   normal: t("Normal (5 min)"),
@@ -116,8 +128,14 @@ const SEGURAR: Partial<Record<Evento["tipo"], number>> = {
   ...DURACAO_DAS_PLACAS,
 };
 
-/** O quadro da tela: posições, bola, quem está com ela e se o goleiro a segura nas mãos. */
-export type Instantaneo = Quadro & { dono: number | null; maos?: boolean };
+/**
+ * O quadro da tela: posições, bola, quem está com ela, se o goleiro a segura nas mãos e (no motor
+ * em tempo real) a altura da bola.
+ */
+export type Instantaneo = Quadro & { dono: number | null; maos?: boolean; altura?: number };
+
+/** A partida ao vivo: o motor em tempo real (padrão) ou o antigo, por lances. */
+export type PartidaAoVivo = Partida | PartidaTR;
 
 /** Quanto tempo (ms reais) o rastro da bola leva para sumir. */
 export const DURACAO_DO_RASTRO = 280;
@@ -156,7 +174,9 @@ export function mergulhoDoGoleiro(
 }
 
 export class ControleAoVivo {
-  readonly partida: Partida;
+  readonly partida: PartidaAoVivo;
+  /** O motor é o novo, em tempo real (a bola voa nos quadros; não há voo desenhado). */
+  readonly tempoReal: boolean;
   anterior: Instantaneo;
   atual: Instantaneo;
   fracao = 0;
@@ -204,7 +224,7 @@ export class ControleAoVivo {
     return this.passos;
   }
   /** Cópia do motor rodando `PREVISAO` segundos à frente. */
-  private futuro: Partida | null = null;
+  private futuro: PartidaAoVivo | null = null;
   /** Trechos de lance, em passos: [início, fim]. */
   private janelas: [number, number][] = [];
   private exibicaoDasJanelas: Exibicao | null = null;
@@ -218,9 +238,12 @@ export class ControleAoVivo {
   private readonly humanos: ReadonlySet<LadoCampo>;
   private readonly nomes: ReadonlyMap<string, string>;
 
-  constructor(opcoes: OpcoesPartida) {
+  constructor(opcoes: OpcoesPartida, tempoReal = preferencias().motorPartida !== "lances") {
+    this.tempoReal = tempoReal;
     // Os mapas de calor e de passes ficam para a tela depois do jogo (16c); não mudam o jogo.
-    this.partida = new Partida({ ...opcoes, gravarMapas: true });
+    this.partida = tempoReal
+      ? new PartidaTR({ ...opcoes, gravarMapas: true })
+      : new Partida({ ...opcoes, gravarMapas: true });
     this.humanos = new Set(LADOS.filter((l) => !opcoes[l].cpu));
     this.nomes = new Map(
       LADOS.flatMap((l) => opcoes[l].jogadores.map((j) => [j.id, j.nome] as const)),
@@ -256,7 +279,7 @@ export class ControleAoVivo {
   /** Ritmo de agora (segundos de jogo por segundo real) na exibição por lances. */
   private ritmoPorLances(velocidade: Velocidade, exibicao: Exibicao): number {
     const n = this.passos;
-    const lance = RITMO_LANCE[velocidade];
+    const lance = this.tempoReal ? LANCE_TEMPO_REAL : RITMO_LANCE[velocidade];
     let dentro = false;
     let distancia = Infinity;
     for (const [a, b] of this.janelas) {
@@ -341,7 +364,9 @@ export class ControleAoVivo {
     const perigo = bola < 25 || bola > 80;
     const ritmo =
       exibicao === "inteiro"
-        ? RITMO[velocidade] * (perigo ? RITMO_PERIGO : 1)
+        ? this.tempoReal
+          ? RITMO_TEMPO_REAL[velocidade]
+          : RITMO[velocidade] * (perigo ? RITMO_PERIGO : 1)
         : this.ritmoPorLances(velocidade, exibicao);
     if (exibicao === "inteiro") this.acelerando = false;
     this.acumulado += (Math.min(250, dt) / 1000) * ritmo;
@@ -391,13 +416,18 @@ export class ControleAoVivo {
           return "pausa";
         }
         // Por lances, segura a tela no que é lance ou tem placa; o resto passa direto.
+        // No motor em tempo real o jogo é contínuo: só as placas (gol, cartão, troca...) seguram.
         const segura = (ev: Evento) =>
           !!SEGURAR[ev.tipo] &&
-          (exibicao === "inteiro" || ev.tipo in DURACAO_DAS_PLACAS || ehLance(ev, exibicao));
+          (this.tempoReal
+            ? ev.tipo in DURACAO_DAS_PLACAS
+            : exibicao === "inteiro" || ev.tipo in DURACAO_DAS_PLACAS || ehLance(ev, exibicao));
         const importante = novos.find(segura);
         if (importante) {
           this.destaque = importante;
-          const chute = novos.find((ev) => ev.destino && ev.x !== undefined && ev.y !== undefined);
+          const chute = this.tempoReal
+            ? undefined
+            : novos.find((ev) => ev.destino && ev.x !== undefined && ev.y !== undefined);
           if (chute?.destino && chute.x !== undefined && chute.y !== undefined) {
             // Mostra o lance como ele foi: a bola sai do pé e só depois vem o "GOL!".
             this.congelado = this.anterior;
@@ -559,6 +589,20 @@ export class ControleAoVivo {
     const [ax, ay] = this.anterior.bola;
     const [bx, by] = this.atual.bola;
     const salto = Math.hypot(bx - ax, by - ay);
+    if (this.tempoReal) {
+      // A altura vem do motor: só interpola entre os dois quadros.
+      const a = this.anterior.altura ?? 0;
+      const b = this.atual.altura ?? 0;
+      return {
+        anterior: this.anterior,
+        atual: this.atual,
+        fracao: this.fracao,
+        destaque: this.destaque,
+        especial: null,
+        altura: salto > 45 || Number.isNaN(salto) ? 0 : a + (b - a) * this.fracao,
+        lance: null,
+      };
+    }
     return {
       anterior: this.anterior,
       atual: this.atual,
