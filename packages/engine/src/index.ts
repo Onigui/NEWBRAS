@@ -15,7 +15,7 @@ export {
 export { convocar, TAMANHO_DA_CONVOCACAO, VAGAS_DA_CONVOCACAO } from "./selecoes/convocacao";
 
 /** Versão do motor. Muda quando o resultado de uma mesma semente pode mudar. */
-export const ENGINE_VERSION = "0.99.0";
+export const ENGINE_VERSION = "1.0.0";
 export {
   CHANCE_DE_AMISTOSO,
   diasDosAmistosos,
@@ -344,3 +344,4 @@ export * as duelosTempoReal from "./tempo-real/duelos";
 export * as formaTempoReal from "./tempo-real/forma";
 export * as personalidadeTempoReal from "./tempo-real/personalidade";
 export * as partidaTempoReal from "./tempo-real/partida";
+export { PartidaTR, simularPartidaTR } from "./tempo-real/oficial";

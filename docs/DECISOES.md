@@ -3820,3 +3820,34 @@ Antes de o motor novo virar o oficial, ele precisava fazer tudo o que o motor de
 São 73 no motor em tempo real.
 
 **Próximo:** a parte 2, a tela (o motor novo vira o oficial).
+
+## 17p, etapa 5 (parte 2): o motor novo vira o oficial na tela (18/12/2026)
+
+A partida ao vivo agora roda no motor em tempo real (`ENGINE_VERSION` 1.0.0), no mini-campo, na 2.5D e no modo clássico.
+
+- **Velocidades:**
+  - lenta mostra a ação no tempo real (9 segundos do relógio por segundo, os 90 minutos em 10);
+  - normal acelera 2 vezes (5 minutos);
+  - rápida acelera 3,3 vezes (3 minutos).
+  - O relógio não desacelera mais perto do gol: a partida já acontece em tempo real.
+- **Por lances:** os lances passam no tempo real da ação e o tempo morto acelera para caber nos 3 ou 5 minutos, com a mesma conta de antes. Na lenta é o mesmo que o jogo inteiro.
+- **A bola voa nos quadros do motor,** com a altura de verdade: passe pelo alto, cruzamento, chute. O voo que a tela desenhava por cima, para o motor por lances, sai. Gol, placar e narração aparecem quando a bola entra de verdade.
+- **O jogo é contínuo:** só as placas seguram a tela (gol, cartão, troca, lesão, acréscimo). Defesa e chute para fora não congelam mais o jogo.
+- **Lesão muscular:** o cansaço e o risco de lesão do jogador (posição, idade, físico, fragilidade e recaída) agora pesam também no motor novo, como no antigo. A pancada da falta pesa pela raiz do risco. No time do técnico, a lesão para o jogo para ele decidir.
+- **O motor antigo fica guardado:** em Opções, "Motor da partida" deixa voltar ao antigo, por lances, para comparar. O padrão é o novo.
+
+**Testes:** 5 novos na tela (`aoVivo.test.ts`). Eles conferem:
+
+- a duração de 3, 5 e 10 minutos com a parada no intervalo;
+- que por lances cabe nos 3 e nos 5 minutos;
+- o placar da tela batendo com os gols, sem voo desenhado, e assistir dando o mesmo jogo que pular;
+- a bola com altura nos quadros;
+- a lesão no time do técnico parando o jogo.
+
+Os testes do motor antigo continuam valendo para ele.
+
+**Ainda nas próximas partes:**
+
+- coletivos em campo reduzido (parte 3);
+- os testes e os números de todo o jogo (parte 4);
+- na 2.5D, o gesto do chute casado com a saída da bola: no motor antigo vinha do voo desenhado; no novo vai ser ajustado vendo a partida.

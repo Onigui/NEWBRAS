@@ -11,6 +11,7 @@ import {
   usePreferencias,
   type ExibicaoDaPartida,
   type VelocidadeDaPartida,
+  type MotorDaPartida,
   type VelocidadeDoAvanco,
 } from "./preferencias";
 import { NOME_EXIBICAO } from "../partida/usePartidaAoVivo";
@@ -64,6 +65,23 @@ export function Opcoes() {
                   {NOME_EXIBICAO[v]}
                 </option>
               ))}
+            </select>
+          </Campo>
+          <Campo
+            rotulo={t("Motor da partida")}
+            dica={t(
+              "O novo joga em tempo real: cada jogador decide e corre de verdade. O antigo, por lances, fica guardado para comparar.",
+            )}
+          >
+            <select
+              className={estiloCampo}
+              value={p.motorPartida}
+              onChange={(e) =>
+                mudarPreferencias({ motorPartida: e.target.value as MotorDaPartida })
+              }
+            >
+              <option value="tempo-real">{t("Tempo real (novo)")}</option>
+              <option value="lances">{t("Por lances (antigo)")}</option>
             </select>
           </Campo>
           <Campo

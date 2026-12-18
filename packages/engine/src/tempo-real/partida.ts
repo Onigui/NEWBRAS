@@ -571,11 +571,14 @@ export class PartidaTempoReal {
 
   /** Sorteio do dia de cada um, à parte, para não mexer no resto da partida. */
   private readonly rngDoDia: Rng;
+  /** Sorteio da lesão muscular (do cansaço), também à parte. */
+  private readonly rngDoCorpo: Rng;
   private readonly neutro: boolean;
 
   constructor(opcoes: OpcoesTempoReal) {
     this.rng = new Rng(`tr:${opcoes.semente}`);
     this.rngDoDia = new Rng(`tr:${opcoes.semente}:dia`);
+    this.rngDoCorpo = new Rng(`tr:${opcoes.semente}:corpo`);
     this.neutro = !!opcoes.neutro;
     this.desempate = opcoes.desempate ?? "nenhum";
     this.agregado = opcoes.agregado ?? [0, 0];
@@ -1159,6 +1162,16 @@ export class PartidaTempoReal {
     for (const j of this.todos) {
       if (j.expulso) continue;
       cansar(j.corpo, j.folego, j.recuperacao);
+      // Lesão muscular: o cansaço e o risco (posição, idade, físico, fragilidade e recaída) pesam
+      // inteiros, como no motor de lances.
+      if (
+        !j.lesionado &&
+        !parado &&
+        this.rngDoCorpo.chance(6e-6 * (j.dados.risco ?? 1) * (1.2 - (j.corpo.energia ?? 1)) ** 2)
+      ) {
+        if (this.cobranca === null) this.pararPorLesao(j);
+        else this.lesionar(j);
+      }
       j.feitos.distancia += Math.hypot(j.corpo.vel.x, j.corpo.vel.y) * PASSO;
       if (this.calor) this.esquentar(j);
       // A confiança volta devagar para zero (meia-vida de uns 4 minutos de jogo).
@@ -2428,7 +2441,14 @@ export class PartidaTempoReal {
         (qj.x > 60 ? 0.05 : 0);
       if (this.rng.chance(gravidade)) cartao = "amarelo";
     }
-    if (this.rng.chance(0.012 * (1 + (jeito.carrinho ? 1.5 : 0) + (jeito.porTras ? 0.5 : 0))))
+    // A pancada machuca mais quem tem risco alto (pesa pela raiz, como no motor de lances).
+    if (
+      this.rng.chance(
+        0.012 *
+          (1 + (jeito.carrinho ? 1.5 : 0) + (jeito.porTras ? 0.5 : 0)) *
+          Math.sqrt(j.dados.risco ?? 1),
+      )
+    )
       this.lesionar(j);
     if (
       !penalti &&

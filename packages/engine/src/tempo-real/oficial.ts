@@ -115,6 +115,8 @@ export class PartidaTR {
   private lidos = 0;
   private readonly quadros: Quadro[] = [];
   private ultimoMinuto = 0;
+  /** Segundo de jogo (do motor) até onde já pediram para andar. */
+  private alvo = 0;
   /** Sem técnico na tela (simulação): o gatilho troca o plano direto. */
   private semTecnicoNaTela = false;
 
@@ -235,8 +237,10 @@ export class PartidaTR {
   /** Anda `segundos` do relógio (cada segundo do relógio é 1/9 de segundo de jogo na tela). */
   avancar(segundos: number): Evento[] {
     const antes = this.eventosRegistrados.length;
-    const alvo = this.motor.t + segundos / RELOGIO - 1e-9;
-    while (this.motor.t < alvo && !this.motor.terminada) {
+    // O relógio pedido acumula: o motor anda de 0,1 em 0,1 s (0,9 s do relógio) e fica sempre no
+    // passo mais perto do pedido, sem adiantar.
+    this.alvo += segundos / RELOGIO;
+    while (this.motor.t + 0.05 < this.alvo && !this.motor.terminada) {
       const segundoAntes = this.tempo;
       this.motor.avancar(0.1);
       this.lerEventos();
