@@ -131,6 +131,7 @@ export class PartidaTR {
       ...(opcoes.desempate ? { desempate: opcoes.desempate } : {}),
       ...(opcoes.agregado ? { agregado: opcoes.agregado } : {}),
       ...(opcoes.gravarMapas ? { gravarMapas: true } : {}),
+      ...(opcoes.formato ? { formato: opcoes.formato } : {}),
     });
     if (opcoes.substituicoes !== undefined) this.motor.maxTrocas = opcoes.substituicoes;
     const comando = (lado: LadoCampo): Comando => {

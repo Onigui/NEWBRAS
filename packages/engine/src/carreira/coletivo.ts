@@ -15,7 +15,7 @@ import { marcar } from "@newbras/textos";
 import { FORMACOES } from "../partida/formacoes";
 import { FORMACOES_REDUZIDAS, FORMATOS, type TipoDeColetivo } from "../partida/formatos";
 import { escalacaoAutomatica } from "../partida/escalacao";
-import { simularPartida } from "../partida/motor";
+import { simularPartidaTR } from "../tempo-real/oficial";
 import type { JogadorPartida, OpcoesPartida, TimePartida } from "../partida/tipos";
 import { Rng } from "../rng";
 import {
@@ -185,7 +185,7 @@ export function jogosDoTreino(c: Carreira, mundo: Mundo): TreinoEmJogo | undefin
   timesDoDia(c, disponiveis, titulares, formato).forEach((times, k) => {
     const opcoes = opcoesDoJogoDoTreino(c, mundo, formato, times, k);
     if (!opcoes) return;
-    const r = simularPartida(opcoes);
+    const r = simularPartidaTR(opcoes);
     const destaques = r.jogadores
       .filter((j) => j.minutos > 0)
       .sort((a, b) => b.nota - a.nota || (a.id < b.id ? -1 : 1))
