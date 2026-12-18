@@ -6,6 +6,11 @@
  * atributos, pela tática e pelo jeito dele; sem a bola, cada um vai para o seu lugar, pressiona,
  * corta o passe ou disputa.
  *
+ * Etapa 3: bola parada e regras — pênalti, barreira, escanteio com gente na área, lateral com a
+ * mão, tiro de meta, tiro livre indireto, vantagem, cartões e expulsão, cobrança rápida, bola ao
+ * chão depois de lesão, os 8 segundos do goleiro (escanteio para o adversário), recuo que o
+ * goleiro não pega com a mão, cabeceio e substituições na parada.
+ *
  * Ainda fora do jogo: a calibração dos números é a etapa 4 e a troca é a etapa 5. Toda sorte
  * passa pelo `Rng` (mesma semente, mesma partida).
  */
@@ -18,6 +23,7 @@ import { normalizarTatica, type Instrucoes } from "../partida/tatica";
 import { Rng } from "../rng";
 import {
   arrancada,
+  cabeceioDividido,
   chanceDeVencer,
   conducao,
   desarme,
@@ -55,6 +61,11 @@ const MEIO_Y = LARGURA / 2;
 /** O gol: traves em y = 34 ± 3,66, travessão a 2,44 m. */
 const MEIA_BOCA = 3.66;
 const TRAVESSAO = 2.44;
+/** Substituições por time (regra atual). */
+export const MAX_TROCAS = 5;
+
+export type TipoDeCobranca =
+  "saida" | "lateral" | "escanteio" | "meta" | "falta" | "indireto" | "penalti" | "bola-ao-chao";
 
 export interface Jogador {
   id: string;
@@ -63,6 +74,7 @@ export interface Jogador {
   /** Índice na lista de 22 (casa de 0 a 10, fora de 11 a 21). */
   i: number;
   goleiro: boolean;
+  posicao: JogadorPartida["posicao"];
   vaga: Vaga;
   papel: PapelEmCampo;
   comp: Comportamento;
@@ -75,6 +87,9 @@ export interface Jogador {
   recuperacao: number;
   /** Até quando fica sem conseguir agir (depois de perder uma disputa, de cair). */
   atordoadoAte: number;
+  amarelos: number;
+  expulso: boolean;
+  lesionado: boolean;
 }
 
 export type TipoDeEventoTR =
@@ -89,6 +104,14 @@ export type TipoDeEventoTR =
   | "tiro-de-meta"
   | "desarme"
   | "drible"
+  | "penalti"
+  | "cartao-amarelo"
+  | "cartao-vermelho"
+  | "vantagem"
+  | "lesao"
+  | "bola-ao-chao"
+  | "oito-segundos"
+  | "substituicao"
   | "intervalo"
   | "fim";
 
@@ -99,6 +122,8 @@ export interface EventoTR {
   tipo: TipoDeEventoTR;
   lado: LadoCampo;
   jogador?: string;
+  /** Na substituição: quem entra (`jogador` é quem sai). */
+  entra?: string;
 }
 
 export interface EstatisticasTR {
@@ -112,6 +137,9 @@ export interface EstatisticasTR {
   impedimentos: number;
   desarmes: number;
   dribles: number;
+  amarelos: number;
+  vermelhos: number;
+  penaltis: number;
   /** Segundos com a bola. */
   posse: number;
 }
@@ -127,6 +155,9 @@ const estatisticasVazias = (): EstatisticasTR => ({
   impedimentos: 0,
   desarmes: 0,
   dribles: 0,
+  amarelos: 0,
+  vermelhos: 0,
+  penaltis: 0,
   posse: 0,
 });
 
@@ -139,6 +170,10 @@ export interface QuadroTR {
   bola: [number, number, number];
   dono: number | null;
   placar: [number, number];
+  /** Quem está em campo (o expulso sai). */
+  emCampo: boolean[];
+  /** O goleiro está com a bola nas mãos. */
+  maos: boolean;
 }
 
 interface Time {
@@ -146,6 +181,17 @@ interface Time {
   jogadores: Jogador[];
   inst: Instrucoes;
   est: EstatisticasTR;
+  reservas: JogadorPartida[];
+  trocas: number;
+  pedidas: { sai: string; entra: string }[];
+}
+
+export interface OpcoesTempoReal {
+  semente: string;
+  casa: TimePartida;
+  fora: TimePartida;
+  /** Times que trocam sozinhos (cansados e lesionados), como o computador. */
+  trocasAutomaticas?: LadoCampo[];
 }
 
 const nota = (d: Detalhes, k: string, padrao = 50) => (d as Record<string, number>)[k] ?? padrao;
@@ -190,9 +236,27 @@ export class PartidaTempoReal {
   ultimoJogador: number | null = null;
   /** Time com a posse (a bola pode estar viajando num passe dele). */
   posse: LadoCampo = "casa";
-  /** Até quando a bola fica parada (reinício) e quem cobra. */
+  /** Até quando a bola fica parada (reinício). */
   private paradaAte = 0;
-  private cobrador: number | null = null;
+  /** A cobrança que vai sair quando a parada terminar. */
+  cobranca: { tipo: TipoDeCobranca; lado: LadoCampo; ponto: Vetor; cobrador: number } | null = null;
+  /** Quem vai para onde na bola parada (escanteio e barreira). */
+  private arranjo: { cabeceadores: Jogador[]; marcadores: Jogador[]; barreira: Jogador[] } = {
+    cabeceadores: [],
+    marcadores: [],
+    barreira: [],
+  };
+  /** Desde quando o goleiro está com a bola nas mãos (os 8 segundos). */
+  maosDesde: number | null = null;
+  /** Lateral, tiro de meta e escanteio não têm impedimento. */
+  private semImpedimento = false;
+  /** Cartões da vantagem, mostrados na próxima parada. */
+  private cartoesPendentes: { j: Jogador; tipo: "amarelo" | "vermelho" }[] = [];
+  /** Quando entram as substituições pedidas (1 s depois de a bola parar). */
+  private trocasEm: number | null = null;
+  private readonly trocasAutomaticas: ReadonlySet<LadoCampo>;
+  /** O pênalti batido: se o goleiro defende e para onde ele pula. */
+  private penalti: { defende: boolean; mergulho: Vetor } | null = null;
   /** Passe em andamento: para quem (para o impedimento e a estatística). */
   private passe: { de: number; para: number } | null = null;
   /** Quando o dono decide de novo. */
@@ -208,8 +272,9 @@ export class PartidaTempoReal {
     this.contagens[k] = (this.contagens[k] ?? 0) + 1;
   }
 
-  constructor(opcoes: { semente: string; casa: TimePartida; fora: TimePartida }) {
+  constructor(opcoes: OpcoesTempoReal) {
     this.rng = new Rng(`tr:${opcoes.semente}`);
+    this.trocasAutomaticas = new Set(opcoes.trocasAutomaticas ?? []);
     this.times = {
       casa: this.montar("casa", opcoes.casa),
       fora: this.montar("fora", opcoes.fora),
@@ -233,6 +298,12 @@ export class PartidaTempoReal {
       jogadores,
       inst: normalizarTatica(dados.tatica).instrucoes,
       est: estatisticasVazias(),
+      reservas: dados.escalacao.reservas.flatMap((id) => {
+        const j = porId.get(id);
+        return j ? [j] : [];
+      }),
+      trocas: 0,
+      pedidas: [],
     };
   }
 
@@ -259,6 +330,7 @@ export class PartidaTempoReal {
       lado,
       i: (lado === "casa" ? 0 : 11) + k,
       goleiro: vaga.posicao === "G",
+      posicao: j.posicao,
       vaga,
       papel,
       comp: COMPORTAMENTO[papel.funcao],
@@ -284,6 +356,9 @@ export class PartidaTempoReal {
       folego: nota(d, "folego"),
       recuperacao: nota(d, "recuperacao"),
       atordoadoAte: 0,
+      amarelos: 0,
+      expulso: false,
+      lesionado: false,
     };
   }
 
@@ -330,6 +405,8 @@ export class PartidaTempoReal {
       bola: [this.bola.x, this.bola.y, this.bola.z],
       dono: this.dono,
       placar: [...this.placar],
+      emCampo: this.todos.map((j) => !j.expulso),
+      maos: this.maosDesde !== null,
     };
   }
 
@@ -338,6 +415,7 @@ export class PartidaTempoReal {
   /** Todos nos lugares da formação, no próprio campo, e a bola no meio com quem sai. */
   private saidaDeBola(lado: LadoCampo): void {
     for (const j of this.todos) {
+      if (j.expulso) continue;
       const base = { x: Math.min(j.vaga.x * 0.48, MEIO_X - 1.5), y: j.vaga.y };
       j.corpo.pos = this.q(j.lado, base);
       j.corpo.vel = { x: 0, y: 0 };
@@ -346,25 +424,48 @@ export class PartidaTempoReal {
       this.times[lado].jogadores.find((j) => j.vaga.posicao === "A") ??
       this.times[lado].jogadores.at(-1)!;
     quem.corpo.pos = this.q(lado, { x: MEIO_X - 0.5, y: MEIO_Y });
+    this.limparLance();
     this.bola = { x: MEIO_X, y: MEIO_Y, z: 0, vx: 0, vy: 0, vz: 0, efeito: 0 };
     this.darBola(quem);
     this.paradaAte = this.t + 1.5;
-    this.cobrador = quem.i;
+    this.cobranca = { tipo: "saida", lado, ponto: { x: MEIO_X, y: MEIO_Y }, cobrador: quem.i };
+    this.arranjo = { cabeceadores: [], marcadores: [], barreira: [] };
+    this.aplicarCartoesPendentes();
+    this.agendarTrocas();
   }
 
-  /** Bola parada num ponto para o time cobrar: o mais perto do time vai até ela e cobra. */
-  private reinicio(lado: LadoCampo, ponto: Vetor, espera = 2): void {
+  private limparLance(): void {
+    this.chute = null;
+    this.penalti = null;
+    this.passe = null;
+    this.maosDesde = null;
+    this.semImpedimento = false;
+  }
+
+  /** A área de pênalti do time (a que ele defende). */
+  private naArea(lado: LadoCampo, p: Vetor): boolean {
+    const q = this.q(lado, p);
+    return q.x < 16.5 && Math.abs(q.y - MEIO_Y) < 20.16;
+  }
+
+  /**
+   * Bola parada num ponto para o time cobrar. Quem cobra depende do lance: o goleiro no tiro de
+   * meta, o melhor finalizador no pênalti, o melhor cruzador no escanteio, o melhor chutador na
+   * falta perto do gol; nos outros, o mais perto. Os adversários ficam a 9,15 m (4 m na bola ao
+   * chão, 2 m no lateral).
+   */
+  private reinicio(lado: LadoCampo, ponto: Vetor, tipo: TipoDeCobranca, espera = 2): void {
+    this.limparLance();
     this.bola = { x: ponto.x, y: ponto.y, z: 0, vx: 0, vy: 0, vz: 0, efeito: 0 };
-    const goleiro = this.times[lado].jogadores.find((j) => j.goleiro);
-    const doGol = Math.abs(this.q(lado, ponto).x - 5.5) < 0.1;
-    const quem = doGol && goleiro ? goleiro : this.maisPerto(lado, ponto, false);
-    quem.corpo.pos = { x: ponto.x - (this.atacaParaDireita(lado) ? 0.6 : -0.6), y: ponto.y };
+    const quem = this.cobradorPara(lado, ponto, tipo);
+    const atras = this.atacaParaDireita(lado) ? -0.6 : 0.6;
+    quem.corpo.pos = { x: ponto.x + atras, y: ponto.y };
     quem.corpo.vel = { x: 0, y: 0 };
-    // Adversários a pelo menos 9,15 m (falta, escanteio) do ponto.
+    const raio = tipo === "bola-ao-chao" ? 4 : tipo === "lateral" ? 2 : 9.15;
     for (const o of this.times[this.outro(lado)].jogadores) {
       const d = Math.hypot(o.corpo.pos.x - ponto.x, o.corpo.pos.y - ponto.y);
-      if (d < 9.15 && !o.goleiro) {
-        const k = 9.4 / Math.max(0.1, d);
+      if (d < raio && !o.goleiro) {
+        const k = (raio + 0.25) / Math.max(0.1, d);
         o.corpo.pos = {
           x: Math.max(0.5, Math.min(COMPRIMENTO - 0.5, ponto.x + (o.corpo.pos.x - ponto.x) * k)),
           y: Math.max(0.5, Math.min(LARGURA - 0.5, ponto.y + (o.corpo.pos.y - ponto.y) * k)),
@@ -372,8 +473,123 @@ export class PartidaTempoReal {
       }
     }
     this.darBola(quem);
-    this.paradaAte = this.t + espera;
-    this.cobrador = quem.i;
+    this.cobranca = { tipo, lado, ponto: { ...ponto }, cobrador: quem.i };
+    this.montarArranjo();
+    // Escanteio, barreira e pênalti esperam todos chegarem ao lugar (correndo, até 12 s).
+    let chegada = 0;
+    for (const j of this.todos) {
+      if (j.expulso) continue;
+      const alvo = this.alvoNaParada(j);
+      if (alvo) chegada = Math.max(chegada, 0.8 + dist(j.corpo.pos, alvo) / 5.5);
+    }
+    this.paradaAte = this.t + Math.max(espera, Math.min(12, chegada));
+    this.aplicarCartoesPendentes();
+    this.agendarTrocas();
+  }
+
+  private cobradorPara(lado: LadoCampo, ponto: Vetor, tipo: TipoDeCobranca): Jogador {
+    const time = this.times[lado].jogadores;
+    const goleiro = time.find((j) => j.goleiro);
+    const linha = time.filter((j) => !j.goleiro);
+    const melhor = (f: (j: Jogador) => number) =>
+      linha.reduce((a, b) => (f(b) > f(a) ? b : a), linha[0]!);
+    if (tipo === "meta" && goleiro) return goleiro;
+    if (tipo === "bola-ao-chao" && goleiro && this.naArea(lado, ponto)) return goleiro;
+    if (tipo === "penalti") return melhor((j) => nota(j.d, "finalizacao"));
+    if (tipo === "escanteio") return melhor((j) => nota(j.d, "cruzamento") + nota(j.d, "efeito"));
+    if (tipo === "falta" && dist(ponto, this.golQueAtaca(lado)) < 32)
+      return melhor((j) => nota(j.d, "chuteLonge") + nota(j.d, "efeito"));
+    return this.maisPerto(lado, ponto, false);
+  }
+
+  /** Escanteio: quem sobe para cabecear e quem marca. Falta perto do gol: quem faz a barreira. */
+  private montarArranjo(): void {
+    const c = this.cobranca!;
+    const cabeceio = (j: Jogador) => j.v.precisaoDeCabeca + j.v.impulsao;
+    const porCabeceio = (a: Jogador, b: Jogador) => cabeceio(b) - cabeceio(a);
+    const atacantes = this.times[c.lado].jogadores.filter((j) => !j.goleiro && j.i !== c.cobrador);
+    const defensores = this.times[this.outro(c.lado)].jogadores.filter((j) => !j.goleiro);
+    this.arranjo = { cabeceadores: [], marcadores: [], barreira: [] };
+    if (c.tipo === "escanteio") {
+      // Sobem os bons de cabeça, mas quem está muito longe (não chegaria a tempo) fica.
+      const area = this.golQueAtaca(c.lado);
+      const sobe = (j: Jogador) => cabeceio(j) - 1.2 * Math.max(0, dist(j.corpo.pos, area) - 45);
+      this.arranjo.cabeceadores = [...atacantes].sort((a, b) => sobe(b) - sobe(a)).slice(0, 5);
+      this.arranjo.marcadores = [...defensores].sort(porCabeceio).slice(0, 6);
+    }
+    if (c.tipo === "falta" || c.tipo === "indireto") {
+      const d = dist(c.ponto, this.golQueAtaca(c.lado));
+      const n = d < 20 ? 5 : d < 25 ? 4 : d < 30 ? 3 : d < 34 ? 2 : 0;
+      const centro = this.centroDaBarreira();
+      this.arranjo.barreira = [...defensores]
+        .sort((a, b) => dist(a.corpo.pos, centro) - dist(b.corpo.pos, centro))
+        .slice(0, n);
+    }
+  }
+
+  private centroDaBarreira(): Vetor {
+    const c = this.cobranca!;
+    const gol = this.golQueAtaca(c.lado);
+    const d = dist(c.ponto, gol) || 1;
+    return {
+      x: c.ponto.x + ((gol.x - c.ponto.x) / d) * 9.15,
+      y: c.ponto.y + ((gol.y - c.ponto.y) / d) * 9.15,
+    };
+  }
+
+  /** Onde cada um fica na bola parada (null: segue a tática). */
+  private alvoNaParada(j: Jogador): Vetor | null {
+    const c = this.cobranca;
+    if (!c || j.i === c.cobrador) return null;
+    const A = c.lado;
+    const ataca = j.lado === A;
+    const q = this.q(A, j.corpo.pos);
+    if (c.tipo === "penalti") {
+      if (j.goleiro) return ataca ? null : this.q(A, { x: COMPRIMENTO - 0.3, y: MEIO_Y });
+      // Fora da área e da meia-lua, atrás da linha da bola.
+      return this.q(A, { x: Math.max(66, Math.min(q.x, 84)), y: q.y });
+    }
+    if (c.tipo === "escanteio") {
+      const perto = this.q(A, c.ponto).y < MEIO_Y ? -1 : 1;
+      const lugares = [
+        { x: 101.5, y: MEIO_Y + perto * 3.5 },
+        { x: 100.5, y: MEIO_Y - perto * 3 },
+        { x: 95, y: MEIO_Y },
+        { x: 97, y: MEIO_Y - perto * 6 },
+        { x: 88, y: MEIO_Y + perto * 4 },
+      ];
+      if (ataca) {
+        const k = this.arranjo.cabeceadores.indexOf(j);
+        return k >= 0 ? this.q(A, lugares[k]!) : null;
+      }
+      if (j.goleiro) return this.q(A, { x: COMPRIMENTO - 0.6, y: MEIO_Y + perto * 0.8 });
+      const k = this.arranjo.marcadores.indexOf(j);
+      const marcado = this.arranjo.cabeceadores[k];
+      // Cada marcador fica entre o seu atacante e o gol; o sexto, na primeira trave.
+      if (marcado && !marcado.expulso) {
+        const p = this.q(A, marcado.corpo.pos);
+        return this.q(A, { x: Math.min(104.5, p.x + 0.8), y: p.y });
+      }
+      if (k === 5) return this.q(A, { x: 104.3, y: MEIO_Y + perto * 3.4 });
+      return null;
+    }
+    if ((c.tipo === "falta" || c.tipo === "indireto") && !ataca) {
+      const k = this.arranjo.barreira.indexOf(j);
+      if (k < 0) return null;
+      const centro = this.centroDaBarreira();
+      const dx = centro.x - c.ponto.x;
+      const dy = centro.y - c.ponto.y;
+      const n = Math.hypot(dx, dy) || 1;
+      // A barreira cobre o canto do lado da bola; o goleiro fica com o outro.
+      const golY = this.golQueAtaca(A).y;
+      const ladoDaBola = Math.sign(c.ponto.y - golY) || 1;
+      const sinal = Math.sign((dx / n) * ladoDaBola) || 1;
+      const ux = (-dy / n) * sinal;
+      const uy = (dx / n) * sinal;
+      const passo = (k - (this.arranjo.barreira.length - 1) / 2) * 0.65 + 0.5;
+      return { x: centro.x + ux * passo, y: centro.y + uy * passo };
+    }
+    return null;
   }
 
   private maisPerto(lado: LadoCampo, p: Vetor, comGoleiro: boolean): Jogador {
@@ -390,7 +606,8 @@ export class PartidaTempoReal {
     return melhor;
   }
 
-  private darBola(j: Jogador): void {
+  private darBola(j: Jogador, maos = false): void {
+    this.maosDesde = maos ? this.t : null;
     if (this.posse !== j.lado) this.posseMudouEm = this.t;
     this.dono = j.i;
     this.posse = j.lado;
@@ -414,9 +631,13 @@ export class PartidaTempoReal {
   }
 
   private passo(): void {
+    if (this.trocasEm !== null && this.t >= this.trocasEm) this.fazerTrocas();
     const parado = this.t < this.paradaAte;
     if (!parado) {
-      if (this.dono !== null) this.agirComBola(this.todos[this.dono]!);
+      if (this.cobranca) this.cobrar();
+      else if (this.dono !== null && this.maosDesde !== null && this.t - this.maosDesde > 8)
+        this.oitoSegundos(this.todos[this.dono]!);
+      else if (this.dono !== null) this.agirComBola(this.todos[this.dono]!);
       else this.bolaSolta();
     }
     this.moverTodos(parado);
@@ -434,7 +655,7 @@ export class PartidaTempoReal {
       moverBola(this.bola);
       this.verificarSaida();
     }
-    for (const j of this.todos) cansar(j.corpo, j.folego, j.recuperacao);
+    for (const j of this.todos) if (!j.expulso) cansar(j.corpo, j.folego, j.recuperacao);
     this.t = Math.round((this.t + PASSO) * 10) / 10;
     if (this.periodo === 1 && this.t >= SEGUNDOS_POR_TEMPO && !parado) {
       this.periodo = 2;
@@ -442,6 +663,11 @@ export class PartidaTempoReal {
       // No intervalo, todos recuperam parte da energia.
       for (const j of this.todos)
         j.corpo.energia = Math.min(1, (j.corpo.energia ?? 1) + 0.12 * (0.5 + j.recuperacao / 100));
+      // No intervalo também dá para trocar.
+      this.trocasAutomaticasAgora();
+      for (const lado of ["casa", "fora"] as const)
+        if (this.times[lado].pedidas.length) this.trocasEm = this.t;
+      if (this.trocasEm !== null) this.fazerTrocas();
       this.saidaDeBola("fora");
     } else if (this.t >= 2 * SEGUNDOS_POR_TEMPO && !parado) {
       this.terminada = true;
@@ -497,8 +723,12 @@ export class PartidaTempoReal {
         }
         let alvo: Vetor;
         let ritmo: Ritmo;
-        if (j.goleiro && this.chuteContra(j)) {
-          alvo = this.destinoDoChute(j);
+        const naParada = parado ? this.alvoNaParada(j) : null;
+        if (naParada) {
+          alvo = naParada;
+          ritmo = dist(j.corpo.pos, naParada) > 3 ? "correr" : "andar";
+        } else if (j.goleiro && this.chuteContra(j)) {
+          alvo = this.penalti ? this.penalti.mergulho : this.destinoDoChute(j);
           ritmo = "pique";
         } else if (caca.has(j.i)) {
           const r = quemChegaPrimeiro([j.corpo], this.bola, 4);
@@ -532,7 +762,11 @@ export class PartidaTempoReal {
         this.dentro(j.corpo);
       }
     }
-    if (dono && !parado) this.conduzir(dono);
+    if (dono && !parado && this.maosDesde !== null) {
+      // Com a bola nas mãos, o goleiro anda até a frente da área para repor.
+      const q = this.q(dono.lado, dono.corpo.pos);
+      moverCorpo(dono.corpo, this.q(dono.lado, { x: Math.min(14.5, q.x + 3), y: q.y }), "andar");
+    } else if (dono && !parado) this.conduzir(dono);
     else if (dono) moverCorpo(dono.corpo, dono.corpo.pos, "parado");
   }
 
@@ -590,8 +824,8 @@ export class PartidaTempoReal {
   }
 
   private agirComBola(j: Jogador): void {
-    // Disputas: quem pressiona colado tenta o desarme.
-    for (const o of this.times[this.outro(j.lado)].jogadores) {
+    // Disputas: quem pressiona colado tenta o desarme (o goleiro com a bola nas mãos, não).
+    for (const o of this.maosDesde !== null ? [] : this.times[this.outro(j.lado)].jogadores) {
       if (o.goleiro || o.atordoadoAte > this.t) continue;
       if (dist(o.corpo.pos, j.corpo.pos) > 1.3) continue;
       if ((this.proximoBote.get(o.i) ?? 0) > this.t) continue;
@@ -605,25 +839,26 @@ export class PartidaTempoReal {
       const porTras = dist(o.corpo.pos, golDele) > dist(j.corpo.pos, golDele) + 0.5;
       const vj = Math.hypot(j.corpo.vel.x, j.corpo.vel.y);
       const vo = Math.hypot(o.corpo.vel.x, o.corpo.vel.y);
-      const r = desarme(j.v, o.v, this.rng, {
+      const jeito = {
         porTras,
         atrasado: Math.max(0, (vj - vo) / 6),
         carrinho: o.v.carrinho > 70 && this.rng.chance(0.2),
-      });
+      };
+      const r = desarme(j.v, o.v, this.rng, jeito);
       j.corpo.vel.x *= r.velocidadeAtaque;
       j.corpo.vel.y *= r.velocidadeAtaque;
       o.corpo.vel.x *= r.velocidadeDefesa;
       o.corpo.vel.y *= r.velocidadeDefesa;
-      if (r.falta) {
-        this.times[o.lado].est.faltas++;
-        this.evento("falta", o.lado, o);
-        this.reinicio(j.lado, { x: this.bola.x, y: this.bola.y }, 3);
-        return;
-      }
+      if (r.falta) return this.cometerFalta(o, j, jeito);
       if (r.venceu === "defesa") {
         this.times[o.lado].est.desarmes++;
         this.evento("desarme", o.lado, o);
         j.atordoadoAte = this.t + 0.6;
+        // Às vezes quem perdeu a bola se machuca sem falta: o juiz para e é bola ao chão.
+        if (this.rng.chance(jeito.carrinho ? 0.012 : 0.004)) {
+          this.darBola(o);
+          return this.pararPorLesao(j);
+        }
         // Às vezes fica com a bola, às vezes ela sobra.
         if (this.rng.chance(0.55)) this.darBola(o);
         else this.soltar(j, o);
@@ -654,6 +889,7 @@ export class PartidaTempoReal {
 
   /** Quem está com a bola decide: chutar, cruzar, passar, driblar ou seguir conduzindo. */
   private decidir(j: Jogador): void {
+    if (j.goleiro && this.maosDesde !== null) return this.reporComAMao(j);
     const q = this.q(j.lado, j.corpo.pos);
     const gol = this.golQueAtaca(j.lado);
     const distGol = dist(j.corpo.pos, gol);
@@ -692,13 +928,10 @@ export class PartidaTempoReal {
           this.decideEm = this.t + 0.6;
           return;
         }
+        if (r.falta)
+          return this.cometerFalta(marcador, j, { porTras: false, carrinho: false, atrasado: 0 });
         this.times[marcador.lado].est.desarmes++;
         j.atordoadoAte = this.t + 0.6;
-        if (r.falta) {
-          this.times[marcador.lado].est.faltas++;
-          this.evento("falta", marcador.lado, marcador);
-          return this.reinicio(j.lado, { x: this.bola.x, y: this.bola.y }, 3);
-        }
         return this.darBola(marcador);
       }
     }
@@ -730,7 +963,10 @@ export class PartidaTempoReal {
   }
 
   /** O melhor passe: para cada companheiro, para o pé ou em profundidade; quem chega primeiro decide. */
-  private melhorPasse(j: Jogador): {
+  private melhorPasse(
+    j: Jogador,
+    alcance = 55,
+  ): {
     para: Jogador;
     alvo: Vetor;
     valor: number;
@@ -767,7 +1003,7 @@ export class PartidaTempoReal {
       }
       for (const op of opcoes) {
         const d = dist(j.corpo.pos, op.alvo);
-        if (d < 4 || d > 55) continue;
+        if (d < 4 || d > alcance) continue;
         const peloAlto = d > 32 || (op.profundidade && d > 22);
         // Quem está impedido não é procurado: o passador vê (quem tem pouca visão às vezes erra).
         const dq = this.q(j.lado, c.corpo.pos);
@@ -822,22 +1058,34 @@ export class PartidaTempoReal {
     };
   }
 
+  /** Quem recebe está impedido na hora do passe? (lateral, tiro de meta e escanteio, nunca). */
+  private marcarImpedimento(j: Jogador, para: Jogador): void {
+    if (this.semImpedimento) {
+      this.semImpedimento = false;
+      this.estavaImpedido = false;
+      return;
+    }
+    const xs = this.times[this.outro(j.lado)].jogadores.map((o) => this.q(j.lado, o.corpo.pos).x);
+    const rq = this.q(j.lado, para.corpo.pos);
+    this.estavaImpedido = impedido(rq.x, this.q(j.lado, j.corpo.pos).x, xs, MEIO_X);
+    if (this.estavaImpedido) this.d("imp-direto");
+  }
+
   private passar(
     j: Jogador,
     alvo: Vetor,
     para: Jogador,
     peloAlto: boolean,
     profundidade: boolean,
+    arremesso = false,
   ): void {
     // Impedimento na hora do passe. Na bola em profundidade, quem lê a linha sai no tempo certo
     // (e ganha uns metros); quem lê mal sai antes e fica impedido.
     const adversarios = this.times[this.outro(j.lado)].jogadores;
-    const xs = adversarios.map((o) => this.q(j.lado, o.corpo.pos).x);
-    const rq = this.q(j.lado, para.corpo.pos);
-    this.estavaImpedido = impedido(rq.x, this.q(j.lado, j.corpo.pos).x, xs, MEIO_X);
-    if (this.estavaImpedido) this.d("imp-direto");
-    this.d(profundidade ? "passe-prof" : "passe-pe");
-    if (profundidade && !this.estavaImpedido) {
+    const isento = this.semImpedimento;
+    this.marcarImpedimento(j, para);
+    this.d(arremesso ? "lateral" : profundidade ? "passe-prof" : "passe-pe");
+    if (profundidade && !this.estavaImpedido && !isento) {
       const zagueiros = adversarios.filter((o) => o.vaga.posicao === "Z" || o.vaga.posicao === "L");
       const r = arrancada(
         { leituraDaLinha: para.p.leituraDaLinha, aceleracao: para.v.aceleracao },
@@ -868,9 +1116,13 @@ export class PartidaTempoReal {
       y: alvo.y + this.rng.normal(0, erro * 0.5),
     };
     const dd = dist(j.corpo.pos, destino);
-    this.bola = peloAlto
-      ? bolaPeloAlto(j.corpo.pos, destino, 0.9 + dd / 30)
-      : this.passeRasteiro(j.corpo.pos, destino, dd);
+    // O lateral vai com a mão, por cima, em curva curta.
+    this.bola = arremesso
+      ? bolaPeloAlto(j.corpo.pos, destino, 0.5 + dd / 22)
+      : peloAlto
+        ? bolaPeloAlto(j.corpo.pos, destino, 0.9 + dd / 30)
+        : this.passeRasteiro(j.corpo.pos, destino, dd);
+    this.maosDesde = null;
     this.times[j.lado].est.passes++;
     this.passe = { de: j.i, para: para.i };
     this.dono = null;
@@ -887,6 +1139,7 @@ export class PartidaTempoReal {
       x: ponto.x + this.rng.normal(0, 2.5 * (1.3 - qualidade)),
       y: ponto.y + this.rng.normal(0, 2.5 * (1.3 - qualidade)),
     };
+    this.marcarImpedimento(j, alvo);
     this.bola = bolaPeloAlto(j.corpo.pos, destino, 1.1 + dist(j.corpo.pos, destino) / 35);
     this.times[j.lado].est.passes++;
     this.passe = { de: j.i, para: alvo.i };
@@ -896,35 +1149,85 @@ export class PartidaTempoReal {
     this.ultimoJogador = j.i;
   }
 
-  private chutar(j: Jogador, distGol: number): void {
+  /**
+   * O chute: de jogo, de falta (por cima da barreira) ou de cabeça. Mira num canto; o erro cresce
+   * com a distância, a pressão e a falta de habilidade.
+   */
+  private chutar(j: Jogador, distGol: number, tipo: "jogo" | "falta" | "cabeca" = "jogo"): void {
     const gol = this.golQueAtaca(j.lado);
-    const habilidade = nota(j.d, distGol > 18 ? "chuteLonge" : "finalizacao") / 100;
-    const forca = nota(j.d, "forcaDoChute") / 100;
-    // Mira num canto; o erro cresce com a distância, a pressão e a falta de habilidade.
+    const habilidade =
+      nota(
+        j.d,
+        tipo === "cabeca" ? "precisaoDeCabeca" : distGol > 18 ? "chuteLonge" : "finalizacao",
+      ) / 100;
+    const forca = nota(j.d, tipo === "cabeca" ? "impulsao" : "forcaDoChute") / 100;
     const canto = this.rng.chance(0.5) ? 1 : -1;
     const miraY = gol.y + canto * MEIA_BOCA * 0.75;
-    const erro = (0.9 + distGol * 0.13) * (1.45 - habilidade) * (1 + 0.8 * this.pressaoEm(j));
+    const pressao = tipo === "falta" ? 0 : this.pressaoEm(j);
+    const erro =
+      (0.9 + distGol * (tipo === "cabeca" ? 0.16 : 0.13)) *
+      (1.45 - habilidade) *
+      (1 + 0.8 * pressao);
     const alvo = { x: gol.x, y: miraY + this.rng.normal(0, erro) };
-    const alto = Math.max(0, this.rng.normal(1.0, (0.6 + distGol * 0.05) * (1.4 - habilidade)));
-    const v = 17 + 13 * forca;
+    const altoMirado = tipo === "cabeca" ? 0.5 : tipo === "falta" ? 1.7 : 1.0;
+    const alto = Math.max(
+      0,
+      this.rng.normal(altoMirado, (0.6 + distGol * 0.05) * (1.4 - habilidade)),
+    );
+    const v =
+      tipo === "cabeca" ? 9 + 7 * forca : tipo === "falta" ? 19 + 8 * forca : 17 + 13 * forca;
+    this.lancar(j, alvo, alto, v, tipo === "cabeca" ? Math.max(1.2, this.bola.z) : 0.1, tipo);
+  }
+
+  /** Solta o chute: a bola, a estatística, o goleiro reagindo e os bloqueios no caminho. */
+  private lancar(
+    j: Jogador,
+    alvo: Vetor,
+    alto: number,
+    v: number,
+    z0: number,
+    tipo: "jogo" | "falta" | "cabeca" | "penalti",
+  ): void {
     const d = dist(j.corpo.pos, alvo);
     const tempo = d / v;
+    let vz = (alto - z0 + 0.5 * 9.81 * tempo * tempo) / tempo;
+    // Na falta, a bola precisa passar por cima da barreira (uns 2 m a 9,15 m): quem bate perto
+    // demais do gol levanta mais e arrisca mandar por cima do travessão.
+    const naBarreira = (vzx: number) => {
+      const t = 9.15 / v;
+      return z0 + vzx * t - 0.5 * 9.81 * t * t;
+    };
+    if (tipo === "falta" && this.arranjo.barreira.length && naBarreira(vz) < 2.05) {
+      const t = 9.15 / v;
+      vz = (2.05 + this.rng.normal(0, 0.2) - z0 + 0.5 * 9.81 * t * t) / t;
+    }
+    const altura = (s: number) => {
+      const t = s / v;
+      return z0 + vz * t - 0.5 * 9.81 * t * t;
+    };
     this.bola = {
       x: j.corpo.pos.x,
       y: j.corpo.pos.y,
-      z: 0.1,
+      z: z0,
       vx: ((alvo.x - j.corpo.pos.x) / d) * v,
       vy: ((alvo.y - j.corpo.pos.y) / d) * v,
-      vz: (alto + 0.5 * 9.81 * tempo * tempo) / tempo,
+      vz,
       efeito: 0,
     };
     this.times[j.lado].est.chutes++;
     this.evento("chute", j.lado, j);
+    if (tipo === "cabeca") this.d("cabeceio-gol");
     this.chute = { em: this.t, lado: j.lado };
     this.bateuEm = this.t;
-    if (Math.abs(alvo.y - MEIO_Y) < MEIA_BOCA && alto < TRAVESSAO)
+    if (Math.abs(alvo.y - MEIO_Y) < MEIA_BOCA && altura(d) < TRAVESSAO && altura(d) >= 0)
       this.times[j.lado].est.chutesNoGol++;
-    // Bloqueio: um defensor no caminho, nos primeiros metros, se joga na frente.
+    this.passe = null;
+    this.dono = null;
+    this.ultimoToque = j.lado;
+    this.ultimoJogador = j.i;
+    if (tipo === "penalti") return;
+    // Bloqueio: um defensor no caminho, nos primeiros metros e abaixo da altura do pulo, se joga
+    // na frente (a barreira também).
     for (const o of this.times[this.outro(j.lado)].jogadores) {
       if (o.goleiro) continue;
       const rx = o.corpo.pos.x - j.corpo.pos.x;
@@ -932,32 +1235,502 @@ export class PartidaTempoReal {
       const ao = (rx * (alvo.x - j.corpo.pos.x) + ry * (alvo.y - j.corpo.pos.y)) / d;
       if (ao < 0.8 || ao > 11) continue;
       const lateral = Math.abs(rx * (alvo.y - j.corpo.pos.y) - ry * (alvo.x - j.corpo.pos.x)) / d;
-      if (lateral > 1.1) continue;
-      if (!this.rng.chance(0.25 + 0.35 * (o.v.marcacao / 100))) continue;
+      if (lateral > (this.arranjo.barreira.includes(o) ? 0.45 : 1.1)) continue;
+      if (altura(ao) > 1.75 + 0.35 * (o.v.impulsao / 100)) continue;
+      const chance = this.arranjo.barreira.includes(o) ? 0.85 : 0.25 + 0.35 * (o.v.marcacao / 100);
+      if (!this.rng.chance(chance)) continue;
+      this.d("bloqueio");
       this.chute = null;
       this.ultimoToque = o.lado;
       this.ultimoJogador = o.i;
-      this.dono = null;
-      this.passe = null;
       if (this.rng.chance(0.4)) {
         this.times[j.lado].est.escanteios++;
         this.evento("escanteio", j.lado);
-        const gx = this.golQueAtaca(j.lado).x;
         return this.reinicio(
           j.lado,
-          {
-            x: gx === 0 ? 0.3 : COMPRIMENTO - 0.3,
-            y: o.corpo.pos.y < MEIO_Y ? 0.3 : LARGURA - 0.3,
-          },
-          3,
+          this.cantoPerto(this.outro(j.lado), o.corpo.pos),
+          "escanteio",
+          4,
         );
       }
       return this.soltar(j, o);
     }
-    this.passe = null;
-    this.dono = null;
+  }
+
+  /** A bandeirinha de escanteio do lado do ponto, na linha de fundo do time que defende. */
+  private cantoPerto(defende: LadoCampo, p: Vetor): Vetor {
+    return {
+      x: this.q(defende, { x: 0.3, y: 0 }).x,
+      y: p.y < MEIO_Y ? 0.3 : LARGURA - 0.3,
+    };
+  }
+
+  /**
+   * Pênalti. O batedor escolhe o canto (às vezes erra o gol); o goleiro escolhe um lado, e quem
+   * lê pênalti acerta mais. Acertando o lado, defende pelos reflexos contra a qualidade da cobrança.
+   */
+  private baterPenalti(j: Jogador): void {
+    const g = this.times[this.outro(j.lado)].jogadores.find((o) => o.goleiro);
+    const gol = this.golQueAtaca(j.lado);
+    const hab = nota(j.d, "finalizacao") / 100;
+    const canto = this.rng.chance(0.5) ? 1 : -1;
+    const fora = this.rng.chance(0.13 - 0.07 * hab);
+    const y =
+      gol.y + canto * (fora ? MEIA_BOCA + this.rng.float(0.3, 1.2) : this.rng.float(1.2, 3.2));
+    const alto = fora && this.rng.chance(0.3) ? this.rng.float(2.6, 3.2) : this.rng.float(0.2, 1.8);
+    const qg = g ? (nota(g.d, "reflexo") + nota(g.d, "elasticidade")) / 200 : 0;
+    const acerta = !!g && this.rng.chance(0.38 + 0.25 * (nota(g.d, "penalti") / 100));
+    const ladoDoPulo = acerta ? canto : -canto;
+    const defende = !fora && acerta && this.rng.chance(0.2 + 0.35 * qg - 0.2 * hab + 0.15);
+    const golX = gol.x === 0 ? 0.4 : COMPRIMENTO - 0.4;
+    this.penalti = { defende, mergulho: { x: golX, y: gol.y + ladoDoPulo * 2.4 } };
+    this.d(fora ? "penalti-fora" : defende ? "penalti-defendido" : "penalti-gol");
+    this.lancar(
+      j,
+      { x: gol.x, y },
+      alto,
+      22 + 6 * (nota(j.d, "forcaDoChute") / 100),
+      0.1,
+      "penalti",
+    );
+  }
+
+  /** Bola alta com adversário perto: disputa no alto e cabeceia quem ganhar. */
+  private bolaAerea(j: Jogador): void {
+    const rival = this.todos.find(
+      (o) =>
+        !o.expulso &&
+        o.lado !== j.lado &&
+        !o.goleiro &&
+        o.atordoadoAte <= this.t &&
+        dist(o.corpo.pos, j.corpo.pos) < 1.8,
+    );
+    let quem = j;
+    if (rival) {
+      const r = cabeceioDividido(j.v, rival.v, this.rng);
+      if (r.falta)
+        return this.cometerFalta(rival, j, { porTras: false, carrinho: false, atrasado: 0 });
+      quem = r.venceu === "ataque" ? j : rival;
+      (quem === j ? rival : j).atordoadoAte = this.t + 0.5;
+    }
+    this.cabecear(quem);
+  }
+
+  /** O cabeceio: na área adversária, para o gol; na própria área, para longe; no meio, para um companheiro. */
+  private cabecear(j: Jogador): void {
+    const q = this.q(j.lado, j.corpo.pos);
+    if (q.x > 88.5 && Math.abs(q.y - MEIO_Y) < 20.16)
+      return this.chutar(j, dist(j.corpo.pos, this.golQueAtaca(j.lado)), "cabeca");
+    const z = Math.max(1.2, this.bola.z);
     this.ultimoToque = j.lado;
     this.ultimoJogador = j.i;
+    this.bateuEm = this.t;
+    this.dono = null;
+    this.passe = null;
+    this.chute = null;
+    if (q.x < 22 && Math.abs(q.y - MEIO_Y) < 26) {
+      // Afasta: para a frente e para os lados, alto e forte.
+      this.d("cabeceio-afasta");
+      const alvo = this.q(j.lado, {
+        x: q.x + this.rng.float(14, 26),
+        y: q.y + (q.y < MEIO_Y ? -1 : 1) * this.rng.float(2, 16),
+      });
+      const b = bolaPeloAlto(j.corpo.pos, alvo, 1.3);
+      this.bola = { ...b, z, vz: b.vz };
+      return;
+    }
+    // No meio: ajeita para o companheiro mais perto à frente.
+    const companheiros = this.times[j.lado].jogadores.filter((c) => c !== j && !c.goleiro);
+    let melhor: Jogador | null = null;
+    for (const c of companheiros) {
+      const d = dist(c.corpo.pos, j.corpo.pos);
+      if (d > 18 || d < 3) continue;
+      if (!melhor || d < dist(melhor.corpo.pos, j.corpo.pos)) melhor = c;
+    }
+    const alvo = melhor
+      ? melhor.corpo.pos
+      : this.q(j.lado, { x: q.x + 10, y: q.y + this.rng.float(-6, 6) });
+    const b = bolaPeloAlto(j.corpo.pos, alvo, 0.6 + dist(j.corpo.pos, alvo) / 20);
+    this.bola = { ...b, z };
+    if (melhor) {
+      this.times[j.lado].est.passes++;
+      this.marcarImpedimento(j, melhor);
+      this.passe = { de: j.i, para: melhor.i };
+    }
+  }
+
+  // ---------------------------------------------------------------- bola parada e regras
+
+  /** A parada acabou: sai a cobrança. */
+  private cobrar(): void {
+    const c = this.cobranca!;
+    this.cobranca = null;
+    const j = this.todos[c.cobrador]!;
+    if (this.dono !== j.i || j.expulso) return;
+    const gol = this.golQueAtaca(j.lado);
+    const distGol = dist(j.corpo.pos, gol);
+    const q = this.q(j.lado, j.corpo.pos);
+    switch (c.tipo) {
+      case "penalti":
+        return this.baterPenalti(j);
+      case "escanteio": {
+        const naArea = this.companheirosNaArea(j);
+        this.semImpedimento = true;
+        if (naArea.length && this.rng.chance(0.8)) return this.cruzar(j, naArea);
+        return this.passeDeReinicio(j, 25);
+      }
+      case "falta": {
+        const angulo = Math.abs(Math.atan2(q.y - MEIO_Y, COMPRIMENTO - q.x));
+        const quer = 0.3 + 0.5 * (nota(j.d, "chuteLonge") / 100) + 0.2 * j.p.egoismo;
+        if (distGol < 32 && angulo < 0.9 && this.rng.chance(quer)) {
+          this.d("falta-direta");
+          return this.chutar(j, distGol, "falta");
+        }
+        const naArea = this.companheirosNaArea(j);
+        if (q.x > 72 && naArea.length && this.rng.chance(0.75)) return this.cruzar(j, naArea);
+        return this.passeDeReinicio(j, 55);
+      }
+      case "lateral":
+        this.semImpedimento = true;
+        return this.passeDeReinicio(j, 24, true);
+      case "meta":
+        this.semImpedimento = true;
+        return this.passeDeReinicio(j, 60);
+      case "saida":
+      case "indireto":
+        return this.passeDeReinicio(j, 45);
+      case "bola-ao-chao":
+        this.decideEm = this.t + 0.3;
+        return;
+    }
+  }
+
+  private companheirosNaArea(j: Jogador): Jogador[] {
+    return this.times[j.lado].jogadores.filter((c) => {
+      const cq = this.q(j.lado, c.corpo.pos);
+      return c !== j && cq.x > 88 && Math.abs(cq.y - MEIO_Y) < 14;
+    });
+  }
+
+  /**
+   * O primeiro toque do reinício é sempre um passe (no lateral, com a mão): para o melhor
+   * companheiro ou, sem opção boa, para o mais perto.
+   */
+  private passeDeReinicio(j: Jogador, alcance: number, arremesso = false): void {
+    const p = this.melhorPasse(j, alcance);
+    if (p)
+      return this.passar(j, p.alvo, p.para, p.peloAlto || arremesso, p.profundidade, arremesso);
+    let perto: Jogador | null = null;
+    for (const c of this.times[j.lado].jogadores) {
+      if (c === j || (arremesso && c.goleiro)) continue;
+      if (!perto || dist(c.corpo.pos, j.corpo.pos) < dist(perto.corpo.pos, j.corpo.pos)) perto = c;
+    }
+    if (!perto) return;
+    const d = dist(perto.corpo.pos, j.corpo.pos);
+    this.passar(j, perto.corpo.pos, perto, d > 30 || arremesso, false, arremesso);
+  }
+
+  /** O goleiro com a bola nas mãos repõe: passe curto ou com a mão; sem opção, o chutão. */
+  private reporComAMao(g: Jogador): void {
+    const p = this.melhorPasse(g, 45);
+    if (p && (p.valor > 0.2 || this.t - this.maosDesde! > 4.5))
+      return this.passar(g, p.alvo, p.para, p.peloAlto, false);
+    if (this.t - this.maosDesde! < 4.5) {
+      this.decideEm = this.t + 0.5;
+      return;
+    }
+    // Chutão: para o companheiro mais adiantado.
+    const alvo = this.times[g.lado].jogadores
+      .filter((c) => c !== g && dist(c.corpo.pos, g.corpo.pos) < 65)
+      .sort((a, b) => this.q(g.lado, b.corpo.pos).x - this.q(g.lado, a.corpo.pos).x)[0];
+    if (alvo) this.passar(g, alvo.corpo.pos, alvo, true, false);
+  }
+
+  /** Regra dos 8 segundos: o goleiro segurou demais, escanteio para o adversário. */
+  private oitoSegundos(g: Jogador): void {
+    const ataca = this.outro(g.lado);
+    this.evento("oito-segundos", g.lado, g);
+    this.times[ataca].est.escanteios++;
+    this.evento("escanteio", ataca);
+    this.reinicio(ataca, this.cantoPerto(g.lado, g.corpo.pos), "escanteio", 4);
+  }
+
+  /**
+   * A falta. Na área do infrator é pênalti. Fora dela, no campo de ataque, o juiz dá a vantagem
+   * se quem sofreu segue de pé com a bola (o cartão fica para a próxima parada). O cartão vem pela
+   * gravidade (carrinho, por trás, atrasado) e pela chance clara de gol impedida (vermelho; na
+   * área, tentando a bola, amarelo). Às vezes quem sofreu se machuca. Fora de perigo, o time que
+   * sofreu pode cobrar rápido.
+   */
+  private cometerFalta(
+    o: Jogador,
+    j: Jogador,
+    jeito: { porTras: boolean; carrinho: boolean; atrasado: number },
+  ): void {
+    const ponto = { x: j.corpo.pos.x, y: j.corpo.pos.y };
+    this.times[o.lado].est.faltas++;
+    this.evento("falta", o.lado, o);
+    const penalti = this.naArea(o.lado, ponto);
+    const qj = this.q(j.lado, ponto);
+    const golDele = this.golQueAtaca(j.lado);
+    const chanceClara =
+      this.dono === j.i &&
+      qj.x > 70 &&
+      Math.abs(qj.y - MEIO_Y) < 22 &&
+      !this.times[o.lado].jogadores.some(
+        (d) => d !== o && !d.goleiro && dist(d.corpo.pos, golDele) < dist(ponto, golDele) - 1,
+      );
+    let cartao: "amarelo" | "vermelho" | null = null;
+    if (chanceClara) cartao = penalti && !jeito.porTras ? "amarelo" : "vermelho";
+    else if (
+      jeito.carrinho &&
+      jeito.porTras &&
+      this.rng.chance(0.06 + 0.1 * (o.v.agressividade / 100))
+    )
+      cartao = "vermelho";
+    else {
+      const gravidade =
+        0.07 +
+        (jeito.carrinho ? 0.16 : 0) +
+        (jeito.porTras ? 0.12 : 0) +
+        0.15 * Math.min(1, jeito.atrasado) +
+        (qj.x > 60 ? 0.05 : 0);
+      if (this.rng.chance(gravidade)) cartao = "amarelo";
+    }
+    if (this.rng.chance(0.012 * (1 + (jeito.carrinho ? 1.5 : 0) + (jeito.porTras ? 0.5 : 0))))
+      this.lesionar(j);
+    if (
+      !penalti &&
+      !j.lesionado &&
+      qj.x > 45 &&
+      this.dono === j.i &&
+      this.rng.chance(0.15 + 0.35 * (j.v.equilibrio / 100))
+    ) {
+      this.evento("vantagem", j.lado, j);
+      if (cartao) this.cartoesPendentes.push({ j: o, tipo: cartao });
+      j.corpo.vel.x *= 0.7;
+      j.corpo.vel.y *= 0.7;
+      this.decideEm = this.t + 0.3;
+      return;
+    }
+    if (cartao) this.aplicarCartao(o, cartao);
+    if (penalti) {
+      this.times[j.lado].est.penaltis++;
+      this.evento("penalti", j.lado, j);
+      return this.reinicio(
+        j.lado,
+        this.q(j.lado, { x: COMPRIMENTO - 11, y: MEIO_Y }),
+        "penalti",
+        5,
+      );
+    }
+    const perigo = dist(ponto, golDele) < 34;
+    const rapida = !perigo && !cartao && !j.lesionado && this.rng.chance(0.12 + 0.4 * j.p.inquieto);
+    if (rapida) this.d("cobranca-rapida");
+    this.reinicio(j.lado, ponto, "falta", rapida ? 1 : perigo ? 4 : 3);
+  }
+
+  private aplicarCartoesPendentes(): void {
+    const pendentes = this.cartoesPendentes;
+    this.cartoesPendentes = [];
+    for (const c of pendentes) this.aplicarCartao(c.j, c.tipo);
+  }
+
+  private aplicarCartao(o: Jogador, tipo: "amarelo" | "vermelho"): void {
+    if (o.expulso) return;
+    if (tipo === "amarelo") {
+      o.amarelos++;
+      this.times[o.lado].est.amarelos++;
+      this.evento("cartao-amarelo", o.lado, o);
+      if (o.amarelos < 2) return;
+    }
+    this.times[o.lado].est.vermelhos++;
+    this.evento("cartao-vermelho", o.lado, o);
+    this.expulsar(o);
+  }
+
+  /**
+   * Expulso sai de campo e o time fica com um a menos. Sem o goleiro, um defensor vai para o gol
+   * e, havendo troca e goleiro no banco, sai um jogador de linha para o goleiro entrar.
+   */
+  private expulsar(o: Jogador): void {
+    const time = this.times[o.lado];
+    o.expulso = true;
+    time.jogadores = time.jogadores.filter((x) => x !== o);
+    time.pedidas = time.pedidas.filter((p) => p.sai !== o.id);
+    o.corpo.pos = { x: o.corpo.pos.x, y: o.corpo.pos.y < MEIO_Y ? -0.9 : LARGURA + 0.9 };
+    o.corpo.vel = { x: 0, y: 0 };
+    if (this.dono === o.i) this.dono = null;
+    if (!o.goleiro) return;
+    const novo = time.jogadores.filter((j) => !j.goleiro).sort((a, b) => a.vaga.x - b.vaga.x)[0];
+    if (!novo) return;
+    novo.goleiro = true;
+    novo.vaga = o.vaga;
+    const reserva = time.reservas.find((r) => r.posicao === "G");
+    if (reserva && time.trocas + time.pedidas.length < MAX_TROCAS) this.trocar(time, novo, reserva);
+  }
+
+  private lesionar(j: Jogador): void {
+    if (j.lesionado) return;
+    j.lesionado = true;
+    this.evento("lesao", j.lado, j);
+    j.corpo.energia = Math.max(0.05, (j.corpo.energia ?? 1) - 0.25);
+    j.corpo.maxima *= 0.85;
+    j.atordoadoAte = this.t + 3;
+  }
+
+  /**
+   * Lesão sem falta: o juiz para o jogo e é bola ao chão para quem tinha a bola (na área, para o
+   * goleiro dela).
+   */
+  private pararPorLesao(j: Jogador): void {
+    this.lesionar(j);
+    const ponto = {
+      x: Math.max(1, Math.min(COMPRIMENTO - 1, this.bola.x)),
+      y: Math.max(1, Math.min(LARGURA - 1, this.bola.y)),
+    };
+    const lado = this.dono !== null ? this.todos[this.dono]!.lado : this.ultimoToque;
+    const recebe = this.naArea(this.outro(lado), ponto) ? this.outro(lado) : lado;
+    this.evento("bola-ao-chao", recebe);
+    this.reinicio(recebe, ponto, "bola-ao-chao", 4);
+  }
+
+  // ---------------------------------------------------------------- substituições
+
+  /**
+   * Pede uma troca. Ela só acontece com a bola parada, 1 s depois de parar (nunca com a bola em
+   * jogo). Devolve false se não dá (limite de 5, quem sai não está em campo, quem entra não está no
+   * banco ou já foi pedido).
+   */
+  pedirTroca(lado: LadoCampo, sai: string, entra: string): boolean {
+    const time = this.times[lado];
+    if (time.trocas + time.pedidas.length >= MAX_TROCAS) return false;
+    if (!time.jogadores.some((j) => j.id === sai)) return false;
+    if (!time.reservas.some((r) => r.id === entra)) return false;
+    if (time.pedidas.some((p) => p.sai === sai || p.entra === entra)) return false;
+    time.pedidas.push({ sai, entra });
+    if (this.cobranca) this.agendarTrocas();
+    return true;
+  }
+
+  private agendarTrocas(): void {
+    this.trocasAutomaticasAgora();
+    if (!this.times.casa.pedidas.length && !this.times.fora.pedidas.length) return;
+    if (this.trocasEm === null) this.trocasEm = this.t + 1;
+    this.paradaAte = Math.max(this.paradaAte, this.trocasEm + 1.5);
+  }
+
+  /** O time do computador troca quem se machucou e, do meio do 2º tempo em diante, quem cansou. */
+  private trocasAutomaticasAgora(): void {
+    for (const lado of this.trocasAutomaticas) {
+      const time = this.times[lado];
+      for (const j of time.jogadores) {
+        if (time.trocas + time.pedidas.length >= MAX_TROCAS) break;
+        if (time.pedidas.some((p) => p.sai === j.id)) continue;
+        const cansado = !j.goleiro && this.t > 330 && (j.corpo.energia ?? 1) < 0.75;
+        if (!j.lesionado && !cansado) continue;
+        const usadas = new Set(time.pedidas.map((p) => p.entra));
+        const livres = time.reservas.filter((r) => !usadas.has(r.id));
+        const reserva =
+          livres.find((r) => r.posicao === j.posicao) ??
+          livres.find((r) => (r.posicao === "G") === j.goleiro);
+        if (reserva) time.pedidas.push({ sai: j.id, entra: reserva.id });
+      }
+    }
+  }
+
+  private fazerTrocas(): void {
+    this.trocasEm = null;
+    for (const lado of ["casa", "fora"] as const) {
+      const time = this.times[lado];
+      for (const p of time.pedidas) {
+        const sai = time.jogadores.find((j) => j.id === p.sai);
+        const entra = time.reservas.find((r) => r.id === p.entra);
+        if (sai && entra && time.trocas < MAX_TROCAS) this.trocar(time, sai, entra);
+      }
+      time.pedidas = [];
+    }
+  }
+
+  /** Quem entra pega a vaga e a função de quem sai e entra pelo meio do campo, na lateral. */
+  private trocar(time: Time, sai: Jogador, entra: JogadorPartida): void {
+    const k = sai.i - (time.lado === "casa" ? 0 : 11);
+    const novo = this.criar(entra, sai.vaga, time.lado, k, null);
+    novo.goleiro = sai.goleiro;
+    novo.corpo.pos = { x: MEIO_X, y: -0.5 };
+    time.jogadores[time.jogadores.indexOf(sai)] = novo;
+    this.todos[sai.i] = novo;
+    time.reservas = time.reservas.filter((r) => r.id !== entra.id);
+    time.trocas++;
+    this.eventos.push({
+      t: this.t,
+      minuto: Math.min(90, Math.floor((this.t * RELOGIO) / 60)),
+      tipo: "substituicao",
+      lado: time.lado,
+      jogador: sai.id,
+      entra: novo.id,
+    });
+    for (const lista of [
+      this.arranjo.cabeceadores,
+      this.arranjo.marcadores,
+      this.arranjo.barreira,
+    ]) {
+      const k2 = lista.indexOf(sai);
+      if (k2 >= 0) lista[k2] = novo;
+    }
+    // Se quem saiu ia cobrar, cobra outro.
+    if (this.cobranca && this.cobranca.cobrador === sai.i) {
+      const c = this.cobranca;
+      const quem = this.cobradorPara(c.lado, c.ponto, c.tipo);
+      quem.corpo.pos = {
+        x: c.ponto.x + (this.atacaParaDireita(c.lado) ? -0.6 : 0.6),
+        y: c.ponto.y,
+      };
+      quem.corpo.vel = { x: 0, y: 0 };
+      this.darBola(quem);
+      c.cobrador = quem.i;
+    } else if (this.dono === sai.i) this.dono = null;
+  }
+
+  // ---------------------------------------------------------------- para testes e treino
+
+  /**
+   * Apita um lance agora (testes e, mais tarde, o modo de treino de bola parada): uma cobrança no
+   * ponto dado ou no lugar de costume, ou uma lesão com bola ao chão.
+   */
+  apitar(tipo: TipoDeCobranca | "lesao", lado: LadoCampo, ponto?: Vetor): void {
+    if (tipo === "lesao") {
+      const j =
+        (this.dono !== null && this.todos[this.dono]!.lado === lado
+          ? this.todos[this.dono]
+          : undefined) ?? this.times[lado].jogadores.find((x) => !x.goleiro)!;
+      return this.pararPorLesao(j);
+    }
+    const padrao: Record<TipoDeCobranca, Vetor> = {
+      penalti: { x: COMPRIMENTO - 11, y: MEIO_Y },
+      escanteio: { x: COMPRIMENTO - 0.3, y: 0.3 },
+      falta: { x: COMPRIMENTO - 22, y: MEIO_Y - 4 },
+      indireto: { x: COMPRIMENTO - 30, y: MEIO_Y },
+      lateral: { x: 70, y: 0.3 },
+      meta: { x: 5.5, y: MEIO_Y - 9 },
+      saida: { x: MEIO_X, y: MEIO_Y },
+      "bola-ao-chao": { x: 60, y: MEIO_Y },
+    };
+    const espera: Record<TipoDeCobranca, number> = {
+      penalti: 5,
+      escanteio: 4,
+      falta: 4,
+      indireto: 3,
+      lateral: 2,
+      meta: 3,
+      saida: 1.5,
+      "bola-ao-chao": 4,
+    };
+    if (tipo === "penalti") {
+      this.times[lado].est.penaltis++;
+      this.evento("penalti", lado);
+    }
+    this.reinicio(lado, ponto ?? this.q(lado, padrao[tipo]), tipo, espera[tipo]);
   }
 
   // ---------------------------------------------------------------- bola solta
@@ -969,6 +1742,7 @@ export class PartidaTempoReal {
     const perto = this.todos
       .filter(
         (j) =>
+          !j.expulso &&
           j.atordoadoAte <= this.t &&
           !(j.i === this.ultimoJogador && this.t - this.bateuEm < 1.0) &&
           (j.goleiro ? this.alcanceDoGoleiro(j) : b.z <= ALCANCE_DE_ALTURA ? 0.9 : 0) >
@@ -977,17 +1751,35 @@ export class PartidaTempoReal {
       .sort((a, c) => dist(a.corpo.pos, b) - dist(c.corpo.pos, b));
     if (!perto.length) return;
     const j = perto[0]!;
-    // O goleiro na área dele: defende o chute com as mãos.
-    if (j.goleiro && this.naAreaDe(j)) return this.defender(j);
+    // O goleiro na área dele pega com as mãos, menos o passe de um companheiro (recuo e
+    // lateral), que ele só pode dominar com os pés.
+    const doCompanheiro = !!this.passe && this.todos[this.passe.de]!.lado === j.lado;
+    if (j.goleiro && this.naAreaDe(j) && !doCompanheiro) return this.defender(j);
+    // Impedimento: o passe era para ele e ele estava impedido na hora do passe.
+    if (this.passe && this.passe.para === j.i && this.estavaImpedido) {
+      this.estavaImpedido = false;
+      this.times[j.lado].est.impedimentos++;
+      this.evento("impedimento", j.lado, j);
+      return this.reinicio(
+        this.outro(j.lado),
+        { x: j.corpo.pos.x, y: Math.max(0.5, Math.min(LARGURA - 0.5, j.corpo.pos.y)) },
+        "indireto",
+        3,
+      );
+    }
+    // Bola alta: com adversário perto ou dentro de uma das áreas, vai de cabeça.
+    if (b.z > 1.2 && !j.goleiro) {
+      const q = this.q(j.lado, j.corpo.pos);
+      const emArea = (q.x > 88.5 || q.x < 22) && Math.abs(q.y - MEIO_Y) < 24;
+      const rivalPerto = this.todos.some(
+        (o) =>
+          !o.expulso && o.lado !== j.lado && !o.goleiro && dist(o.corpo.pos, j.corpo.pos) < 1.8,
+      );
+      if (emArea || rivalPerto) return this.bolaAerea(j);
+    }
     const velocidade = Math.hypot(b.vx, b.vy);
     // Dominar bola forte depende do controle.
     const domina = chanceDeVencer(j.v.controle / 100, Math.min(1, velocidade / 22), 5, 1);
-    const rival = perto.find((o) => o.lado !== j.lado);
-    if (rival && rival !== j && b.z > 1.2) {
-      // Bola alta disputada: cabeceio de quem ganhar (aqui, só desvia para um lado).
-      this.soltar(j, this.rng.chance(0.5) ? j : rival);
-      return;
-    }
     if (!this.rng.chance(domina)) {
       // Escapou do domínio: a bola espirra.
       const lado = this.rng.float(-1, 1);
@@ -996,13 +1788,6 @@ export class PartidaTempoReal {
       b.vy = b.vy * 0.45 + vx * 0.35 * lado;
       j.atordoadoAte = this.t + 0.3;
       return;
-    }
-    // Impedimento: o passe era para ele e ele estava impedido na hora do passe.
-    if (this.passe && this.passe.para === j.i && this.estavaImpedido) {
-      this.estavaImpedido = false;
-      this.times[j.lado].est.impedimentos++;
-      this.evento("impedimento", j.lado, j);
-      return this.reinicio(this.outro(j.lado), { x: j.corpo.pos.x, y: j.corpo.pos.y }, 2.5);
     }
     if (this.passe && this.passe.de !== j.i && this.todos[this.passe.de]!.lado === j.lado)
       this.times[j.lado].est.passesCertos++;
@@ -1036,6 +1821,7 @@ export class PartidaTempoReal {
     // Bem colocado, o goleiro já cobre mais do gol antes de se mexer.
     const base = 1.0 + 0.5 * (nota(g.d, "colocacao") / 100);
     if (!this.chuteContra(g)) return base;
+    if (this.penalti) return this.penalti.defende ? 4 : 0;
     const reacao = 0.26 - 0.12 * (nota(g.d, "reflexo") / 100);
     const mergulho = Math.max(0, Math.min(1, (this.t - this.chute!.em - reacao) / 0.4));
     return base + mergulho * (1.0 + 1.1 * (nota(g.d, "elasticidade") / 100));
@@ -1073,6 +1859,7 @@ export class PartidaTempoReal {
     const esticada = dist(g.corpo.pos, b) / Math.max(1, this.alcanceDoGoleiro(g));
     if (
       chuteDeAdversario &&
+      !this.penalti &&
       esticada > 0.6 &&
       !this.rng.chance(1.15 - 0.6 * esticada + 0.25 * reflexo)
     ) {
@@ -1080,7 +1867,13 @@ export class PartidaTempoReal {
       this.eventos.pop();
       return;
     }
-    if (this.rng.chance(agarra * (1.2 - 0.5 * esticada))) return this.darBola(g);
+    const noPenalti = !!this.penalti;
+    this.penalti = null;
+    if (!noPenalti && this.rng.chance(agarra * (1.2 - 0.5 * esticada))) {
+      this.darBola(g, true);
+      this.decideEm = this.t + this.tempoComAMao(g);
+      return;
+    }
     g.atordoadoAte = this.t + 0.8;
     this.chute = null;
     // Espalma: muitas vezes pela linha de fundo (escanteio), senão para o lado.
@@ -1088,8 +1881,7 @@ export class PartidaTempoReal {
       const ataca = this.outro(g.lado);
       this.times[ataca].est.escanteios++;
       this.evento("escanteio", ataca);
-      const x = this.q(g.lado, { x: 0.3, y: 0 }).x;
-      return this.reinicio(ataca, { x, y: b.y < MEIO_Y ? 0.3 : LARGURA - 0.3 }, 3);
+      return this.reinicio(ataca, this.cantoPerto(g.lado, b), "escanteio", 4);
     }
     const lado = this.rng.chance(0.5) ? 1 : -1;
     const fora = this.atacaParaDireita(g.lado) ? 1 : -1;
@@ -1106,6 +1898,16 @@ export class PartidaTempoReal {
     this.ultimoJogador = g.i;
   }
 
+  /**
+   * Quanto o goleiro fica com a bola nas mãos antes de repor: um a três segundos; ganhando no fim
+   * do jogo, o pouco disciplinado faz cera (e às vezes passa dos 8 segundos).
+   */
+  private tempoComAMao(g: Jogador): number {
+    const [nos, eles] = g.lado === "casa" ? this.placar : [this.placar[1], this.placar[0]];
+    const cera = nos > eles && this.t > 450 && g.p.disciplina < 0.5;
+    return this.rng.float(1.2, 3.2) + (cera ? this.rng.float(2, 6) : 0);
+  }
+
   /** Bola saindo do campo: gol, lateral, escanteio ou tiro de meta. */
   private verificarSaida(): void {
     const b = this.bola;
@@ -1115,6 +1917,7 @@ export class PartidaTempoReal {
       return this.reinicio(
         lado,
         { x: Math.max(1, Math.min(COMPRIMENTO - 1, b.x)), y: b.y < 0 ? 0.3 : LARGURA - 0.3 },
+        "lateral",
         2,
       );
     }
@@ -1137,8 +1940,7 @@ export class PartidaTempoReal {
       const ataca = this.outro(doLado);
       this.times[ataca].est.escanteios++;
       this.evento("escanteio", ataca);
-      const x = b.x > COMPRIMENTO ? COMPRIMENTO - 0.3 : 0.3;
-      return this.reinicio(ataca, { x, y: b.y < MEIO_Y ? 0.3 : LARGURA - 0.3 }, 3);
+      return this.reinicio(ataca, this.cantoPerto(doLado, b), "escanteio", 4);
     }
     this.evento("tiro-de-meta", doLado);
     this.reinicio(
@@ -1147,6 +1949,7 @@ export class PartidaTempoReal {
         x: 5.5,
         y: MEIO_Y + (b.y < MEIO_Y ? -9 : 9) * (this.atacaParaDireita(doLado) ? 1 : -1),
       }),
+      "meta",
       3,
     );
   }
@@ -1157,11 +1960,7 @@ function dist(a: Vetor, b: Vetor): number {
 }
 
 /** Uma partida inteira de uma vez (simulação de fundo e testes). */
-export function simularTempoReal(opcoes: {
-  semente: string;
-  casa: TimePartida;
-  fora: TimePartida;
-}) {
+export function simularTempoReal(opcoes: OpcoesTempoReal) {
   const p = new PartidaTempoReal(opcoes);
   while (!p.terminada) p.avancar(10);
   return {

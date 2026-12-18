@@ -3510,3 +3510,83 @@ O dono pediu três coisas:
   - Isso é a etapa 3.
 
 **Próximo:** etapa 3, a bola parada e as regras que faltam.
+
+## 17p, etapa 3: bola parada e as regras que faltavam (18/12/2026)
+
+**Feito (ainda fora do jogo),** em `tempo-real/partida.ts`:
+
+- **Quem cobra:** cada reinício tem o seu cobrador:
+  - o goleiro, no tiro de meta;
+  - o melhor finalizador, no pênalti;
+  - o melhor cruzador, no escanteio;
+  - o melhor chutador, na falta perto do gol;
+  - o mais perto, nos outros.
+- **Primeiro toque:**
+  - o lateral sai com a mão, por cima, e nunca é do goleiro;
+  - tiro de meta, saída e tiro livre indireto começam com um passe;
+  - lateral, tiro de meta e escanteio não têm impedimento.
+- **Espera da bola parada:** escanteio, barreira e pênalti esperam todos chegarem ao lugar, correndo, por até 12 s. Num escanteio, quem está longe demais para chegar não sobe.
+- **Pênalti:**
+  - todos ficam fora da área e da meia-lua;
+  - o batedor escolhe o canto e às vezes erra o gol;
+  - o goleiro escolhe um lado, e quem tem nota alta de pênalti acerta mais;
+  - acertando o lado, defende pelos reflexos e pela elasticidade contra a qualidade do batedor;
+  - nos testes, converte perto de 8 em 10 contra goleiro fraco e menos contra goleiro bom.
+- **Barreira:** de 2 a 5 jogadores, conforme a distância, a 9,15 m e cobrindo o canto do lado da bola. A falta precisa passar por cima dela: quem bate muito perto do gol levanta mais e arrisca mandar por cima. A barreira bloqueia o que passa baixo.
+- **Escanteio:**
+  - até cinco atacantes bons de cabeça sobem (primeira e segunda trave, marca do pênalti, entrada da área);
+  - cada um tem um marcador entre ele e o gol, e um sexto defensor fica na primeira trave;
+  - o goleiro fica no gol;
+  - a cobrança vai pelo alto (80%) ou curta.
+- **Cabeceio:**
+  - bola alta com adversário perto, ou dentro de uma das áreas, vai de cabeça, e a disputa no alto é pelos atributos;
+  - na área adversária, é cabeceio para o gol;
+  - na própria área, o defensor afasta alto e para os lados;
+  - no meio, ajeita para um companheiro.
+- **Falta:**
+  - na área de quem fez a falta, é pênalti;
+  - o cartão vem pela gravidade: carrinho, por trás, chegada atrasada;
+  - impedir chance clara de gol dá vermelho; dentro da área, tentando jogar a bola, dá amarelo;
+  - carrinho violento por trás às vezes dá vermelho direto;
+  - dois amarelos viram vermelho.
+- **Expulsão:** o expulso sai, e o time fica com um a menos até o fim. Sem goleiro, um defensor vai para o gol; havendo troca e goleiro no banco, sai um jogador de linha para ele entrar.
+- **Vantagem:** no campo de ataque, se quem sofreu a falta segue de pé com a bola (pelo equilíbrio), o jogo continua. O cartão fica para a próxima parada.
+- **Cobrança rápida:** longe do gol, sem cartão e sem lesão, o time cobra rápido, e o jogador inquieto cobra mais vezes.
+- **Lesão e bola ao chão:**
+  - às vezes quem sofre a falta se machuca (mais no carrinho e por trás);
+  - lesão sem falta faz o juiz parar o jogo: bola ao chão para quem tinha a bola, com os adversários a 4 m, ou para o goleiro, se a bola estava na área dele;
+  - o lesionado fica mais lento e cansado.
+- **Goleiro:**
+  - pega com a mão o que vem do adversário;
+  - o recuo e o lateral de um companheiro, ele só pode dominar com o pé;
+  - com a bola na mão, anda até a frente da área e repõe em 1 a 3 s, com passe ou chutão;
+  - ganhando no fim do jogo, o pouco disciplinado faz cera;
+  - passou de 8 segundos, é escanteio para o adversário (a regra nova da IFAB);
+  - com a bola na mão, não pode ser desarmado.
+- **Substituições:**
+  - até 5 por time;
+  - o pedido só entra com a bola parada, 1 s depois de parar, nunca com a bola em jogo (o que o dono pediu para o jogo atual vale também aqui);
+  - também dá para trocar no intervalo;
+  - quem entra pega a vaga e a função de quem sai, e entra pelo meio do campo;
+  - o time do computador troca sozinho os lesionados e, do meio do 2º tempo em diante, os cansados.
+- **Para testes e treino:** `apitar()` marca um lance na hora (pênalti, falta, escanteio, lateral, tiro livre indireto, tiro de meta, lesão). Vai servir também ao treino de bola parada, se o dono quiser.
+- **Testes:** 15 novos. São 49 no motor em tempo real.
+
+**Números** (média de 10 partidas, força 70; a calibração é a etapa 4):
+
+| Item              | Por partida |
+| ----------------- | ----------- |
+| Gols              | 1,5         |
+| Chutes            | 13          |
+| Faltas            | 12,5        |
+| Amarelos          | 1,9         |
+| Vermelhos         | 0,1         |
+| Pênaltis          | 0,4         |
+| Escanteios        | 1,5         |
+| Impedimentos      | 1,1         |
+| Vantagens         | 2,8         |
+| Cobranças rápidas | 3           |
+
+Escanteios ainda são poucos, e o cansaço gasta pouco: a energia média termina em 0,92. Por isso, por enquanto, a troca automática por cansaço usa um limite de 0,75. As duas coisas entram na etapa 4.
+
+**Próximo:** etapa 4, a calibração (números de futebol, peso dos atributos e cansaço).
