@@ -27,6 +27,7 @@ import {
   type TipoDeCena,
 } from "./cenas25d";
 import { umaBolaSo } from "./bolaNoSprite";
+import { Chao, NO_CHAO, opacidadeAoSurgir, saltou, VOLTA_CORRENDO } from "./chao25d";
 import { jeitoDeAndar, passoDoMovimento } from "./movimento25d";
 import { agendar } from "./sincronia25d";
 import { CONTATO_DA_ACAO, deslocamentoDeContato } from "./contato25d";
@@ -457,6 +458,19 @@ class Animador {
     }
     const anguloPara = (f: Figura, x: number, y: number) => Math.atan2(y - f.y, x - f.x);
     this.lances(props, porId, comecar, anguloPara);
+    // Quem está no chão e recebe a bola (vai cobrar a falta) levanta logo.
+    for (const f of figuras) {
+      const acao = this.acoes.get(f.i);
+      if (
+        f.comBola &&
+        acao &&
+        (acao.anim === "queda" || acao.anim === "caido") &&
+        agora >= acao.inicio
+      ) {
+        this.acoes.set(f.i, { anim: "levantar", inicio: agora, duracao: 600, angulo: acao.angulo });
+        this.fila.set(f.i, []);
+      }
+    }
     // Marcador correndo colado ao lado de quem conduz: disputa de ombro (de tempos em tempos).
     const dono = figuras.find((f) => f.comBola && !f.goleiro);
     if (dono && Math.hypot(dono.vx, dono.vy) > 3)
@@ -671,10 +685,20 @@ class Animador {
           [],
           outro.i,
         );
-        comecar(outro.i, "queda", anguloPara(outro, quem.x, quem.y) + Math.PI, [
-          "caido",
-          "levantar",
-        ]);
+        // Com a vantagem, quem sofreu segue de pé com a bola: só tropeça (antes caía e ficava
+        // deitado enquanto o motor seguia com ele e a bola).
+        const vantagem = !!e.vantagem;
+        if (vantagem)
+          comecar(
+            outro.i,
+            "tropeco",
+            Math.atan2(outro.vy, outro.vx) || anguloPara(outro, quem.x, quem.y),
+          );
+        else
+          comecar(outro.i, "queda", anguloPara(outro, quem.x, quem.y) + Math.PI, [
+            "caido",
+            "levantar",
+          ]);
       } else if (e.tipo === "lesao" && quem) {
         comecar(quem.i, "queda", 0, ["caido", "caido", "caido", "levantar"]);
       } else if ((e.tipo === "gol" || e.tipo === "gol-contra") && e.time) {
@@ -699,7 +723,63 @@ class Animador {
     this.eventosVistos = eventos.length;
   }
 
+  /** Quem caiu fica onde caiu (o motor segue levando o jogador; a tela não o arrasta deitado). */
+  private chao = new Chao();
+  /** Quem foi posto em outro lugar pelo motor (e em que quadro): surge aos poucos no lugar novo. */
+  private surgiu = new Map<number, { quadro: object; desde: number }>();
+
+  surgir(i: number, quadro: object, agora: number): void {
+    if (this.surgiu.get(i)?.quadro !== quadro) this.surgiu.set(i, { quadro, desde: agora });
+    this.chao.esquecer(i);
+  }
+
+  opacidade(i: number, agora: number): number {
+    return opacidadeAoSurgir(agora, this.surgiu.get(i)?.desde);
+  }
+
   pose(
+    agora: number,
+    f: Figura,
+    bola: readonly [number, number],
+    folha: FolhaPintada | null,
+  ): Pose {
+    const acao = this.acoes.get(f.i);
+    const noChao =
+      !!acao &&
+      NO_CHAO.has(acao.anim) &&
+      agora >= acao.inicio &&
+      agora < acao.inicio + acao.duracao;
+    if (acao?.anim === "queda" && noChao && !this.caiu.has(acao)) {
+      this.caiu.add(acao);
+      this.chao.cair(f.i, f.x, f.y);
+    }
+    const lugar = this.chao.onde(f.i, agora, f.x, f.y, noChao);
+    const ox = (lugar.x - f.x) / this.tamanho;
+    const oy = (lugar.y - f.y) / this.tamanho;
+    const emAcao = !!acao && agora >= acao.inicio && agora < acao.inicio + acao.duracao;
+    if (lugar.correndo !== undefined && !emAcao) {
+      // Depois de levantar, corre de volta até onde o motor está (sem deslizar parado).
+      const a = folha?.anims.correr;
+      const passo = passoDoMovimento(VOLTA_CORRENDO, folha?.anims.andar?.duracao, a?.duracao);
+      const antes = this.passos.get(f.i) ?? { fase: 0, t: agora };
+      const fase = (antes.fase + Math.min(100, agora - antes.t) / passo!.ciclo) % 1;
+      this.passos.set(f.i, { fase, t: agora });
+      return {
+        anim: "correr",
+        quadro: a ? Math.floor(fase * a.quadros) : 0,
+        angulo: lugar.correndo,
+        dx: ox,
+        dy: oy,
+      };
+    }
+    const p = this.poseNormal(agora, f, bola, folha);
+    return ox || oy ? { ...p, dx: p.dx + ox, dy: p.dy + oy } : p;
+  }
+
+  /** As ações que já prenderam o jogador no chão (a mesma queda não prende duas vezes). */
+  private caiu = new WeakSet<Acao>();
+
+  private poseNormal(
     agora: number,
     f: Figura,
     bola: readonly [number, number],
@@ -1025,6 +1105,7 @@ function desenhar(
   const t = Math.min(2.4, 1 / escala);
   const porTime = atual.posicoes.length / 4;
   const figuras: Figura[] = [];
+  const agora = performance.now();
   const mistura = (i: number) => {
     const a = anterior.posicoes[i] ?? NaN;
     const b = atual.posicoes[i] ?? NaN;
@@ -1050,13 +1131,21 @@ function desenhar(
   // Na cena, a tempo de cada ator vai no quadro (convertido pela duração da animação na folha).
   const tempos = new Map(daCena?.atores.map((a) => [a.i, a]) ?? []);
   for (let i = 0; i < (daCena ? 0 : porTime * 2); i++) {
-    const x = mistura(i * 2);
-    const y = mistura(i * 2 + 1);
+    // Posto em outro lugar pelo motor (não é corrida): aparece no lugar novo, sem deslizar.
+    const salto = saltou(
+      anterior.posicoes[i * 2] ?? NaN,
+      anterior.posicoes[i * 2 + 1] ?? NaN,
+      atual.posicoes[i * 2] ?? NaN,
+      atual.posicoes[i * 2 + 1] ?? NaN,
+    );
+    if (salto) animador.surgir(i, atual, agora);
+    const x = salto ? atual.posicoes[i * 2]! : mistura(i * 2);
+    const y = salto ? atual.posicoes[i * 2 + 1]! : mistura(i * 2 + 1);
     if (Number.isNaN(x) || Number.isNaN(y)) continue;
     const p = proj(x, y, 0);
     if (!p) continue;
-    const vx = (atual.posicoes[i * 2] ?? x) - (anterior.posicoes[i * 2] ?? x);
-    const vy = (atual.posicoes[i * 2 + 1] ?? y) - (anterior.posicoes[i * 2 + 1] ?? y);
+    const vx = salto ? 0 : (atual.posicoes[i * 2] ?? x) - (anterior.posicoes[i * 2] ?? x);
+    const vy = salto ? 0 : (atual.posicoes[i * 2 + 1] ?? y) - (anterior.posicoes[i * 2 + 1] ?? y);
     figuras.push({
       i,
       x,
@@ -1073,7 +1162,6 @@ function desenhar(
   const [bx, by] = atual.bola;
   const bolaX = ax + (bx - ax) * fracao;
   const bolaY = ay + (by - ay) * fracao;
-  const agora = performance.now();
   if (!daCena) animador.atualizar(agora, props, figuras, [bolaX, bolaY]);
   // Uniformes: camisa e calção do time; o goleiro de cada time numa cor que não confunde.
   const gCasa = corDeGoleiro([cores.casa.fundo, cores.fora.fundo]);
@@ -1120,7 +1208,12 @@ function desenhar(
         direcao > 4 && COM_LADO.has(bruta.anim) && folha.anims[`${bruta.anim}Esq`]
           ? `${bruta.anim}Esq`
           : bruta.anim;
-      const { pose, esconderBola: esconde } = umaBolaSo(bruta, longe, desenhada);
+      const { pose, esconderBola: esconde } = umaBolaSo(
+        bruta,
+        longe,
+        desenhada,
+        !!daCena || f.comBola,
+      );
       if (esconde) esconderBola = true;
       return [f.i, { folha, pose }] as const;
     }),
@@ -1130,7 +1223,11 @@ function desenhar(
     desenha: () => {
       const pronta = preparadas.get(f.i);
       if (pronta) {
+        const alfa = f.poseFixa ? 1 : animador.opacidade(f.i, agora);
+        if (alfa <= 0) return;
+        if (alfa < 1) ctx.globalAlpha = alfa;
         desenharSprite(ctx, proj, f, pronta.pose, pronta.folha, t);
+        ctx.globalAlpha = 1;
         return;
       }
       // Até as folhas ficarem prontas, ninguém aparece (antes aparecia o visual antigo).

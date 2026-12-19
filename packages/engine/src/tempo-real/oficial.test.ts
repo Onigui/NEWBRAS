@@ -35,6 +35,20 @@ describe("motor em tempo real: a partida oficial (o que o jogo usa)", () => {
       expect([45, 90]).toContain(e.minuto);
   });
 
+  it("a falta com a vantagem vem marcada (a tela não derruba quem segue com a bola)", () => {
+    let comVantagem = 0;
+    for (const semente of ["vantagem-1", "vantagem-2", "vantagem-3"]) {
+      const p = new PartidaTR(opcoes(semente));
+      const r = p.simular();
+      const motor = (p as unknown as { motor: { eventos: { tipo: string }[] } }).motor;
+      const doMotor = motor.eventos.filter((e) => e.tipo === "vantagem").length;
+      const marcadas = r.eventos.filter((e) => e.tipo === "falta" && e.vantagem).length;
+      expect(marcadas).toBe(doMotor);
+      comVantagem += marcadas;
+    }
+    expect(comVantagem).toBeGreaterThan(0);
+  });
+
   it("o relógio anda nove vezes mais rápido que a ação e o quadro tem os 22 e a bola", () => {
     const p = new PartidaTR(opcoes("relogio"));
     expect(p.relogio).toEqual({ periodo: 1, minuto: 1 });

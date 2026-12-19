@@ -161,7 +161,9 @@ describe("motor em tempo real: bola parada e regras", () => {
       expect(p.quadro().emCampo[alvo.i]).toBe(false);
       expect(p.dono).not.toBe(alvo.i);
     }
-    expect(p.times.casa.est.vermelhos).toBe(1);
+    // (Outro do time pode ser expulso depois, pelos próprios cartões.)
+    expect(p.times.casa.est.vermelhos).toBeGreaterThanOrEqual(1);
+    expect(alvo.expulso).toBe(true);
   });
 
   it("goleiro expulso: o reserva entra no gol no lugar de um jogador de linha", () => {
@@ -206,8 +208,16 @@ describe("motor em tempo real: bola parada e regras", () => {
     expect(p.eventos.at(-1)?.lado).toBe(lado);
     expect(cobranca(p)?.tipo).toBe("bola-ao-chao");
     const bola = { x: p.bola.x, y: p.bola.y };
-    for (const o of p.times[lado === "casa" ? "fora" : "casa"].jogadores)
-      if (!o.goleiro) expect(dist(o.corpo.pos, bola)).toBeGreaterThan(3.9);
+    // Os adversários saem andando (antes eram empurrados de uma vez): na hora da cobrança, longe.
+    const adversarios = p.times[lado === "casa" ? "fora" : "casa"].jogadores;
+    let maisPerto = Infinity;
+    while (p.cobranca) {
+      maisPerto = Math.min(
+        ...adversarios.filter((o) => !o.goleiro).map((o) => dist(o.corpo.pos, bola)),
+      );
+      p.avancar(0.1);
+    }
+    expect(maisPerto).toBeGreaterThan(3.9);
 
     const q = nova("bola-ao-chao-area");
     q.avancar(4);

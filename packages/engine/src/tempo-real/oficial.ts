@@ -285,6 +285,9 @@ export class PartidaTR {
         ...(e.valor !== undefined ? { valor: e.valor } : {}),
         ...(e.destino ? { destino: e.destino } : {}),
         ...(e.penalti ? { penalti: true } : {}),
+        ...(e.tipo === "falta" && novos[this.lidos + 1]?.tipo === "vantagem"
+          ? { vantagem: true }
+          : {}),
         ...(e.placar ? { placar: e.placar } : {}),
         ...(e.especialidade ? { especialidade: e.especialidade } : {}),
       };

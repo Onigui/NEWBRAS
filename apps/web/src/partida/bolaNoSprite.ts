@@ -2,8 +2,12 @@
  * Alguns quadros das folhas do Gemini já trazem a bola desenhada (o goleiro segurando, o domínio,
  * o drible, a cobrança de lateral). Para não aparecerem duas bolas, a regra é uma bola só na tela:
  *
- * - bola do jogo perto de quem está nesse quadro: a do sprite vale e a do jogo não é desenhada;
- * - bola do jogo longe (já saiu do pé ou da mão): o quadro troca por um parecido sem bola.
+ * - quem está nesse quadro tem a bola e ela está perto: a do sprite vale e a do jogo não é
+ *   desenhada;
+ * - sem a bola (ela já saiu do pé ou da mão, ou é um rebote solto perto dele): o quadro troca por
+ *   um parecido sem bola. Antes valia só a distância, e no rebote do goleiro a bola de verdade
+ *   sumia e a do desenho ficava nas mãos dele enquanto o atacante fazia o gol (visto pelo dono em
+ *   18/12).
  */
 
 export interface PoseComQuadro {
@@ -62,9 +66,11 @@ export function umaBolaSo<P extends PoseComQuadro>(
   distanciaDaBola: number,
   /** Nome da animação que a folha vai desenhar de fato (a versão "Esq", virado para a esquerda). */
   desenhada = pose.anim,
+  /** Quem está nesse quadro é o dono da bola (nas cenas, sem bola do jogo, vale como dono). */
+  comABola = true,
 ): { pose: P; esconderBola: boolean } {
   if (!BOLA_NO_QUADRO[desenhada]?.includes(pose.quadro)) return { pose, esconderBola: false };
-  if (distanciaDaBola <= PERTO_DA_BOLA) return { pose, esconderBola: true };
+  if (comABola && distanciaDaBola <= PERTO_DA_BOLA) return { pose, esconderBola: true };
   const troca = SEM_BOLA[desenhada]?.(pose.quadro);
   return { pose: troca ? { ...pose, ...troca } : pose, esconderBola: false };
 }

@@ -117,6 +117,40 @@ const LADOS: Lado[] = [
   { ponto: (a, f, z) => [-14 + a * (COMPRIMENTO + 28), -f, z], comprimento: COMPRIMENTO + 28 },
 ];
 
+/**
+ * Os cantos, em diagonal, ligando as arquibancadas (antes ficava uma cunha preta entre elas): cada
+ * degrau vai do fim de uma arquibancada ao começo da outra, na mesma distância do campo.
+ */
+const ENTRE = (
+  de: (f: number) => [number, number],
+  ate: (f: number) => [number, number],
+): Lado => ({
+  ponto: (a, f, z) => {
+    const [x0, y0] = de(f);
+    const [x1, y1] = ate(f);
+    return [x0 + a * (x1 - x0), y0 + a * (y1 - y0), z];
+  },
+  comprimento: 16,
+});
+const CANTOS: Lado[] = [
+  ENTRE(
+    (f) => [-14, LARGURA + f],
+    (f) => [-f, LARGURA + 10],
+  ),
+  ENTRE(
+    (f) => [COMPRIMENTO + f, LARGURA + 10],
+    (f) => [COMPRIMENTO + 14, LARGURA + f],
+  ),
+  ENTRE(
+    (f) => [-f, -10],
+    (f) => [-14, -f],
+  ),
+  ENTRE(
+    (f) => [COMPRIMENTO + 14, -f],
+    (f) => [COMPRIMENTO + f, -10],
+  ),
+];
+
 function quad(
   ctx: CanvasRenderingContext2D,
   proj: Proj,
@@ -241,7 +275,9 @@ export function desenharEstadio(
     [COMPRIMENTO + 24, -30],
   ] as const)
     desenharRefletor(ctx, proj, x, y);
-  LADOS.forEach((lado, li) => {
+  // Os cantos primeiro (ficam atrás das pontas das arquibancadas).
+  [...CANTOS, ...LADOS].forEach((lado, k) => {
+    const li = k - CANTOS.length;
     // Parede de trás e cobertura.
     ctx.fillStyle = "#0d1319";
     if (

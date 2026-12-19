@@ -77,6 +77,16 @@ FOLHAS = {
 # altura) e com o alto do corpo um pouco mais claro, como quem vê de cima.
 ENCURTAR_NO_ALTO = 0.77
 
+# Correção de escala por quadro (18/12): o Gemini desenhou o caído e o começo do levantar uns 35%
+# maiores que o resto (o jogador "crescia" no chão antes de levantar). Medido nas folhas
+# originais: o corpo deitado de perfil no caído tem 1,46 vez o comprimento do fim da queda, e a
+# cabeça vem 1,25 a 1,35 vez maior; o fator é a média geométrica das duas medidas. O último
+# quadro do levantar (em pé) já vem no tamanho certo.
+AJUSTE_DE_ESCALA = {
+    "caido": [0.74, 0.74],
+    "levantar": [0.74, 0.74, 0.80, 1.0],
+}
+
 
 def segmentos(perfil: np.ndarray, minimo: int, juntar: int):
     """Trechos onde o perfil (soma do alfa) não é vazio, juntando os que estão perto."""
@@ -122,7 +132,13 @@ def do_alto(cel: Image.Image) -> Image.Image:
     return out
 
 
-def sem_fundo(img: Image.Image) -> np.ndarray:
+# Folhas com a bola desenhada em algum quadro (o branco fechado delas pode ser a bola).
+COM_BOLA = {"gAgarra", "gAgarraAlto", "gSaida", "gRasteira", "gEspalma", "gChutao", "gArremesso",
+            "gChutaoEsq", "gArremessoEsq", "gMergulhoEsq", "lateral", "dominio", "drible",
+            "dividida"}
+
+
+def sem_fundo(img: Image.Image, com_bola: bool = True) -> np.ndarray:
     """Folha sem transparência (o Gemini às vezes devolve JPEG com fundo branco): o branco ligado
     às bordas vira transparente, e o branco de dentro (a bola) fica."""
     rgb = np.array(img.convert("RGB")).astype(np.int16)
@@ -130,6 +146,56 @@ def sem_fundo(img: Image.Image) -> np.ndarray:
     rotulos, _ = ndimage.label(claro)
     borda = np.unique(np.concatenate([rotulos[0], rotulos[-1], rotulos[:, 0], rotulos[:, -1]]))
     fundo = np.isin(rotulos, borda[borda > 0])
+    # O branco fechado entre os braços ou as pernas também é fundo (antes ficava um buraco branco
+    # no jogador). O brilho da cabeça é pequeno e cercado de cinza claro, e fica; os gomos brancos
+    # da bola desenhada ficam (a bola é achada pelos gomos pretos, pequenos e cercados de branco).
+    bola = np.zeros_like(claro)
+    if com_bola:
+        # Os gomos pretos: manchas escuras pequenas, quase redondas e cercadas de branco.
+        gomos = np.zeros_like(claro)
+        escuro, _ = ndimage.label(rgb.max(axis=2) < 70)
+        for k, sl in enumerate(ndimage.find_objects(escuro), 1):
+            mancha = escuro[sl] == k
+            h, w = mancha.shape
+            if not (10 <= mancha.sum() <= 250 and 0.4 < w / h < 2.5):
+                continue
+            y0, x0 = max(0, sl[0].start - 4), max(0, sl[1].start - 4)
+            janela = (slice(y0, sl[0].stop + 4), slice(x0, sl[1].stop + 4))
+            m = escuro[janela] == k
+            anel = ndimage.binary_dilation(m, iterations=3) & ~m
+            if claro[janela][anel].mean() > 0.25:
+                gomos[janela] |= m
+        # Cada grupo de gomos é uma bola: o círculo que passa um pouco dos gomos mais de fora.
+        grupos, n = ndimage.label(ndimage.binary_dilation(gomos, iterations=12))
+        yy, xx = np.mgrid[0 : claro.shape[0], 0 : claro.shape[1]]
+        for k, sl in enumerate(ndimage.find_objects(grupos), 1):
+            ys, xs = np.nonzero((grupos[sl] == k) & gomos[sl])
+            if len(ys) < 20:
+                continue
+            ys = ys + sl[0].start
+            xs = xs + sl[1].start
+            cy, cx = float(np.median(ys)), float(np.median(xs))
+            # A bola desenhada tem uns 60 px de diâmetro nas folhas: o raio fica entre 18 e 32 px
+            # (uma mancha da luva ou da chuteira junto não aumenta a bola).
+            raio = min(32.0, max(18.0, float(np.percentile(np.hypot(ys - cy, xs - cx), 85)) + 6))
+            caixa = (slice(max(0, int(cy - raio)), int(cy + raio) + 1),
+                     slice(max(0, int(cx - raio)), int(cx + raio) + 1))
+            bola[caixa] |= (yy[caixa] - cy) ** 2 + (xx[caixa] - cx) ** 2 <= raio ** 2
+    for k, sl in enumerate(ndimage.find_objects(rotulos), 1):
+        if sl is None or fundo[sl][rotulos[sl] == k].any():
+            continue
+        if bola[sl][rotulos[sl] == k].mean() > 0.3:
+            continue
+        y0, x0 = max(0, sl[0].start - 3), max(0, sl[1].start - 3)
+        janela = (slice(y0, sl[0].stop + 3), slice(x0, sl[1].stop + 3))
+        regiao = rotulos[janela] == k
+        if regiao.sum() < 15:
+            continue
+        anel = ndimage.binary_dilation(regiao, iterations=2) & ~regiao
+        # Nas folhas com bola, o gomo encostado na luva ou na chuteira (preto em volta) também fica.
+        preto = (rgb[janela][anel].max(axis=1) < 70).mean()
+        if rgb[janela][anel].mean() < 200 and not (com_bola and preto >= 0.1):
+            fundo[janela] |= regiao
     # Borda suave: um pixel de transição em volta da figura.
     perto = ndimage.binary_dilation(fundo) & ~fundo
     alfa = np.where(fundo, 0, 255).astype(np.uint8)
@@ -155,12 +221,12 @@ def completar(trechos, perfil: np.ndarray, quantos: int):
     return trechos
 
 
-def quadros_da_folha(arquivo: str, colunas: int, quantas: int = 5):
+def quadros_da_folha(arquivo: str, colunas: int, quantas: int = 5, com_bola: bool = True):
     original = Image.open(f"{ORIGEM}/{arquivo}")
     im = (
         np.array(original.convert("RGBA"))
         if original.mode == "RGBA"
-        else sem_fundo(original)
+        else sem_fundo(original, com_bola)
     )
     alfa = im[:, :, 3] > 40
     linhas = segmentos(alfa.sum(axis=1), 2, 25)
@@ -183,6 +249,28 @@ def quadros_da_folha(arquivo: str, colunas: int, quantas: int = 5):
             quadros.append((im[topo:fundo, x0:x1], topo, fundo))
         resultado.append(quadros)
     return resultado
+
+
+def cabeca(rgba: np.ndarray):
+    """Tamanho da cabeça (px, o maior lado): a mancha de pele cinza mais redonda do quadro. Serve
+    para conferir a escala entre os quadros (o teste da tela usa essa medida)."""
+    rgb = rgba[:, :, :3].astype(np.int16)
+    a = rgba[:, :, 3] > 128
+    mx = rgb.max(axis=2)
+    mn = rgb.min(axis=2)
+    pele = ndimage.binary_opening(a & ((mx - mn) < 22) & (mx > 120) & (mx < 245), iterations=1)
+    rot, _ = ndimage.label(pele)
+    melhor = None
+    for k, sl in enumerate(ndimage.find_objects(rot), 1):
+        h = sl[0].stop - sl[0].start
+        w = sl[1].stop - sl[1].start
+        area = int((rot[sl] == k).sum())
+        if area < 80 or not (0.6 < w / h < 1.6) or area / (w * h) <= 0.5:
+            continue
+        nota = area * area / (w * h)
+        if melhor is None or nota > melhor[0]:
+            melhor = (nota, max(w, h))
+    return None if melhor is None else melhor[1]
 
 
 def separar(rgba: np.ndarray):
@@ -212,20 +300,30 @@ def separar(rgba: np.ndarray):
 presentes = {nome: (arquivo_da_folha(v[0]), v[1], v[2], v[3] if len(v) > 3 else 5)
              for nome, v in FOLHAS.items()}
 presentes = {nome: v for nome, v in presentes.items() if v[0]}
-todas = {nome: quadros_da_folha(arq, n, q) for nome, (arq, n, _, q) in presentes.items()}
+todas = {nome: quadros_da_folha(arq, n, q, nome in COM_BOLA)
+         for nome, (arq, n, _, q) in presentes.items()}
 alturas = [fundo - topo for linha in todas["parado"] for (_, topo, fundo) in linha]
 k = ALTURA_EM_PE / float(np.median(alturas))
 
 celulas = []  # (nome, direção, quadro, base, máscara, base do alto, máscara do alto)
 anims = {}
+medidas_por_acao = {}
 for nome, (_, n, duracao, _q) in presentes.items():
+    ajuste = AJUSTE_DE_ESCALA.get(nome, [1.0] * n)
+    # Medidas de cada quadro já na escala da célula (altura, largura e cabeça, em px), por direção:
+    # o teste da tela confere que o jogador não muda de tamanho de um quadro para o outro.
+    medidas = medidas_por_acao.setdefault(nome, [])
     anims[nome] = {"inicio": len(celulas), "quadros": n, "duracao": duracao,
                    "deslocamento": [[0, 0]] * n}
     for d, linha in enumerate(todas[nome]):
         chao = linha[0][2]  # os pés do primeiro quadro da linha
+        # Deitado, o jogador às vezes vem maior que a célula: encolhe a linha inteira para caber
+        # (encolher só o quadro largo fazia o jogador mudar de tamanho no meio da ação).
+        cabe = min(1.0, min((CELULA - 4) / (r.shape[1] * k * ajuste[q]) for q, (r, _, _) in enumerate(linha)))
+        if cabe < 0.97:
+            print(f"  {nome}, direção {d}: a linha encolhe para {cabe:.2f} (cabe na célula)")
         for q, (rgba, topo, fundo) in enumerate(linha):
-            # Deitado, o jogador às vezes vem maior que a célula: encolhe só esse quadro para caber.
-            kq = min(k, (CELULA - 4) / rgba.shape[1])
+            kq = k * ajuste[q] * cabe
             img = Image.fromarray(rgba).resize(
                 (max(1, round(rgba.shape[1] * kq)), max(1, round(rgba.shape[0] * kq))), Image.LANCZOS)
             cel = Image.new("RGBA", (CELULA, CELULA), (0, 0, 0, 0))
@@ -234,6 +332,9 @@ for nome, (_, n, duracao, _q) in presentes.items():
             x = round(CELULA / 2 - img.width / 2)
             y = round(base_y - img.height)
             cel.paste(img, (x, y), img)  # o PIL corta o que passar da célula
+            cab = cabeca(rgba)
+            medidas.append([round((fundo - topo) * kq, 1), round(rgba.shape[1] * kq, 1),
+                            round(cab * kq, 1) if cab else 0])
             b, m = separar(np.array(cel))
             ba, ma = separar(np.array(do_alto(cel)))
             celulas.append((nome, d, q, b, m, ba, ma))
@@ -254,7 +355,7 @@ for prefixo, tipo, idx in (("gemini", "base", 3), ("gemini", "mascara", 4),
 # Uma folha por câmera, que serve para jogadores e goleiros.
 def entrada(arquivo):
     return {"arquivo": arquivo, "colunas": cols, "ancora": ANCORA, "anims": anims}
-indice = {"celula": CELULA, "escala": ESCALA, "direcoes": 5,
+indice = {"celula": CELULA, "escala": ESCALA, "direcoes": 5, "medidas": medidas_por_acao,
           "folhas": {f"{cam}-{tipo}": entrada("gemini" if cam == "tv" else "gemini-alto")
                      for cam in ("tv", "alto") for tipo in ("linha", "goleiro")}}
 json.dump(indice, open(f"{DESTINO}/gemini.json", "w"), separators=(",", ":"))
