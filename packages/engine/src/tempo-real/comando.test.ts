@@ -80,13 +80,16 @@ describe("motor em tempo real: instruções individuais, marcação individual, 
   });
 
   it("marcação individual: o marcador fica colado no alvo quando o time defende", () => {
-    const distanciaMedia = (marcar: boolean) => {
+    // Duas partidas, para o sorteio de uma só não decidir o teste.
+    const distanciaMedia = (marcar: boolean) =>
+      (umaPartida(marcar, "marcacao") + umaPartida(marcar, "marcacao-2")) / 2;
+    const umaPartida = (marcar: boolean, semente: string) => {
       const casa = timeDeTeste("A", 70);
       const fora = timeDeTeste("B", 70);
       const alvo = fora.escalacao.titulares[10]!;
       const marcador = casa.escalacao.titulares[6]!;
       const p = new PartidaTempoReal({
-        semente: "marcacao",
+        semente,
         casa: marcar ? { ...casa, marcacaoIndividual: { alvo, marcador } } : casa,
         fora,
       });

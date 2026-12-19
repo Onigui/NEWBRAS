@@ -3877,3 +3877,33 @@ O teste dos dias de treino no banco agora compara com o motor novo.
 
 - os testes e os números de todo o jogo (parte 4);
 - na 2.5D, o gesto do chute casado com a saída da bola.
+
+## Bugs visuais da partida e o goleiro com a bola nas mãos (19/12/2026)
+
+O dono viu o jogador caído deslizando pela grama e crescendo antes de levantar, chutes que paravam nas mãos do goleiro e logo depois viravam gol, e outros defeitos. Cada um ganhou um teste que pega o defeito e passa com a correção (motor 1.0.2).
+
+- **Gol depois da bola nas mãos do goleiro (motor):** com o goleiro segurando a bola, o atacante que pressionava ficava a 1 m dele e roubava a reposição na hora.
+  - Agora ninguém pressiona o goleiro com a bola nas mãos, e o adversário se afasta 6 m.
+  - Antes, em 98% do tempo com a bola nas mãos havia um adversário a menos de 4 m; agora, menos de 3%.
+  - Esse roubo dava quase metade dos gols. Sem ele, a defesa do goleiro foi recalibrada (`CALIBRAGEM.defesa` de 2,5 para 1,6), e a média voltou a uns 2,5 gols por jogo. Os reflexos e a colocação de cada goleiro continuam decidindo.
+  - Teste: `tempo-real/goleiro.test.ts`.
+- **Gol depois da bola nas mãos do goleiro (tela):** alguns quadros do goleiro já trazem a bola desenhada. Com a bola do jogo a menos de 2,6 m, a tela escondia a bola de verdade e mostrava a do desenho, mesmo com ela solta. No rebote, a bola aparecia nas mãos dele enquanto o atacante marcava. Agora a bola do desenho só vale para quem está com a bola. Teste: `bolaNoSprite.test.ts`.
+- **O jogador crescia no chão:** o Gemini desenhou a folha do caído e o começo da do levantar uns 35% maiores que a queda.
+  - O conversor (`ferramentas/sprites/gemini.py`) corrige esses quadros e encolhe a linha inteira quando um quadro deitado não cabe na célula (antes encolhia só aquele quadro).
+  - O conversor também mede cada quadro, e o teste `folhas25d.test.ts` confere o tamanho da cabeça da queda ao levantar (antes saltava 22% de um quadro para o outro).
+  - Nas folhas sem transparência, o branco fechado entre braços e pernas virava um buraco branco no jogador; agora vira fundo, e ficam o brilho da cabeça e os gomos da bola.
+- **O caído deslizava pela grama:** o motor seguia levando o jogador para a cobrança enquanto a tela o mostrava deitado.
+  - Na tela, quem cai fica no ponto da queda até levantar e depois volta correndo até onde o motor está (`chao25d.ts`, com teste).
+  - No motor, quem sofre a falta fica 2 s no chão.
+  - Na vantagem, quem sofreu a falta só tropeça, porque segue com a bola (o lance de falta vem marcado com `vantagem`).
+  - Quem está no chão e recebe a bola para cobrar levanta logo.
+- **Teletransporte nas cobranças:** o cobrador aparecia na bola de uma vez e os adversários eram empurrados para os 9,15 m, e na tela todos deslizavam pelo campo.
+  - Agora o cobrador vai correndo até a bola (até 20 m) e os adversários saem andando.
+  - Mais longe que isso, o cobrador ainda é posto na bola, porque o tempo morto não pode gastar o relógio (cada segundo de jogo vale nove no relógio). Na tela, ele aparece no lugar novo surgindo aos poucos, sem atravessar o campo. O mesmo vale para a volta ao meio depois do gol.
+  - Teste: `tempo-real/saltos.test.ts`. Numa partida inteira, nenhum jogador anda mais que uma corrida entre dois passos do motor, fora os saltos permitidos (antes eram 113 em três partidas).
+- **A cunha preta nos cantos do estádio:** não havia arquibancada nos cantos, entre a do fundo e as de trás dos gols. Agora os cantos têm arquibancada em diagonal.
+
+**Ainda para ver:**
+
+- na queda de frente e de costas, o último quadro da folha da queda está deitado de lado e o caído não, e a troca de pose aparece (é o desenho do Gemini);
+- o gesto do chute casado com a saída da bola na 2.5D.

@@ -30,6 +30,10 @@ Para cada quadro, o script:
 
 - recorta o jogador pelos espaços vazios entre eles;
 - põe todos na mesma escala (o jogador parado vira 1,75 m), com os pés na linha de base;
+- corrige os quadros que o Gemini desenhou maiores (`AJUSTE_DE_ESCALA`: o caído e o começo do levantar vinham uns 35% maiores, e o jogador "crescia" no chão);
+- quando um quadro deitado não cabe na célula, encolhe a linha inteira da ação, não só aquele quadro (senão o jogador muda de tamanho no meio da ação);
+- nas folhas sem transparência, apaga também o branco fechado entre os braços e as pernas (ficava um buraco branco no jogador), mas guarda o brilho da cabeça e os gomos da bola desenhada;
+- mede cada quadro (altura, largura e cabeça) e grava em `medidas` no `gemini.json`: o teste `apps/web/src/partida/folhas25d.test.ts` confere que o jogador não muda de tamanho de um quadro para o outro;
 - separa a base (o uniforme vira branco, com a mesma luz) e a máscara (vermelho = camisa, verde = calção, azul = meias);
 - monta a versão da câmera do alto (a figura encurtada para 77% na vertical a partir dos pés).
 

@@ -24,4 +24,14 @@ describe("uma bola só na tela", () => {
     const r = umaBolaSo({ anim: "correr", quadro: 2 }, 0.2);
     expect(r).toEqual({ pose: { anim: "correr", quadro: 2 }, esconderBola: false });
   });
+
+  it("rebote solto perto do goleiro: a bola do jogo aparece e o desenho fica sem bola", () => {
+    // O goleiro espalmou (quadro com a bola nas mãos) e a bola está a 1 m, solta: ela não some.
+    for (const anim of ["gRasteira", "gEspalma", "gAgarra"]) {
+      const quadro = BOLA_NO_QUADRO[anim]![0]!;
+      const r = umaBolaSo({ anim, quadro }, 1, anim, false);
+      expect(r.esconderBola).toBe(false);
+      expect(BOLA_NO_QUADRO[r.pose.anim]?.includes(r.pose.quadro) ?? false).toBe(false);
+    }
+  });
 });

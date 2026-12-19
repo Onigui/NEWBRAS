@@ -97,6 +97,10 @@ const MEIA_BOCA = 3.66;
 const TRAVESSAO = 2.44;
 /** Substituições por time (regra atual). */
 export const MAX_TROCAS = 5;
+/** Quanto tempo quem sofreu a falta fica no chão (segundos de jogo). */
+const TEMPO_NO_CHAO = 2;
+/** Quanto o adversário se afasta do goleiro que está com a bola nas mãos (metros). */
+const LONGE_DO_GOLEIRO = 6;
 
 export type TipoDeCobranca =
   "saida" | "lateral" | "escanteio" | "meta" | "falta" | "indireto" | "penalti" | "bola-ao-chao";
@@ -461,8 +465,12 @@ export const CALIBRAGEM = {
   mergulho: 0.85,
   /** Alcance do goleiro parado (m), antes da colocação. */
   bracoDoGoleiro: 0.75,
-  /** Facilidade da defesa do goleiro quando a bola chega nele (base da disputa). */
-  defesa: 2.5,
+  /**
+   * Facilidade da defesa do goleiro quando a bola chega nele (base da disputa). Era 2,5 com o
+   * bug do goleiro (o atacante colado roubava a reposição e fazia quase metade dos gols); sem ele,
+   * 1,6 volta aos ~2,5 gols por jogo.
+   */
+  defesa: 1.6,
   /** Chance de o chute resvalar em quem estava no caminho e não travou. */
   desvio: 0.5,
   /** Chance de, na própria área, o defensor tirar o pé e não fazer a falta. */
@@ -538,6 +546,8 @@ export class PartidaTempoReal {
   private paradaAte = 0;
   /** A cobrança que vai sair quando a parada terminar. */
   cobranca: { tipo: TipoDeCobranca; lado: LadoCampo; ponto: Vetor; cobrador: number } | null = null;
+  /** O cobrador vai andando até a bola (antes aparecia nela de uma vez): onde ele para e desde quando. */
+  private ateABola: { lugar: Vetor; desde: number } | null = null;
   /** Quem vai para onde na bola parada (escanteio e barreira). */
   private arranjo: { cabeceadores: Jogador[]; marcadores: Jogador[]; barreira: Jogador[] } = {
     cabeceadores: [],
@@ -944,6 +954,7 @@ export class PartidaTempoReal {
     this.passe = null;
     this.maosDesde = null;
     this.semImpedimento = false;
+    this.ateABola = null;
   }
 
   /** A área de pênalti do time (a que ele defende). */
@@ -963,20 +974,25 @@ export class PartidaTempoReal {
     this.bola = { x: ponto.x, y: ponto.y, z: 0, vx: 0, vy: 0, vz: 0, efeito: 0 };
     const quem = this.cobradorPara(lado, ponto, tipo);
     const atras = this.atacaParaDireita(lado) ? -0.6 : 0.6;
-    quem.corpo.pos = { x: ponto.x + atras, y: ponto.y };
-    quem.corpo.vel = { x: 0, y: 0 };
-    const raio = tipo === "bola-ao-chao" ? 4 : tipo === "lateral" ? 2 : 9.15;
-    for (const o of this.times[this.outro(lado)].jogadores) {
-      const d = Math.hypot(o.corpo.pos.x - ponto.x, o.corpo.pos.y - ponto.y);
-      if (d < raio && !o.goleiro) {
-        const k = (raio + 0.25) / Math.max(0.1, d);
-        o.corpo.pos = {
-          x: Math.max(0.5, Math.min(COMPRIMENTO - 0.5, ponto.x + (o.corpo.pos.x - ponto.x) * k)),
-          y: Math.max(0.5, Math.min(LARGURA - 0.5, ponto.y + (o.corpo.pos.y - ponto.y) * k)),
-        };
-      }
+    const lugar = { x: ponto.x + atras, y: ponto.y };
+    // Perto da bola (até 20 m), o cobrador vai correndo até ela (antes era posto na bola de uma
+    // vez, e na tela ele deslizava pelo campo). Mais longe, é posto lá: o tempo morto não gasta o
+    // relógio (cada segundo de jogo vale nove no relógio), e a tela mostra ele surgindo no lugar.
+    const longe = dist(quem.corpo.pos, lugar);
+    const vaiAte = longe > 0.8 && longe <= 20;
+    if (!vaiAte) {
+      quem.corpo.pos = lugar;
+      quem.corpo.vel = { x: 0, y: 0 };
     }
-    this.darBola(quem);
+    // Os adversários perto da bola saem andando até a distância (antes eram empurrados de uma vez):
+    // é o `alvoNaParada` que leva cada um, e a cobrança espera eles chegarem.
+    if (vaiAte) {
+      this.dono = null;
+      this.ateABola = { lugar, desde: this.t };
+    } else {
+      this.darBola(quem);
+      this.ateABola = null;
+    }
     this.cobranca = { tipo, lado, ponto: { ...ponto }, cobrador: quem.i };
     this.montarArranjo();
     // Escanteio, barreira e pênalti esperam todos chegarem ao lugar (correndo, até 12 s).
@@ -1054,8 +1070,49 @@ export class PartidaTempoReal {
   }
 
   /** Onde cada um fica na bola parada (null: segue a tática). */
-  private alvoNaParada(j: Jogador): Vetor | null {
+  /**
+   * O cobrador chegou na bola: fica com ela. Enquanto não chega, a cobrança espera (no máximo
+   * 12 s; passou disso, ele é posto na bola).
+   */
+  private cobradorChegou(): void {
     const c = this.cobranca;
+    const a = this.ateABola;
+    if (!c || !a) return;
+    const j = this.todos[c.cobrador]!;
+    const chegou = dist(j.corpo.pos, a.lugar) < 0.6;
+    if (chegou || j.expulso || this.t - a.desde > 6) {
+      j.corpo.pos = { ...a.lugar };
+      j.corpo.vel = { x: 0, y: 0 };
+      this.ateABola = null;
+      this.bola = { x: c.ponto.x, y: c.ponto.y, z: 0, vx: 0, vy: 0, vz: 0, efeito: 0 };
+      if (!j.expulso) this.darBola(j);
+      this.paradaAte = Math.max(this.paradaAte, this.t + 0.5);
+    } else if (this.t >= this.paradaAte - PASSO) this.paradaAte = this.t + PASSO * 2;
+  }
+
+  /** A distância que o adversário guarda da bola em cada cobrança (metros). */
+  private raioDaCobranca(tipo: TipoDeCobranca): number {
+    return tipo === "bola-ao-chao" ? 4 : tipo === "lateral" ? 2 : 9.15;
+  }
+
+  private alvoNaParada(j: Jogador): Vetor | null {
+    const alvo = this.lugarNaParada(j);
+    const c = this.cobranca;
+    if (alvo || !c || j.goleiro || j.lado === c.lado || j.i === c.cobrador) return alvo;
+    // Sem lugar marcado, o adversário dentro da distância sai até ela.
+    const raio = this.raioDaCobranca(c.tipo);
+    const d = dist(j.corpo.pos, c.ponto);
+    if (d >= raio) return null;
+    const k = (raio + 0.3) / Math.max(0.1, d);
+    return {
+      x: Math.max(0.5, Math.min(COMPRIMENTO - 0.5, c.ponto.x + (j.corpo.pos.x - c.ponto.x) * k)),
+      y: Math.max(0.5, Math.min(LARGURA - 0.5, c.ponto.y + (j.corpo.pos.y - c.ponto.y) * k)),
+    };
+  }
+
+  private lugarNaParada(j: Jogador): Vetor | null {
+    const c = this.cobranca;
+    if (c && j.i === c.cobrador && this.ateABola) return this.ateABola.lugar;
     if (!c || j.i === c.cobrador) return null;
     const A = c.lado;
     const ataca = j.lado === A;
@@ -1149,6 +1206,7 @@ export class PartidaTempoReal {
 
   private passo(): void {
     if (this.trocasEm !== null && this.t >= this.trocasEm) this.fazerTrocas();
+    this.cobradorChegou();
     const parado = this.t < this.paradaAte;
     if (!parado) {
       if (this.cobranca) this.cobrar();
@@ -1400,7 +1458,9 @@ export class PartidaTempoReal {
       const linha = this.linhaDoAdversario(lado);
       // Quem pressiona quem está com a bola (o mais perto; com pressão pesada, dois).
       const pressionam = new Set<number>();
-      if (dono && dono.lado !== lado && !parado) {
+      // Com a bola nas mãos do goleiro não há pressão: ninguém pode disputar com ele.
+      const goleiroComAMao = !!dono && this.maosDesde !== null;
+      if (dono && dono.lado !== lado && !parado && !goleiroComAMao) {
         const perto = [...time.jogadores]
           .filter((j) => !j.goleiro)
           .sort((a, b) => {
@@ -1475,6 +1535,21 @@ export class PartidaTempoReal {
             }
           }
           ritmo = parado ? "trote" : ritmoAte(dist(j.corpo.pos, alvo), transicao);
+        }
+        // O goleiro com a bola nas mãos: o adversário se afasta (não pode atrapalhar a reposição).
+        if (goleiroComAMao && dono && dono.lado !== lado && !parado) {
+          const d = dist(alvo, dono.corpo.pos);
+          if (d < LONGE_DO_GOLEIRO) {
+            const campo = this.q(lado, { x: 0, y: MEIO_Y });
+            const dx = d > 0.5 ? alvo.x - dono.corpo.pos.x : campo.x - dono.corpo.pos.x;
+            const dy = d > 0.5 ? alvo.y - dono.corpo.pos.y : campo.y - dono.corpo.pos.y;
+            const n = Math.hypot(dx, dy) || 1;
+            alvo = {
+              x: dono.corpo.pos.x + (dx / n) * LONGE_DO_GOLEIRO,
+              y: dono.corpo.pos.y + (dy / n) * LONGE_DO_GOLEIRO,
+            };
+            ritmo = dist(j.corpo.pos, dono.corpo.pos) < LONGE_DO_GOLEIRO - 1 ? "trote" : ritmo;
+          }
         }
         moverCorpo(j.corpo, alvo, ritmo, PASSO, this.escala);
         this.dentro(j.corpo);
@@ -2513,7 +2588,11 @@ export class PartidaTempoReal {
     }
     if (cartao) this.d(chanceClara ? `cartao-chance-clara-${cartao}` : `cartao-${cartao}`);
     if (cartao) this.aplicarCartao(o, cartao);
+    // Quem sofreu a falta fica uns 2 s no chão antes de levantar (na tela ele cai, fica caído e
+    // levanta; antes o motor já o levava para a cobrança e o corpo deitado deslizava).
+    const levantaEm = this.t + TEMPO_NO_CHAO;
     if (penalti) {
+      j.atordoadoAte = Math.max(j.atordoadoAte, levantaEm);
       this.times[j.lado].est.penaltis++;
       this.evento("penalti", j.lado, j);
       return this.reinicio(
@@ -2526,6 +2605,7 @@ export class PartidaTempoReal {
     const perigo = dist(ponto, golDele) < 34;
     const rapida = !perigo && !cartao && !j.lesionado && this.rng.chance(0.12 + 0.4 * j.p.inquieto);
     if (rapida) this.d("cobranca-rapida");
+    else j.atordoadoAte = Math.max(j.atordoadoAte, levantaEm);
     this.reinicio(j.lado, ponto, "falta", rapida ? 1 : perigo ? 4 : 3);
   }
 
@@ -3005,6 +3085,7 @@ export class PartidaTempoReal {
     const defende = chanceDeVencer(reflexo, (v / 30) * 0.6 + esticada * 0.5, 5, CALIBRAGEM.defesa);
     if (chuteDeAdversario && !this.penalti && !this.rng.chance(defende)) {
       g.atordoadoAte = this.t + 1.5;
+      this.d("defesa-falhou");
       return;
     }
     // Defesa de chute (não conta o cruzamento que ele agarra).
