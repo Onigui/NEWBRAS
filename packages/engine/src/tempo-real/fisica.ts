@@ -77,13 +77,16 @@ export function cansar(
   recuperacao: number,
   dt = PASSO,
   escala = 1,
+  /** O esforço da tática do time (pressão e bloco alto gastam mais; bloco baixo, menos). */
+  esforco = 1,
 ): void {
   if (c.energia === undefined) return;
   const v = Math.hypot(c.vel.x, c.vel.y) * escala;
   // Trotar gasta aos poucos; o pique (acima de 4 m/s) gasta muito, crescendo com o quadrado.
   const trote = Math.max(0, v - 2);
   const pique = Math.max(0, v - 4);
-  const gasto = (2e-5 + 7e-5 * trote + 2.5e-5 * pique * pique) * (1.4 - (0.8 * folego) / 100);
+  const gasto =
+    (2e-5 + 7e-5 * trote + 2.5e-5 * pique * pique) * (1.4 - (0.8 * folego) / 100) * esforco;
   const recupera = v < 1.6 ? 1.2e-5 * (0.5 + recuperacao / 100) : 0;
   c.energia = Math.max(0, Math.min(1, c.energia - ESCALA_DO_RELOGIO * (gasto - recupera) * dt));
 }

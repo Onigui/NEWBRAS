@@ -97,8 +97,15 @@ export function alvoSemBola(
   if (vaga.posicao === "Z" || (vaga.posicao === "L" && fase === "defesa")) {
     const ajuste = inst.linha === -1 ? -7 : inst.linha === 1 ? 8 : 0;
     x += ajuste;
-    // Nunca fica atrás da bola mais que o necessário nem passa demais da bola na defesa.
-    if (fase === "defesa") x = Math.min(x, Math.max(bola.x - 3, 14 + ajuste));
+    // A linha não desce além do piso (12 m do gol na linha baixa, 14 na normal, 18 na alta) a
+    // não ser que a bola chegue mais perto que isso. Antes, bloco baixo com linha baixa somava
+    // e a zaga ia parar na linha do gol: o atacante recebia na pequena área.
+    const piso = inst.linha === -1 ? 12 : inst.linha === 1 ? 18 : 14;
+    if (fase === "defesa") {
+      x = Math.max(x, Math.min(piso, bola.x - 1));
+      // Nunca fica atrás da bola mais que o necessário nem passa demais da bola na defesa.
+      x = Math.min(x, Math.max(bola.x - 3, piso));
+    }
   }
   // Quem joga no limite do impedimento fica em condição, logo atrás da linha deles.
   // (nem atrás dela esperando: encostado no último zagueiro, pronto para a bola nas costas).

@@ -14,7 +14,7 @@ import {
   rankingDeClubes,
   rankingDeTecnicos,
   registrarJogo,
-  simularPartida,
+  simularPartidaTR,
   tecnicoDaCpu,
   type Carreira,
 } from "@newbras/engine";
@@ -39,7 +39,7 @@ function jogarAte(c0: Carreira, ate: string): Carreira {
     const x = compromissoDoDia(c);
     if (x) {
       const m = mundoNaData(base, c, c.data);
-      c = registrarJogo(c, m, x.id, simularPartida(partidaDoCompromisso(c, m, x)));
+      c = registrarJogo(c, m, x.id, simularPartidaTR(partidaDoCompromisso(c, m, x)));
       continue;
     }
     const r = avancarAteJogo(c, base);
