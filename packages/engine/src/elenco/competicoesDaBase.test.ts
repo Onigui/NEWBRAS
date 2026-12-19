@@ -5,7 +5,7 @@ import { somarDias } from "../carreira/datas";
 import { baseDe } from "./base";
 import { diaDasCompeticoesDaBase, tabelaDaBase, timeDaBase } from "./competicoesDaBase";
 import { partidaDaBase, proximoJogoDaBase, registrarJogoDaBase } from "./jogoDaBaseNoMotor";
-import { simularPartida } from "../partida/motor";
+import { simularPartidaTR as simularPartida } from "../tempo-real/oficial";
 
 const BRASIL = {
   codigo: "BRA",

@@ -9,7 +9,7 @@ import {
   novaCarreira,
   partidaDoCompromisso,
   registrarJogo,
-  simularPartida,
+  simularPartidaTR,
 } from "@newbras/engine";
 import { montarBanco } from "./index";
 
@@ -34,7 +34,7 @@ describe("seleção da rodada (17o)", () => {
         const x = compromissoDoDia(c);
         if (!x) break;
         const m = mundoNaData(base, c, c.data);
-        c = registrarJogo(c, m, x.id, simularPartida(partidaDoCompromisso(c, m, x)));
+        c = registrarJogo(c, m, x.id, simularPartidaTR(partidaDoCompromisso(c, m, x)));
         c = avancarDia(c, base).carreira;
       }
       const s = c.selecaoDaRodada;

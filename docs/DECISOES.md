@@ -3907,3 +3907,35 @@ O dono viu o jogador caído deslizando pela grama e crescendo antes de levantar,
 
 - na queda de frente e de costas, o último quadro da folha da queda está deitado de lado e o caído não, e a troca de pose aparece (é o desenho do Gemini);
 - o gesto do chute casado com a saída da bola na 2.5D.
+
+## 17p, etapa 5 (parte 4): os números de todo o jogo com o motor novo (19/12/2026)
+
+Medição dos dois motores lado a lado (360 jogos de cada: times iguais, favorito com 10 de força a mais em casa e fora) e correção do que estava fora (motor 1.1.0).
+
+- **Estatísticas proporcionais:**
+  - passes, dribles, desarmes, cruzamentos e distância saíam como de 10 minutos: 181 passes por jogo e 1,5 km por jogador;
+  - agora a partida mostra os números de um jogo de 90 minutos: uns 950 passes, 31 desarmes, 20 dribles, 37 cruzamentos e 10,3 km por jogador de linha (`PROPORCIONAL` em `tempo-real/oficial.ts`);
+  - chutes, gols, escanteios, faltas, cartões, impedimentos, defesas e interceptações já estavam nos números de verdade e não mudam;
+  - o motor e o técnico da CPU continuam usando os números de dentro.
+- **Notas:** os pesos da nota eram do motor de lances, que contava 13 interceptações por zagueiro.
+  - No motor novo, a média caía para 5,9, com zagueiros e laterais em 5,4.
+  - Agora cada motor tem os seus pesos (`PESOS_DE_LANCES` e `PESOS_TEMPO_REAL` em `partida/notas.ts`). No motor novo, interceptar e desarmar valem mais, o passe errado e o chutão do goleiro pesam menos, e zagueiro e lateral ganham pelo trabalho que o jogo não conta (cortes, coberturas, bola aérea).
+  - Resultado: média 6,4, todas as posições entre 5,8 e 6,7, melhor nota do jogo em média 8,2, hat-trick vale 9.
+- **Empates demais:** entre times iguais eram 39% (no futebol de verdade, uns 26%).
+  - A causa era o técnico da CPU. Ganhando, ele recuava o time inteiro aos 80 minutos; perdendo, pressionava desde os 65. O time que saía atrás empatava em 55% dos jogos.
+  - Agora, ganhando por um, ele segue no próprio estilo e só fecha a partir dos 87 minutos (contra-ataque). Perdendo por um, adianta aos 75 e vai para o tudo ou nada aos 85.
+  - Resultado: 28% de empates, e quem sai atrás empata em 37% dos jogos.
+- **A defesa:**
+  - **A zaga ia parar na linha do gol:** bloco baixo e linha baixa somavam. Agora a linha tem piso (12 m do gol na linha baixa, 14 na normal, 18 na alta) e só desce dele quando a bola chega mais perto.
+  - **Marcação na área:** com a bola a menos de 35 m do gol, cada atacante perto da área ganha o defensor livre mais perto, que fica entre ele e o gol. Antes a defesa só guardava a zona e o atacante recebia livre. A marcação individual do técnico vale mais.
+  - **Pressão:** a pesada punha um só jogador na bola, como a leve. Agora é leve 1, pesada 2 e muito pesada 3.
+  - **Cansaço da tática:** pressionar e defender adiantado gastam mais fôlego, e o bloco baixo e o ritmo lento poupam. Antes a pressão alta terminava o jogo tão inteira quanto o adversário.
+  - **Chutão:** pressionado no próprio campo e sem passe seguro, o jogador lança para o companheiro mais adiantado (antes seguia conduzindo até perder a bola).
+  - **Bola nas costas da linha alta:** vale mais metros e é procurada mais quando há espaço atrás da zaga.
+- **Gols:** com a marcação na área, a defesa do goleiro foi recalibrada (`CALIBRAGEM.defesa` 1,15). Entre times iguais, o motor dá 2,5 gols, 50% de vitórias do mandante e 28% de empates. O favorito vence 84% em casa e 66% fora.
+- **Simulação rápida dos jogos do mundo:** foi recalibrada contra o motor novo (`competicoes/rapida.ts`): 2,4 gols, 49% do mandante e 27% de empates entre iguais, favorito em casa 83%.
+- **Testes do resto do jogo:** os testes da carreira, dos prêmios, das seleções e das competições de base agora jogam a partida do técnico no motor novo.
+
+**Testes:** `numeros.test.ts` (estatísticas proporcionais, notas por posição, empates, cansaço da pressão e simulação rápida) e o piso da linha em `forma.test.ts`.
+
+**O que fica para a próxima parte, o equilíbrio dos estilos no motor novo:** sem técnico mexendo, entre times iguais, ainda há desequilíbrio. "Pressão alta" e "Ataque total" fazem uns 60% dos pontos contra o "Equilibrado"; "Segurar", "Retranca" e "Contra-ataque" fazem de 25 a 35%. O time que pressiona alto rouba muitas bolas no campo do adversário, e o recuado cede chances demais. No motor de lances, cada estilo tinha um confronto bom e um ruim (`docs/EQUILIBRIO.md`). A ferramenta do equilíbrio continua no motor de lances até lá.

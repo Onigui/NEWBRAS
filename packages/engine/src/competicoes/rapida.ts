@@ -1,27 +1,27 @@
 /**
  * Simulação rápida, para os jogos do mundo que o técnico não está vendo: gols por Poisson a partir
- * da força dos times e do mando, calibrada para dar os mesmos números do motor espacial (gols por
+ * da força dos times e do mando, calibrada para dar os mesmos números do motor da partida (gols por
  * jogo, vitórias do mandante, empates, favorito vencendo). Leva microssegundos por jogo.
  */
 import type { Jogador } from "@newbras/data";
 import type { Rng } from "../rng";
 
 /**
- * Parâmetros calibrados contra o motor espacial (200 mil jogos, metade entre iguais e metade com
- * um favorito com 10 de força a mais): cerca de 2,5 gols por jogo, 44% de vitórias do mandante,
- * 31% de empates e o favorito vencendo 67% (o motor dá 2,51, 43%, 31% e 72%). Com 20 de
- * diferença, o favorito vence 84% e o saldo médio fica perto de 2,4 gols.
+ * Parâmetros calibrados contra o motor em tempo real (19/12/2026, 360 jogos: iguais, favorito com
+ * 10 de força a mais em casa e fora). O motor dá 2,52 gols entre iguais com 50% de vitórias do
+ * mandante e 28% de empates; o favorito em casa vence 84% (12% de empates) e fora vence 66% (19%).
+ * Antes eram contra o motor de lances, que empatava menos e fazia menos gols.
  */
 /** Média de gols de cada time num jogo entre iguais em campo neutro. */
-export const GOLS_BASE = 1.06;
+export const GOLS_BASE = 1.16;
 /** Quanto cada ponto de diferença de força multiplica a razão entre os gols esperados. */
-export const PESO_FORCA = 0.2;
+export const PESO_FORCA = 0.16;
 /** Diferença de força a partir da qual o efeito começa a saturar (20 de diferença ≈ 2,4 gols de saldo). */
-export const SATURACAO = 8;
+export const SATURACAO = 10;
 /** Vantagem do mandante (multiplica os gols de casa e divide os de fora). */
 export const MANDO_RAPIDO = 1.24;
-/** Chance de um jogo decidido por um gol virar empate (o futebol empata mais que o Poisson). */
-export const EMPURRA_EMPATE = 0.2;
+/** Chance de um jogo decidido por um gol virar empate (o motor em tempo real já empata na medida do Poisson: fica 0). */
+export const EMPURRA_EMPATE = 0;
 
 /** Força do time para a simulação rápida: o melhor goleiro e os 10 melhores da linha. */
 export function forcaDoElenco(elenco: readonly Pick<Jogador, "posicao" | "forca">[]): number {

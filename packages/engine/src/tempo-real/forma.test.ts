@@ -35,6 +35,26 @@ describe("motor em tempo real: movimento sem a bola pela tática", () => {
     expect(normal.x - recuado.x).toBeGreaterThan(8);
   });
 
+  it("bloco baixo com linha baixa não leva a zaga para a linha do gol (antes ia)", () => {
+    const segurar = inst({ bloco: -1, linha: -1 });
+    // Bola longe: a zaga para no piso da linha baixa (12 m do gol), não na pequena área.
+    for (const bola of [
+      { x: 45, y: 34 },
+      { x: 30, y: 20 },
+    ]) {
+      const z = alvoSemBola(zagueiro!, COMPORTAMENTO.zagueiro, segurar, defendendo(bola));
+      expect(z.x).toBeGreaterThanOrEqual(12);
+    }
+    // Bola já perto do gol: aí a zaga desce com ela.
+    const perto = alvoSemBola(
+      zagueiro!,
+      COMPORTAMENTO.zagueiro,
+      segurar,
+      defendendo({ x: 9, y: 34 }),
+    );
+    expect(perto.x).toBeLessThan(12);
+  });
+
   it("defendendo, o time desliza para o lado da bola e fica compacto", () => {
     const longe = alvoSemBola(volante!, COMPORTAMENTO.volante, inst(), defendendo({ x: 45, y: 6 }));
     const perto = alvoSemBola(

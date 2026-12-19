@@ -12,7 +12,7 @@ import { clonarProfundo } from "../partida/clonar";
 import { FORMACOES, type Formacao, type Vaga } from "../partida/formacoes";
 import type { GritoDoTecnico, ReacaoAoGrito } from "../partida/motor";
 import { limparIndividuais, type InstrucoesIndividuais } from "../partida/individuais";
-import { notaDoJogador } from "../partida/notas";
+import { notaDoJogador, PESOS_TEMPO_REAL } from "../partida/notas";
 import { gatilhoBate, normalizarPlanos, type LetraDoPlano, type Planos } from "../partida/planos";
 import {
   comInstrucoes,
@@ -44,6 +44,23 @@ const LADOS: readonly LadoCampo[] = ["casa", "fora"];
 const DURACAO_DO_GRITO = 600;
 
 /** Lances do motor que viram lances do jogo (os outros ficam só por dentro). */
+/**
+ * Estatísticas proporcionais: os números de volume do motor (passes, dribles, desarmes,
+ * cruzamentos e distância) contam a ação dos 10 minutos de jogo; a partida mostra os de um jogo de
+ * 90 minutos. Fatores medidos em 360 jogos (19/12/2026): passes 181 por jogo viram uns 950, desarmes
+ * 16 viram 34, dribles 9 viram 20, cruzamentos 12 viram 36, e cada jogador de linha corre uns 10,5
+ * km em vez de 1,55. Chutes, gols, escanteios, faltas, cartões, impedimentos, defesas e
+ * interceptações já saem nos números do futebol de verdade e não mudam. O motor e o técnico da CPU
+ * continuam usando os números de dentro.
+ */
+export const PROPORCIONAL = {
+  passes: 5.2,
+  desarmes: 2.1,
+  dribles: 2.2,
+  cruzamentos: 3,
+  distancia: 6.8,
+} as const;
+
 const TIPOS: Partial<Record<EventoTR["tipo"], TipoEvento>> = {
   inicio: "inicio",
   intervalo: "intervalo",
@@ -426,7 +443,8 @@ export class PartidaTR {
             ? chave("vai para cima em busca da vitória")
             : chave("aceita o empate e se protege");
       } else if (saldo === -1) {
-        postura = minuto >= 82 ? 2 : minuto >= 65 ? 1 : 0;
+        // A pressão do time que corre atrás pesa muito no motor novo: só no fim (antes, desde os 65).
+        postura = minuto >= 85 ? 2 : minuto >= 75 ? 1 : 0;
         motivo =
           postura === 2
             ? chave("vai para o tudo ou nada atrás do empate")
@@ -439,8 +457,10 @@ export class PartidaTR {
         estilo = "contra-ataque";
         motivo = chave("recua para não tomar uma goleada ainda maior");
       } else if (saldo === 1) {
-        postura = minuto >= 85 ? -1 : 0;
-        estilo = minuto >= 80 ? "segurar" : "equilibrado";
+        // Ganhando por um, segue no jeito dele e só fecha nos minutos finais. Recuar o time
+        // inteiro cedo chamava o adversário, e o empate saía em 39% dos jogos (19/12/2026).
+        postura = minuto >= 87 ? -1 : 0;
+        estilo = minuto >= 87 ? "contra-ataque" : null;
         motivo = chave("fecha a defesa para segurar a vantagem");
       } else {
         postura = -1;
@@ -753,6 +773,7 @@ export class PartidaTR {
   // ---------------------------------------------------------------- números
 
   private estatisticasDoTime(lado: LadoCampo): EstatisticasTime {
+    const k = PROPORCIONAL;
     const e = this.motor.times[lado].est;
     const posses = this.motor.times.casa.est.posse + this.motor.times.fora.est.posse || 1;
     const posseCasa = Math.round((this.motor.times.casa.est.posse / posses) * 100);
@@ -762,13 +783,13 @@ export class PartidaTR {
       chutes: e.chutes,
       chutesNoGol: e.chutesNoGol,
       xg: Math.round(e.xg * 100) / 100,
-      passes: e.passes,
-      passesCertos: e.passesCertos,
-      dribles: e.driblesTentados,
-      driblesCertos: e.dribles,
-      desarmes: e.desarmes,
+      passes: Math.round(e.passes * k.passes),
+      passesCertos: Math.round(e.passesCertos * k.passes),
+      dribles: Math.round(e.driblesTentados * k.dribles),
+      driblesCertos: Math.round(e.dribles * k.dribles),
+      desarmes: Math.round(e.desarmes * k.desarmes),
       interceptacoes: e.interceptacoes,
-      cruzamentos: e.cruzamentos,
+      cruzamentos: Math.round(e.cruzamentos * k.cruzamentos),
       escanteios: e.escanteios,
       faltas: e.faltas,
       impedimentos: e.impedimentos,
@@ -809,11 +830,11 @@ export class PartidaTR {
         assistencias: f.assistencias,
         chutes: f.chutes,
         chutesNoGol: f.chutesNoGol,
-        passes: f.passes,
-        passesCertos: f.passesCertos,
+        passes: Math.round(f.passes * PROPORCIONAL.passes),
+        passesCertos: Math.round(f.passesCertos * PROPORCIONAL.passes),
         passesDecisivos: f.passesDecisivos,
-        dribles: f.dribles,
-        desarmes: f.desarmes,
+        dribles: Math.round(f.dribles * PROPORCIONAL.dribles),
+        desarmes: Math.round(f.desarmes * PROPORCIONAL.desarmes),
         interceptacoes: f.interceptacoes,
         faltas: f.faltas,
         faltasSofridas: f.faltasSofridas,
@@ -822,11 +843,17 @@ export class PartidaTR {
         amarelos: j.amarelos,
         vermelho: j.expulso,
         lesionado: j.lesionado,
-        distancia: Math.round(f.distancia),
+        distancia: Math.round(f.distancia * PROPORCIONAL.distancia),
         condicaoFinal: Math.round((j.corpo.energia ?? 1) * 100),
         nota: 6,
       };
-      e.nota = notaDoJogador(DADOS_FUNCAO[j.papel.funcao].familia, e, feitos, sofridos);
+      e.nota = notaDoJogador(
+        DADOS_FUNCAO[j.papel.funcao].familia,
+        e,
+        feitos,
+        sofridos,
+        PESOS_TEMPO_REAL,
+      );
       lista.push(e);
     }
     return lista;

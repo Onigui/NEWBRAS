@@ -15,7 +15,7 @@ import {
   partidaDoCompromisso,
   problemasDaConvocacao,
   registrarJogo,
-  simularPartida,
+  simularPartidaTR,
 } from "@newbras/engine";
 import { montarBanco } from "./index";
 
@@ -70,7 +70,7 @@ describe("técnico de seleção", () => {
         const x = compromissoDoDia(c);
         if (!x) break;
         const mundo = mundoNaData(base, c, c.data);
-        const r = simularPartida(partidaDoCompromisso(c, mundo, x));
+        const r = simularPartidaTR(partidaDoCompromisso(c, mundo, x));
         c = registrarJogo(c, mundo, x.id, r);
         if (x.selecao) {
           jogou = true;

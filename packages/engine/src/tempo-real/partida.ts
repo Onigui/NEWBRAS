@@ -467,10 +467,10 @@ export const CALIBRAGEM = {
   bracoDoGoleiro: 0.75,
   /**
    * Facilidade da defesa do goleiro quando a bola chega nele (base da disputa). Era 2,5 com o
-   * bug do goleiro (o atacante colado roubava a reposição e fazia quase metade dos gols); sem ele,
-   * 1,6 volta aos ~2,5 gols por jogo.
+   * bug do goleiro (o atacante colado roubava a reposição e fazia quase metade dos gols); sem ele
+   * e com a marcação na área, 1,15 volta aos ~2,5 gols por jogo.
    */
-  defesa: 1.6,
+  defesa: 1.15,
   /** Chance de o chute resvalar em quem estava no caminho e não travou. */
   desvio: 0.5,
   /** Chance de, na própria área, o defensor tirar o pé e não fazer a falta. */
@@ -1232,7 +1232,7 @@ export class PartidaTempoReal {
     }
     for (const j of this.todos) {
       if (j.expulso) continue;
-      cansar(j.corpo, j.folego, j.recuperacao, PASSO, this.escala);
+      cansar(j.corpo, j.folego, j.recuperacao, PASSO, this.escala, this.esforcoDaTatica(j.lado));
       // Lesão muscular: o cansaço e o risco (posição, idade, físico, fragilidade e recaída) pesam
       // inteiros, como no motor de lances.
       if (
@@ -1472,9 +1472,13 @@ export class PartidaTempoReal {
               dist(b.corpo.pos, dono.corpo.pos) * peso(b)
             );
           });
-        const quantos = time.inst.pressao === "leve" ? 1 : time.inst.pressao === "pesada" ? 1 : 2;
+        // Quantos saem na pressão: leve, um; pesada, dois; muito pesada, três (antes a pesada
+        // punha um só, como a leve).
+        const quantos = time.inst.pressao === "leve" ? 1 : time.inst.pressao === "pesada" ? 2 : 3;
         for (const j of perto.slice(0, quantos)) pressionam.add(j.i);
       }
+      const naArea =
+        fase === "defesa" && !parado ? this.marcarNaArea(lado, bolaQ, pressionam) : null;
       for (const j of time.jogadores) {
         if (j.i === this.dono) continue;
         if (j.atordoadoAte > this.t) {
@@ -1534,7 +1538,24 @@ export class PartidaTempoReal {
               };
             }
           }
-          ritmo = parado ? "trote" : ritmoAte(dist(j.corpo.pos, alvo), transicao);
+          // Com a bola perto do nosso gol, quem chega na área tem marcador (antes a defesa só
+          // guardava a zona, e o atacante recebia livre na área).
+          const marcado = naArea?.get(j.i);
+          if (marcado) {
+            const meuGol = this.q(lado, { x: 0, y: MEIO_Y });
+            const dx = meuGol.x - marcado.corpo.pos.x;
+            const dy = meuGol.y - marcado.corpo.pos.y;
+            const n = Math.hypot(dx, dy) || 1;
+            alvo = {
+              x: marcado.corpo.pos.x + (dx / n) * 1.1,
+              y: marcado.corpo.pos.y + (dy / n) * 1.1,
+            };
+          }
+          ritmo = parado
+            ? "trote"
+            : marcado && dist(j.corpo.pos, alvo) > 3
+              ? "pique"
+              : ritmoAte(dist(j.corpo.pos, alvo), transicao);
         }
         // O goleiro com a bola nas mãos: o adversário se afasta (não pode atrapalhar a reposição).
         if (goleiroComAMao && dono && dono.lado !== lado && !parado) {
@@ -1567,6 +1588,70 @@ export class PartidaTempoReal {
       );
     } else if (dono && !parado) this.conduzir(dono);
     else if (dono) moverCorpo(dono.corpo, dono.corpo.pos, "parado", PASSO, this.escala);
+  }
+
+  /**
+   * O quanto a tática cansa (multiplica o gasto de energia): pressionar e defender adiantado
+   * custam fôlego; o bloco baixo e o ritmo lento poupam. Antes a pressão alta não cansava mais que
+   * o resto, e não tinha preço.
+   */
+  private esforcoDaTatica(lado: LadoCampo): number {
+    const i = this.times[lado].inst;
+    return (
+      1 +
+      (i.bloco === 1 ? 0.12 : i.bloco === -1 ? -0.08 : 0) +
+      (i.pressao === "pesada" ? 0.1 : i.pressao === "muito-pesada" ? 0.2 : 0) +
+      (i.ritmo === 1 ? 0.06 : i.ritmo === -1 ? -0.05 : 0) +
+      (i.aoPerder === 1 ? 0.06 : 0)
+    );
+  }
+
+  /**
+   * Marcação na área: com a bola a menos de 35 m do nosso gol, cada atacante perto da área (até
+   * 22 m do gol) ganha o defensor livre mais perto (até 15 m), do mais perigoso ao menos. Quem
+   * pressiona a bola, quem tem a ordem de ficar na frente e o goleiro ficam de fora. Mais gente
+   * atrás (bloco baixo) marca mais gente; com o time adiantado, sobra atacante livre.
+   */
+  private marcarNaArea(
+    lado: LadoCampo,
+    bolaQ: Vetor,
+    pressionam: ReadonlySet<number>,
+  ): Map<number, Jogador> | null {
+    if (bolaQ.x > 35) return null;
+    const individual = this.times[lado].marcacao;
+    const atacantes = this.times[this.outro(lado)].jogadores
+      .filter((o) => {
+        if (o.goleiro || o.expulso || o.i === this.dono || o.id === individual?.alvo) return false;
+        const q = this.q(lado, o.corpo.pos);
+        return q.x < 22 && Math.abs(q.y - MEIO_Y) < 22;
+      })
+      .sort((a, b) => this.q(lado, a.corpo.pos).x - this.q(lado, b.corpo.pos).x);
+    if (!atacantes.length) return null;
+    // A marcação individual do técnico vale mais: o marcador e o alvo dele ficam de fora.
+    const livres = this.times[lado].jogadores.filter(
+      (j) =>
+        !j.goleiro &&
+        !j.expulso &&
+        !pressionam.has(j.i) &&
+        j.atordoadoAte <= this.t &&
+        j.ind.voltar !== false &&
+        j.id !== individual?.marcador,
+    );
+    const mapa = new Map<number, Jogador>();
+    for (const a of atacantes) {
+      let melhor: Jogador | null = null;
+      let d = 15;
+      for (const j of livres) {
+        if (mapa.has(j.i)) continue;
+        const dj = dist(j.corpo.pos, a.corpo.pos);
+        if (dj < d) {
+          d = dj;
+          melhor = j;
+        }
+      }
+      if (melhor) mapa.set(melhor.i, a);
+    }
+    return mapa;
   }
 
   private dentro(c: Corpo): void {
@@ -1828,8 +1913,40 @@ export class PartidaTempoReal {
     const segurar = !passe || (passe.valor < 0.15 + 0.25 * (1 - pressao) && this.rumoLivre(j));
     if (!segurar && passe)
       return this.passar(j, passe.alvo, passe.para, passe.peloAlto, passe.profundidade);
+    // Pressionado no próprio campo e sem passe seguro: o chutão para frente, na bola disputada
+    // (antes ele seguia conduzindo até perder a bola, e a pressão alta não tinha resposta).
+    if (pressao > 0.6 && q.x < 45 && this.chutaoParaFrente(j)) return;
     // Segue conduzindo e decide de novo daqui a pouco.
     this.decideEm = this.t + 0.35 + 0.3 * (1 - pressao);
+  }
+
+  /**
+   * O chutão de quem está pressionado: para o companheiro mais adiantado (ou no espaço nas costas
+   * da zaga, se ele estiver na linha). A saída de bola direta lança mais; a curta, menos.
+   */
+  private chutaoParaFrente(j: Jogador): boolean {
+    const saida = this.times[j.lado].inst.saida;
+    if (!this.rng.chance(0.55 + 0.25 * saida)) return false;
+    const qj = this.q(j.lado, j.corpo.pos);
+    const linha = this.linhaDoAdversario(j.lado);
+    const alvo = this.times[j.lado].jogadores
+      .filter((c) => {
+        if (c === j || c.goleiro || c.expulso) return false;
+        const cq = this.q(j.lado, c.corpo.pos);
+        return cq.x > qj.x + 15 && dist(c.corpo.pos, j.corpo.pos) < 60;
+      })
+      .sort((a, b) => this.q(j.lado, b.corpo.pos).x - this.q(j.lado, a.corpo.pos).x)[0];
+    if (!alvo) return false;
+    const aq = this.q(j.lado, alvo.corpo.pos);
+    // Na linha do impedimento, a bola vai no espaço atrás da zaga e ele corre (em profundidade).
+    const nasCostas = aq.x > linha - 2 && linha < 92;
+    const destino = this.q(j.lado, {
+      x: Math.min(100, nasCostas ? linha + 8 : aq.x + 3),
+      y: aq.y,
+    });
+    this.d("chutao");
+    this.passar(j, destino, alvo, true, nasCostas);
+    return true;
   }
 
   /** De 0 (livre) a 1 (marcador colado). */
@@ -1880,7 +1997,10 @@ export class PartidaTempoReal {
         (0.4 + 0.6 * j.p.arrisca) *
         (nota(j.d, "visao") / 100) *
         this.puxa(j, "enfiada") *
-        (j.ind.passe === 1 ? 1.5 : j.ind.passe === -1 ? 0.5 : 1),
+        (j.ind.passe === 1 ? 1.5 : j.ind.passe === -1 ? 0.5 : 1) *
+        // Espaço nas costas da zaga: contra a linha alta, a bola em profundidade é a arma (antes
+        // a linha alta não tinha risco nenhum); contra a linha baixa, quase não há espaço.
+        Math.max(0.4, Math.min(2, (100 - linha) / 30)),
     );
     for (const c of time.jogadores) {
       if (c === j) continue;
@@ -1893,7 +2013,9 @@ export class PartidaTempoReal {
       // Em profundidade, no espaço à frente de quem corre (quem arrisca procura mais).
       const cq = this.q(j.lado, c.corpo.pos);
       if (procuraProfundidade && !c.goleiro && cq.x > qj.x + 3 && cq.x > linha - 7 && linha < 92) {
-        const frente = this.q(j.lado, { x: Math.min(100, cq.x + 9), y: cq.y });
+        // Com espaço nas costas da zaga, a bola vai mais longe, no espaço vazio (9 a 20 m).
+        const espaco = Math.max(9, Math.min(20, (100 - linha) * 0.35));
+        const frente = this.q(j.lado, { x: Math.min(100, cq.x + espaco), y: cq.y });
         opcoes.push({ alvo: frente, profundidade: true });
       }
       for (const op of opcoes) {

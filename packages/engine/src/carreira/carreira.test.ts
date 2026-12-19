@@ -8,7 +8,7 @@ import {
   type Pais,
   type Posicao,
 } from "@newbras/data";
-import { simularPartida } from "../partida/motor";
+import { simularPartidaTR as simularPartida } from "../tempo-real/oficial";
 import { escalacaoAutomatica } from "../partida/escalacao";
 import { FORMACOES } from "../partida/formacoes";
 import { eventosDoDia, inicioDaCarreira, marcasDoMes, nomeTemporada } from "./calendario";
