@@ -49,7 +49,7 @@ const DURACAO_DO_GRITO = 600;
  * cruzamentos e distância) contam a ação dos 10 minutos de jogo; a partida mostra os de um jogo de
  * 90 minutos. Fatores medidos em 360 jogos (19/12/2026): passes 181 por jogo viram uns 950, desarmes
  * 16 viram 34, dribles 9 viram 20, cruzamentos 12 viram 36, e cada jogador de linha corre uns 10,5
- * km em vez de 1,55. Chutes, gols, escanteios, faltas, cartões, impedimentos, defesas e
+ * km em vez de 1,75. Chutes, gols, escanteios, faltas, cartões, impedimentos, defesas e
  * interceptações já saem nos números do futebol de verdade e não mudam. O motor e o técnico da CPU
  * continuam usando os números de dentro.
  */
@@ -58,7 +58,7 @@ export const PROPORCIONAL = {
   desarmes: 2.1,
   dribles: 2.2,
   cruzamentos: 3,
-  distancia: 6.8,
+  distancia: 6,
 } as const;
 
 const TIPOS: Partial<Record<EventoTR["tipo"], TipoEvento>> = {

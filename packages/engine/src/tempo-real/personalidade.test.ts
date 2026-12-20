@@ -107,8 +107,9 @@ describe("motor em tempo real: cada jogador do seu jeito", () => {
     };
     expect(taxa(0.9, 0.5, 0, "a")).toBeGreaterThan(0.85);
     expect(taxa(0.35, 0.85, 1, "b")).toBeLessThan(0.4);
-    // Mesmo atacante, linha baixa: muito menos impedimento que na linha alta.
-    expect(taxa(0.6, 0.7, -1, "c")).toBeGreaterThan(taxa(0.6, 0.7, 1, "d") + 0.2);
+    // Mesmo atacante, linha baixa: menos impedimento que na linha alta (a armadilha da linha alta
+    // não pega sempre: quem sai no tempo certo tem o campo todo nas costas da zaga).
+    expect(taxa(0.6, 0.7, -1, "c")).toBeGreaterThan(taxa(0.6, 0.7, 1, "d") + 0.1);
     expect(
       organizacaoDaZaga([
         { marcacao: 90, reacao: 85, interceptacao: 88 },

@@ -45,6 +45,14 @@ export interface SituacaoDoTime {
    * no limite (centroavante, ponta) fica em condição atrás dela.
    */
   linhaDoAdversario: number;
+  /**
+   * Bola descoberta: o adversário está com ela livre, sem ninguém em cima, do meio para a frente,
+   * podendo lançar nas costas da zaga. A linha recua e o bloco alto afrouxa (bola coberta, a linha
+   * sobe; descoberta, recua).
+   */
+  bolaDescoberta?: boolean;
+  /** Acabou de recuperar a bola com a ordem de contra-atacar: meias e atacantes disparam. */
+  contraAtaque?: boolean;
 }
 
 const limitar = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -86,21 +94,32 @@ export function alvoSemBola(
     y = MEIO_Y + (vaga.y - MEIO_Y) * abre + lado * comp.largura;
     // Quem chega na área entra na área quando a bola já está no último terço.
     if (comp.chegada && bola.x > 75) x = Math.max(x, bola.x + 4);
+    // Contra-ataque: logo depois de recuperar, meias e atacantes correm para a frente.
+    if (s.contraAtaque && (vaga.posicao === "M" || vaga.posicao === "A")) x += 10;
   } else {
     x += comp.defesa;
-    // Bloco: baixo recua o time todo, alto adianta.
-    x += inst.bloco === -1 ? -10 : inst.bloco === 1 ? 12 : 0;
+    // Bloco: baixo recua o time todo, alto adianta. No bloco baixo, o atacante recua pouco e fica
+    // como saída para o contra-ataque (antes recuava junto, e na recuperação não havia ninguém na
+    // frente). Com a bola descoberta, o bloco alto afrouxa.
+    // (±6 m: com 10 a 12 m, como era, o bloco alto com a linha alta sufocava o adversário.)
+    const alto = s.bolaDescoberta ? 2 : 6;
+    x += inst.bloco === -1 ? (vaga.posicao === "A" ? -2 : -6) : inst.bloco === 1 ? alto : 0;
     // Compacto e deslizando para o lado da bola.
-    y = MEIO_Y + (vaga.y - MEIO_Y) * 0.78 + (bola.y - MEIO_Y) * 0.35;
+    // Fechar o meio aperta o time no centro; fechar as pontas abre.
+    const aperta = inst.fechar === "meio" ? 0.66 : inst.fechar === "pontas" ? 0.9 : 0.78;
+    y = MEIO_Y + (vaga.y - MEIO_Y) * aperta + (bola.y - MEIO_Y) * 0.35;
   }
   // A zaga (zagueiros e laterais quando defende) segue a altura da linha.
   if (vaga.posicao === "Z" || (vaga.posicao === "L" && fase === "defesa")) {
-    const ajuste = inst.linha === -1 ? -7 : inst.linha === 1 ? 8 : 0;
+    // Com a bola descoberta, a zaga recua uns metros para não tomar a bola nas costas (antes a
+    // linha alta ficava alta o tempo todo, e o adversário nunca tinha espaço).
+    const recua = s.bolaDescoberta && fase === "defesa" ? (inst.linha === 1 ? -9 : -5) : 0;
+    const ajuste = (inst.linha === -1 ? -5 : inst.linha === 1 ? 5 : 0) + recua;
     x += ajuste;
     // A linha não desce além do piso (12 m do gol na linha baixa, 14 na normal, 18 na alta) a
     // não ser que a bola chegue mais perto que isso. Antes, bloco baixo com linha baixa somava
     // e a zaga ia parar na linha do gol: o atacante recebia na pequena área.
-    const piso = inst.linha === -1 ? 12 : inst.linha === 1 ? 18 : 14;
+    const piso = inst.linha === -1 ? 12 : inst.linha === 1 && !s.bolaDescoberta ? 18 : 14;
     if (fase === "defesa") {
       x = Math.max(x, Math.min(piso, bola.x - 1));
       // Nunca fica atrás da bola mais que o necessário nem passa demais da bola na defesa.

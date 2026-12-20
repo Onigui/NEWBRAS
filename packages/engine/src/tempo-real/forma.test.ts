@@ -29,10 +29,12 @@ describe("motor em tempo real: movimento sem a bola pela tática", () => {
   it("linha adiantada sobe a zaga; bloco baixo recua o time todo", () => {
     const alta = alvoSemBola(zagueiro!, COMPORTAMENTO.zagueiro, inst({ linha: 1 }), defendendo());
     const baixa = alvoSemBola(zagueiro!, COMPORTAMENTO.zagueiro, inst({ linha: -1 }), defendendo());
-    expect(alta.x - baixa.x).toBeGreaterThan(10);
+    // (±5 m na linha e ±6 m no bloco, como no motor de lances: com mais, o bloco alto com a linha
+    // alta sufocava o adversário.)
+    expect(alta.x - baixa.x).toBeGreaterThan(8);
     const recuado = alvoSemBola(volante!, COMPORTAMENTO.volante, inst({ bloco: -1 }), defendendo());
     const normal = alvoSemBola(volante!, COMPORTAMENTO.volante, inst(), defendendo());
-    expect(normal.x - recuado.x).toBeGreaterThan(8);
+    expect(normal.x - recuado.x).toBeGreaterThan(5);
   });
 
   it("bloco baixo com linha baixa não leva a zaga para a linha do gol (antes ia)", () => {
