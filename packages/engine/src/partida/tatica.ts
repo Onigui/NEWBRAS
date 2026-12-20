@@ -422,3 +422,8 @@ export function perfilDaTatica(t: Tatica): PerfilTatico {
     especial: new Set([...t.especiais.comBola, ...t.especiais.semBola]),
   };
 }
+
+/** O perfil só das instruções de equipe (o motor em tempo real guarda as instruções do time). */
+export function perfilDasInstrucoes(instrucoes: Instrucoes): PerfilTatico {
+  return perfilDaTatica({ ...TATICA_PADRAO, instrucoes });
+}

@@ -60,6 +60,11 @@ export const ESCALA_DO_RELOGIO = 9;
 export const fatorDoCansaco = (energia = 1) => ({
   velocidade: 0.8 + 0.2 * energia,
   aceleracao: 0.75 + 0.25 * energia,
+  /**
+   * A técnica do cansado: abaixo de 60% de energia, o passe, o domínio, o drible e o desarme
+   * perdem até 15% (antes o cansaço só tirava velocidade, e pressionar o jogo todo não custava).
+   */
+  tecnica: 0.85 + 0.15 * Math.min(1, energia / 0.6),
 });
 
 /**

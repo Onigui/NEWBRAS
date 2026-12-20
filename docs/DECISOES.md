@@ -3939,3 +3939,64 @@ Medição dos dois motores lado a lado (360 jogos de cada: times iguais, favorit
 **Testes:** `numeros.test.ts` (estatísticas proporcionais, notas por posição, empates, cansaço da pressão e simulação rápida) e o piso da linha em `forma.test.ts`.
 
 **O que fica para a próxima parte, o equilíbrio dos estilos no motor novo:** sem técnico mexendo, entre times iguais, ainda há desequilíbrio. "Pressão alta" e "Ataque total" fazem uns 60% dos pontos contra o "Equilibrado"; "Segurar", "Retranca" e "Contra-ataque" fazem de 25 a 35%. O time que pressiona alto rouba muitas bolas no campo do adversário, e o recuado cede chances demais. No motor de lances, cada estilo tinha um confronto bom e um ruim (`docs/EQUILIBRIO.md`). A ferramenta do equilíbrio continua no motor de lances até lá.
+
+## 17p, etapa 5 (parte 5): as instruções de equipe no motor novo e o equilíbrio dos estilos (19/12/2026)
+
+**O que se descobriu:** no motor em tempo real, só 6 das 14 instruções de equipe faziam efeito (linha, bloco, pressão, largura, bote e um pouco da saída de bola). Ritmo, passe curto ou longo, atacar por, lado preferido, último terço, ao recuperar, ao perder e fechar eram ignorados. O técnico mexia e nada mudava, e os estilos prontos ficavam reduzidos a bloco, linha e pressão. Por isso a pressão alta ganhava de tudo.
+
+**As instruções agora valem**, pelo mesmo perfil tático do motor de lances (`perfilDasInstrucoes` em `partida/tatica.ts`), com o mesmo sentido e a mesma força:
+
+- **passe** (curto ou longo): quanto o passe para a frente vale, a folga exigida, o lançamento e a bola em profundidade, e o acerto do passe curto;
+- **ritmo:** o tempo para decidir, a condução, o toque de bola e o acerto (o rápido erra mais);
+- **saída de bola:** curta ou direta no próprio terço;
+- **atacar por** (laterais ou meio) e **lado preferido:** o passe para lá vale mais, e pelas laterais se cruza mais;
+- **último terço:** chutar de fora ou trabalhar até a área;
+- **ao recuperar:**
+  - contra-ataque: nos 4 s depois de recuperar, o passe é mais vertical, procura mais a profundidade, e meias e atacantes disparam;
+  - manter: o passe é mais seguro;
+- **ao perder:**
+  - contrapressão: mais dois na bola, dos que estavam perto;
+  - recompor: um só na bola e o resto volta;
+- **fechar:** o meio aperta o time no centro, e as pontas abrem. A trava de chute do bloco baixo e do meio fechado também vale.
+
+**A defesa:**
+
+- **Bola coberta, a linha sobe; descoberta, recua.** Quando o adversário passa da pressão e fica livre do meio dele para a frente, a zaga recua e o bloco alto afrouxa. Antes, a linha alta ficava alta o tempo todo e sufocava o adversário sem risco.
+- **Bloco e linha** mudam a altura do time em ±6 m e ±5 m, como no motor de lances (antes −10/+12 e −7/+8).
+- **Bloco baixo:** o atacante fica na frente como saída para o contra-ataque.
+- **Um bote por vez em quem tem a bola:** os outros da pressão fecham as linhas de passe.
+- **A pressão reage ao passe:** no primeiro meio segundo, só quem já estava perto sai na bola.
+- **Jogar rápido sob pressão:** com o marcador em cima, quem recebe joga de primeira ou num toque.
+- **Cansaço:** o desgaste da tática é o do perfil. Abaixo de 60% de energia, o cansaço tira até 15% da técnica (drible, domínio, desarme, marcação, interceptação).
+- **Armadilha do impedimento:** a da linha alta pega menos, e quem sai no tempo certo ganha mais metros.
+- **Faltas:** `faltaNoBote` foi para 0,8, compensando o bote único. A distância proporcional foi para 6.
+
+**Os estilos contra o Equilibrado** (60 jogos cada, times iguais, sem técnico mexendo; aproveitamento e chance de gol, xG):
+
+| Estilo         | Antes    | Agora                |
+| -------------- | -------- | -------------------- |
+| Pressão alta   | 69 a 77% | 64% (xG 1,78 a 0,79) |
+| Ataque total   | 61 a 71% | 62% (1,65 a 0,73)    |
+| Segurar        | 23 a 28% | 47% (1,07 a 1,53)    |
+| Retranca       | 16 a 36% | 39% (1,03 a 1,50)    |
+| Contra-ataque  | 22 a 32% | 31% (0,87 a 1,56)    |
+| Ligação direta | 41%      | 46%                  |
+| Posse          | 43 a 56% | 44%                  |
+| Pelas pontas   | 48 a 53% | 41%                  |
+
+**Ainda falta, para a próxima parte:** a pressão alta e o ataque total seguem acima de 60%, e o contra-ataque abaixo de 35%.
+
+- A bola em profundidade quase nunca chega: das 6 por jogo contra a linha alta, só 1,4 chegam ao companheiro. No futebol de verdade, chegam de 30% a 40%.
+- O bloco baixo ainda cede chance boa demais (cruzamento e cabeceio, chute de dentro da área).
+
+O alvo é o do motor de lances: nenhum estilo acima de 55%, cada um com um confronto ruim.
+
+**Testes:** `instrucoes.test.ts` confere que cada grupo de instruções muda o jogo:
+
+- o passe longo lança mais;
+- pelas laterais se cruza mais;
+- chutar de fora chuta mais;
+- a contrapressão vai mais no bote;
+- fechar, contra-ataque, bola descoberta e atacante na frente no bloco baixo mudam as posições.
+
+Os limites de outros testes foram ajustados ao novo alcance de bloco e linha, à armadilha mais suave e ao goleiro.

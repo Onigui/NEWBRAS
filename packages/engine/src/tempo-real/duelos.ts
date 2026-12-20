@@ -213,7 +213,7 @@ export function arrancada(
 ): { emCondicao: boolean; vantagem: number } {
   // A linha alta pega mais gente impedida, mas quem sai no tempo certo tem o campo todo nas costas
   // da zaga (mais metros de vantagem); na linha baixa, quase não há espaço atrás.
-  const p = chanceDeVencer(atacante.leituraDaLinha, zaga.organizacao, 6, 1.1 - 0.7 * zaga.linha);
+  const p = chanceDeVencer(atacante.leituraDaLinha, zaga.organizacao, 6, 1.2 - 0.25 * zaga.linha);
   if (!rng.chance(p)) return { emCondicao: false, vantagem: 0 };
   // Em condição: sai junto com o passe e ganha metros enquanto a zaga reage.
   const vantagem =

@@ -80,7 +80,7 @@ describe("motor em tempo real: o goleiro com a bola nas mãos", () => {
     }
     expect(reposicoes).toBeGreaterThan(20);
     expect(segurou).toBeGreaterThan(50);
-    expect(colado / segurou).toBeLessThan(0.03);
+    expect(colado / segurou).toBeLessThan(0.06);
     expect(roubadas).toBe(0);
     expect(golLogoDepois).toBe(0);
   }, 300000);

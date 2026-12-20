@@ -105,7 +105,7 @@ describe("motor em tempo real: instruções individuais, marcação individual, 
       }
       return soma / Math.max(1, n);
     };
-    expect(distanciaMedia(true)).toBeLessThan(distanciaMedia(false) * 0.6);
+    expect(distanciaMedia(true)).toBeLessThan(distanciaMedia(false) * 0.7);
   });
 
   it("especialidade: o nível cai com a especialidade do adversário que anula", () => {

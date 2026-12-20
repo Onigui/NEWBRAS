@@ -49,7 +49,12 @@ import { papelNaVaga, vagasDaEscalacao } from "../partida/escalacao";
 import { escalaDoFormato } from "../partida/formatos";
 import type { Vaga } from "../partida/formacoes";
 import { COMPORTAMENTO, type Comportamento } from "../partida/funcoes";
-import { normalizarTatica, type Instrucoes } from "../partida/tatica";
+import {
+  normalizarTatica,
+  type Instrucoes,
+  perfilDasInstrucoes,
+  type PerfilTatico,
+} from "../partida/tatica";
 import { Rng } from "../rng";
 import {
   arrancada,
@@ -69,6 +74,7 @@ import {
   interceptacao,
   cansar,
   corpoDoJogador,
+  fatorDoCansaco,
   forcaDoPasseRasteiro,
   moverBola,
   moverCorpo,
@@ -99,6 +105,11 @@ const TRAVESSAO = 2.44;
 export const MAX_TROCAS = 5;
 /** Quanto tempo quem sofreu a falta fica no chão (segundos de jogo). */
 const TEMPO_NO_CHAO = 2;
+/**
+ * O perfil tático de cada conjunto de instruções, guardado fora da partida (a previsão copia a
+ * partida inteira, e um cache dentro dela quebrava a cópia).
+ */
+const PERFIS = new WeakMap<Instrucoes, PerfilTatico>();
 /** Quanto o adversário se afasta do goleiro que está com a bola nas mãos (metros). */
 const LONGE_DO_GOLEIRO = 6;
 
@@ -427,8 +438,11 @@ export const CALIBRAGEM = {
   chute: 2.0,
   /** Multiplica o erro de pontaria. */
   erroDoChute: 1.75,
-  /** Chance de falta (puxão, calço) a mais quando o bote chega junto e não ganha. */
-  faltaNoBote: 0.6,
+  /**
+   * Chance de falta (puxão, calço) a mais quando o bote chega junto e não ganha (0,8 desde o bote
+   * único sobre quem tem a bola, que tirou umas quatro faltas por jogo).
+   */
+  faltaNoBote: 0.8,
   /** Multiplica a procura pela bola em profundidade. */
   profundidade: 0.18,
   /** Quantos metros além da linha o passador sem visão ainda acha que está em condição. */
@@ -575,6 +589,8 @@ export class PartidaTempoReal {
   private penalti: { defende: boolean; mergulho: Vetor } | null = null;
   /** Passe em andamento: para quem (para o impedimento e a estatística). */
   private passe: { de: number; para: number; cruzamento?: boolean } | null = null;
+  /** Até quando quem tem a bola não sofre outro bote (um bote por vez). */
+  private boteNoDonoAte = 0;
   /** Quando o dono decide de novo. */
   private decideEm = 0;
   /** Quando cada defensor pode tentar outro desarme. */
@@ -829,10 +845,12 @@ export class PartidaTempoReal {
   /** As valências de quem tenta a jogada, com a confiança do momento. */
   private valenciasNoMomento(j: Jogador): Valencias {
     const m = this.noMomento(j);
-    if (m === 1) return j.v;
+    const tec = fatorDoCansaco(j.corpo.energia).tecnica;
+    if (m === 1 && tec === 1) return j.v;
     const v = { ...j.v };
     for (const k of ["drible", "controle", "agilidade", "equilibrio", "precisaoDeCabeca"] as const)
-      v[k] = Math.min(100, v[k] * m);
+      v[k] = Math.min(100, v[k] * m * tec);
+    for (const k of ["desarme", "marcacao", "interceptacao", "reacao"] as const) v[k] = v[k] * tec;
     return v;
   }
 
@@ -1188,8 +1206,14 @@ export class PartidaTempoReal {
     this.ultimoToque = j.lado;
     this.ultimoJogador = j.i;
     this.passe = null;
-    // Quem acabou de dominar olha o jogo um instante (os que leem melhor, menos).
-    this.decideEm = this.t + 0.25 + tempoDeReacao(j.v) * 1.4;
+    // Quem acabou de dominar olha o jogo um instante (os que leem melhor, menos). Com o marcador
+    // em cima, joga rápido, de primeira ou num toque (antes esperava o mesmo tempo e era desarmado).
+    this.decideEm =
+      this.t +
+      (0.25 + tempoDeReacao(j.v) * 1.4) *
+        (1 - 0.6 * this.pressaoEm(j)) *
+        // Ritmo: o rápido joga mais rápido; o lento pensa mais.
+        (1 - 0.15 * this.times[j.lado].inst.ritmo);
     this.bola.vx = 0;
     this.bola.vy = 0;
     this.bola.vz = 0;
@@ -1456,13 +1480,25 @@ export class PartidaTempoReal {
       const fase: Fase = this.posse === lado ? "ataque" : "defesa";
       const bolaQ = this.q(lado, bola);
       const linha = this.linhaDoAdversario(lado);
+      // Bola descoberta: o adversário com ela, livre (ninguém a 3 m), passou da pressão e está do
+      // meio dele para a frente.
+      const descoberta =
+        !!dono &&
+        dono.lado !== lado &&
+        !dono.goleiro &&
+        this.q(dono.lado, dono.corpo.pos).x > 40 &&
+        !time.jogadores.some((o) => !o.expulso && dist(o.corpo.pos, dono.corpo.pos) < 3);
       // Quem pressiona quem está com a bola (o mais perto; com pressão pesada, dois).
       const pressionam = new Set<number>();
       // Com a bola nas mãos do goleiro não há pressão: ninguém pode disputar com ele.
       const goleiroComAMao = !!dono && this.maosDesde !== null;
       if (dono && dono.lado !== lado && !parado && !goleiroComAMao) {
+        // A pressão leva um instante para reagir ao passe: no primeiro meio segundo, só quem já
+        // estava perto sai em cima de quem recebeu (tocar rápido escapa da pressão).
+        const reagindo = this.t - this.recebeuEm < 0.5;
         const perto = [...time.jogadores]
           .filter((j) => !j.goleiro)
+          .filter((j) => !reagindo || dist(j.corpo.pos, dono.corpo.pos) < 4)
           .sort((a, b) => {
             // Pressionar mais (ou segurar a posição) muda quem sai na pressão.
             const peso = (x: Jogador) =>
@@ -1474,8 +1510,17 @@ export class PartidaTempoReal {
           });
         // Quantos saem na pressão: leve, um; pesada, dois; muito pesada, três (antes a pesada
         // punha um só, como a leve).
-        const quantos = time.inst.pressao === "leve" ? 1 : time.inst.pressao === "pesada" ? 2 : 3;
+        const base = time.inst.pressao === "leve" ? 1 : time.inst.pressao === "pesada" ? 2 : 3;
+        // Ao perder a bola: a contrapressão põe mais dois na bola nos primeiros segundos; o
+        // recompor deixa um só e o resto volta para o lugar.
+        const aoPerder = transicao ? this.perfil(lado).aoPerder : 0;
+        const quantos = aoPerder === -1 ? 1 : base;
         for (const j of perto.slice(0, quantos)) pressionam.add(j.i);
+        // Os dois a mais da contrapressão são os que estavam perto da bola (até 12 m): quem está
+        // longe segue para o lugar, senão o time inteiro se desmonta atrás da bola.
+        if (aoPerder === 1)
+          for (const j of perto.slice(quantos, quantos + 2))
+            if (dist(j.corpo.pos, dono.corpo.pos) < 12) pressionam.add(j.i);
       }
       const naArea =
         fase === "defesa" && !parado ? this.marcarNaArea(lado, bolaQ, pressionam) : null;
@@ -1507,13 +1552,23 @@ export class PartidaTempoReal {
           const n = Math.hypot(dx, dy) || 1;
           alvo = { x: dono.corpo.pos.x + (dx / n) * 1.1, y: dono.corpo.pos.y + (dy / n) * 1.1 };
           ritmo = dist(j.corpo.pos, dono.corpo.pos) > 8 ? "correr" : "trote";
-          if (time.inst.pressao === "muito-pesada" || transicao) ritmo = "pique";
+          if (
+            time.inst.pressao === "muito-pesada" ||
+            (transicao && this.perfil(lado).aoPerder !== -1)
+          )
+            ritmo = "pique";
         } else {
           const q = alvoSemBola(
             j.vaga,
             j.comp,
             time.inst,
-            { fase, bola: bolaQ, linhaDoAdversario: linha },
+            {
+              fase,
+              bola: bolaQ,
+              linhaDoAdversario: linha,
+              bolaDescoberta: descoberta,
+              contraAtaque: this.recuperouAgora(lado) && this.perfil(lado).aoRecuperar === 1,
+            },
             {
               id: j.id,
               p: j.p,
@@ -1590,20 +1645,29 @@ export class PartidaTempoReal {
     else if (dono) moverCorpo(dono.corpo, dono.corpo.pos, "parado", PASSO, this.escala);
   }
 
+  /** O perfil das instruções do time (o mesmo do motor de lances). */
+  private perfil(lado: LadoCampo): PerfilTatico {
+    const inst = this.times[lado].inst;
+    let p = PERFIS.get(inst);
+    if (!p) {
+      p = perfilDasInstrucoes(inst);
+      PERFIS.set(inst, p);
+    }
+    return p;
+  }
+
+  /** O time acabou de recuperar a bola (até 4 s): a instrução "ao recuperar" vale. */
+  private recuperouAgora(lado: LadoCampo): boolean {
+    return this.posse === lado && this.t - this.posseMudouEm < 4;
+  }
+
   /**
    * O quanto a tática cansa (multiplica o gasto de energia): pressionar e defender adiantado
-   * custam fôlego; o bloco baixo e o ritmo lento poupam. Antes a pressão alta não cansava mais que
-   * o resto, e não tinha preço.
+   * custam fôlego; o bloco baixo e o ritmo lento poupam (o desgaste do perfil tático). Antes a
+   * pressão alta não cansava mais que o resto, e não tinha preço.
    */
   private esforcoDaTatica(lado: LadoCampo): number {
-    const i = this.times[lado].inst;
-    return (
-      1 +
-      (i.bloco === 1 ? 0.12 : i.bloco === -1 ? -0.08 : 0) +
-      (i.pressao === "pesada" ? 0.1 : i.pressao === "muito-pesada" ? 0.2 : 0) +
-      (i.ritmo === 1 ? 0.06 : i.ritmo === -1 ? -0.05 : 0) +
-      (i.aoPerder === 1 ? 0.06 : 0)
-    );
+    return this.perfil(lado).desgaste;
   }
 
   /**
@@ -1695,7 +1759,9 @@ export class PartidaTempoReal {
     const c = conducao(j.v);
     const corpo: Corpo = {
       ...j.corpo,
-      maxima: (c.maxima * (1 + ESP_POR_NIVEL * (j.esp.conducao ?? 0))) / this.escala,
+      maxima:
+        (c.maxima * (1 + ESP_POR_NIVEL * (j.esp.conducao ?? 0)) * this.perfil(j.lado).conducao) /
+        this.escala,
       aceleracao: c.aceleracao / this.escala,
     };
     moverCorpo(
@@ -1725,7 +1791,11 @@ export class PartidaTempoReal {
       if (o.goleiro || o.atordoadoAte > this.t) continue;
       if (dist(o.corpo.pos, j.corpo.pos) > CALIBRAGEM.alcanceDoBote / this.escala) continue;
       if ((this.proximoBote.get(o.i) ?? 0) > this.t) continue;
+      // Um bote por vez em quem tem a bola: os outros da pressão fecham as linhas de passe (antes
+      // cada um dava o seu, e com dois ou três em cima a bola não escapava).
+      if (this.boteNoDonoAte > this.t) break;
       this.proximoBote.set(o.i, this.t + 1.2);
+      this.boteNoDonoAte = this.t + 0.7;
       // Vontade de dar o bote: a instrução e a agressividade.
       const time = this.times[o.lado];
       const vontade =
@@ -1753,7 +1823,7 @@ export class PartidaTempoReal {
       );
       const espDefesa: Especialidade = jeito.carrinho ? "carrinhoPreciso" : "desarmador";
       const vo2 = this.comEsp(
-        this.comEsp(o.v, o, "trombador", ["forca"], j),
+        this.comEsp(this.valenciasNoMomento(o), o, "trombador", ["forca"], j),
         o,
         espDefesa,
         jeito.carrinho ? ["carrinho"] : ["desarme"],
@@ -1851,7 +1921,7 @@ export class PartidaTempoReal {
           ? 1.8
           : j.ind.chuteDeFora === -1
             ? 0.3
-            : this.puxa(j, "bomba")
+            : this.puxa(j, "bomba") * this.perfil(j.lado).chuteDeFora
         : this.puxa(j, "matador");
       const vontade =
         qualidade * (0.6 + 0.8 * j.p.egoismo) * j.comp.chute * (0.5 + habilidade / 100) * instrucao;
@@ -1864,7 +1934,10 @@ export class PartidaTempoReal {
         const cq = this.q(j.lado, c.corpo.pos);
         return c !== j && cq.x > 85 && Math.abs(cq.y - MEIO_Y) < 15;
       });
-      if (naArea.length && this.rng.chance(CALIBRAGEM.cruzamento * j.comp.cruza))
+      if (
+        naArea.length &&
+        this.rng.chance(CALIBRAGEM.cruzamento * j.comp.cruza * this.perfil(j.lado).cruzamento)
+      )
         return this.cruzar(j, naArea);
     }
     // Passe: escolhe o melhor companheiro (avanço e segurança), com o jeito dele.
@@ -1872,7 +1945,9 @@ export class PartidaTempoReal {
     const querDriblar =
       !j.goleiro &&
       pressao > 0.5 &&
-      this.rng.chance(0.35 * j.p.ousadia * j.comp.drible * this.puxa(j, "drible"));
+      this.rng.chance(
+        0.35 * j.p.ousadia * j.comp.drible * this.puxa(j, "drible") * this.perfil(j.lado).drible,
+      );
     if (querDriblar) {
       const marcador = this.marcadorMaisPerto(j);
       if (marcador && dist(marcador.corpo.pos, j.corpo.pos) < 2.5 / this.escala) {
@@ -1910,7 +1985,11 @@ export class PartidaTempoReal {
         return this.darBola(marcador);
       }
     }
-    const segurar = !passe || (passe.valor < 0.15 + 0.25 * (1 - pressao) && this.rumoLivre(j));
+    // O ritmo lento toca mais a bola; o rápido conduz mais.
+    const segurar =
+      !passe ||
+      (passe.valor < 0.15 + 0.25 * (1 - pressao) - 0.25 * this.perfil(j.lado).passeExtra &&
+        this.rumoLivre(j));
     if (!segurar && passe)
       return this.passar(j, passe.alvo, passe.para, passe.peloAlto, passe.profundidade);
     // Pressionado no próprio campo e sem passe seguro: o chutão para frente, na bola disputada
@@ -1984,6 +2063,10 @@ export class PartidaTempoReal {
     const adversarios = this.times[this.outro(j.lado)].jogadores;
     const qj = this.q(j.lado, j.corpo.pos);
     const linha = this.linhaDoAdversario(j.lado);
+    const perfil = this.perfil(j.lado);
+    // Logo depois de recuperar: contra-atacar (vertical, arriscado) ou manter a bola (seguro).
+    const recuperou = this.recuperouAgora(j.lado) ? perfil.aoRecuperar : 0;
+    const contra = recuperou === 1;
     let melhor: {
       para: Jogador;
       alvo: Vetor;
@@ -2000,7 +2083,10 @@ export class PartidaTempoReal {
         (j.ind.passe === 1 ? 1.5 : j.ind.passe === -1 ? 0.5 : 1) *
         // Espaço nas costas da zaga: contra a linha alta, a bola em profundidade é a arma (antes
         // a linha alta não tinha risco nenhum); contra a linha baixa, quase não há espaço.
-        Math.max(0.4, Math.min(2, (100 - linha) / 30)),
+        Math.max(0.4, Math.min(2, (100 - linha) / 30)) *
+        // Passe direto procura mais; o contra-ataque, logo depois de recuperar, mais ainda.
+        perfil.profundidade *
+        (contra ? 1.5 : 1),
     );
     for (const c of time.jogadores) {
       if (c === j) continue;
@@ -2049,13 +2135,41 @@ export class PartidaTempoReal {
           CALIBRAGEM.folgaDoPasse -
           0.2 * j.p.arrisca -
           Math.max(0, leitura) -
-          (j.ind.passe === 1 ? 0.15 : j.ind.passe === -1 ? -0.15 : 0);
+          (j.ind.passe === 1 ? 0.15 : j.ind.passe === -1 ? -0.15 : 0) +
+          // Passe curto do time pede mais folga; o longo, menos. Manter a bola, mais ainda.
+          (perfil.expoenteDoRisco - 4) * 0.12 +
+          (recuperou === -1 ? 0.15 : recuperou === 1 ? -0.1 : 0);
         // Na bola em profundidade, quem corre já sai na hora do passe e os zagueiros, virados
         // para o outro lado, demoram a reagir: a folga é a favor do atacante.
         const largada = op.profundidade ? CALIBRAGEM.largadaNaProfundidade : 0;
         if (deles && deles.tempo + largada < meu.tempo + folga) continue;
         const aq = this.q(j.lado, op.alvo);
-        const avanco = (aq.x - qj.x) / 30;
+        // Quanto vale ir para a frente: o passe longo e o contra-ataque são mais verticais.
+        const avanco = ((aq.x - qj.x) / ((30 * perfil.escalaDoAvanco) / 26)) * (contra ? 1.3 : 1);
+        const metros = d * this.escala;
+        const largo = Math.abs(aq.y - MEIO_Y) > 15;
+        const instrucoes =
+          (metros > 30 ? (perfil.lancamento - 1) * 0.12 : 0) +
+          // Saída de bola no próprio terço: curta ou direta.
+          (qj.x < 35
+            ? metros > 30
+              ? (perfil.saidaLonga - 1) * 0.2
+              : metros < 25
+                ? (perfil.saidaCurta - 1) * 0.2
+                : 0
+            : 0) +
+          // Atacar por um setor e por um lado: o passe para lá vale mais.
+          (perfil.setor === "laterais" && largo ? 0.1 : 0) +
+          (perfil.setor === "meio" && !largo && aq.x > 40 ? 0.1 : 0) +
+          (perfil.lado !== "os-dois" &&
+          Math.abs(aq.y - MEIO_Y) > 8 &&
+          aq.y > MEIO_Y === (perfil.lado === "esquerdo")
+            ? 0.1
+            : 0) +
+          // Trabalhar até a área: no último terço, o passe que entra na área vale mais.
+          (perfil.trabalhaAteArea && qj.x > 70 && aq.x > 88.5 && Math.abs(aq.y - MEIO_Y) < 20
+            ? 0.12
+            : 0);
         const marcado = Math.max(
           0,
           1 - Math.min(...adversarios.map((o) => dist(o.corpo.pos, op.alvo))) / 6,
@@ -2070,6 +2184,7 @@ export class PartidaTempoReal {
           marcado * 0.3 -
           risco +
           aberto +
+          instrucoes +
           (aq.x > 50 ? CALIBRAGEM.procurarOCraque * (this.craque(c) - 0.65) : 0) +
           0.15 +
           this.rng.float(0, 0.12);
@@ -2164,10 +2279,18 @@ export class PartidaTempoReal {
         this.noMomento(j) *
         (espDoPasse.length ? this.espNoLance(j, espDoPasse, this.marcadorMaisPerto(j)) : 1),
     );
+    // Instruções: o ritmo rápido erra mais; o passe curto e a saída curta treinados, menos.
+    const perfil = this.perfil(j.lado);
+    const metros = d * this.escala;
+    const treino =
+      (1 - 8 * perfil.precisao) *
+      (metros < 25 ? 1 - 8 * perfil.segurancaDoCurto : 1) *
+      (this.q(j.lado, j.corpo.pos).x < 35 ? 1 - 8 * perfil.segurancaNaSaida : 1);
     const erro =
       (0.04 + 0.12 * (1 - qualidade) + 0.25 * (1.1 - qualidade) * this.pressaoEm(j)) *
       d *
-      CALIBRAGEM.erroDoPasse;
+      CALIBRAGEM.erroDoPasse *
+      treino;
     const destino = {
       x: alvo.x + this.rng.normal(0, erro * 0.5),
       y: alvo.y + this.rng.normal(0, erro * 0.5),
@@ -2386,7 +2509,9 @@ export class PartidaTempoReal {
       if (altura(ao) > 1.75 + 0.35 * (o.v.impulsao / 100)) continue;
       this.espUsada.delete(o.id);
       const chance =
-        (this.arranjo.barreira.includes(o) ? 0.85 : 0.25 + 0.35 * (o.v.marcacao / 100)) *
+        (this.arranjo.barreira.includes(o)
+          ? 0.85
+          : (0.25 + 0.35 * (o.v.marcacao / 100)) * Math.min(1.35, this.perfil(o.lado).ferrolho)) *
         this.espNoLance(o, "bloqueio", j);
       if (!this.rng.chance(chance)) {
         // Não travou, mas resvalou: a bola muda um pouco de rumo e, se sair pela linha de
