@@ -4048,3 +4048,22 @@ Mais coisas que o motor de lances já fazia e o motor novo ignorava, agora com t
 - **Testes mais firmes:** o teste da dobra passou a medir o cerco enquanto o ponta está com a bola (os da dobra agora chegam no pique; trotando, o ponta escapava), e o do último terço usa as mesmas sementes nos dois lados. "Chutar mais" também arrisca mais dentro da área. O goleiro: o gol que vem depois de um adversário cortar a reposição longe do goleiro é jogada de verdade, não o bug de 18/12 (o roubo colado no goleiro continua proibido).
 
 Motor 1.4.0.
+
+## 17p, etapa 5, parte 8: cada sub-atributo e cada especialidade fazem efeito (20/12/2026)
+
+Novo `tempo-real/atributos.test.ts`:
+
+- **Tudo é lido:** seis partidas de verdade (com um pênalti e uma falta perto da área de propósito) espiam as notas, as valências e as especialidades de cada jogador; os 38 sub-atributos e as 31 especialidades entram em algum lance (fôlego, recuperação, aceleração, pique, velocista, explosão e incansável entram na montagem do corpo e têm teste próprio).
+- **Cada um muda o lance:** com a nota alta (95) contra a baixa (30), o jogador faz melhor exatamente no que ela mede: cada nota de quem ataca e de quem defende no drible, no desarme, no carrinho, na disputa de ombro e na bola dividida no alto; agressividade (mais falta) e desarme (menos falta); reação e interceptação; pique, aceleração e o toque na condução; fôlego e recuperação; finalização, chute de longe e precisão de cabeça (mais no alvo); força do chute e impulsão (bola mais forte); passe curto e longo (mais firme e mais certo); cruzamento, efeito e posicionamento; visão (mais bola em profundidade); no goleiro, colocação, reflexo, elasticidade, saída, pênalti e encaixe.
+- **Cada especialidade muda o lance:** as do chute (matador, chute colocado, bomba, de primeira, cabeceador, cobrador de falta), pênalti frio e pegador de pênalti, as do passe (enfiada, lançador, tabela, goleiro armador), cruzamento preciso e batedor de escanteio, interceptação, condução, as das disputas (drible, marcação implacável, protege a bola, trombador, desarmador, carrinho preciso, cabeceador, dono da área), as do corpo (velocista, explosão, incansável) e as do goleiro (goleiro de saída, paredão, mãos seguras).
+- **Fator desequilíbrio:** um atacante com todas as notas 25 pontos acima faz o time marcar bem mais (mais de 20% de gols nas mesmas sementes).
+
+O que não fazia efeito e foi corrigido:
+
+- **Saída do goleiro:** não era usada. Agora o goleiro que sai bem fecha o ângulo mais longe do gol e vai mais longe na bola alta.
+- **Efeito:** só escolhia o batedor de escanteio. Agora é 30% da nota do cruzamento.
+- **Condução no campo livre:** o ponto da condução ficava 4 m à frente e quem arrancava freava para "chegar" a cada passo, sem passar de uns 6 m/s; o pique e a especialidade Condução quase não apareciam. Com o campo livre, o ponto fica 8 m à frente.
+- **Cruzar cedo e bola nas costas** ficaram mais fortes (cruza na primeira chance, com quem chega na entrada da área de alvo; procura mais o espaço nas costas), e o gosto da função pelo passe ou pela condução pesa mais.
+- Testes de efeito coletivo com mais jogos e as mesmas sementes nos dois lados (menos ruído). A contrapressão segue com efeito pequeno (anotado na auditoria).
+
+Motor 1.5.0.
