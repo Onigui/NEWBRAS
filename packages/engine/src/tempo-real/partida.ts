@@ -1835,6 +1835,13 @@ export class PartidaTempoReal {
               t: this.t,
             },
           );
+          // O goleiro que sai bem fecha o ângulo mais longe do gol (com a bola perto da área); o que
+          // sai mal fica mais na linha.
+          if (j.goleiro && bolaQ.x < 32) {
+            const sai = 0.7 + 0.6 * (nota(j.d, "saida") / 100);
+            q.x *= sai;
+            q.y = MEIO_Y + (q.y - MEIO_Y) * sai;
+          }
           // Sem voltar para marcar: fica na frente esperando o contra-ataque.
           if (fase === "defesa" && !j.goleiro && j.ind.voltar === false) q.x = Math.max(q.x, 66);
           // Três na frente: os três mais adiantados não voltam, esperando o contra-ataque.
@@ -2181,7 +2188,7 @@ export class PartidaTempoReal {
   // ---------------------------------------------------------------- com a bola
 
   /** Para onde quem conduz leva a bola: frente e longe de quem chega. */
-  private destinoDaConducao(j: Jogador): Vetor {
+  private destinoDaConducao(j: Jogador, livre = false): Vetor {
     const q = this.q(j.lado, j.corpo.pos);
     let vx = 1;
     // Quanto puxa para o meio vem da função: o ponta segue aberto, o ponta invertido corta.
@@ -2196,9 +2203,12 @@ export class PartidaTempoReal {
       }
     }
     const n = Math.hypot(vx, vy) || 1;
+    // Com o campo livre, o ponto fica 8 m à frente: com 4 m, quem arrancava freava para "chegar"
+    // a cada passo e não passava de uns 6 m/s (o pique e a especialidade Condução não apareciam).
+    const passo = livre ? 8 : 4;
     return this.q(j.lado, {
-      x: Math.min(COMPRIMENTO - 1, q.x + (vx / n) * 4),
-      y: Math.max(1.5, Math.min(LARGURA - 1.5, q.y + (vy / n) * 4)),
+      x: Math.min(COMPRIMENTO - 1, q.x + (vx / n) * passo),
+      y: Math.max(1.5, Math.min(LARGURA - 1.5, q.y + (vy / n) * passo)),
     });
   }
 
@@ -2211,10 +2221,11 @@ export class PartidaTempoReal {
         this.escala,
       aceleracao: c.aceleracao / this.escala,
     };
+    const livre = this.rumoLivre(j);
     moverCorpo(
       corpo,
-      this.destinoDaConducao(j),
-      this.rumoLivre(j) ? "pique" : "correr",
+      this.destinoDaConducao(j, livre),
+      livre ? "pique" : "correr",
       PASSO,
       this.escala,
     );
@@ -2409,13 +2420,21 @@ export class PartidaTempoReal {
     // Cruzar cedo (especial com a bola): cruza de mais longe, antes de chegar na linha de fundo.
     const desde = this.especial(j.lado, "cruzar-cedo") ? 56 : 68;
     if (!j.goleiro && q.x > desde && (q.y < 22 || q.y > LARGURA - 22)) {
+      // No cruzamento cedo, quem está chegando na entrada da área já serve de alvo.
+      const chegando = desde < 68 ? 80 : 85;
       const naArea = this.times[j.lado].jogadores.filter((c) => {
         const cq = this.q(j.lado, c.corpo.pos);
-        return c !== j && cq.x > 85 && Math.abs(cq.y - MEIO_Y) < 15;
+        return c !== j && cq.x > chegando && Math.abs(cq.y - MEIO_Y) < 15;
       });
       if (
         naArea.length &&
-        this.rng.chance(CALIBRAGEM.cruzamento * j.comp.cruza * this.perfil(j.lado).cruzamento)
+        this.rng.chance(
+          CALIBRAGEM.cruzamento *
+            j.comp.cruza *
+            this.perfil(j.lado).cruzamento *
+            // Cruzar cedo: além de cruzar de mais longe, cruza na primeira chance.
+            (this.especial(j.lado, "cruzar-cedo") ? 1.35 : 1),
+        )
       )
         return this.cruzar(j, naArea);
     }
@@ -2488,7 +2507,7 @@ export class PartidaTempoReal {
     }
     // O ritmo lento toca mais a bola; o rápido conduz mais.
     // A função pesa: o armador prefere o passe, o ponta e o meia de condução levam a bola.
-    const gosto = 0.12 * (j.comp.conduz - 1) - 0.12 * (j.comp.passe - 1);
+    const gosto = 0.2 * (j.comp.conduz - 1) - 0.2 * (j.comp.passe - 1);
     const segurar =
       !passe ||
       (passe.valor < 0.15 + 0.25 * (1 - pressao) - 0.25 * this.perfil(j.lado).passeExtra + gosto &&
@@ -2591,7 +2610,7 @@ export class PartidaTempoReal {
         perfil.profundidade *
         (contra ? 1.5 : 1) *
         // Bola nas costas (especial com a bola): procura o espaço atrás da zaga bem mais.
-        (this.especial(j.lado, "bola-nas-costas") ? 1.6 : 1),
+        (this.especial(j.lado, "bola-nas-costas") ? 2.2 : 1),
     );
     // Especiais com a bola que mudam o passe: toque curto, pivô e inversão.
     const toqueCurto = this.especial(j.lado, "toque-curto");
@@ -2692,7 +2711,7 @@ export class PartidaTempoReal {
           (toqueCurto ? (metros < 15 ? 0.08 : metros > 30 ? -0.08 : 0) : 0) +
           (c === pivo && aq.x > 50 ? 0.18 + (metros > 18 ? 0.15 : 0) : 0) +
           (inversao && Math.abs(aq.y - qj.y) > 28 ? 0.22 : 0) +
-          (nasCostas && op.profundidade ? 0.08 : 0);
+          (nasCostas && op.profundidade ? 0.15 : 0);
         const marcado = Math.max(
           0,
           1 - Math.min(...adversarios.map((o) => dist(o.corpo.pos, op.alvo))) / 6,
@@ -2889,7 +2908,8 @@ export class PartidaTempoReal {
     const ponto = this.q(j.lado, { x: Math.min(104.5, qa.x + recuo), y: qa.y });
     const qualidade = Math.min(
       1.1,
-      (nota(j.d, "cruzamento") / 100) *
+      // O efeito faz a bola curvar para longe do goleiro e cair no lugar: 30% da nota do cruzamento.
+      ((0.7 * nota(j.d, "cruzamento") + 0.3 * nota(j.d, "efeito")) / 100) *
         this.espNoLance(
           j,
           this.cobranca === null && this.chute === null && this.q(j.lado, j.corpo.pos).x > 104
@@ -3904,7 +3924,9 @@ export class PartidaTempoReal {
     const base =
       (CALIBRAGEM.bracoDoGoleiro + 0.5 * (nota(g.d, "colocacao") / 100)) *
       (1 + ESP_POR_NIVEL * this.nivelEsp(g, "goleiroDeSaida"));
-    if (!this.chuteContra(g)) return base;
+    // Bola alta (cruzamento, lançamento): o goleiro que sai bem vai buscar mais longe.
+    if (!this.chuteContra(g))
+      return this.bola.z > 1.4 ? base + 0.8 * (nota(g.d, "saida") / 100) : base;
     if (this.penalti) return this.penalti.defende ? 4 : 0;
     const reacao = 0.26 - 0.12 * (nota(g.d, "reflexo") / 100);
     const mergulho = Math.max(0, Math.min(1, (this.t - this.chute!.em - reacao) / 0.4));
