@@ -4000,3 +4000,34 @@ O alvo é o do motor de lances: nenhum estilo acima de 55%, cada um com um confr
 - fechar, contra-ataque, bola descoberta e atacante na frente no bloco baixo mudam as posições.
 
 Os limites de outros testes foram ajustados ao novo alcance de bloco e linha, à armadilha mais suave e ao goleiro.
+
+## Regra do dono: tudo funcionando antes de medir e ajustar (20/12/2026)
+
+"Antes de tentar fazer qualquer ajuste, deveria fazer tudo funcionar: as habilidades, os atributos, os comandos, as táticas e tudo mais, para depois fazer as medições e ajustes. Se não, no final volta para o mesmo jeito que estava, e assim não temos as coisas que conversamos, como investir em um jogador que desequilibra o jogo, forçando os outros times a contratar também para tentar conter ou bater de frente."
+
+**Como fica:** a etapa 5 da 17p segue nesta ordem (acompanhamento em `docs/AUDITORIA-MOTOR.md`):
+
+1. Parte 6: táticas especiais, bola parada e formação sem a bola.
+2. Parte 7: o que falta do jogador (voleio, reposição, notas de cobrança, frieza, função, jogar machucado, bote e pressão completos).
+3. Parte 8: um teste para cada sub-atributo e cada especialidade, corrigindo o que não fizer efeito.
+4. Depois, decidir com o dono se cabe algum ajuste. O equilíbrio dos estilos medido na parte 5 fica só como referência.
+
+**Complemento do dono (20/12/2026, 00:45):** "Se tivermos tudo funcionando como planejamos, não sei nem se cabe um ajuste, pois já falamos sobre deixar mais arcade, e o ajuste vem para barrar e diminuir coisas que já tínhamos definido que seriam as certas. Vamos resolver isso depois." Assim, o ajuste deixa de ser etapa obrigatória: nada é cortado nem achatado por medição. Se algo parecer exagerado quando tudo estiver funcionando, a decisão é do dono, caso a caso.
+
+## 17p, etapa 5, parte 6: táticas especiais, bola parada e formação sem a bola (20/12/2026)
+
+O motor em tempo real ignorava as três coisas: o técnico escolhia e nada mudava em campo. Agora cada uma faz efeito, com teste que compara o time com e sem a escolha (`tempo-real/especiais.test.ts`).
+
+- **Com a bola:** toque curto (todo mundo mais perto da bola e o passe curto vale mais); bola nas costas (procura a profundidade bem mais); pivô (o atacante mais forte no alto sai da linha para receber de costas, recebe mesmo marcado e segura melhor a bola); laterais por dentro (o lateral vira meia); ultrapassagem (o lateral passa o ponta do lado da bola); inversão (vira o jogo para o outro lado); cruzar cedo (cruza antes de chegar no fundo).
+- **Sem a bola:** linha armada (a zaga joga 3 m mais adiantada e sobe junto no lançamento: pega mais gente impedida, mas quem sai no tempo certo tem mais campo); marcar o craque (o melhor marcador cola no mais forte deles); pressão no goleiro (os atacantes sobem até a área dele, dois saem em cima quando ele está com a bola nos pés, e o passe curto dele erra mais); três na frente (os três mais adiantados não voltam); falta tática (para o contra-ataque nascendo, no meio do campo, quase sempre com cartão, no máximo uma a cada 8 minutos); dobra nas pontas (mais um em cima com a bola aberta).
+- **A dobra vale para todos:** passar do primeiro marcador com outro na cobertura (até 3 m) exige passar dele também, e o cruzamento com dois colados é travado mais vezes. É o jeito de segurar o craque: pôr dois nele, abrindo espaço em outro lugar (o fator desequilíbrio continua, e o adversário tem uma resposta).
+- **Formação sem a bola:** cada vaga casa com a mais perto da outra formação; o time troca de desenho 2 s depois de perder a bola e volta ao seu 3 s depois de recuperar. Cansa 10% a mais.
+- **Bola parada:** sobem para a área quantos a tática pede (3 a 6; na falta cruzada, até 4, uns metros mais longe), dois ficam na entrada da área para o rebote e o resto guarda o contra-ataque. Batida curta (um vem buscar perto da bandeira), fechada (cai mais perto do gol, o goleiro chega mais), aberta (foge do goleiro), primeiro e segundo pau (procura quem está lá). A defesa marca individual (um em cada), por zona (seis lugares fixos) ou misto (três individuais e três na zona), e deixa até dois na frente. Falta pelo lado: cruzar arma a área; rolar põe um companheiro perto da bola e toca curto.
+- **A cobrança espera a área armada:** escanteio e falta cruzada só saem com quem cabeceia e quem marca no lugar (no máximo 12 s). Como cada segundo de jogo vale nove no relógio, quem está longe demais (o zagueiro do outro lado do campo) não é chamado para a área.
+
+- **Pressão no goleiro, em detalhe:** com a bola com o goleiro deles (ou no tiro de meta), atacantes e meias encaixam nas opções curtas dele, a 2 m de cada receptor; no tiro de meta, fora da área (quem está dentro da área só é pressionado quando a bola rola).
+- **Contrapressão reforçada (instrução da parte 5):** nos 3 s depois de perder a bola, quem está perto (até 15 m) encaixa nas opções de passe de quem recuperou, os da pressão saem sem esperar a reação ao passe, o bote vem de mais longe e com mais vontade, e o passe de quem recuperou erra mais. O teste mede o cerco (gente em cima de quem recuperou); a velocidade da recuperação ainda melhora pouco e fica para a parte 8.
+- **Correção:** com o goleiro segurando a bola, o adversário a menos de 5 m sai correndo (antes ia andando quando o lugar dele já estava fora do raio, e o goleiro que vinha para a frente o alcançava); quem fica entre o goleiro e a linha de fundo sai para o campo; e a regra vale também com o jogo parado sem cobrança (espera de substituição).
+- **Números de referência:** a faixa da nota média por posição no teste de números foi alargada (até 7,25), seguindo a regra do dono de não ajustar agora.
+
+Motor 1.3.0 (o resultado de uma mesma semente mudou).

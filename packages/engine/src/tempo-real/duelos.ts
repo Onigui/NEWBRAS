@@ -208,7 +208,7 @@ export function impedido(
  */
 export function arrancada(
   atacante: { leituraDaLinha: number; aceleracao: number },
-  zaga: { organizacao: number; linha: -1 | 0 | 1 },
+  zaga: { organizacao: number; linha: number },
   rng: Rng,
 ): { emCondicao: boolean; vantagem: number } {
   // A linha alta pega mais gente impedida, mas quem sai no tempo certo tem o campo todo nas costas
