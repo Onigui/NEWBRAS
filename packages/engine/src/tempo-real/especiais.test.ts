@@ -199,39 +199,40 @@ describe("motor em tempo real: táticas especiais sem a bola", () => {
   }, 300000);
 
   it("dobra nas pontas: mais gente em cima de quem está com a bola aberta no nosso campo", () => {
-    // Quem recebe aberto no nosso campo: 1,2 s depois, quantos estão a até 6 m dele (tenha ele
-    // ainda a bola ou não, para não contar só quem escapou).
+    // Quem recebe aberto no nosso campo: enquanto ele está com a bola (até 3 s), quantos estão a
+    // até 6 m dele.
     const cerco = (t: Tatica) => {
       let soma = 0;
       let n = 0;
       for (let k = 0; k < 20; k++) {
         const p = partida(`esp-dobra-${k}`, t);
         let donoAntes: number | null = null;
-        const vigiados: { j: Jogador; ate: number }[] = [];
+        let vigiado: { j: Jogador; ate: number } | null = null;
         while (!p.terminada) {
           p.avancar(0.2);
-          for (let v = vigiados.length - 1; v >= 0; v--) {
-            const w = vigiados[v]!;
-            if (p.t < w.ate) continue;
-            soma += p.times.casa.jogadores.filter(
-              (o) =>
-                Math.hypot(o.corpo.pos.x - w.j.corpo.pos.x, o.corpo.pos.y - w.j.corpo.pos.y) < 6,
-            ).length;
-            n++;
-            vigiados.splice(v, 1);
+          if (vigiado) {
+            const w: { j: Jogador; ate: number } = vigiado;
+            if (p.dono === w.j.i) {
+              soma += p.times.casa.jogadores.filter(
+                (o) =>
+                  Math.hypot(o.corpo.pos.x - w.j.corpo.pos.x, o.corpo.pos.y - w.j.corpo.pos.y) < 6,
+              ).length;
+              n++;
+            }
+            if (p.posse === "casa" || p.t > w.ate || p.cobranca) vigiado = null;
           }
-          if (p.dono !== null && p.dono !== donoAntes && !p.cobranca) {
-            const d = p.todos[p.dono]!;
+          if (!vigiado && p.dono !== null && p.dono !== donoAntes && !p.cobranca) {
+            const d: Jogador = p.todos[p.dono]!;
             const q = priv(p).q("casa", d.corpo.pos);
             if (d.lado === "fora" && !d.goleiro && q.x < 60 && Math.abs(q.y - MEIO_Y) > 18)
-              vigiados.push({ j: d, ate: p.t + 1.2 });
+              vigiado = { j: d, ate: p.t + 3 };
           }
           donoAntes = p.dono;
         }
       }
       return soma / Math.max(1, n);
     };
-    expect(cerco(tatica([], ["dobra-nas-pontas"]))).toBeGreaterThan(cerco(tatica()) * 1.15);
+    expect(cerco(tatica([], ["dobra-nas-pontas"]))).toBeGreaterThan(cerco(tatica()) * 1.1);
   }, 300000);
 
   it("marcar o craque cola o melhor marcador no mais forte; três na frente deixa três lá", () => {

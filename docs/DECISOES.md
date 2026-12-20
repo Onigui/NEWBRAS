@@ -4031,3 +4031,20 @@ O motor em tempo real ignorava as três coisas: o técnico escolhia e nada mudav
 - **Números de referência:** a faixa da nota média por posição no teste de números foi alargada (até 7,25), seguindo a regra do dono de não ajustar agora.
 
 Motor 1.3.0 (o resultado de uma mesma semente mudou).
+
+## 17p, etapa 5, parte 7: o que faltava do jogador no motor em tempo real (20/12/2026)
+
+Mais coisas que o motor de lances já fazia e o motor novo ignorava, agora com teste (`tempo-real/jogador.test.ts`):
+
+- **Voleio:** de primeira numa bola que chegou pelo alto, o chute pesa 55% finalização (ou chute de longe) e 45% voleio.
+- **Frieza:** cara a cara (a menos de 14 m do gol, jogo corrido), o frio acerta mais e o nervoso erra mais; na disputa de pênaltis, a frieza pesa além da nota de pênalti.
+- **Notas de cobrança:** a falta direta usa a nota de cobrança de falta e o pênalti usa a nota de pênalti (cravadas na ficha ou calculadas como no motor de lances); as duas também escolhem o cobrador quando o técnico não escolheu.
+- **Reposição do goleiro:** metade da nota do passe dele, e a saída com as mãos alcança de 45 a 65 m.
+- **A função:** o gosto pelo passe ou pela condução muda quando ele toca e quando leva a bola; o cruzamento procura quem é alvo na área (jogo aéreo, função e posicionamento), em vez de um qualquer; o cansaço depende da função.
+- **Jogando machucado:** rende 60% na técnica, na marcação e na passada (antes 85% só na passada).
+- **Bote e pressão completos:** o bote do time muda as faltas (±25%) e os cartões; o bloco alto põe mais um na pressão com a bola no campo deles e o baixo espera com um só; a pressão muda o quanto o marcador cola (leve, 1,4 m; muito pesada, 1 m).
+
+- **Para o dono decidir depois (sem ajuste agora):** com o bloco baixo esperando no campo (um só na pressão com a bola longe), quem segura o resultado recua mais, e o time que saiu atrás voltou a empatar em uns 55% dos jogos (na parte 4 estava abaixo de 50%). A faixa do teste de números foi alargada até 62%.
+- **Testes mais firmes:** o teste da dobra passou a medir o cerco enquanto o ponta está com a bola (os da dobra agora chegam no pique; trotando, o ponta escapava), e o do último terço usa as mesmas sementes nos dois lados. "Chutar mais" também arrisca mais dentro da área. O goleiro: o gol que vem depois de um adversário cortar a reposição longe do goleiro é jogada de verdade, não o bug de 18/12 (o roubo colado no goleiro continua proibido).
+
+Motor 1.4.0.

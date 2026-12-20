@@ -22,7 +22,7 @@ describe("motor em tempo real: o goleiro com a bola nas mãos", () => {
       let maosDesde: number | null = null;
       let goleiro: number | null = null;
       let soltouEm: number | null = null;
-      let ultimaReposicao: { t: number; lado: "casa" | "fora" } | null = null;
+      let ultimaReposicao: { t: number; lado: "casa" | "fora"; roubada: boolean } | null = null;
       let placarAntes: [number, number] = [0, 0];
       while (!p.terminada) {
         p.avancar(0.1);
@@ -47,7 +47,7 @@ describe("motor em tempo real: o goleiro com a bola nas mãos", () => {
           if (maosDesde !== null && goleiro !== null) {
             reposicoes++;
             soltouEm = p.t;
-            ultimaReposicao = { t: p.t, lado: p.todos[goleiro]!.lado };
+            ultimaReposicao = { t: p.t, lado: p.todos[goleiro]!.lado, roubada: false };
           }
           maosDesde = null;
         }
@@ -63,7 +63,17 @@ describe("motor em tempo real: o goleiro com a bola nas mãos", () => {
             roubadas++;
           soltouEm = null;
         }
-        // Gol do adversário até 3 s depois da reposição do goleiro: a bola saiu das mãos para o gol.
+        // Um adversário dominou a bola longe do goleiro (cortou a reposição): o gol que vier é jogada
+        // de verdade, não o bug.
+        if (
+          ultimaReposicao &&
+          q.dono !== null &&
+          p.todos[q.dono]!.lado !== ultimaReposicao.lado &&
+          !p.todos[q.dono]!.goleiro
+        )
+          ultimaReposicao.roubada = true;
+        // Gol do adversário até 3 s depois da reposição do goleiro, sem ninguém dele dominar a bola
+        // antes: a bola saiu das mãos para o gol.
         for (const [k, lado] of [
           [0, "casa"],
           [1, "fora"],
@@ -72,6 +82,7 @@ describe("motor em tempo real: o goleiro com a bola nas mãos", () => {
             q.placar[k] > placarAntes[k] &&
             ultimaReposicao &&
             ultimaReposicao.lado !== lado &&
+            !ultimaReposicao.roubada &&
             p.t - ultimaReposicao.t < 3
           )
             golLogoDepois++;
