@@ -68,11 +68,51 @@ describe("motor em tempo real: as instruções de equipe mudam o jogo", () => {
     expect(chuta.chutes).toBeGreaterThan(trabalha.chutes);
   }, 120000);
 
-  it("a contrapressão vai mais no bote (desarmes e faltas) que recompor", () => {
-    const contra = jogos({ aoPerder: 1 }, "contrapressao", 10);
-    const recompor = jogos({ aoPerder: -1 }, "recompor", 10);
-    expect(contra.botes).toBeGreaterThan(recompor.botes * 1.1);
-  }, 120000);
+  it("a contrapressão põe mais gente em cima de quem recuperou a bola", () => {
+    // Nos 3 s depois de a casa perder a bola no meio de gente (dois ou mais da casa a 10 m dela,
+    // fora das mãos do goleiro): quantos da casa estão a até 5 m de quem está com ela. (Antes media
+    // desarmes e faltas, mas com um bote por vez em quem tem a bola, o número de botes quase não
+    // muda; o que muda é o cerco.)
+    const cerco = (mudar: Partial<Instrucoes>) => {
+      let soma = 0;
+      let amostras = 0;
+      for (let k = 0; k < 12; k++) {
+        const p = new PartidaTempoReal({
+          semente: `contrapressao-${k}`,
+          casa: timeDeTeste("E1", 70, { tatica: comInstrucoes(TATICA_PADRAO, mudar), cpu: false }),
+          fora: timeDeTeste("D1", 70, { cpu: false }),
+        });
+        let antes = p.posse;
+        let perdeuEm: number | null = null;
+        while (!p.terminada) {
+          p.avancar(0.2);
+          if (p.cobranca) {
+            perdeuEm = null;
+            antes = p.posse;
+            continue;
+          }
+          if (antes === "casa" && p.posse === "fora") {
+            const b = p.bola;
+            const vizinhos = p.times.casa.jogadores.filter(
+              (o) => Math.hypot(o.corpo.pos.x - b.x, o.corpo.pos.y - b.y) < 10,
+            ).length;
+            perdeuEm = vizinhos >= 2 && p.maosDesde === null ? p.t : null;
+          }
+          if (p.posse === "casa") perdeuEm = null;
+          if (perdeuEm !== null && p.t - perdeuEm < 3 && p.dono !== null) {
+            const d = p.todos[p.dono]!;
+            soma += p.times.casa.jogadores.filter(
+              (o) => Math.hypot(o.corpo.pos.x - d.corpo.pos.x, o.corpo.pos.y - d.corpo.pos.y) < 5,
+            ).length;
+            amostras++;
+          }
+          antes = p.posse;
+        }
+      }
+      return soma / Math.max(1, amostras);
+    };
+    expect(cerco({ aoPerder: 1 })).toBeGreaterThan(cerco({ aoPerder: -1 }) * 1.15);
+  }, 300000);
 
   it("sem a bola: fechar o meio aperta, o contra-ataque dispara e a bola descoberta recua a zaga", () => {
     const [, lateral, zagueiro, , , , volante, , , atacante] = FORMACOES["4-4-2"];

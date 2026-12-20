@@ -648,7 +648,7 @@ export class PartidaTR {
   mudarTatica(lado: LadoCampo, tatica: Tatica): void {
     const t = normalizarTatica(tatica);
     this.comando[lado].tatica = t;
-    this.motor.times[lado].inst = t.instrucoes;
+    this.motor.definirTatica(lado, t);
   }
   mudarInstrucoes(lado: LadoCampo, mudancas: Partial<Instrucoes>): void {
     this.mudarTatica(lado, comInstrucoes(this.comando[lado].tatica, mudancas));

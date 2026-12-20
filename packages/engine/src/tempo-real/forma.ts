@@ -7,7 +7,7 @@
  */
 import type { Comportamento } from "../partida/funcoes";
 import type { Vaga } from "../partida/formacoes";
-import type { Instrucoes } from "../partida/tatica";
+import type { Especiais, Instrucoes } from "../partida/tatica";
 import type { Ritmo, Vetor } from "./fisica";
 import { desvioPessoal, type Personalidade } from "./personalidade";
 
@@ -53,6 +53,8 @@ export interface SituacaoDoTime {
   bolaDescoberta?: boolean;
   /** Acabou de recuperar a bola com a ordem de contra-atacar: meias e atacantes disparam. */
   contraAtaque?: boolean;
+  /** As instruções especiais do time (laterais por dentro, ultrapassagem, toque curto, linha armada). */
+  especiais?: Especiais;
 }
 
 const limitar = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -96,6 +98,24 @@ export function alvoSemBola(
     if (comp.chegada && bola.x > 75) x = Math.max(x, bola.x + 4);
     // Contra-ataque: logo depois de recuperar, meias e atacantes correm para a frente.
     if (s.contraAtaque && (vaga.posicao === "M" || vaga.posicao === "A")) x += 10;
+    // Especiais com a bola: o lateral por dentro vira meia; a ultrapassagem passa o ponta do lado
+    // da bola; o toque curto aproxima todo mundo de quem está com ela.
+    const com = (s.especiais?.comBola ?? []) as string[];
+    if (vaga.posicao === "L") {
+      if (com.includes("laterais-por-dentro")) {
+        y += (MEIO_Y - y) * 0.45;
+        x -= 2;
+      } else if (
+        com.includes("ultrapassagem") &&
+        bola.x > 55 &&
+        Math.sign(bola.y - MEIO_Y) === Math.sign(vaga.y - MEIO_Y)
+      )
+        x += 8;
+    }
+    if (com.includes("toque-curto")) {
+      x += (bola.x - x) * 0.1;
+      y += (bola.y - y) * 0.15;
+    }
   } else {
     x += comp.defesa;
     // Bloco: baixo recua o time todo, alto adianta. No bloco baixo, o atacante recua pouco e fica
@@ -114,7 +134,15 @@ export function alvoSemBola(
     // Com a bola descoberta, a zaga recua uns metros para não tomar a bola nas costas (antes a
     // linha alta ficava alta o tempo todo, e o adversário nunca tinha espaço).
     const recua = s.bolaDescoberta && fase === "defesa" ? (inst.linha === 1 ? -9 : -5) : 0;
-    const ajuste = (inst.linha === -1 ? -5 : inst.linha === 1 ? 5 : 0) + recua;
+    // Linha de impedimento armada: a zaga joga uns metros mais adiantada, para deixar o atacante
+    // impedido (com a bola descoberta, recua do mesmo jeito).
+    const armada =
+      fase === "defesa" &&
+      !s.bolaDescoberta &&
+      (s.especiais?.semBola as string[] | undefined)?.includes("impedimento")
+        ? 3
+        : 0;
+    const ajuste = (inst.linha === -1 ? -5 : inst.linha === 1 ? 5 : 0) + recua + armada;
     x += ajuste;
     // A linha não desce além do piso (12 m do gol na linha baixa, 14 na normal, 18 na alta) a
     // não ser que a bola chegue mais perto que isso. Antes, bloco baixo com linha baixa somava
