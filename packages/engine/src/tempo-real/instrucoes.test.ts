@@ -63,9 +63,10 @@ describe("motor em tempo real: as instruções de equipe mudam o jogo", () => {
   }, 120000);
 
   it("no último terço, chutar mais chuta mais que trabalhar até a área", () => {
-    const chuta = jogos({ ultimoTerco: 1 }, "chuta");
-    const trabalha = jogos({ ultimoTerco: -1 }, "trabalha");
-    expect(chuta.chutes).toBeGreaterThan(trabalha.chutes);
+    // Mesmas sementes nos dois (menos ruído do que comparar jogos diferentes).
+    const chuta = jogos({ ultimoTerco: 1 }, "terco", 10);
+    const trabalha = jogos({ ultimoTerco: -1 }, "terco", 10);
+    expect(chuta.chutes).toBeGreaterThan(trabalha.chutes * 1.1);
   }, 120000);
 
   it("a contrapressão põe mais gente em cima de quem recuperou a bola", () => {
