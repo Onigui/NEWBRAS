@@ -22,9 +22,14 @@ describe("motor em tempo real: ninguém se teletransporta", () => {
       });
       let antes = p.quadro().posicoes.slice();
       let lidos = 0;
+      let cobrancaAntes = p.cobranca;
       while (!p.terminada) {
         p.avancar(0.1);
         const q = p.quadro();
+        // A saída depois da comemoração do gol: todos vão para o seu campo de uma vez (a tela os
+        // mostra surgindo no lugar).
+        const saidaDepoisDoGol = p.cobranca?.tipo === "saida" && cobrancaAntes === null;
+        cobrancaAntes = p.cobranca;
         const novos = p.eventos.slice(lidos).map((e) => e.tipo);
         lidos = p.eventos.length;
         for (let k = 0; k < q.posicoes.length / 2; k++) {
@@ -33,7 +38,7 @@ describe("motor em tempo real: ninguém se teletransporta", () => {
             q.posicoes[2 * k + 1]! - antes[2 * k + 1]!,
           );
           if (d <= 1.5) continue;
-          if (novos.some((t) => permitidos.test(t))) continue;
+          if (novos.some((t) => permitidos.test(t)) || saidaDepoisDoGol) continue;
           // O cobrador posto na bola: ele estava a mais de 20 m dela.
           if (p.cobranca?.cobrador === k && d > 19) {
             cobradorLonge++;

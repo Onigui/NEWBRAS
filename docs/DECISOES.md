@@ -4067,3 +4067,34 @@ O que não fazia efeito e foi corrigido:
 - Testes de efeito coletivo com mais jogos e as mesmas sementes nos dois lados (menos ruído). A contrapressão segue com efeito pequeno (anotado na auditoria).
 
 Motor 1.5.0.
+
+## Correções pedidas pelo dono: gol na tela, regras das bolas paradas, comandos como preferência e inteligência sem a bola (22/12/2026)
+
+Pedidos do dono (20/12/2026, 21:38 e 21:42):
+
+1. "Aquilo do jogador chutar no goleiro e alguns segundos depois dele parecer ter agarrado, aparecer que foi gol, com a bola sem nem ter passado a linha, continua acontecendo."
+2. "Quando os jogadores vão cobrar escanteio, eles têm que ficar fora do campo, isso é regra, assim como lateral. Jogadores ainda não respeitam os tiros de meta e algumas outras coisas."
+3. "Quando a gente coloca em trabalhar a bola até chegar na área, não é para literalmente os jogadores irem fazendo um, dois até chegar lá, é para apenas dar preferência em tentar terminar a jogada, mas se tiver espaço ele deve chutar. Os comandos não podem cessar totalmente as habilidades e outras coisas, os jogadores precisam ter inteligência, passar para receber a bola, tentar se desmarcar, assim como os defensores devem tentar impedir isso, e quanto mais atributos eles têm, melhores vão ficando nessas coisas."
+4. Estilos: "Eles não precisam ser equilibrados, eles precisam refletir exatamente o que são, pois assim, se um tem vantagem em cima do outro, os técnicos sempre vão precisar ficar mudando durante o jogo para tentar fazer o time funcionar contra a tática do outro time. O que não pode é eles ficarem irreais ou apelões."
+
+**O que foi feito:**
+
+- **Gol na tela:** o gol era de verdade no motor, mas no mesmo passo a bola e todos os jogadores iam para o meio-campo, e na tela a bola nunca passava a linha (parecia gol com a bola na mão do goleiro). Agora a bola entra e morre no fundo da rede (até 1,8 m atrás da linha, entre as traves), o jogo para 2 s de jogo (18 s de relógio) para a comemoração, os jogadores andam de volta, e só então vem a saída.
+- **Regras das bolas paradas**, conferidas no instante de cada cobrança (`tempo-real/posicoes-nas-paradas.test.ts`):
+  - lateral e escanteio são cobrados de fora do campo (o cobrador do lado de fora da linha, a bola na linha; ela sai da bola, não do pé dele);
+  - no tiro de meta, o adversário sai da área (no pique) e a cobrança espera até 6 s;
+  - em toda falta, escanteio e lateral, o adversário guarda a distância (9,15 m ou 2 m), inclusive quem tem lugar marcado (barreira, marcação, zona), e sai no pique; a cobrança espera até 4 s (6 s no escanteio) por quem ainda está levantando do lance;
+  - pênalti e saída de bola já respeitavam a regra (agora com teste).
+- **Tempo parado:** com as regras respeitadas e a comemoração do gol, o tempo de bola parada subiu de uns 21% para uns 30% do jogo (no futebol de verdade, é perto de 40%).
+- **Comando é preferência:** "trabalhar até a área" não corta mais o chute de quem já está dentro dela; e com o caminho do gol livre e uma chance boa, o jogador chuta mesmo contra a instrução (quem lê melhor o jogo, visão e frieza, decide melhor). Vale também para o "não chutar de fora" individual.
+- **Inteligência sem a bola** (`tempo-real/inteligencia.test.ts`), crescendo com os atributos:
+  - **desmarque:** o atacante marcado (adversário a até 4 m) se afasta para o espaço, de 1 a 5 m conforme posicionamento, agilidade e visão, sem passar da linha de impedimento (quem lê a linha para no limite); o pivô não foge do contato;
+  - **tabela:** quem toca curto no campo de ataque sai para receber de volta (mais vezes com visão e posicionamento altos, e com a especialidade Tabela);
+  - **defesa:** o defensor sem marcação definida acompanha o atacante que entra na sua zona, entre ele e o gol, sem desmontar a linha (no máximo um terço do caminho; o bom marcador vai mais). Medido: com marcação 95, o adversário cria uns 30% menos xG do que com marcação 25 (puxar demais, até 70% do caminho, abria buracos e fazia o contrário).
+- **Estilos:** fica registrada a regra do dono: os estilos não são equilibrados entre si, são o que são (fortes contra uns, fracos contra outros), para o técnico precisar mexer durante o jogo; o que não pode é um estilo irreal ou apelão (que vence todos). A medição de "quem ganha de quem" fica para depois das correções.
+- **Pênalti:** a cobrança também espera os dois times saírem da área e da meia-lua (quem caiu no lance levanta primeiro).
+- **Fator desequilíbrio:** o teste agora mede os gols do craque em 20 jogos (com a velocidade também melhorada); o placar do time tinha ruído demais.
+- O gosto da função pelo passe ou pela condução pesa mais (30% da folga do passe).
+- Testes que passaram a medir melhor: "chutar mais" contra "trabalhar até a área" com diferença menor (comando é preferência), frieza com efeito maior (de 0,9 a 1,1 na habilidade cara a cara).
+
+Motor 1.6.0.

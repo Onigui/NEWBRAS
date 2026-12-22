@@ -48,3 +48,16 @@ Legenda: **funciona** (com teste que prova), **parcial** (usado, falta prova ou 
 2. **Parte 7:** o que falta do jogador: voleio, reposição, notas de cobrança, frieza, os quatro campos da função, jogar machucado, e o bote e a pressão completos.
 3. **Parte 8 (feita):** um teste para cada sub-atributo e cada especialidade (com e sem, mais e menos), corrigindo o que não fazia efeito, e o teste do fator desequilíbrio: um craque no ataque faz o time marcar bem mais.
 4. **Depois:** decidir com o dono se cabe algum ajuste. Não é etapa obrigatória: o jogo é mais arcade de propósito, e o ajuste não pode barrar nem diminuir o que já foi definido como certo (complemento do dono em 20/12/2026).
+
+## 4. Regras e inteligência (22/12/2026)
+
+| Item                                                                 | Situação                                  |
+| -------------------------------------------------------------------- | ----------------------------------------- |
+| Gol visível (bola na rede, comemoração antes da saída)               | funciona (`posicoes-nas-paradas.test.ts`) |
+| Escanteio e lateral cobrados de fora do campo                        | funciona                                  |
+| Adversário fora da área no tiro de meta                              | funciona                                  |
+| Distância em falta, escanteio e lateral                              | funciona                                  |
+| Pênalti e saída de bola na regra                                     | funciona                                  |
+| Comandos como preferência (com espaço, chuta)                        | funciona (`inteligencia.test.ts`)         |
+| Desmarque, tabela e defensor acompanhando (crescem com os atributos) | funciona (`inteligencia.test.ts`)         |
+| Estilos com vantagens e desvantagens reais, sem estilo apelão        | a medir                                   |
