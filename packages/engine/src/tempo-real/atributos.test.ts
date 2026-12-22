@@ -634,25 +634,29 @@ describe("motor em tempo real: cada especialidade muda o lance", () => {
 });
 
 describe("motor em tempo real: o fator desequilíbrio", () => {
-  it("um craque no ataque (todas as notas 25 pontos acima) faz o time marcar bem mais", () => {
-    const gols = (craque: boolean) => {
+  it("um craque no ataque (todas as notas 25 pontos acima) faz bem mais gols", () => {
+    // Os gols dele (o placar do time tem ruído demais para 20 jogos: ele marca, os outros
+    // marcam um pouco menos, porque a bola passa a ir nele).
+    const golsDele = (craque: boolean) => {
       let n = 0;
-      for (let k = 0; k < 12; k++) {
+      for (let k = 0; k < 20; k++) {
         const p = nova(`craque-${k}`);
+        const j = p.times.casa.jogadores.find((o) => o.vaga.posicao === "A")!;
         if (craque) {
-          const j = p.times.casa.jogadores.find((o) => o.vaga.posicao === "A")!;
           const d: Record<string, number> = { ...j.d };
           for (const chave of Object.keys(d)) d[chave] = Math.min(99, d[chave]! + 25);
           j.d = d;
           const v: Record<string, number> = { ...j.v };
           for (const chave of Object.keys(v)) v[chave] = Math.min(99, v[chave]! + 25);
           j.v = v as unknown as Valencias;
+          j.corpo.maxima = velocidadeMaxima(d.pique!);
+          j.corpo.aceleracao = aceleracaoMaxima(d.aceleracao!);
         }
         while (!p.terminada) p.avancar(10);
-        n += p.quadro().placar[0];
+        n += j.feitos.gols;
       }
       return n;
     };
-    expect(gols(true)).toBeGreaterThan(gols(false) * 1.2);
-  }, 120000);
+    expect(golsDele(true)).toBeGreaterThan(golsDele(false) * 1.3);
+  }, 300000);
 });

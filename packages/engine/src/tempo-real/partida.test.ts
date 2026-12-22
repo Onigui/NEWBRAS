@@ -44,7 +44,9 @@ describe("motor em tempo real: a partida de 10 minutos", () => {
     const r = simularTempoReal(jogo("viva"));
     for (const lado of ["casa", "fora"] as const) {
       const e = r.estatisticas[lado];
-      expect(e.posse).toBeGreaterThan(60);
+      // (Segundos de jogo com a bola no pé; com as bolas paradas respeitando a regra e a
+      // comemoração do gol, o tempo parado cresceu para uns 30%, como no futebol de verdade.)
+      expect(e.posse).toBeGreaterThan(35);
       expect(e.passes).toBeGreaterThan(40);
       expect(e.passesCertos / e.passes).toBeGreaterThan(0.5);
     }
