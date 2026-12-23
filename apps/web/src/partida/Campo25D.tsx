@@ -444,6 +444,27 @@ class Animador {
   private tamanho = 1;
   /** O goleiro com a bola está com ela nas mãos (pela regra)? */
   private maos = false;
+  /** A última falta marcada, para o aviso em cima do lance. */
+  apito: {
+    x: number;
+    y: number;
+    t: number;
+    em: number;
+    vantagem: boolean;
+    jogador: number;
+  } | null = null;
+
+  /** O aviso da falta agora: onde e quanto dele aparece (0 a 1); some em menos de 2 s de ação. */
+  avisoDaFalta(agora: number): { x: number; y: number; alfa: number; vantagem: boolean } | null {
+    const a = this.apito;
+    if (!a) return null;
+    const passou = this.instante === null ? (agora - a.em) / 1000 : this.instante - a.t;
+    if (passou < 0 || passou > 1.9) return null;
+    const alfa = Math.min(1, passou / 0.12, (1.9 - passou) / 0.35);
+    // Na vantagem o aviso acompanha quem sofreu e segue com a bola.
+    const f = a.vantagem ? this.figuras.find((q) => q.i === a.jogador) : undefined;
+    return { x: f?.x ?? a.x, y: f?.y ?? a.y, alfa, vantagem: a.vantagem };
+  }
   /** Onde a bola passou na tela nos últimos instantes, com a altura (o rastro atrás dela). */
   rastro: { x: number; y: number; z: number; t: number }[] = [];
 
@@ -530,7 +551,7 @@ class Animador {
       }
     }
     const anguloPara = (f: Figura, x: number, y: number) => Math.atan2(y - f.y, x - f.x);
-    this.lances(props, porId, comecar, anguloPara);
+    this.lances(agora, props, porId, comecar, anguloPara);
     // No motor em tempo real, cada toque na bola vem do motor com a hora certa (gestos25d); aqui
     // ficam só as reações aos lances (queda, comemoração, lamento).
     if (this.instante !== null) {
@@ -753,6 +774,7 @@ class Animador {
    * comemoram, e o goleiro e os defensores de quem sofreu lamentam; na lesão, o jogador fica no chão.
    */
   private lances(
+    agora: number,
     props: Props,
     porId: Map<number, Figura>,
     comecar: (i: number, anim: string, angulo: number, depois?: string[], alvo?: number) => void,
@@ -769,13 +791,23 @@ class Animador {
       const quem = porId.get(indice(e.jogador));
       const outro = porId.get(indice(e.outro));
       if (e.tipo === "falta" && quem && outro) {
-        comecar(
-          quem.i,
-          k % 3 === 0 ? "carrinho" : "dividida",
-          anguloPara(quem, outro.x, outro.y),
-          [],
-          outro.i,
-        );
+        this.apito = {
+          x: e.x ?? outro.x,
+          y: e.y ?? outro.y,
+          t: this.instante ?? 0,
+          em: agora,
+          vantagem: !!e.vantagem,
+          jogador: outro.i,
+        };
+        // No motor em tempo real, quem fez a falta já vem no gesto dele (o bote ou o carrinho).
+        if (this.instante === null || quem.goleiro)
+          comecar(
+            quem.i,
+            k % 3 === 0 ? "carrinho" : "dividida",
+            anguloPara(quem, outro.x, outro.y),
+            [],
+            outro.i,
+          );
         // Com a vantagem, quem sofreu segue de pé com a bola: só tropeça (antes caía e ficava
         // deitado enquanto o motor seguia com ele e a bola).
         const vantagem = !!e.vantagem;
@@ -1342,6 +1374,33 @@ function desenharBola(
 }
 
 /** Uma tela inteira: fundo, torcida, campo, gols, jogadores e bola, e a luz por cima. */
+/** O aviso em cima da falta (ou da vantagem), para ninguém se perguntar por que o jogo parou. */
+function desenharAvisoDaFalta(
+  ctx: CanvasRenderingContext2D,
+  proj: Proj,
+  { x, y, alfa, vantagem }: { x: number; y: number; alfa: number; vantagem: boolean },
+  texto: string,
+) {
+  const p = proj(x, y, 2.6);
+  if (!p) return;
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, alfa);
+  ctx.font = "700 13px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const largura = ctx.measureText(texto).width + 18;
+  ctx.fillStyle = vantagem ? "rgba(20, 92, 52, 0.94)" : "rgba(10, 16, 22, 0.92)";
+  ctx.beginPath();
+  ctx.roundRect(p.x - largura / 2, p.y - 11, largura, 22, 5);
+  ctx.moveTo(p.x - 5, p.y + 10.5);
+  ctx.lineTo(p.x, p.y + 17);
+  ctx.lineTo(p.x + 5, p.y + 10.5);
+  ctx.fill();
+  ctx.fillStyle = vantagem ? "#f4f8f0" : "#ffd84a";
+  ctx.fillText(texto, p.x, p.y + 0.5);
+  ctx.restore();
+}
+
 function desenhar(
   ctx: CanvasRenderingContext2D,
   w: number,
@@ -1353,6 +1412,8 @@ function desenhar(
   escuro: number,
   /** Texto enquanto os jogadores ficam prontos (já traduzido). */
   aviso: string,
+  /** "Falta" e "Vantagem", já traduzidos. */
+  textoDaFalta: readonly [string, string],
 ): boolean {
   const { anterior, atual, fracao, altura, cores, camera, escala = 1 } = props;
   const cam = cameraDoModo(camera, estado);
@@ -1539,6 +1600,8 @@ function desenhar(
     });
   itens.sort((a, b) => b.prof - a.prof);
   for (const it of itens) it.desenha();
+  const falta = daCena ? null : animador.avisoDaFalta(agora);
+  if (falta) desenharAvisoDaFalta(ctx, proj, falta, textoDaFalta[falta.vantagem ? 1 : 0]);
 
   // Luz dos refletores: claro no meio, escurece nas bordas.
   const luz = ctx.createRadialGradient(
@@ -1605,6 +1668,7 @@ export function Campo25D(props: Props) {
   const atuais = useRef(props);
   const jogadoresProntos = useRef(false);
   const avisoDeCarregando = useRef(t("Preparando os jogadores..."));
+  const textoDaFalta = useRef<readonly [string, string]>([t("Falta"), t("Vantagem")]);
   const [prontos, setProntos] = useState(false);
   // A cena em andamento: quando começou, de onde os jogadores partiram e se o fim já foi avisado.
   const cena = useRef<{
@@ -1699,6 +1763,7 @@ export function Campo25D(props: Props) {
       daCena,
       escuro,
       avisoDeCarregando.current,
+      textoDaFalta.current,
     );
     if (prontos !== jogadoresProntos.current) {
       jogadoresProntos.current = prontos;

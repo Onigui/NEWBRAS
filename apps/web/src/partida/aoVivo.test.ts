@@ -345,6 +345,35 @@ describe("motor em tempo real na tela", () => {
     }
   });
 
+  it("por lances, a cobrança perigosa começa na falta, não com o cobrador já na bola", () => {
+    // Queixa do dono (23/12): a falta "surgia do nada".
+    let conferidas = 0;
+    for (let k = 0; k < 8; k++) {
+      const c = new ControleAoVivo(
+        { semente: `tr-falta-${k}`, casa: time("A"), fora: time("B") },
+        true,
+      );
+      let agora = 0;
+      let lidos = 0;
+      let falta: { passo: number; rapido: boolean } | null = null;
+      while (!c.resultado && agora < 20 * 60_000) {
+        agora += 16;
+        if (c.passo(agora, 16, "normal", "principais") === "pausa" && !c.resultado) c.continuar();
+        for (const ev of c.eventos.slice(lidos)) {
+          if (ev.tipo === "falta")
+            falta = ev.vantagem ? null : { passo: c.passos, rapido: c.acelerando };
+          else if (falta && ehLance(ev, "principais") && c.passos - falta.passo < 100) {
+            conferidas++;
+            expect(falta.rapido, `partida ${k}, passo ${falta.passo}`).toBe(false);
+            falta = null;
+          }
+        }
+        lidos = c.eventos.length;
+      }
+    }
+    expect(conferidas).toBeGreaterThan(3);
+  });
+
   it("o placar da tela bate com os gols, sem voo desenhado, e assistir dá o mesmo que pular", () => {
     const { c } = assistir("rapida", "inteiro", "tr-placar", true);
     expect(c.voo).toBeNull();

@@ -43,6 +43,42 @@ function lances(p: PartidaTempoReal) {
   return gestos;
 }
 
+describe("partida viva: a falta", () => {
+  it("quem faz a falta aparece no gesto, em cima de quem sofreu, e a cobrança dá tempo de ver", () => {
+    let faltas = 0;
+    for (const semente of ["falta-1", "falta-2", "falta-3"]) {
+      const p = nova(semente);
+      let lidos = 0;
+      while (!p.terminada) {
+        p.avancar(0.1);
+        for (const ev of p.eventos.slice(lidos)) {
+          if (ev.tipo !== "falta") continue;
+          const quem = p.todos.find((j) => j.id === ev.jogador)!;
+          const sofreu = p.todos.find((j) => j.id === ev.outro)!;
+          if (quem.goleiro) continue;
+          faltas++;
+          expect(
+            p.gestos.some(
+              (g) =>
+                g.i === quem.i &&
+                g.outro === sofreu.i &&
+                Math.abs(g.t - p.t) < 0.25 &&
+                ["carrinho", "desarme", "disputa"].includes(g.tipo),
+            ),
+          ).toBe(true);
+          const longe = Math.hypot(
+            quem.corpo.pos.x - sofreu.corpo.pos.x,
+            quem.corpo.pos.y - sofreu.corpo.pos.y,
+          );
+          expect(longe).toBeLessThan(2.6);
+        }
+        lidos = p.eventos.length;
+      }
+    }
+    expect(faltas).toBeGreaterThan(25);
+  });
+});
+
 describe("partida viva: o goleiro", () => {
   const jogos = [1, 2, 3, 4, 5, 6].map((k) => {
     const p = nova(`viva-${k}`);
