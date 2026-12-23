@@ -4242,6 +4242,7 @@ A liga profissional da Oceania segue sem fase, por decisão de 10/12: cabe num p
 **Achados pelo caminho e corrigidos:**
 
 - O juiz apitava o fim do tempo com o chute no ar: agora espera o lance acabar.
+- A placa de cartão da vantagem congelava a jogada com o chute no ar: agora espera quase um segundo, até o lance morrer.
 - No coletivo de 5 contra 5, expulsões e lesões podiam deixar o time só com o goleiro, e a partida quebrava. No treino ninguém mais é expulso (o segundo cartão não conta).
 
 **Testes novos (`vida.test.ts` e `gestos25d.test.ts`):** o goleiro nunca pula para o lado contrário da bola e reage aos chutes no gol; na disputa os dois sobem; o melhor goleiro defende mais e o melhor finalizador converte mais; a posição na falta; a câmera mostra bola e goleiro na defesa; ninguém dá tranco.
