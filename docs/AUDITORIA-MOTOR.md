@@ -51,13 +51,13 @@ Legenda: **funciona** (com teste que prova), **parcial** (usado, falta prova ou 
 
 ## 4. Regras e inteligência (22/12/2026)
 
-| Item                                                                 | Situação                                                          |
-| -------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Gol visível (bola na rede, comemoração antes da saída)               | funciona (`posicoes-nas-paradas.test.ts`)                         |
-| Escanteio e lateral cobrados de fora do campo                        | funciona                                                          |
-| Adversário fora da área no tiro de meta                              | funciona                                                          |
-| Distância em falta, escanteio e lateral                              | funciona                                                          |
-| Pênalti e saída de bola na regra                                     | funciona                                                          |
-| Comandos como preferência (com espaço, chuta)                        | funciona (`inteligencia.test.ts`)                                 |
-| Desmarque, tabela e defensor acompanhando (crescem com os atributos) | funciona (`inteligencia.test.ts`)                                 |
-| Estilos com vantagens e desvantagens reais, sem estilo apelão        | funciona (`estilos.test.ts`; tabela em `DECISOES.md`, 22/12/2026) |
+| Item                                                                 | Situação                                                                        |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Gol visível (bola na rede, comemoração antes da saída)               | funciona no motor (`posicoes-nas-paradas.test.ts`) e na tela (`aoVivo.test.ts`) |
+| Escanteio e lateral cobrados de fora do campo                        | funciona                                                                        |
+| Adversário fora da área no tiro de meta                              | funciona                                                                        |
+| Distância em falta, escanteio e lateral                              | funciona                                                                        |
+| Pênalti e saída de bola na regra                                     | funciona                                                                        |
+| Comandos como preferência (com espaço, chuta)                        | funciona (`inteligencia.test.ts`)                                               |
+| Desmarque, tabela e defensor acompanhando (crescem com os atributos) | funciona (`inteligencia.test.ts`)                                               |
+| Estilos com vantagens e desvantagens reais, sem estilo apelão        | funciona (`estilos.test.ts`; tabela em `DECISOES.md`, 22/12/2026)               |

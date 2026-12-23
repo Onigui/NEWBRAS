@@ -92,6 +92,12 @@ export const RITMO: Record<Velocidade, number> = { rapida: 50, normal: 28, lenta
 export const RITMO_TEMPO_REAL: Record<Velocidade, number> = { rapida: 30, normal: 18, lenta: 9 };
 /** Motor em tempo real, por lances: o lance passa no tempo real da ação. */
 const LANCE_TEMPO_REAL = 9;
+/**
+ * Motor em tempo real: quantos segundos de relógio o jogo ainda corre depois que a bola cruza a
+ * linha (cerca de um segundo de verdade): ela chega ao fundo da rede e a comemoração começa. Só
+ * depois a tela segura a placa do gol.
+ */
+const BOLA_NA_REDE = 9;
 export const NOME_VELOCIDADE: Record<Velocidade, string> = {
   rapida: t("Rápida (3 min)"),
   normal: t("Normal (5 min)"),
@@ -147,6 +153,7 @@ const SALTO_DO_RASTRO = 12;
  * componente só relê. Separado do hook para poder ser testado sem navegador.
  */
 const LADOS: readonly LadoCampo[] = ["casa", "fora"];
+const ehGol = (ev: Evento) => ev.tipo === "gol" || ev.tipo === "gol-contra";
 
 /**
  * Para onde o goleiro se joga no pênalti (só visual): na defesa, no canto da bola; no gol e no
@@ -233,6 +240,20 @@ export class ControleAoVivo {
   private msReais = 0;
   private msDePlacas = 0;
   private seguraAte = 0;
+  /**
+   * Gol no motor em tempo real. Primeiro a bola termina de cruzar a linha na tela (`revelado`
+   * falso: narração, placar e placa esperam); depois o jogo segue até ela morrer na rede (o passo
+   * `ate`) e só então a tela segura até `fim`. Antes a tela parava no quadro de antes da linha, e
+   * o "GOL!" aparecia com a bola no ar, na frente do gol.
+   */
+  private rede: {
+    evento: Evento;
+    revelado: boolean;
+    ate: number;
+    espera: number;
+    fim: number;
+    periodoAntes: number;
+  } | null = null;
   private acumulado = 0;
   /** Times do humano: lesão e expulsão param o jogo para ele decidir. */
   private readonly humanos: ReadonlySet<LadoCampo>;
@@ -326,6 +347,31 @@ export class ControleAoVivo {
   }
 
   /**
+   * O gol na tela, a cada passo do relógio: mostra o "GOL!" quando a bola cruzou a linha e, com ela
+   * no fundo da rede (ou no fim do tempo), segura a tela até a placa sumir. Devolve se segurou.
+   */
+  private seguirGol(agora: number): boolean {
+    const g = this.rede!;
+    if (!g.revelado) {
+      g.revelado = true;
+      g.fim = agora + g.espera;
+      this.msDePlacas += g.espera;
+      this.eventos = [...this.eventos, ...this.pendentes];
+      this.pendentes = [];
+      this.placar = this.placarPendente;
+      this.destaque = g.evento;
+    }
+    const acabou = this.partida.terminada || this.partida.relogio.periodo !== g.periodoAntes;
+    if (this.passos < g.ate && !acabou) return false;
+    this.rede = null;
+    this.seguraAte = Math.max(agora, g.fim);
+    this.anterior = this.atual;
+    this.acumulado = 0;
+    if (!this.partida.terminada && acabou) this.intervaloDepois = g.periodoAntes;
+    return true;
+  }
+
+  /**
    * Avança pelo tempo real que passou (ms), no ritmo pedido. Devolve "pausa" quando a partida
    * para sozinha (intervalo ou fim) e "segue" no resto.
    */
@@ -355,22 +401,24 @@ export class ControleAoVivo {
       }
     }
     if (this.exibicaoDasJanelas !== exibicao) this.prever(exibicao);
-    this.destaque = null;
+    this.destaque = this.rede?.revelado ? this.rede.evento : null;
     // Acabou o voo: a tela continua de onde a bola parou, sem repassar o que veio antes do chute.
     if (this.voo) this.anterior = { ...this.anterior, bola: this.voo.para, dono: null };
     this.voo = null;
     this.congelado = null;
     const bola = this.atual.bola[0];
     const perigo = bola < 25 || bola > 80;
-    const ritmo =
-      exibicao === "inteiro"
+    const ritmo = this.rede
+      ? LANCE_TEMPO_REAL
+      : exibicao === "inteiro"
         ? this.tempoReal
           ? RITMO_TEMPO_REAL[velocidade]
           : RITMO[velocidade] * (perigo ? RITMO_PERIGO : 1)
         : this.ritmoPorLances(velocidade, exibicao);
     if (exibicao === "inteiro") this.acelerando = false;
     this.acumulado += (Math.min(250, dt) / 1000) * ritmo;
-    while (this.acumulado >= 1 && !p.terminada) {
+    while (this.acumulado >= 1 && (!p.terminada || this.rede)) {
+      if (this.rede && this.seguirGol(agora)) break;
       this.acumulado -= 1;
       this.anterior = this.atual;
       const periodoAntes = p.relogio.periodo;
@@ -423,7 +471,27 @@ export class ControleAoVivo {
             ? ev.tipo in DURACAO_DAS_PLACAS
             : exibicao === "inteiro" || ev.tipo in DURACAO_DAS_PLACAS || ehLance(ev, exibicao));
         const importante = novos.find(segura);
+        if (this.tempoReal && importante && ehGol(importante)) {
+          // O gol só aparece quando a bola terminar de cruzar a linha na tela (no próximo passo).
+          this.eventos = this.eventos.slice(0, this.eventos.length - novos.length);
+          this.pendentes = [...novos];
+          this.placarPendente = [p.placar[0], p.placar[1]];
+          this.revelarEm = Infinity;
+          this.rede = {
+            evento: importante,
+            revelado: false,
+            ate: this.passos + BOLA_NA_REDE,
+            espera:
+              novos.reduce((soma, ev) => soma + (segura(ev) ? (SEGURAR[ev.tipo] ?? 0) : 0), 0) *
+              FATOR_DA_PLACA[velocidade],
+            fim: 0,
+            periodoAntes,
+          };
+          this.acumulado = Math.min(1, this.acumulado);
+          continue;
+        }
         if (importante) {
+          this.rede = null;
           this.destaque = importante;
           const chute = this.tempoReal
             ? undefined
@@ -482,12 +550,18 @@ export class ControleAoVivo {
         }
       }
       if (!this.pendentes.length) this.placar = [p.placar[0], p.placar[1]];
+      if (this.rede && p.relogio.periodo !== periodoAntes) {
+        // O tempo acabou com a bola na rede: a placa do gol termina antes do intervalo.
+        this.rede.periodoAntes = periodoAntes;
+        continue;
+      }
       if (this.pararNoIntervalo(periodoAntes)) {
         this.anterior = this.atual;
         return "pausa";
       }
     }
     this.fracao = Math.min(1, this.acumulado);
+    if (this.rede) return "segue";
     // O gol do apito final também espera a bola chegar antes do fim de jogo.
     if (p.terminada && this.seguraAte <= agora) {
       this.terminar();
@@ -654,6 +728,7 @@ export class ControleAoVivo {
     this.atual = this.partida.instantaneo();
     this.anterior = this.atual;
     this.pendentes = [];
+    this.rede = null;
     this.eventos = [...this.partida.eventos];
     this.placar = [this.partida.placar[0], this.partida.placar[1]];
     if (this.exibicaoDasJanelas) this.prever(this.exibicaoDasJanelas);
@@ -678,6 +753,7 @@ export class ControleAoVivo {
   private terminar(): void {
     this.resultado = this.partida.resultado();
     this.pendentes = [];
+    this.rede = null;
     this.intervaloDepois = null;
     this.eventos = [...this.partida.eventos];
     this.placar = [this.partida.placar[0], this.partida.placar[1]];
