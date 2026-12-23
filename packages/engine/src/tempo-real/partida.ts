@@ -1781,6 +1781,8 @@ export class PartidaTempoReal {
       return;
     if (parado && this.cobranca && ["penalti", "escanteio", "falta"].includes(this.cobranca.tipo))
       return;
+    // Com o chute no ar (ou o goleiro ainda no chão com a bola), espera o lance acabar.
+    if ((this.chute && this.t - this.chute.em < 3) || this.todos.some((j) => j.voo)) return;
     // Não apita no meio de um ataque perigoso (até um minuto a mais).
     const passou = noPeriodo - regulamentar - (this.acrescimo * 60) / RELOGIO;
     if (!parado && this.dono !== null && passou < 60 / RELOGIO) {

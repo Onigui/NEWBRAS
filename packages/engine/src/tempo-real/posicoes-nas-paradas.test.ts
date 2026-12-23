@@ -21,7 +21,7 @@ type Privado = {
 };
 
 /** Toda cobrança das partidas, com o que estava errado no instante em que ela saiu. */
-function cobrancas(n = 6) {
+function cobrancas(n = 12) {
   const erros: Record<string, string[]> = {};
   const total: Record<string, number> = {};
   for (let k = 0; k < n; k++) {

@@ -127,7 +127,7 @@ describe("motor em tempo real: comando é preferência", () => {
   it("trabalhar até a área não segura o chute de quem já está dentro dela", () => {
     const naArea = (ultimoTerco: -1 | 0) => {
       let n = 0;
-      for (let k = 0; k < 8; k++) {
+      for (let k = 0; k < 24; k++) {
         const p = partida(`area-${k}`, { ultimoTerco });
         while (!p.terminada) p.avancar(10);
         n += p.contagens["chute-area-casa"] ?? 0;
@@ -137,5 +137,5 @@ describe("motor em tempo real: comando é preferência", () => {
     // Trabalhando a bola, perde algumas no caminho; mas quem chega na área chuta (antes a instrução
     // cortava um quarto dos chutes até lá dentro).
     expect(naArea(-1)).toBeGreaterThan(naArea(0) * 0.8);
-  }, 120000);
+  }, 300000);
 });
