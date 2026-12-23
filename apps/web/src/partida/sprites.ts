@@ -222,6 +222,8 @@ const RESERVA: Record<string, string> = {
   gEspalma: "gAgarraAlto",
   gLateral: "gParado",
   drible: "correr",
+  barreira: "parado",
+  gVoo: "gMergulhoEsq",
   dividida: "carrinho",
   comemorar: "correr",
   lamentar: "parado",

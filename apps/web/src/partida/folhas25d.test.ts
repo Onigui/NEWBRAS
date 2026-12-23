@@ -61,8 +61,9 @@ describe("folhas da 2.5D: o jogador não muda de tamanho", () => {
   });
 
   it("em nenhuma ação o jogador dá um salto de tamanho de um quadro para o outro", () => {
-    // Com as mãos na cabeça (lamentar, cobrança de lateral), a cabeça não dá para medir.
-    const semMedida = new Set(["lamentar", "lateral"]);
+    // Com as mãos na cabeça (lamentar, cobrança de lateral) ou os braços em volta dela (o voo do
+    // goleiro visto de lado), a cabeça não dá para medir.
+    const semMedida = new Set(["lamentar", "lateral", "gVoo"]);
     for (const nome of Object.keys(anims)) {
       if (semMedida.has(nome)) continue;
       const c = cabecaPorQuadro(nome).filter((x) => x > 0);

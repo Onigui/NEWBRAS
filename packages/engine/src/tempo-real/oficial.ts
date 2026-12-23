@@ -253,7 +253,13 @@ export class PartidaTR {
    * quadro sai no meio de dois passos (antes, uma vez por segundo, dois passos vinham juntos e os
    * jogadores davam um tranco).
    */
-  instantaneo(): Quadro & { dono: number | null; maos?: boolean; altura: number; tr: number } {
+  instantaneo(): Quadro & {
+    dono: number | null;
+    maos?: boolean;
+    altura: number;
+    tr: number;
+    barreira?: number[];
+  } {
     const agora = this.quadroAgora ?? this.motor.quadro();
     const antes = this.quadroAntes ?? agora;
     const tr = Math.max(antes.t, Math.min(agora.t, this.alvo - 0.05));
@@ -279,6 +285,7 @@ export class PartidaTR {
       posicoes,
       dono: q.dono,
       ...(q.maos && q.dono !== null ? { maos: true } : {}),
+      ...(agora.barreira ? { barreira: agora.barreira } : {}),
     };
   }
 

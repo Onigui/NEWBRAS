@@ -18,7 +18,9 @@ Os jogadores da partida em 2.5D são um boneco genérico, sem rosto, desenhado n
 - **Câmera de TV**, de lado, com uns 20° de inclinação. A câmera do alto sai das mesmas folhas, porque o Gemini não conseguiu desenhar outro ângulo.
 - **Folhas viradas para a esquerda (29 a 33):** têm só 3 linhas (diagonal de frente para a esquerda, perfil para a esquerda, diagonal de costas para a esquerda). Servem às ações com a mão ou o pé direito (aperto de mão, chute, passe, chutão e arremesso do goleiro), que no espelho virariam esquerdos. No jogo, a ação "X" virada para a esquerda usa a "XEsq" quando ela existe.
 - **Disputas e deslocamentos (34 a 39):** disputa de ombro, desarmado tropeçando, cabeceio disputado, andar de costas e passo lateral para os dois lados. Enquanto não chegam, o jogo usa a ação mais parecida.
-- **Nomes dos arquivos:** começam pelo número da folha (`01-parado.png`, `08-goleiro-agarra.png`...). A lista das folhas (28 de base e mais 11 pedidas em 16/12), com o número de quadros de cada uma, está em `FOLHAS`, no começo de `gemini.py`.
+- **Voo do goleiro visto de lado (40):** 2 linhas, na direção da câmera e para longe dela. É o que aparece nas defesas; a tela gira o desenho o que faltar e leva a mão até a bola. O boneco dessa folha veio maior, e o script encolhe (`REDUZIR`).
+- **Barreira (41):** 5 direções, parado com as mãos na frente, impulso, salto e queda.
+- **Nomes dos arquivos:** começam pelo número da folha (`01-parado.png`, `08-goleiro-agarra.png`...). A lista das folhas (28 de base, 11 pedidas em 16/12 e 2 em 23/12), com o número de quadros de cada uma, está em `FOLHAS`, no começo de `gemini.py`.
 
 ## Como converter
 

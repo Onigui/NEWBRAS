@@ -64,12 +64,12 @@ Legenda: **funciona** (com teste que prova), **parcial** (usado, falta prova ou 
 
 ## 5. Partida viva (23/12/2026)
 
-| Item                                                              | Situação                                                                 |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Goleiro reage, voa para o lado da bola, cai e levanta             | funciona (`vida.test.ts`)                                                |
-| Nível do goleiro e do finalizador pesa no resultado               | funciona (`vida.test.ts`)                                                |
-| Posição do goleiro e da barreira na falta                         | funciona (`vida.test.ts`)                                                |
-| Reposição que não vai para o adversário                           | funciona (`goleiro.test.ts`, `vida.test.ts`)                             |
-| Gestos no instante do toque e bola passando pelo pé, cabeça e mão | funciona na tela (`gestos25d.test.ts`)                                   |
-| Laterais por jogo                                                 | poucos (perto de 2 por jogo): anotado para as sobras da 17q              |
-| Voo do goleiro visto de lado e de costas                          | a folha só tem a vista de frente, girada: folhas novas a gerar no Gemini |
+| Item                                                              | Situação                                                       |
+| ----------------------------------------------------------------- | -------------------------------------------------------------- |
+| Goleiro reage, voa para o lado da bola, cai e levanta             | funciona (`vida.test.ts`)                                      |
+| Nível do goleiro e do finalizador pesa no resultado               | funciona (`vida.test.ts`)                                      |
+| Posição do goleiro e da barreira na falta                         | funciona (`vida.test.ts`)                                      |
+| Reposição que não vai para o adversário                           | funciona (`goleiro.test.ts`, `vida.test.ts`)                   |
+| Gestos no instante do toque e bola passando pelo pé, cabeça e mão | funciona na tela (`gestos25d.test.ts`)                         |
+| Laterais por jogo                                                 | poucos (perto de 2 por jogo): anotado para as sobras da 17q    |
+| Voo do goleiro visto de lado e barreira que salta                 | funciona (folhas 40 e 41; `vida.test.ts`, `folhas25d.test.ts`) |

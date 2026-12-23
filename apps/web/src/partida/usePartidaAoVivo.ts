@@ -162,6 +162,8 @@ export type Instantaneo = Quadro & {
   altura?: number;
   /** O instante da ação em segundos (motor em tempo real). */
   tr?: number;
+  /** Quem está na barreira, com a falta armada. */
+  barreira?: number[];
 };
 
 /** Um segundo do relógio que o motor já jogou e a tela ainda vai mostrar. */

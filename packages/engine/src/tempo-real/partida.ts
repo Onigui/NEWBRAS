@@ -254,6 +254,7 @@ export type TipoDeGesto =
   | "drible"
   | "driblado"
   | "bloqueio"
+  | "barreira"
   | "reposicao"
   | "chutao";
 
@@ -425,6 +426,8 @@ export interface QuadroTR {
   emCampo: boolean[];
   /** O goleiro está com a bola nas mãos. */
   maos: boolean;
+  /** Quem está na barreira, com a falta armada. */
+  barreira?: number[];
 }
 
 /** Quanto rende quem joga machucado (técnica, marcação e passada), como no motor de lances. */
@@ -1118,6 +1121,9 @@ export class PartidaTempoReal {
       placar: [...this.placar],
       emCampo: this.todos.map((j) => !j.expulso),
       maos: this.maosDesde !== null,
+      ...(this.cobranca?.tipo === "falta" && this.arranjo.barreira.length
+        ? { barreira: this.arranjo.barreira.map((j) => j.i) }
+        : {}),
     };
   }
 
@@ -3706,6 +3712,10 @@ export class PartidaTempoReal {
     this.ultimoJogador = j.i;
     this.planejarDefesa();
     if (tipo === "penalti") return;
+    // A barreira salta para a bola que passa por cima dela.
+    if (tipo === "falta")
+      for (const o of this.arranjo.barreira)
+        if (!o.expulso) this.gesto(o, "barreira", { t: this.t + 9.15 / v, toca: false });
     // Bloqueio: um defensor no caminho, nos primeiros metros e abaixo da altura do pulo, se joga
     // na frente (a barreira também).
     for (const o of this.times[this.outro(j.lado)].jogadores) {
@@ -3739,7 +3749,7 @@ export class PartidaTempoReal {
       }
       this.d("bloqueio");
       this.eventoDoChute("bloqueio", o, { x: o.corpo.pos.x, y: o.corpo.pos.y });
-      this.gesto(o, "bloqueio", { outro: j.i });
+      if (!this.arranjo.barreira.includes(o)) this.gesto(o, "bloqueio", { outro: j.i });
       this.chute = null;
       this.defesa = null;
       this.ultimoToque = o.lado;
