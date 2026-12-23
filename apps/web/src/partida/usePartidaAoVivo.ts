@@ -42,6 +42,16 @@ export const DURACAO: Record<Velocidade, number> = { rapida: 180, normal: 300, l
 export const RITMO_LANCE: Record<Velocidade, number> = { rapida: 4.8, normal: 2.8, lenta: 1.6 };
 /** Quantos segundos de jogo a previsão roda à frente. */
 const PREVISAO = 70;
+/**
+ * No motor em tempo real a previsão vai mais longe: o lance que nasce de uma falta (ou pênalti, ou
+ * escanteio) começa a ser mostrado na falta, e ela pode ter sido mais de 10 segundos antes. (O
+ * trecho começava com o cobrador já na bola, e a falta parecia surgir do nada.)
+ */
+const PREVISAO_TEMPO_REAL = 170;
+/** O lance é da bola parada se sai até isto depois dela (segundos do relógio, uns 13 de ação). */
+const DA_BOLA_PARADA = 120;
+/** Quanto a tela mostra antes da falta (segundos do relógio, uns 2 de ação). */
+const ANTES_DA_FALTA = 18;
 /** Segundos de jogo mostrados antes do lance (a jogada se armando) e depois dele. */
 const ANTES: Record<Exibicao, number> = { principais: 10, estendidos: 7, inteiro: 0 };
 const DEPOIS = 2;
@@ -278,6 +288,8 @@ export class ControleAoVivo {
   private futuro: PartidaAoVivo | null = null;
   /** Trechos de lance, em passos: [início, fim]. */
   private janelas: [number, number][] = [];
+  /** Faltas, pênaltis e escanteios que a previsão viu (passo do relógio de cada um). */
+  private bolasParadas: number[] = [];
   private exibicaoDasJanelas: Exibicao | null = null;
   /** Medições para a conta do ritmo do tempo morto. */
   private passosDeLance = 0;
@@ -334,7 +346,11 @@ export class ControleAoVivo {
     const novos = p.avancar(1);
     const passo = this.passos + this.fila.length + 1;
     if (this.futuro && !this.futuro.terminada)
-      this.marcar(this.futuro.avancar(1), passo + PREVISAO, this.exibicaoDasJanelas ?? "inteiro");
+      this.marcar(
+        this.futuro.avancar(1),
+        passo + this.previsao,
+        this.exibicaoDasJanelas ?? "inteiro",
+      );
     return {
       novos,
       quadro: p.instantaneo(),
@@ -394,15 +410,32 @@ export class ControleAoVivo {
     }
     this.futuro = this.partida.prever();
     const daqui = this.passos + this.fila.length;
-    for (let k = 1; k <= PREVISAO && !this.futuro.terminada; k++)
+    this.bolasParadas = this.bolasParadas.filter((p) => p <= daqui);
+    for (let k = 1; k <= this.previsao && !this.futuro.terminada; k++)
       this.marcar(this.futuro.avancar(1), daqui + k, exibicao);
   }
 
   private marcar(novos: readonly Evento[], passo: number, exibicao: Exibicao): void {
     const antes = (this.tempoReal ? ANTES_TEMPO_REAL : ANTES)[exibicao];
     const depois = this.tempoReal ? DEPOIS_TEMPO_REAL : DEPOIS;
-    for (const ev of novos)
-      if (ehLance(ev, exibicao)) this.janelas.push([passo - antes, passo + depois]);
+    for (const ev of novos) {
+      if (
+        this.tempoReal &&
+        ((ev.tipo === "falta" && !ev.vantagem) || ev.tipo === "penalti" || ev.tipo === "escanteio")
+      )
+        this.bolasParadas.push(passo);
+      if (!ehLance(ev, exibicao)) continue;
+      const parada = this.bolasParadas.findLast((p) => p <= passo) ?? -Infinity;
+      const inicio =
+        passo - parada <= DA_BOLA_PARADA
+          ? Math.min(passo - antes, parada - ANTES_DA_FALTA)
+          : passo - antes;
+      this.janelas.push([inicio, passo + depois]);
+    }
+  }
+
+  private get previsao(): number {
+    return this.tempoReal ? PREVISAO_TEMPO_REAL : PREVISAO;
   }
 
   /** Ritmo de agora (segundos de jogo por segundo real) na exibição por lances. */
@@ -595,8 +628,10 @@ export class ControleAoVivo {
         if (this.tempoReal && importante && !ehGol(importante) && this.periodo === periodoAntes) {
           // O cartão da vantagem saía com o chute no ar e congelava a jogada: a placa espera o lance
           // morrer (menos de um segundo).
-          this.eventos = this.eventos.slice(0, this.eventos.length - novos.length);
-          this.placa = { lances: [...novos], em: this.passos + ESPERA_DA_PLACA };
+          // A falta que deu o cartão aparece na hora: quem sofreu cai no contato, não com a placa.
+          const daPlaca = novos.findIndex(segura);
+          this.eventos = this.eventos.slice(0, this.eventos.length - novos.length + daPlaca);
+          this.placa = { lances: novos.slice(daPlaca), em: this.passos + ESPERA_DA_PLACA };
           if (!this.pendentes.length) this.placar = [...jogado.placar];
           continue;
         }

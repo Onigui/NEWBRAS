@@ -4250,3 +4250,17 @@ A liga profissional da Oceania segue sem fase, por decisão de 10/12: cabe num p
 **Testes novos (`vida.test.ts` e `gestos25d.test.ts`):** o goleiro nunca pula para o lado contrário da bola e reage aos chutes no gol; na disputa os dois sobem; o melhor goleiro defende mais e o melhor finalizador converte mais; a posição na falta; a câmera mostra bola e goleiro na defesa; ninguém dá tranco.
 
 **Ordem (a confirmar com o dono):** o modo história (17i) antes do trailer novo e da página da Steam, porque é um dos pontos fortes e o trailer v1 não o mostrava por ele ainda não existir.
+
+## Falta que surgia do nada, rede do gol e a pergunta sobre 3D e controle (23/12/2026)
+
+**Falta que surgia do nada (queixa do dono).** O motor nunca pulou da jogada para a cobrança: entre a falta e a batida passam de 3 a 6 segundos, com o contato sempre a menos de 2 m. Quem escondia a falta era a tela, por três motivos:
+
+- **Por lances, o trecho começava tarde:** 5 segundos antes do chute, já com o cobrador na bola. Agora o lance que nasce de falta, pênalti ou escanteio começa uns 2 segundos antes da parada, e a previsão olha mais longe para isso.
+- **Ninguém fazia a falta:** o motor não avisava o gesto. Agora quem faz a falta aparece no bote, no carrinho ou no salto, em cima de quem sofre.
+- **Com cartão, a queda atrasava:** quem sofria só caía quase um segundo depois, junto com a placa. Agora cai no contato.
+- **Aviso novo:** "Falta" ou "Vantagem" em cima do lance, por menos de dois segundos.
+- No vídeo v3, o corte da trave para a falta era da montagem do vídeo, que junta lances separados.
+
+**Rede do gol:** malha completa (fundo, teto e os dois lados), traves roliças, e a rede estica onde a bola bate (`gol25d.ts`).
+
+**Arte nova do estádio, da torcida e do gramado (pedido do dono): em espera.** O dono perguntou, no mesmo dia, se o jogo não deveria passar para bonecos em 3D e partida jogável com controle. Se for por aí, o estádio é refeito em 3D, e a arte 2D iria para o lixo. A decisão vem primeiro.

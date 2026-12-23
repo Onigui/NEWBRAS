@@ -3831,7 +3831,12 @@ export class PartidaTempoReal {
         this.rng,
       );
       if (r.falta)
-        return this.cometerFalta(rival, j, { porTras: false, carrinho: false, atrasado: 0 });
+        return this.cometerFalta(rival, j, {
+          porTras: false,
+          carrinho: false,
+          atrasado: 0,
+          aereo: true,
+        });
       quem = r.venceu === "ataque" ? j : rival;
       const perdeu = quem === j ? rival : j;
       perdeu.atordoadoAte = this.t + 0.5;
@@ -4059,9 +4064,24 @@ export class PartidaTempoReal {
   private cometerFalta(
     o: Jogador,
     j: Jogador,
-    jeito: { porTras: boolean; carrinho: boolean; atrasado: number; tatica?: boolean },
+    jeito: {
+      porTras: boolean;
+      carrinho: boolean;
+      atrasado: number;
+      tatica?: boolean;
+      aereo?: boolean;
+    },
   ): void {
     const ponto = { x: j.corpo.pos.x, y: j.corpo.pos.y };
+    // A tela vê a falta chegando: o carrinho, o pé ou o corpo de quem fez. (Sem isso a falta não
+    // aparecia: o jogo parava e já vinha a cobrança.)
+    if (!o.goleiro)
+      this.gesto(o, jeito.aereo ? "disputa" : jeito.carrinho ? "carrinho" : "desarme", {
+        outro: j.i,
+        toca: false,
+      });
+    // Pelo alto, quem sofre também subiu para a bola (e cai depois do contato).
+    if (jeito.aereo) this.gesto(j, "disputa", { outro: o.i, toca: false });
     this.times[o.lado].est.faltas++;
     o.feitos.faltas++;
     j.feitos.faltasSofridas++;
