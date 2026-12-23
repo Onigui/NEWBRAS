@@ -428,6 +428,38 @@ describe("motor em tempo real na tela", () => {
     expect(maior).toBeGreaterThan(1.5);
   });
 
+  it("a placa de cartão não congela o goleiro no ar, e nenhum lance se perde na narração", () => {
+    let placas = 0;
+    for (const semente of ["tr-placa-1", "tr-placa-2", "tr-placa-3"]) {
+      const c = new ControleAoVivo({ semente, casa: time("A"), fora: time("B") }, true);
+      let agora = 0;
+      let mostrada: unknown = null;
+      let noAr = 0;
+      let narrados: readonly unknown[] = [];
+      while (!c.resultado && agora < 25 * 60_000) {
+        agora += 16;
+        const situacao = c.passo(agora, 16, "rapida", "inteiro");
+        const ev = c.exibicao().destaque;
+        if (ev && ev !== mostrada && !/gol|penalti/.test(ev.tipo)) {
+          placas++;
+          const { anterior: a, atual: b, fracao } = c.exibicao();
+          const t = a.tr! + (b.tr! - a.tr!) * fracao;
+          if (c.gestos.some((g) => g.tipo === "mergulho" && t > (g.desde ?? g.t) && t < g.t + 0.1))
+            noAr++;
+        }
+        mostrada = ev;
+        if (!c.resultado) narrados = c.eventos;
+        if (situacao === "pausa") c.continuar();
+      }
+      // A placa que pega um chute novo no ar é rara; antes era quase todo cartão da vantagem.
+      expect(noAr, semente).toBeLessThanOrEqual(1);
+      // Na mesma ordem do motor, sem repetir nem pular nada.
+      expect(narrados, semente).toEqual(c.partida.eventos.slice(0, narrados.length));
+      expect(narrados.length, semente).toBeGreaterThan(c.partida.eventos.length * 0.97);
+    }
+    expect(placas).toBeGreaterThan(10);
+  }, 120_000);
+
   it("lesão no time do técnico para o jogo com o aviso", () => {
     const base = time("A");
     const fragil = base.escalacao.titulares[7]!;

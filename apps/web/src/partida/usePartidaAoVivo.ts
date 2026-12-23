@@ -116,6 +116,8 @@ const LANCE_TEMPO_REAL = 9;
  * depois a tela segura a placa do gol.
  */
 const BOLA_NA_REDE = 9;
+/** Quanto a placa de cartão, troca ou pênalti espera o lance morrer (segundos do relógio: 0,9 s). */
+const ESPERA_DA_PLACA = 8;
 export const NOME_VELOCIDADE: Record<Velocidade, string> = {
   rapida: t("Rápida (3 min)"),
   normal: t("Normal (5 min)"),
@@ -162,6 +164,8 @@ export type Instantaneo = Quadro & {
   altura?: number;
   /** O instante da ação em segundos (motor em tempo real). */
   tr?: number;
+  /** Quem está na barreira, com a falta armada. */
+  barreira?: number[];
 };
 
 /** Um segundo do relógio que o motor já jogou e a tela ainda vai mostrar. */
@@ -280,6 +284,8 @@ export class ControleAoVivo {
   private msReais = 0;
   private msDePlacas = 0;
   private seguraAte = 0;
+  /** Motor em tempo real: placas (cartão, troca, pênalti) esperando o lance em andamento morrer. */
+  private placa: { lances: Evento[]; em: number } | null = null;
   /**
    * Gol no motor em tempo real. Primeiro a bola termina de cruzar a linha na tela (`revelado`
    * falso: narração, placar e placa esperam); depois o jogo segue até ela morrer na rede (o passo
@@ -544,7 +550,21 @@ export class ControleAoVivo {
         this.acumulado = 0;
         return "pausa";
       }
+      if (this.placa && !novos.some(ehGol) && !this.pedeDecisao(novos)) {
+        // Outro lance enquanto a placa espera: entra na mesma fila.
+        this.placa.lances.push(...novos.splice(0));
+      }
+      if (this.placa && (this.passos >= this.placa.em || this.periodo !== periodoAntes)) {
+        this.mostrarPlaca(agora, velocidade);
+        if (this.periodo !== periodoAntes && !this.acabou) this.intervaloDepois = periodoAntes;
+        break;
+      }
       if (novos.length) {
+        if (this.placa) {
+          // O gol (ou a decisão do técnico) saiu antes da placa: o que esperava entra na narração na frente dele.
+          this.eventos = [...this.eventos, ...this.placa.lances];
+          this.placa = null;
+        }
         this.eventos = [...this.eventos, ...novos];
         // Lesão ou expulsão no time do técnico: o jogo para e ele decide o que fazer.
         const decisao = this.pedeDecisao(novos);
@@ -572,6 +592,14 @@ export class ControleAoVivo {
             ? ev.tipo in DURACAO_DAS_PLACAS
             : exibicao === "inteiro" || ev.tipo in DURACAO_DAS_PLACAS || ehLance(ev, exibicao));
         const importante = novos.find(segura);
+        if (this.tempoReal && importante && !ehGol(importante) && this.periodo === periodoAntes) {
+          // O cartão da vantagem saía com o chute no ar e congelava a jogada: a placa espera o lance
+          // morrer (menos de um segundo).
+          this.eventos = this.eventos.slice(0, this.eventos.length - novos.length);
+          this.placa = { lances: [...novos], em: this.passos + ESPERA_DA_PLACA };
+          if (!this.pendentes.length) this.placar = [...jogado.placar];
+          continue;
+        }
         if (this.tempoReal && importante && ehGol(importante)) {
           // O gol só aparece quando a bola terminar de cruzar a linha na tela (no próximo passo).
           this.eventos = this.eventos.slice(0, this.eventos.length - novos.length);
@@ -869,7 +897,22 @@ export class ControleAoVivo {
     if (this.exibicaoDasJanelas) this.prever(this.exibicaoDasJanelas);
   }
 
+  /** As placas que esperavam o lance morrer aparecem, e o jogo segura até elas sumirem. */
+  private mostrarPlaca(agora: number, velocidade: Velocidade): void {
+    const { lances } = this.placa!;
+    this.placa = null;
+    this.eventos = [...this.eventos, ...lances];
+    const comPlaca = lances.filter((ev) => !!SEGURAR[ev.tipo] && ev.tipo in DURACAO_DAS_PLACAS);
+    this.destaque = comPlaca[0] ?? null;
+    const espera =
+      comPlaca.reduce((soma, ev) => soma + (SEGURAR[ev.tipo] ?? 0), 0) * FATOR_DA_PLACA[velocidade];
+    this.seguraAte = agora + espera;
+    this.msDePlacas += espera;
+    this.acumulado = 0;
+  }
+
   private terminar(): void {
+    this.placa = null;
     this.fila = [];
     this.acabou = true;
     this.periodo = this.partida.relogio.periodo;

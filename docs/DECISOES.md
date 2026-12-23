@@ -4227,16 +4227,23 @@ A liga profissional da Oceania segue sem fase, por decisão de 10/12: cabe num p
 
 - O motor avisa cada toque na bola com a hora e o ponto exatos (`gestos`), e roda meio segundo à frente da tela. Assim a perna arma antes do chute, os dois sobem antes da bola na disputa, e o goleiro voa antes de ela chegar (`gestos25d.ts`).
 - A mão do goleiro encontra a bola, e ela só passa a ser dele depois do toque.
+- Folhas novas do Gemini (40 e 41): o voo do goleiro visto de lado, para perto e para longe da câmera, e a barreira, que espera com as mãos na frente e salta na cobrança.
 - A câmera fica mais perto dos jogadores e, no chute, corre para mostrar a bola e o goleiro juntos.
 
 **O nível de cada um continua mandando (pergunta do dono, medido em 160 partidas por tabela, trocando só a nota):**
 
 | Nota | Goleiro: chutes no gol que defende | Finalizador: chutes que viram gol |
 | ---- | ---------------------------------- | --------------------------------- |
-| 50   | 46%                                | 12%                               |
-| 65   | 63%                                | 12%                               |
-| 80   | 68%                                | 17%                               |
-| 95   | 80%                                | 22%                               |
+| 50   | 49%                                | 10%                               |
+| 65   | 67%                                | 12%                               |
+| 80   | 73%                                | 14%                               |
+| 95   | 78%                                | 21%                               |
+
+**Achados pelo caminho e corrigidos:**
+
+- O juiz apitava o fim do tempo com o chute no ar: agora espera o lance acabar.
+- A placa de cartão da vantagem congelava a jogada com o chute no ar: agora espera quase um segundo, até o lance morrer.
+- No coletivo de 5 contra 5, expulsões e lesões podiam deixar o time só com o goleiro, e a partida quebrava. No treino ninguém mais é expulso (o segundo cartão não conta).
 
 **Testes novos (`vida.test.ts` e `gestos25d.test.ts`):** o goleiro nunca pula para o lado contrário da bola e reage aos chutes no gol; na disputa os dois sobem; o melhor goleiro defende mais e o melhor finalizador converte mais; a posição na falta; a câmera mostra bola e goleiro na defesa; ninguém dá tranco.
 

@@ -344,31 +344,49 @@ interface Acao {
 }
 
 /**
- * O voo do goleiro na linha do gol. A folha é vista de frente, com o corpo subindo para o lado da
- * mão (uns 24 graus); a tela gira esse desenho até ele apontar para onde o goleiro se joga.
+ * O voo do goleiro na linha do gol, visto de lado (folha 40): na direção da câmera (linha 0) ou para
+ * longe dela (linha 1). `angulo` é para onde o corpo aponta no desenho (na tela, virado para a
+ * direita), e a tela gira o que falta até ele apontar para onde o goleiro se joga.
  */
+const VOO = [
+  {
+    angulo: 0.77,
+    // Onde está a mão (ou a bola nela) em cada quadro, em metros a partir dos pés.
+    mao: [
+      [0.3, 0.7],
+      [0.55, 1.13],
+      [0.62, 0.32],
+      [0.72, 0.23],
+      [0.42, 0.21],
+    ],
+  },
+  {
+    angulo: -0.87,
+    mao: [
+      [0.3, 0.7],
+      [0.42, 1.53],
+      [0.58, 1.7],
+      [0.67, 1.72],
+      [0.6, 0.54],
+    ],
+  },
+] as const;
+/** A defesa rasteira só tem a vista de frente: o desenho sobe uns 24 graus para o lado da mão. */
 const SUBIDA_NA_FOLHA = -0.42;
 /** O corpo recua um pouco para as mãos (e não o peito) caírem na bola. */
 const RECUO_NO_VOO = 0.25;
-/** Onde está a mão da frente (ou a bola nela) em cada quadro da folha de frente (m, dos pés). */
-const MAO_NA_FOLHA: Readonly<Record<string, readonly (readonly [number, number])[]>> = {
-  gMergulhoEsq: [
-    [0.45, 0.75],
-    [0.8, 0.8],
-    [0.95, 1.0],
-    [0.73, 0.94],
-    [0.73, 0.94],
-  ],
-  gRasteira: [
-    [0.45, 0.75],
-    [0.75, 0.35],
-    [0.72, 0.18],
-    [0.72, 0.18],
-    [0.72, 0.18],
-  ],
-};
+/** Na rasteira, onde está a mão da frente (ou a bola nela) em cada quadro (m, dos pés). */
+const MAO_NA_RASTEIRA = [
+  [0.45, 0.75],
+  [0.75, 0.35],
+  [0.72, 0.18],
+  [0.72, 0.18],
+  [0.72, 0.18],
+] as const;
 /** A mão que não chega fica a isso da bola (m). */
 const FALTOU = 0.45;
+
+const limitar = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
 
 /** O goleiro está dentro da área dele (onde pode usar as mãos). */
 const naAreaDoGoleiro = (f: { x: number; y: number }) =>
@@ -430,6 +448,8 @@ class Animador {
   /** Motor em tempo real: o instante da ação na tela (s) e os gestos em volta dele. */
   private instante: number | null = null;
   private gestos: readonly GestoTR[] = [];
+  /** Quem está na barreira esperando a falta: parado, com as mãos na frente. */
+  private barreira: readonly number[] = [];
   /** Para onde cada um está virado: o corpo gira, não troca de lado de uma vez. */
   private olhar = new Map<number, { angulo: number; t: number }>();
 
@@ -469,6 +489,7 @@ class Animador {
         ? anterior.tr + (atual.tr - anterior.tr) * props.fracao
         : null;
     this.gestos = props.gestos ?? [];
+    this.barreira = atual.barreira ?? [];
     const comecar = (
       i: number,
       anim: string,
@@ -881,7 +902,8 @@ class Animador {
     if (!g) return null;
     const outro = g.outro !== undefined ? this.posicoes.get(g.outro) : undefined;
     const p = poseDoGesto(g, this.instante, f.x, f.y, f.x < MEIO_X ? 0 : Math.PI, outro, bola);
-    const a = folha?.anims[p.anim];
+    const anim = p.plano && p.anim === "gMergulhoEsq" && folha?.anims.gVoo ? "gVoo" : p.anim;
+    const a = folha?.anims[anim];
     const quadro = a ? Math.min(a.quadros - 1, Math.floor(p.prog * a.quadros)) : 0;
     // O corpo vai até a bola (ou até o adversário) para o toque acontecer nela, e volta.
     let dx = 0;
@@ -900,7 +922,7 @@ class Animador {
     }
     if (p.plano) dy -= p.plano * RECUO_NO_VOO;
     return {
-      anim: p.anim,
+      anim,
       quadro,
       angulo: p.angulo,
       dx,
@@ -952,6 +974,14 @@ class Animador {
       return { anim: acao.anim, quadro, angulo: acao.angulo, dx, dy };
     }
     if (acao && agora >= acao.inicio) this.acoes.delete(f.i);
+    if (this.barreira.includes(f.i) && Math.hypot(f.vx, f.vy) < 0.6)
+      return {
+        anim: "barreira",
+        quadro: 0,
+        angulo: Math.atan2(bola[1] - f.y, bola[0] - f.x),
+        dx: 0,
+        dy: 0,
+      };
     // O goleiro com o jogo perto do gol dele: de frente para a bola, flexionado, em passos de lado.
     if (f.goleiro && !f.comBola && this.instante !== null) {
       const golDele = f.x < MEIO_X ? 0 : COMPRIMENTO;
@@ -1105,7 +1135,9 @@ function desenharSprite(
   if (!p || !frente) return;
   // Voando na linha do gol: a folha de frente, girada para onde ele se joga.
   const ponta = pose.plano ? proj(x, y + pose.plano, 0) : null;
-  const direcao = ponta ? 0 : direcaoNaTela(Math.atan2(p.y - frente.y, frente.x - p.x));
+  const voo = ponta && pose.anim === "gVoo" ? (ponta.y < p.y ? 1 : 0) : null;
+  const direcao =
+    voo !== null ? voo : ponta ? 0 : direcaoNaTela(Math.atan2(p.y - frente.y, frente.x - p.x));
   const q = quadroDaFolha(folha, pose.anim, direcao, pose.quadro);
   if (!q) return;
   const noAr = alto > 0 ? (proj(x, y, alto) ?? p) : p;
@@ -1121,27 +1153,32 @@ function desenharSprite(
     // Gira em volta do quadril até o corpo apontar para onde ele se joga.
     const metro = (pxPorMetro / p.prof) * t;
     const inclina = Math.atan2(ponta.y - p.y, Math.abs(ponta.x - p.x));
-    const todo = Math.max(-0.7, Math.min(0.95, (inclina - SUBIDA_NA_FOLHA) * 0.72));
-    const giro = pose.quadro >= 2 ? todo : todo * 0.6;
+    const todo =
+      voo !== null
+        ? limitar((inclina - VOO[voo]!.angulo) * 0.7, -0.45, 0.45)
+        : limitar((inclina - SUBIDA_NA_FOLHA) * 0.72, -0.7, 0.95);
+    // Antes de esticar, o corpo ainda está quase em pé.
+    const giro = pose.quadro >= 2 ? todo : voo !== null ? 0 : todo * 0.6;
     const lado = ponta.x < p.x ? -1 : 1;
+    const quadril = voo !== null ? 0.85 : 0.55;
     // A mão vai até a bola: a folha tem um só voo, e a bola passa mais alta, mais baixa ou mais
     // perto do que ele.
-    const mao = MAO_NA_FOLHA[pose.anim]?.[pose.quadro];
+    const mao = voo !== null ? VOO[voo]!.mao[pose.quadro] : MAO_NA_RASTEIRA[pose.quadro];
     const bola = pose.alvo ? proj(pose.alvo.x, pose.alvo.y, pose.alvo.z) : null;
     if (pose.alvo && mao && bola) {
       const mx = mao[0] * metro;
-      const my = (0.55 - mao[1]) * metro;
+      const my = (quadril - mao[1]) * metro;
       const vx = bola.x - noAr.x - lado * (mx * Math.cos(giro) - my * Math.sin(giro));
-      const vy = bola.y - noAr.y + 0.55 * metro - (mx * Math.sin(giro) + my * Math.cos(giro));
+      const vy = bola.y - noAr.y + quadril * metro - (mx * Math.sin(giro) + my * Math.cos(giro));
       const d = Math.hypot(vx, vy);
       const anda = Math.min(1.3 * metro, d - (pose.alvo.falta ? FALTOU * metro : 0));
       if (d > 0 && anda > 0)
         ctx.translate((vx / d) * anda * pose.alvo.quanto, (vy / d) * anda * pose.alvo.quanto);
     }
-    ctx.translate(0, -0.55 * metro);
+    ctx.translate(0, -quadril * metro);
     ctx.scale(lado, 1);
     ctx.rotate(giro);
-    ctx.translate(0, 0.55 * metro);
+    ctx.translate(0, quadril * metro);
   } else if (q.espelhar) ctx.scale(-1, 1);
   ctx.drawImage(
     folha.niveis[nivel]!,
@@ -1458,8 +1495,11 @@ function desenhar(
   const goleiroComBola = naTela.maos
     ? figuras.find((f) => f.goleiro && f.comBola && naAreaDoGoleiro(f))
     : undefined;
+  // Levantando do chão com ela, a bola sobe junto (antes flutuava em cima dele).
+  const doGoleiro = goleiroComBola ? preparadas.get(goleiroComBola.i)?.pose : undefined;
+  const peito = doGoleiro?.anim === "levantar" ? 0.3 + 0.28 * doGoleiro.quadro : 1.15;
   const [bolaXv, bolaYv, alturaV] = goleiroComBola
-    ? [goleiroComBola.x, goleiroComBola.y - 0.25, 1.15 * TAMANHO_DOS_JOGADORES * t]
+    ? [goleiroComBola.x, goleiroComBola.y - 0.25, peito * TAMANHO_DOS_JOGADORES * t]
     : [bolaX, bolaY, altura];
   const pb = Number.isNaN(bolaXv) || daCena || esconderBola ? null : proj(bolaXv, bolaYv, 0);
   // Bola presa nas mãos do goleiro ou na cena não deixa rastro.

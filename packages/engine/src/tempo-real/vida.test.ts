@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { TODOS_OS_DETALHES, type Detalhe } from "@newbras/data";
 import { timeDeTeste } from "../partida/teste-utils";
 import { alcanceDaDefesa, caminhoDoChute, lugarDoGoleiroNaFalta } from "./goleiro";
+import type { Vetor } from "./fisica";
 import { COMPRIMENTO, LARGURA } from "./forma";
 import { PartidaTempoReal, type GestoTR, type Jogador } from "./partida";
 
@@ -212,6 +213,33 @@ describe("partida viva: a falta perto da área", () => {
     const g = p.times.fora.jogadores.find((o) => o.goleiro)!;
     const daLinha = Math.min(g.corpo.pos.x, COMPRIMENTO - g.corpo.pos.x);
     expect(daLinha).toBeLessThan(2);
+  });
+});
+
+describe("partida viva: a barreira", () => {
+  it("fica na lista da tela com a falta armada e salta quando a bola passa por ela", () => {
+    const p = nova("barreira-viva");
+    p.avancar(3);
+    const { q } = p as unknown as { q(l: "casa", v: Vetor): Vetor };
+    let saltos = 0;
+    for (let k = 0; k < 6 && !saltos; k++) {
+      p.apitar("falta", "casa", q.call(p, "casa", { x: 82, y: MEIO_Y + 5 }));
+      p.avancar(0.5);
+      const barreira = p.quadro().barreira ?? [];
+      expect(barreira.length).toBeGreaterThan(1);
+      const n = p.gestos.at(-1)?.n ?? -1;
+      while (p.cobranca) p.avancar(0.1);
+      const chute = p.gestos.find((g) => g.n > n && g.tipo === "chute");
+      const pulos = p.gestos.filter((g) => g.n > n && g.tipo === "barreira");
+      if (!chute) continue;
+      saltos = pulos.length;
+      for (const g of pulos) {
+        expect(barreira).toContain(g.i);
+        expect(g.toca).toBe(false);
+        expect(g.t).toBeGreaterThan(chute.t);
+      }
+    }
+    expect(saltos).toBeGreaterThan(1);
   });
 });
 

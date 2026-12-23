@@ -44,6 +44,7 @@ const TEMPO: Readonly<
   desarmado: { anim: "tropeco", antes: 0.02, depois: 0.75, toque: 0.1 },
   driblado: { anim: "tropeco", antes: 0.06, depois: 0.8, toque: 0.15 },
   drible: { anim: "drible", antes: 0.2, depois: 0.45, toque: 0.3 },
+  barreira: { anim: "barreira", antes: 0.42, depois: 0.42, toque: 0.6 },
   bloqueio: { anim: "carrinho", antes: 0.28, depois: 0.7, toque: 0.45 },
   reposicao: { anim: "gArremesso", antes: 0.45, depois: 0.35, toque: 0.6 },
   chutao: { anim: "gChutao", antes: 0.5, depois: 0.4, toque: 0.55 },
@@ -162,10 +163,15 @@ export function poseDoGesto(
       ? Math.atan2(g.para.y - y, g.para.x - x)
       : paraPonto;
   const pula = g.tipo === "cabeceio" || g.tipo === "disputa";
-  // A bola alta pede salto maior; a baixa, só um pulinho.
-  const dz = pula
-    ? limita(g.z - CABECA, 0.12, 0.7) * (g.tipo === "disputa" ? 0.85 : 1) * arco(t, g.t, 0.3, 0.32)
-    : 0;
+  // A bola alta pede salto maior; a baixa, só um pulinho. A barreira salta junto, uns 40 cm.
+  const dz =
+    g.tipo === "barreira"
+      ? 0.42 * arco(t, g.t, 0.3, 0.3)
+      : pula
+        ? limita(g.z - CABECA, 0.12, 0.7) *
+          (g.tipo === "disputa" ? 0.85 : 1) *
+          arco(t, g.t, 0.3, 0.32)
+        : 0;
   return {
     anim: k.anim,
     prog,

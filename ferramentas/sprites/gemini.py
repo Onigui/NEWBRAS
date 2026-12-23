@@ -16,7 +16,7 @@ import os
 import sys
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 from scipy import ndimage
 
 ORIGEM, DESTINO = sys.argv[1], sys.argv[2]
@@ -71,6 +71,10 @@ FOLHAS = {
     "recuar": ("37", 5, 1.0),
     "passoDir": ("38", 6, 0.9),
     "passoEsq": ("39", 6, 0.9),
+    # O voo do goleiro visto de lado (23/12), 2 linhas: na direção da câmera e para longe dela.
+    "gVoo": ("40", 5, 1.3, 2),
+    # A barreira pulando na falta (23/12).
+    "barreira": ("41", 4, 0.9),
 }
 # Câmera do alto (plano B, 15/12: o Gemini não conseguiu girar a câmera): a mesma figura da TV,
 # encurtada na vertical a partir dos pés (de 21° para 55°, um jogador de 1,75 m parece uns 77% da
@@ -86,6 +90,14 @@ AJUSTE_DE_ESCALA = {
     "caido": [0.74, 0.74],
     "levantar": [0.74, 0.74, 0.80, 1.0],
 }
+# Folhas em que o boneco inteiro veio maior: encolhem antes de tudo (a cabeça da folha 40 tem 1,43 vez
+# a da folha 07; reduzir antes também acerta o tamanho com que a bola desenhada é procurada).
+REDUZIR = {"gVoo": 0.67}
+# A bola nas mãos que perdeu um pedaço para o fundo (branco com branco): vem inteira de outro quadro,
+# por baixo da figura. (ação, linha, quadro) -> (linha, quadro, centro da bola lá, centro aqui, raio).
+BOLA_INTEIRA = {("gVoo", 1, 3): (0, 3, (115, 105), (112, 17), 10)}
+# Quadros desenhados virados para o lado contrário do resto da linha: (ação, linha, quadro).
+ESPELHAR = {("gVoo", 0, 1)}
 
 
 def segmentos(perfil: np.ndarray, minimo: int, juntar: int):
@@ -134,7 +146,7 @@ def do_alto(cel: Image.Image) -> Image.Image:
 
 # Folhas com a bola desenhada em algum quadro (o branco fechado delas pode ser a bola).
 COM_BOLA = {"gAgarra", "gAgarraAlto", "gSaida", "gRasteira", "gEspalma", "gChutao", "gArremesso",
-            "gChutaoEsq", "gArremessoEsq", "gMergulhoEsq", "lateral", "dominio", "drible",
+            "gChutaoEsq", "gArremessoEsq", "gMergulhoEsq", "gVoo", "lateral", "dominio", "drible",
             "dividida"}
 
 
@@ -221,8 +233,12 @@ def completar(trechos, perfil: np.ndarray, quantos: int):
     return trechos
 
 
-def quadros_da_folha(arquivo: str, colunas: int, quantas: int = 5, com_bola: bool = True):
+def quadros_da_folha(arquivo: str, colunas: int, quantas: int = 5, com_bola: bool = True,
+                     reduzir: float = 1.0):
     original = Image.open(f"{ORIGEM}/{arquivo}")
+    if reduzir != 1.0:
+        original = original.resize(
+            (round(original.width * reduzir), round(original.height * reduzir)), Image.LANCZOS)
     im = (
         np.array(original.convert("RGBA"))
         if original.mode == "RGBA"
@@ -300,11 +316,12 @@ def separar(rgba: np.ndarray):
 presentes = {nome: (arquivo_da_folha(v[0]), v[1], v[2], v[3] if len(v) > 3 else 5)
              for nome, v in FOLHAS.items()}
 presentes = {nome: v for nome, v in presentes.items() if v[0]}
-todas = {nome: quadros_da_folha(arq, n, q, nome in COM_BOLA)
+todas = {nome: quadros_da_folha(arq, n, q, nome in COM_BOLA, REDUZIR.get(nome, 1.0))
          for nome, (arq, n, _, q) in presentes.items()}
 alturas = [fundo - topo for linha in todas["parado"] for (_, topo, fundo) in linha]
 k = ALTURA_EM_PE / float(np.median(alturas))
 
+prontas = {}
 celulas = []  # (nome, direção, quadro, base, máscara, base do alto, máscara do alto)
 anims = {}
 medidas_por_acao = {}
@@ -324,6 +341,8 @@ for nome, (_, n, duracao, _q) in presentes.items():
             print(f"  {nome}, direção {d}: a linha encolhe para {cabe:.2f} (cabe na célula)")
         for q, (rgba, topo, fundo) in enumerate(linha):
             kq = k * ajuste[q] * cabe
+            if (nome, d, q) in ESPELHAR:
+                rgba = rgba[:, ::-1]
             img = Image.fromarray(rgba).resize(
                 (max(1, round(rgba.shape[1] * kq)), max(1, round(rgba.shape[0] * kq))), Image.LANCZOS)
             cel = Image.new("RGBA", (CELULA, CELULA), (0, 0, 0, 0))
@@ -332,6 +351,15 @@ for nome, (_, n, duracao, _q) in presentes.items():
             x = round(CELULA / 2 - img.width / 2)
             y = round(base_y - img.height)
             cel.paste(img, (x, y), img)  # o PIL corta o que passar da célula
+            prontas[(nome, d, q)] = cel
+            if (nome, d, q) in BOLA_INTEIRA:
+                dl, dq, (cx, cy), (ax, ay), raio = BOLA_INTEIRA[(nome, d, q)]
+                bola = prontas[(nome, dl, dq)].crop((cx - raio, cy - raio, cx + raio, cy + raio))
+                disco = Image.new("L", bola.size, 0)
+                ImageDraw.Draw(disco).ellipse((0, 0, 2 * raio - 1, 2 * raio - 1), fill=255)
+                fundo_da_bola = Image.new("RGBA", cel.size, (0, 0, 0, 0))
+                fundo_da_bola.paste(bola, (ax - raio, ay - raio), disco)
+                cel = Image.alpha_composite(fundo_da_bola, cel)
             cab = cabeca(rgba)
             medidas.append([round((fundo - topo) * kq, 1), round(rgba.shape[1] * kq, 1),
                             round(cab * kq, 1) if cab else 0])
