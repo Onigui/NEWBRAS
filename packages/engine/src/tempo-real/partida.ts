@@ -642,7 +642,13 @@ export class PartidaTempoReal {
   /** O pênalti batido: se o goleiro defende e para onde ele pula. */
   private penalti: { defende: boolean; mergulho: Vetor } | null = null;
   /** Passe em andamento: para quem (para o impedimento e a estatística). */
-  private passe: { de: number; para: number; cruzamento?: boolean } | null = null;
+  private passe: {
+    de: number;
+    para: number;
+    cruzamento?: boolean;
+    /** Bola nas costas da zaga: quem corre para ela tenta dominar na corrida. */
+    profundidade?: boolean;
+  } | null = null;
   /** Até quando quem tem a bola não sofre outro bote (um bote por vez). */
   private boteNoDonoAte = 0;
   /** Quando o dono decide de novo. */
@@ -1335,9 +1341,9 @@ export class PartidaTempoReal {
     // A espera pela distância é curta (até 4 s depois de armar): quem está perto sai no pique, e
     // a cobrança não fica parada o tempo todo esperando (cada segundo de jogo vale nove no relógio).
     // (No tiro de meta, até 5 s: ninguém do adversário fica dentro da área.)
-    // (Até 4 s: quem caiu no lance ainda está levantando; no tiro de meta, até 6 s; no escanteio,
+    // (Até 4 s: quem caiu no lance ainda está levantando; no tiro de meta e na falta, até 6 s; no escanteio,
     // que já espera a área armada, até 10 s.)
-    const limite = c.tipo === "escanteio" ? 10 : c.tipo === "meta" ? 6 : 4;
+    const limite = c.tipo === "escanteio" ? 10 : c.tipo === "meta" || c.tipo === "falta" ? 6 : 4;
     if ((foraDaRegra && this.t - this.armadaEm < limite) || faltam)
       this.paradaAte = this.t + PASSO * 2;
   }
@@ -1808,6 +1814,11 @@ export class PartidaTempoReal {
       // Dobra nas pontas: a bola aberta no nosso campo é a armadilha combinada.
       const dobra =
         this.especial(lado, "dobra-nas-pontas") && bolaQ.x < 75 && Math.abs(bolaQ.y - MEIO_Y) > 14;
+      // O gás do time (a energia média de quem corre): sem ele, a pressão não se sustenta. O bloco
+      // alto cai uns metros, o homem a mais na pressão não sobe e o cansado não chega no pique.
+      // (Antes, quem pressionava o jogo todo terminava pressionando igual: não custava nada.)
+      const gas = this.gasDoTime(lado);
+      const semGas = (j: Jogador) => (j.corpo.energia ?? 1) < 0.45;
       // Com a bola nas mãos do goleiro não há pressão: ninguém pode disputar com ele.
       const goleiroComAMao = !!dono && this.maosDesde !== null;
       if (dono && dono.lado !== lado && !parado && !goleiroComAMao) {
@@ -1845,7 +1856,8 @@ export class PartidaTempoReal {
         // (um só na bola) quando ela ainda está longe do nosso gol (como no motor de lances).
         const perfil = this.perfil(lado);
         if (aoPerder !== -1) {
-          if (perfil.pressionaNoAlto && bolaQ.x > MEIO_X) quantos = Math.min(3, quantos + 1);
+          if (perfil.pressionaNoAlto && bolaQ.x > MEIO_X && gas > 0.55)
+            quantos = Math.min(3, quantos + 1);
           else if (perfil.esperaNoCampo && bolaQ.x > 65) quantos = 1;
         }
         // Especiais sem a bola: dobra nas pontas (bola aberta no nosso campo, mais um em cima) e
@@ -1861,7 +1873,7 @@ export class PartidaTempoReal {
         // longe segue para o lugar, senão o time inteiro se desmonta atrás da bola.
         if (aoPerder === 1)
           for (const j of perto.slice(quantos, quantos + 2))
-            if (dist(j.corpo.pos, dono.corpo.pos) < 12) pressionam.add(j.i);
+            if (dist(j.corpo.pos, dono.corpo.pos) < 12 && !semGas(j)) pressionam.add(j.i);
       }
       const naArea =
         fase === "defesa" && !parado ? this.marcarNaArea(lado, bolaQ, pressionam) : null;
@@ -1930,10 +1942,11 @@ export class PartidaTempoReal {
           alvo = { x: dono.corpo.pos.x + (dx / n) * 1.1, y: dono.corpo.pos.y + (dy / n) * 1.1 };
           ritmo = dist(j.corpo.pos, dono.corpo.pos) > 8 ? "correr" : "trote";
           if (
-            time.inst.pressao === "muito-pesada" ||
-            (transicao && this.perfil(lado).aoPerder !== -1) ||
-            // Na dobra, os dois chegam no pique (trotando, o ponta conduzindo escapava).
-            dobra
+            !semGas(j) &&
+            (time.inst.pressao === "muito-pesada" ||
+              (transicao && this.perfil(lado).aoPerder !== -1) ||
+              // Na dobra, os dois chegam no pique (trotando, o ponta conduzindo escapava).
+              dobra)
           )
             ritmo = "pique";
         } else {
@@ -1948,6 +1961,7 @@ export class PartidaTempoReal {
               bolaDescoberta: descoberta,
               contraAtaque: this.recuperouAgora(lado) && this.perfil(lado).aoRecuperar === 1,
               especiais: time.tatica.especiais,
+              gas,
             },
             {
               id: j.id,
@@ -2319,6 +2333,14 @@ export class PartidaTempoReal {
   /** Para onde quem conduz leva a bola: frente e longe de quem chega. */
   private destinoDaConducao(j: Jogador, livre = false): Vetor {
     const q = this.q(j.lado, j.corpo.pos);
+    // Sozinho, vai reto para o gol.
+    if (this.sozinhoParaOGol(j)) {
+      const n = Math.hypot(COMPRIMENTO - q.x, MEIO_Y - q.y) || 1;
+      return this.q(j.lado, {
+        x: q.x + ((COMPRIMENTO - q.x) / n) * 8,
+        y: q.y + ((MEIO_Y - q.y) / n) * 8,
+      });
+    }
     let vx = 1;
     // Quanto puxa para o meio vem da função: o ponta segue aberto, o ponta invertido corta.
     const corta = (j.comp.corta[0] + j.comp.corta[1]) / 2;
@@ -2467,6 +2489,36 @@ export class PartidaTempoReal {
   }
 
   /** Espaço livre à frente (ninguém a menos de 8 m no caminho para o gol). */
+  /** A energia média dos jogadores de linha (0 a 1). */
+  private gasDoTime(lado: LadoCampo): number {
+    let soma = 0;
+    let n = 0;
+    for (const j of this.times[lado].jogadores) {
+      if (j.goleiro || j.expulso) continue;
+      soma += j.corpo.energia ?? 1;
+      n++;
+    }
+    return n ? soma / n : 1;
+  }
+
+  /** Só o goleiro entre ele e o gol: ninguém mais perto do gol a menos de 5 m do caminho. */
+  private sozinhoParaOGol(j: Jogador): boolean {
+    if (j.goleiro) return false;
+    const q = this.q(j.lado, j.corpo.pos);
+    if (q.x < 58 || Math.abs(q.y - MEIO_Y) > 24) return false;
+    const g = this.golQueAtaca(j.lado);
+    const dx = g.x - j.corpo.pos.x;
+    const dy = g.y - j.corpo.pos.y;
+    const n2 = dx * dx + dy * dy || 1;
+    return !this.times[this.outro(j.lado)].jogadores.some((o) => {
+      if (o.goleiro || o.expulso || o.atordoadoAte > this.t) return false;
+      const ox = o.corpo.pos.x - j.corpo.pos.x;
+      const oy = o.corpo.pos.y - j.corpo.pos.y;
+      const t = (ox * dx + oy * dy) / n2;
+      return t > 0.02 && t < 1 && Math.hypot(ox - dx * t, oy - dy * t) < 5;
+    });
+  }
+
   private rumoLivre(j: Jogador): boolean {
     const q = this.q(j.lado, j.corpo.pos);
     return !this.times[this.outro(j.lado)].jogadores.some((o) => {
@@ -2628,6 +2680,18 @@ export class PartidaTempoReal {
     const pressao = this.pressaoEm(j);
     if (q.x > 70)
       this.d(q.y < 20 || q.y > LARGURA - 20 ? "decide-terco-lado" : "decide-terco-meio");
+    // Sozinho para o gol: leva a bola até a cara do goleiro em vez de chutar de longe (quem lê
+    // melhor o jogo, visão e frieza, tem mais calma; o afobado às vezes chuta antes).
+    if (this.sozinhoParaOGol(j)) {
+      const calma = (nota(j.d, "visao") + nota(j.d, "frieza")) / 200;
+      const alcancado = pressao > 0.85 && distGol < 20;
+      if (distGol < 14 || alcancado || (distGol < 26 && this.rng.chance(0.2 * (1 - calma)))) {
+        this.d("cara-a-cara");
+        return this.chutar(j, distGol);
+      }
+      this.decideEm = this.t + 0.2;
+      return;
+    }
     // Chute: perto do gol, com ângulo; o egoísta e o bom finalizador arriscam mais.
     if (!j.goleiro && distGol < 34 && q.x > 66) {
       const angulo = Math.abs(Math.atan2(q.y - MEIO_Y, COMPRIMENTO - q.x));
@@ -2851,7 +2915,7 @@ export class PartidaTempoReal {
         Math.max(0.4, Math.min(2, (100 - linha) / 30)) *
         // Passe direto procura mais; o contra-ataque, logo depois de recuperar, mais ainda.
         perfil.profundidade *
-        (contra ? 1.5 : 1) *
+        (contra ? 2.5 : 1) *
         // Bola nas costas (especial com a bola): procura o espaço atrás da zaga bem mais.
         (this.especial(j.lado, "bola-nas-costas") ? 2.2 : 1),
     );
@@ -3048,10 +3112,13 @@ export class PartidaTempoReal {
     if (profundidade) this.d(`passe-prof-${j.lado}`);
     if (profundidade && !this.estavaImpedido && !isento && this.formato?.impedimento !== false) {
       const zagueiros = adversarios.filter((o) => o.vaga.posicao === "Z" || o.vaga.posicao === "L");
+      // No contra-ataque a zaga que tinha subido está desarrumada: a linha de impedimento falha mais.
+      const desarrumada =
+        this.recuperouAgora(j.lado) && this.perfil(j.lado).aoRecuperar === 1 ? 0.75 : 1;
       const r = arrancada(
         { leituraDaLinha: para.p.leituraDaLinha, aceleracao: para.v.aceleracao },
         {
-          organizacao: organizacaoDaZaga(zagueiros.map((z) => z.v)),
+          organizacao: desarrumada * organizacaoDaZaga(zagueiros.map((z) => z.v)),
           // A linha armada (especial "impedimento") sobe junto na hora do passe: pega mais gente,
           // mas quem sai no tempo certo tem mais campo nas costas.
           linha:
@@ -3070,6 +3137,15 @@ export class PartidaTempoReal {
         const n = Math.hypot(dx, dy) || 1;
         const v = Math.min(para.corpo.maxima, 3 + r.vantagem * 1.5);
         para.corpo.vel = { x: (dx / n) * v, y: (dy / n) * v };
+        // A zaga estava de frente para a bola: precisa girar para correr para trás. Quanto mais
+        // adiantada (e mais lenta de reação), mais tempo perde; recuada, quase nada.
+        const linhaDeles = this.times[this.outro(j.lado)].inst.linha;
+        for (const z of zagueiros) {
+          if (z.atordoadoAte > this.t) continue;
+          const giro = (0.35 + 0.3 * linhaDeles) * (1.5 - z.v.reacao / 100);
+          z.corpo.vel = { x: z.corpo.vel.x * 0.3, y: z.corpo.vel.y * 0.3 };
+          z.atordoadoAte = this.t + Math.max(0, giro);
+        }
       }
     }
     const d = dist(j.corpo.pos, alvo);
@@ -3144,7 +3220,7 @@ export class PartidaTempoReal {
         : this.passeRasteiro(this.peDaBola(j), destino, dd, this.chegadaDoPasse(j, dd));
     this.maosDesde = null;
     this.times[j.lado].est.passes++;
-    this.passe = { de: j.i, para: para.i };
+    this.passe = { de: j.i, para: para.i, ...(profundidade ? { profundidade: true } : {}) };
     j.feitos.passes++;
     this.gravarPasse(j, para, destino);
     this.dono = null;
@@ -3187,9 +3263,13 @@ export class PartidaTempoReal {
             : ["cruzamentoPreciso", "batedorDeEscanteio"],
         ),
     );
+    // Com tempo e espaço, quem cruza levanta a cabeça e põe a bola no lugar; apertado, erra mais. É
+    // o que faz o jogo pelas pontas render contra quem fecha o meio.
+    const aperto = this.cobranca ? 1 : 0.7 + 0.6 * this.pressaoEm(j);
+    const desvio = 2.5 * (1.3 - qualidade) * aperto;
     const destino = {
-      x: ponto.x + this.rng.normal(0, 2.5 * (1.3 - qualidade)),
-      y: ponto.y + this.rng.normal(0, 2.5 * (1.3 - qualidade)),
+      x: ponto.x + this.rng.normal(0, desvio),
+      y: ponto.y + this.rng.normal(0, desvio),
     };
     this.d("cruzamento");
     this.marcarImpedimento(j, alvo);
@@ -3342,7 +3422,12 @@ export class PartidaTempoReal {
     j.feitos.chutes++;
     this.evento("chute", j.lado, j);
     if (tipo === "cabeca") this.d("cabeceio-gol");
-    const xg = xgDoChute(this.q(j.lado, j.corpo.pos), tipo);
+    // Cara a cara com o goleiro, a chance vale bem mais do que do mesmo lugar com a zaga na frente.
+    const xg = Math.min(
+      0.95,
+      xgDoChute(this.q(j.lado, j.corpo.pos), tipo) *
+        (tipo === "jogo" && this.sozinhoParaOGol(j) ? 1.7 : 1),
+    );
     this.times[j.lado].est.xg += xg;
     const up = this.ultimoPasse;
     const assistencia =
@@ -4040,6 +4125,12 @@ export class PartidaTempoReal {
       }
       return this.cabecear(j);
     }
+    // A bola nas costas da zaga chega em quem corria para ela: domina na corrida ou perde no corpo
+    // para o zagueiro que voltou.
+    // (Acima dos 2 m ele espera a bola descer, sem pular de cabeça.)
+    if (this.passe?.profundidade && this.passe.para === j.i && !this.estavaImpedido) {
+      if (b.z > 2 || this.dominioNaCorrida(j)) return;
+    }
     // Bola alta: com adversário perto ou dentro de uma das áreas, vai de cabeça (o cruzamento
     // que chega num companheiro conta como certo).
     if (b.z > 1.2 && !j.goleiro) {
@@ -4092,6 +4183,49 @@ export class PartidaTempoReal {
       }
     }
     this.darBola(j);
+  }
+
+  /**
+   * O lançamento nas costas da zaga: quem corria para a bola tenta dominar sem parar. Contra o
+   * zagueiro mais perto (até 2 m), decidem o pique, o domínio e o tempo de bola de um e o pique, a
+   * marcação e a leitura do outro; quem está entre a bola e o gol leva vantagem. (Antes virava
+   * sempre disputa de cabeça e sobrava para qualquer um: a bola nas costas nunca dava em nada, e
+   * adiantar a zaga não tinha risco.) Ganhando, o zagueiro fica para trás.
+   */
+  private dominioNaCorrida(j: Jogador): boolean {
+    const gol = this.golQueAtaca(j.lado);
+    let rival: Jogador | null = null;
+    let perto = 2 / this.escala;
+    for (const o of this.times[this.outro(j.lado)].jogadores) {
+      if (o.goleiro || o.atordoadoAte > this.t) continue;
+      const d = dist(o.corpo.pos, j.corpo.pos);
+      if (d < perto) {
+        perto = d;
+        rival = o;
+      }
+    }
+    if (!rival) return false;
+    const a = this.valenciasNoMomento(j);
+    const z = this.valenciasNoMomento(rival);
+    const ataque =
+      ((0.4 * a.pique + 0.35 * a.controle + 0.25 * a.tempoDeBola) / 100) *
+      this.espNoLance(j, "dominio");
+    const defesa = (0.4 * z.pique + 0.35 * z.marcacao + 0.25 * z.interceptacao) / 100;
+    const naFrente = dist(rival.corpo.pos, gol) < dist(j.corpo.pos, gol);
+    this.d("costas-disputa");
+    if (!this.rng.chance(chanceDeVencer(ataque, defesa, 6, naFrente ? -0.6 : 0.8))) return false;
+    this.d("costas-domina");
+    this.d(`costas-domina-${j.lado}`);
+    rival.atordoadoAte = this.t + 0.5;
+    this.boteNoDonoAte = this.t + 0.6;
+    const de = this.passe!.de;
+    this.times[j.lado].est.passesCertos++;
+    this.todos[de]!.feitos.passesCertos++;
+    this.ultimoPasse = { de, para: j.i, t: this.t };
+    this.marcarPasseGravado(true);
+    this.d("rec-companheiro");
+    this.darBola(j);
+    return true;
   }
 
   private estavaImpedido = false;

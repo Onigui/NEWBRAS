@@ -58,8 +58,8 @@ describe("motor em tempo real: as instruções de equipe mudam o jogo", () => {
   }, 120000);
 
   it("atacar pelas laterais cruza mais que atacar pelo meio", () => {
-    const pontas = jogos({ atacarPor: "laterais", largura: 1 }, "lados", 10);
-    const meio = jogos({ atacarPor: "meio", largura: -1 }, "lados", 10);
+    const pontas = jogos({ atacarPor: "laterais", largura: 1 }, "lados", 40);
+    const meio = jogos({ atacarPor: "meio", largura: -1 }, "lados", 40);
     expect(pontas.cruzamentos).toBeGreaterThan(meio.cruzamentos * 1.08);
   }, 120000);
 

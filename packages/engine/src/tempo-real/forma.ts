@@ -53,6 +53,8 @@ export interface SituacaoDoTime {
   bolaDescoberta?: boolean;
   /** Acabou de recuperar a bola com a ordem de contra-atacar: meias e atacantes disparam. */
   contraAtaque?: boolean;
+  /** A energia média do time (0 a 1): cansado, o bloco alto não se sustenta. */
+  gas?: number;
   /** As instruções especiais do time (laterais por dentro, ultrapassagem, toque curto, linha armada). */
   especiais?: Especiais;
 }
@@ -97,7 +99,7 @@ export function alvoSemBola(
     // Quem chega na área entra na área quando a bola já está no último terço.
     if (comp.chegada && bola.x > 75) x = Math.max(x, bola.x + 4);
     // Contra-ataque: logo depois de recuperar, meias e atacantes correm para a frente.
-    if (s.contraAtaque && (vaga.posicao === "M" || vaga.posicao === "A")) x += 10;
+    if (s.contraAtaque && (vaga.posicao === "M" || vaga.posicao === "A")) x += 14;
     // Especiais com a bola: o lateral por dentro vira meia; a ultrapassagem passa o ponta do lado
     // da bola; o toque curto aproxima todo mundo de quem está com ela.
     const com = (s.especiais?.comBola ?? []) as string[];
@@ -122,12 +124,20 @@ export function alvoSemBola(
     // como saída para o contra-ataque (antes recuava junto, e na recuperação não havia ninguém na
     // frente). Com a bola descoberta, o bloco alto afrouxa.
     // (±6 m: com 10 a 12 m, como era, o bloco alto com a linha alta sufocava o adversário.)
-    const alto = s.bolaDescoberta ? 2 : 6;
+    const folego = limitar(((s.gas ?? 1) - 0.3) / 0.3, 0, 1);
+    const alto = (s.bolaDescoberta ? 2 : 6) * folego;
     x += inst.bloco === -1 ? (vaga.posicao === "A" ? -2 : -6) : inst.bloco === 1 ? alto : 0;
     // Compacto e deslizando para o lado da bola.
     // Fechar o meio aperta o time no centro; fechar as pontas abre.
     const aperta = inst.fechar === "meio" ? 0.66 : inst.fechar === "pontas" ? 0.9 : 0.78;
     y = MEIO_Y + (vaga.y - MEIO_Y) * aperta + (bola.y - MEIO_Y) * 0.35;
+    // O bloco baixo com a bola perto do gol: os meias descem para a frente da área e o time fecha.
+    // É o que ele tem de bom: pouco espaço entre as linhas e muita gente na frente do gol (antes
+    // ele só recuava, e cedia mais chances do que o time normal).
+    if (inst.bloco === -1 && bola.x < 45) {
+      if (vaga.posicao === "M") x = Math.min(x, Math.max(18, bola.x - 3));
+      y += (MEIO_Y - y) * 0.12;
+    }
   }
   // A zaga (zagueiros e laterais quando defende) segue a altura da linha.
   if (vaga.posicao === "Z" || (vaga.posicao === "L" && fase === "defesa")) {

@@ -4098,3 +4098,41 @@ Pedidos do dono (20/12/2026, 21:38 e 21:42):
 - Testes que passaram a medir melhor: "chutar mais" contra "trabalhar até a área" com diferença menor (comando é preferência), frieza com efeito maior (de 0,9 a 1,1 na habilidade cara a cara).
 
 Motor 1.6.0.
+
+## Quem ganha de quem entre os estilos (22/12/2026)
+
+Regra do dono: os estilos não são equilibrados de propósito, são o que são; fortes contra uns, fracos contra outros, e nunca apelões. Medição: os nove estilos prontos, todos contra todos, times iguais, 100 jogos por duelo (metade em casa).
+
+**Antes:** pressão alta (66% dos pontos em média) e ataque total (65%) venciam todos os outros. O contra-ataque, que deveria punir quem se adianta, fazia só 23% contra a pressão alta.
+
+**Por que (e o que mudou):**
+
+- **A bola nas costas da zaga não dava em nada.** O atacante chegava na bola, mas o motor transformava quase tudo em disputa de cabeça. Agora ele domina na corrida ou perde para o zagueiro (pique, controle e tempo de bola contra pique, marcação e interceptação).
+- **Quem ficava sozinho chutava de 20 a 25 m.** Agora leva a bola até a cara do goleiro (visão e frieza dão mais calma), e a chance vale 1,7 vez a do mesmo lugar com a zaga na frente.
+- **Zaga adiantada precisa girar** para correr para trás quando o atacante sai no tempo certo: perde mais tempo quanto mais adiantada e mais lenta de reação.
+- **Pressionar cansa de verdade.** Com pouca energia, o bloco alto cai, o homem a mais na pressão não sobe e o cansado não chega no pique. Abaixo de 40% de energia a velocidade cai mais.
+- **O bloco baixo defende a área:** os meias descem para a frente dela e o time fecha.
+- **O contra-ataque sai mais rápido:** meias e atacantes disparam 14 m (eram 10), procuram mais a bola nas costas, e a linha de impedimento de quem tinha subido falha mais.
+- **Cruzamento com espaço sai melhor,** apertado sai pior.
+
+**Depois:** a média dos estilos ficou entre 46% e 55%. Pontos de quem está na linha contra quem está na coluna (margem de uns 5 pontos em cada número):
+
+|                | Equil. | Posse | Pressão | Lig. direta | At. total | Contra | Pontas | Retranca | Segurar | Média |
+| -------------- | ------ | ----- | ------- | ----------- | --------- | ------ | ------ | -------- | ------- | ----- |
+| Equilibrado    | -      | 47    | 34      | 52          | 49        | 54     | 56     | 54       | 56      | 50    |
+| Posse          | 53     | -     | 44      | 54          | 40        | 61     | 57     | 53       | 60      | 53    |
+| Pressão alta   | 66     | 55    | -       | 56          | 57        | 40     | 62     | 46       | 58      | 55    |
+| Ligação direta | 48     | 46    | 44      | -           | 52        | 49     | 49     | 51       | 52      | 49    |
+| Ataque total   | 51     | 60    | 43      | 48          | -         | 57     | 57     | 50       | 65      | 54    |
+| Contra-ataque  | 46     | 39    | 60      | 51          | 42        | -      | 44     | 51       | 48      | 48    |
+| Pelas pontas   | 44     | 43    | 38      | 51          | 43        | 56     | -      | 50       | 46      | 46    |
+| Retranca       | 46     | 47    | 54      | 49          | 50        | 49     | 50     | -        | 48      | 49    |
+| Segurar        | 44     | 40    | 42      | 48          | 35        | 52     | 54     | 52       | -       | 46    |
+
+Conferência com sementes novas (240 jogos por duelo): pressão alta 55% contra o equilibrado, 51% contra o contra-ataque e 49% contra a retranca; ataque total 45% contra o contra-ataque. Ou seja, contra-ataque e retranca **seguram** a pressão alta (a tabela exagerou a vitória do contra-ataque).
+
+**Para o dono decidir:** a pressão alta e o ataque total ainda criam mais chances (xG) que os outros; os gols por jogo subiram de 2,7 para 3,2 (a bola nas costas virou arma); "pelas pontas" e "segurar" são os mais fracos.
+
+**Testes:** alguns eram pequenos demais e oscilavam (linha armada, dobra, laterais, marcação); medidos com 120 a 200 jogos, os efeitos existem, e os testes passaram a rodar mais jogos. Correção: os "30% menos xG" com marcação 95 (22/12) eram em parte sorte; com 200 jogos são 16% menos xG e 24% menos gols. Na falta, a cobrança espera até 6 s o adversário na distância.
+
+Motor 1.7.0.
