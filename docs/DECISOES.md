@@ -4182,3 +4182,23 @@ Pontos que o plano de 10/12 não previa:
 A liga profissional da Oceania segue sem fase, por decisão de 10/12: cabe num pacote de dados futuro.
 
 **Para o dono decidir, sem pressa (nada é ajustado antes):** a média de gols subiu de 2,7 para 3,2 por jogo com os estilos novos.
+
+## Gol na tela, nome em inglês e trailer (23/12/2026)
+
+**Gol com a bola antes da linha (queixa do dono em 19/12, ainda acontecia):**
+
+- **O que era:** o motor estava certo, a bola ia ao fundo da rede. Quem errava era a tela: ela parava para mostrar a placa no quadro de **antes** da linha, e o "GOL!" aparecia com a bola no ar, na frente do gol. O teste de 22/12 só olhava o motor, por isso não pegou. Apareceu na gravação do trailer.
+- **Como ficou:** a bola termina de cruzar a linha, e só então vêm a narração, o placar e a placa. O jogo corre mais um segundo, até ela morrer na rede com a comemoração começando, e a tela segura a placa. Vale também para o gol no último lance do tempo.
+- **Teste novo (`aoVivo.test.ts`):** quatro partidas, nas três velocidades e nas duas exibições, conferindo a cada quadro que o gol nunca aparece com a bola fora do gol e que ela chega à rede.
+- O resultado das partidas não muda (motor 1.7.0).
+
+**Nome em inglês aprovado pelo dono:** **Craque: Football Tales**. Entra na página da Steam em inglês e na tradução do jogo (16e).
+
+**Domínio:** o principal é o nome completo, `craquehistoriasdefutebol.com.br`. Um curto (`craquejogo.com.br` ou `craquegame.com`) serve para divulgação e leva ao mesmo site. Os três estavam livres em 23/12; o registro é do dono.
+
+**Trailer (feito com o Gemini, como o dono pediu):**
+
+- 55 segundos, 1920x1080, 30 quadros por segundo, só com nomes genéricos. As cenas do técnico na chuva, da várzea e do estádio e a trilha são do Gemini. Todo o miolo é o jogo de verdade: cinco gols, a entrada dos times e seis telas.
+- Fica no computador do dono (`Downloads/newbras-ia/trailer`), junto com a receita da montagem, e não no repositório.
+- A versão em inglês espera a tradução do jogo (16e), porque as telas aparecem no vídeo.
+- Na página da Steam, o uso de IA nas cenas e na trilha precisa ser declarado.

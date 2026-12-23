@@ -358,6 +358,64 @@ describe("motor em tempo real na tela", () => {
     expect(c.resultado?.placar).toEqual(pulada.resultado?.placar);
   });
 
+  it(
+    "o gol só aparece com a bola depois da linha, e ela segue até a rede com a placa na tela",
+    { timeout: 180_000 },
+    () => {
+      let gols = 0;
+      for (const [semente, velocidade, exibicao] of [
+        ["gol-1", "lenta", "principais"],
+        ["gol-2", "rapida", "inteiro"],
+        ["gol-3", "normal", "principais"],
+        ["gol-4", "lenta", "inteiro"],
+      ] as const) {
+        const c = new ControleAoVivo({ semente, casa: time("A"), fora: time("B") }, true);
+        let agora = 0;
+        let vistos = 0;
+        let mostrando = false;
+        let fundo = 0;
+        let antes = Number.NaN;
+        while (!c.resultado && agora < 30 * 60_000) {
+          agora += 16;
+          const situacao = c.passo(agora, 16, velocidade, exibicao);
+          const tela = c.exibicao();
+          const x =
+            tela.anterior.bola[0] + (tela.atual.bola[0] - tela.anterior.bola[0]) * tela.fracao;
+          const depoisDaLinha = Math.max(-x, x - 105);
+          const golsNaTela = c.eventos.filter(
+            (e) => e.tipo === "gol" || e.tipo === "gol-contra",
+          ).length;
+          // Narração, placar e placa aparecem juntos, nunca antes da bola.
+          expect(c.placar[0] + c.placar[1]).toBe(golsNaTela);
+          if (golsNaTela > vistos) {
+            gols++;
+            vistos = golsNaTela;
+            mostrando = true;
+            fundo = 0;
+            expect(
+              depoisDaLinha,
+              `${semente}: gol com a bola em x ${x.toFixed(2)}`,
+            ).toBeGreaterThan(0);
+            antes = x;
+          }
+          if (mostrando && tela.destaque?.tipo.startsWith("gol")) {
+            expect(depoisDaLinha, `${semente}: bola fora do gol na placa`).toBeGreaterThan(0);
+            // Sem pulos: a bola entra andando.
+            expect(Math.abs(x - antes)).toBeLessThan(1.5);
+            fundo = Math.max(fundo, depoisDaLinha);
+            antes = x;
+          } else if (mostrando) {
+            expect(fundo, `${semente}: não chegou à rede`).toBeGreaterThan(0.6);
+            mostrando = false;
+          }
+          if (situacao === "pausa") c.continuar();
+        }
+        expect(c.resultado).not.toBeNull();
+      }
+      expect(gols).toBeGreaterThan(4);
+    },
+  );
+
   it("a bola tem altura nos quadros (passe pelo alto, cruzamento, chute)", () => {
     const c = new ControleAoVivo({ semente: "tr-altura", casa: time("A"), fora: time("B") }, true);
     let agora = 0;
