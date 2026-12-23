@@ -1630,10 +1630,37 @@ export class PartidaTempoReal {
 
   // ---------------------------------------------------------------- o passo
 
+  /**
+   * O corte para escanteio: na tela a bola vai do corpo de quem cortou para trás da linha de fundo,
+   * por fora do gol (antes ela aparecia direto na bandeirinha).
+   */
+  private mandarParaFora(defende: LadoCampo, de: Vetor, z: number): void {
+    const q = this.q(defende, de);
+    const lado = q.y < MEIO_Y ? -1 : 1;
+    const alvo = this.q(defende, {
+      x: -1,
+      y: MEIO_Y + lado * Math.max(MEIA_BOCA + 1.5, Math.abs(q.y - MEIO_Y) + 1),
+    });
+    const tempo = Math.max(0.4, dist(de, alvo) / 18);
+    this.saindo = {
+      bola: {
+        x: de.x,
+        y: de.y,
+        z,
+        vx: (alvo.x - de.x) / tempo,
+        vy: (alvo.y - de.y) / tempo,
+        vz: 2.5,
+        efeito: 0,
+      },
+      ate: this.t + tempo + 0.6,
+    };
+  }
+
   /** A bola que saiu bate nas placas de publicidade (uns 3,5 m da linha) e morre ali. */
   private rolarParaFora(parado: boolean): void {
     if (!this.saindo) return;
-    if (!parado || this.t >= this.saindo.ate) {
+    // (No passo em que ela sai, `parado` ainda é o de antes.)
+    if ((!parado && this.t >= this.paradaAte) || this.t >= this.saindo.ate) {
       this.saindo = null;
       return;
     }
@@ -2813,6 +2840,7 @@ export class PartidaTempoReal {
         ) {
           this.times[j.lado].est.escanteios++;
           this.evento("escanteio", j.lado);
+          this.mandarParaFora(o.lado, this.bola, 0.2);
           this.reinicio(j.lado, this.cantoPerto(o.lado, o.corpo.pos), "escanteio", 4);
         } else this.soltar(j, o);
         return;
@@ -3503,6 +3531,8 @@ export class PartidaTempoReal {
       if (this.rng.chance(0.6)) {
         this.times[j.lado].est.escanteios++;
         this.evento("escanteio", j.lado);
+        this.gesto(marcador, "bloqueio", { outro: j.i });
+        this.mandarParaFora(marcador.lado, marcador.corpo.pos, 0.4);
         return this.reinicio(
           j.lado,
           this.cantoPerto(this.outro(j.lado), j.corpo.pos),
@@ -3713,6 +3743,7 @@ export class PartidaTempoReal {
       if (this.rng.chance(CALIBRAGEM.escanteioNoBloqueio)) {
         this.times[j.lado].est.escanteios++;
         this.evento("escanteio", j.lado);
+        this.mandarParaFora(o.lado, o.corpo.pos, 0.5);
         return this.reinicio(
           j.lado,
           this.cantoPerto(this.outro(j.lado), o.corpo.pos),
@@ -3830,6 +3861,7 @@ export class PartidaTempoReal {
         const ataca = this.outro(j.lado);
         this.times[ataca].est.escanteios++;
         this.evento("escanteio", ataca);
+        this.mandarParaFora(j.lado, j.corpo.pos, z);
         return this.reinicio(ataca, this.cantoPerto(j.lado, j.corpo.pos), "escanteio", 4);
       }
       const alvo = this.q(j.lado, {
@@ -4404,6 +4436,10 @@ export class PartidaTempoReal {
         const ataca = this.outro(j.lado);
         this.times[ataca].est.escanteios++;
         this.evento("escanteio", ataca);
+        this.gesto(j, b.z > 1.2 ? "cabeceio" : "passe", {
+          para: this.q(j.lado, { x: -3, y: this.q(j.lado, b).y }),
+        });
+        this.mandarParaFora(j.lado, b, Math.max(0.2, b.z));
         return this.reinicio(ataca, this.cantoPerto(j.lado, j.corpo.pos), "escanteio", 4);
       }
       return this.cabecear(j);

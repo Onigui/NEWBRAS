@@ -462,8 +462,8 @@ describe("motor em tempo real: cada sub-atributo muda o lance", () => {
       p.avancar(3);
       const g = p.times.fora.jogadores.find((o) => o.goleiro)!;
       comNota(g, "saida", nota);
-      // A casa com a bola parada na lateral da área deles (falta para cruzar).
-      p.apitar("falta", "casa", priv(p).q("casa", { x: 84, y: MEIO_Y + 26 }));
+      // A casa com a bola parada na lateral da área deles (sem barreira: na falta ele fica perto da linha).
+      p.apitar("indireto", "casa", priv(p).q("casa", { x: 80, y: MEIO_Y + 10 }));
       p.avancar(2.5);
       return Math.abs(priv(p).q("fora", g.corpo.pos).x);
     };
