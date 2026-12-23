@@ -4136,3 +4136,13 @@ Conferência com sementes novas (240 jogos por duelo): pressão alta 55% contra 
 **Testes:** alguns eram pequenos demais e oscilavam (linha armada, dobra, laterais, marcação); medidos com 120 a 200 jogos, os efeitos existem, e os testes passaram a rodar mais jogos. Correção: os "30% menos xG" com marcação 95 (22/12) eram em parte sorte; com 200 jogos são 16% menos xG e 24% menos gols. Na falta, a cobrança espera até 6 s o adversário na distância.
 
 Motor 1.7.0.
+
+## Vitrine: preparação (23/12/2026)
+
+O kit da vitrine (opções de nome, textos e imagens da página da Steam, roteiro do trailer, repositório e comunidade) está num documento à parte, com o dono. Os nomes candidatos não entram aqui enquanto o repositório for público.
+
+Pontos que o plano de 10/12 não previa:
+
+- **O banco genérico precisa vir antes da página "em breve".** A Steam pede pelo menos 5 capturas de jogo, e hoje o jogo mostra clubes e jogadores reais. Pelo plano, os genéricos só viriam na Fase 18; adiantar depende do dono.
+- **Repositório privado:** no plano grátis do GitHub, o Pages sai do ar (o teste passa para a Vercel) e os testes automáticos têm 2.000 minutos por mês. Com uns 25 minutos por rodada, é preciso encurtar a CI antes.
+- **Regras da loja:** cápsulas só com arte e nome; texto sem citar outros jogos nem preço; uso de IA declarado; envio com 7 dias úteis de antecedência e página no ar 2 semanas antes do lançamento.
