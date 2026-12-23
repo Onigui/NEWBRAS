@@ -1495,8 +1495,11 @@ function desenhar(
   const goleiroComBola = naTela.maos
     ? figuras.find((f) => f.goleiro && f.comBola && naAreaDoGoleiro(f))
     : undefined;
+  // Levantando do chão com ela, a bola sobe junto (antes flutuava em cima dele).
+  const doGoleiro = goleiroComBola ? preparadas.get(goleiroComBola.i)?.pose : undefined;
+  const peito = doGoleiro?.anim === "levantar" ? 0.3 + 0.28 * doGoleiro.quadro : 1.15;
   const [bolaXv, bolaYv, alturaV] = goleiroComBola
-    ? [goleiroComBola.x, goleiroComBola.y - 0.25, 1.15 * TAMANHO_DOS_JOGADORES * t]
+    ? [goleiroComBola.x, goleiroComBola.y - 0.25, peito * TAMANHO_DOS_JOGADORES * t]
     : [bolaX, bolaY, altura];
   const pb = Number.isNaN(bolaXv) || daCena || esconderBola ? null : proj(bolaXv, bolaYv, 0);
   // Bola presa nas mãos do goleiro ou na cena não deixa rastro.
