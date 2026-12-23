@@ -361,8 +361,8 @@ describe("motor em tempo real na tela", () => {
         if (c.passo(agora, 16, "normal", "principais") === "pausa" && !c.resultado) c.continuar();
         for (const ev of c.eventos.slice(lidos)) {
           if (ev.tipo === "falta")
-            falta = ev.vantagem ? null : { passo: c.passos, rapido: c.acelerando };
-          else if (falta && ehLance(ev, "principais") && c.passos - falta.passo < 100) {
+            falta = ev.vantagem ? null : { passo: c["passos"], rapido: c.acelerando };
+          else if (falta && ehLance(ev, "principais") && c["passos"] - falta.passo < 100) {
             conferidas++;
             expect(falta.rapido, `partida ${k}, passo ${falta.passo}`).toBe(false);
             falta = null;
