@@ -1257,7 +1257,9 @@ export class PartidaTempoReal {
   private cobradorPara(lado: LadoCampo, ponto: Vetor, tipo: TipoDeCobranca): Jogador {
     const time = this.times[lado].jogadores;
     const goleiro = time.find((j) => j.goleiro);
-    const linha = time.filter((j) => !j.goleiro);
+    const naLinha = time.filter((j) => !j.goleiro);
+    // Só sobrou o goleiro (expulsões e lesões): ele cobra.
+    const linha = naLinha.length ? naLinha : time;
     const melhor = (f: (j: Jogador) => number) =>
       linha.reduce((a, b) => (f(b) > f(a) ? b : a), linha[0]!);
     // Os cobradores do técnico: bate o primeiro da lista que estiver em campo.
@@ -4149,6 +4151,14 @@ export class PartidaTempoReal {
 
   private aplicarCartao(o: Jogador, tipo: "amarelo" | "vermelho"): void {
     if (o.expulso) return;
+    // No coletivo ninguém vai para o chuveiro: o treino é curto, e no 5 contra 5 o time ficava só com
+    // o goleiro (e a partida quebrava, sem ninguém para cobrar a falta).
+    if (this.formato) {
+      if (o.amarelos++) return;
+      this.times[o.lado].est.amarelos++;
+      this.evento("cartao-amarelo", o.lado, o);
+      return;
+    }
     if (tipo === "amarelo") {
       o.amarelos++;
       this.times[o.lado].est.amarelos++;
@@ -4336,7 +4346,9 @@ export class PartidaTempoReal {
       const j =
         (this.dono !== null && this.todos[this.dono]!.lado === lado
           ? this.todos[this.dono]
-          : undefined) ?? this.times[lado].jogadores.find((x) => !x.goleiro)!;
+          : undefined) ??
+        this.times[lado].jogadores.find((x) => !x.goleiro) ??
+        this.times[lado].jogadores[0]!;
       return this.pararPorLesao(j);
     }
     const padrao: Record<TipoDeCobranca, Vetor> = {

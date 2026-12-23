@@ -77,6 +77,14 @@ describe("motor em tempo real: coletivos em campo reduzido", () => {
     expect(cinco.porMinuto * 20).toBeLessThan(4);
   });
 
+  it("no coletivo ninguém é expulso, e o jogo vai até o fim", () => {
+    // Bug achado em 23/12: no 5 contra 5 o time ficava só com o goleiro e a partida quebrava.
+    for (let k = 0; k < 60; k++) {
+      const r = jogar("5x5", `sem-vermelho-${k}`);
+      expect(r.eventos.some((e) => e.tipo === "cartao-vermelho")).toBe(false);
+    }
+  });
+
   it("no campo pequeno, cada um corre menos metros de verdade que no campo inteiro", () => {
     const media = (tipo: TipoDeColetivo) => {
       const r = jogar(tipo, `dist-${tipo}`);
