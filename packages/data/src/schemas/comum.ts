@@ -9,7 +9,7 @@ export const Id = z
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "use letras minúsculas, números e hífens (ex.: bra-santos)");
 
 /** Código FIFA de três letras (ex.: BRA, ENG, KSA). */
-export const CodigoPais = z.string().regex(/^[A-Z]{3}$/, "código FIFA de 3 letras maiúsculas");
+export const CodigoPais = z.string().regex(/^[A-Z]{3}$/, "código do país com 3 letras maiúsculas");
 
 /** Cor em hexadecimal (#RRGGBB). */
 export const Cor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "cor no formato #RRGGBB");

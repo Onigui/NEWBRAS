@@ -21,7 +21,7 @@ describe("leitura de salvamentos", () => {
   it("recusa arquivo de outro jogo, formato antigo ou incompleto, explicando o motivo", () => {
     expect(lerCarreira("texto")).toEqual({
       ok: false,
-      erro: "o arquivo não é uma carreira do NewBras",
+      erro: "o arquivo não é uma carreira do Craque",
     });
     const antiga = lerCarreira({ ...minima, formato: 0 });
     expect(antiga.ok).toBe(false);

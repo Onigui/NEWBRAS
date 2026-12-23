@@ -60,7 +60,9 @@ function tamanhoDoNome(nome: string): string {
     ? "clamp(3rem, 7vw, 6rem)"
     : n <= 11
       ? "clamp(2.5rem, 5.6vw, 4.75rem)"
-      : "clamp(2rem, 4.4vw, 3.6rem)";
+      : n <= 14
+        ? "clamp(2rem, 4.4vw, 3.6rem)"
+        : "clamp(1.6rem, 3.3vw, 2.7rem)";
 }
 
 export function Inicio({

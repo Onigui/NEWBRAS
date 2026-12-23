@@ -72,7 +72,7 @@ export function ListaClubes({
           id="editor-busca"
           type="search"
           className={estiloCampo}
-          placeholder={t("Ex.: Flamengo, Neymar")}
+          placeholder={t("Ex.: Rio Rubro-Negro, Silva")}
           value={busca}
           onChange={(e) => onBusca(e.target.value)}
         />

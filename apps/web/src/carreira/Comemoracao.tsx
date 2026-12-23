@@ -168,7 +168,7 @@ function Conteudo({ momento: m }: { momento: Momento }) {
             </div>
           )}
           <p className="font-placar text-2xl text-canarinho">
-            {m.selecao ? t("Data FIFA") : t("Fim da data FIFA")}
+            {m.selecao ? t("Data de seleções") : t("Fim da data de seleções")}
           </p>
           <p className="font-placar text-5xl leading-none font-black">
             {m.selecao

@@ -362,7 +362,7 @@ export function premiarTemporadas(
         noticias.push({
           data,
           tipo: "carreira",
-          ...marcar("Bola de Ouro da {liga} {temporada}: {jogador} ({clube}).", {
+          ...marcar("Melhor da temporada na {liga} {temporada}: {jogador} ({clube}).", {
             liga,
             temporada: e.temporada,
             jogador: p.craque.nome,
@@ -385,7 +385,7 @@ export function premiarTemporadas(
           noticias.push({
             data,
             tipo: "elenco",
-            ...marcar("Bola de Prata da {liga}: {jogadores}.", {
+            ...marcar("Seleção da temporada na {liga}: {jogadores}.", {
               liga,
               jogadores: meus.map((x) => x.nome).join(", "),
             }),

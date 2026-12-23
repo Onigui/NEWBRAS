@@ -311,7 +311,7 @@ function EscolhaTime({
         <input
           className={estiloCampo}
           value={busca}
-          placeholder={t("Ex.: Corinthians, Real Madrid")}
+          placeholder={t("Ex.: São Paulo, Madrid")}
           onChange={(e) => setBusca(e.target.value)}
         />
       </Campo>

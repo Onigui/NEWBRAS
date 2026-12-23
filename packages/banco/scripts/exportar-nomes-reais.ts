@@ -1,6 +1,6 @@
 /**
  * Exporta o banco com os nomes reais como um pacote do editor, para uso pessoal (decisão de
- * 08/12/2026). A versão vendida terá nomes genéricos com os MESMOS ids; importar este pacote no
+ * 08/12/2026). O jogo tem nomes genéricos com os MESMOS ids; importar este pacote no
  * editor devolve os nomes reais de clubes, estádios, jogadores, técnicos e competições.
  * Não grava nada dentro do repositório: a saída vai para a pasta informada.
  * Uso: pnpm --filter @newbras/banco exec tsx scripts/exportar-nomes-reais.ts <pasta>
@@ -23,7 +23,7 @@ if (saida.startsWith(resolve(import.meta.dirname, "..", "..", ".."))) {
 }
 mkdirSync(saida, { recursive: true });
 
-const banco = montarBanco();
+const banco = montarBanco({ nomesReais: true });
 const hoje = banco.meta.atualizadoEm;
 const pacote: PatchEntrada = {
   formato: banco.formato,

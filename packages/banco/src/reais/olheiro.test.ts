@@ -3,7 +3,7 @@ import { montarBanco } from "../index";
 import { OLHEIRO } from "./olheiro";
 
 describe("olheiro", () => {
-  const banco = montarBanco();
+  const banco = montarBanco({ nomesReais: true });
 
   it("cada perfil acha exatamente um jogador do banco, da posição certa", () => {
     const porNome = new Map<string, typeof banco.jogadores>();

@@ -20,7 +20,7 @@ import {
 } from "@newbras/engine";
 import { montarBanco } from "./index";
 
-const banco = montarBanco();
+const banco = montarBanco({ nomesReais: true });
 const base = mundoDoBanco(banco);
 const nova = (clube: string) =>
   novaCarreira(base, {
@@ -65,7 +65,7 @@ describe("prêmios e rankings", () => {
   });
 
   it(
-    "a liga que acaba dá Bola de Ouro, Bola de Prata, artilheiro, revelação e técnico",
+    "a liga que acaba dá o melhor e a seleção da temporada, artilheiro, revelação e técnico",
     { timeout: 300_000 },
     () => {
       const c = jogarAte(nova("eng-arsenal"), "2027-06-15");
@@ -87,7 +87,9 @@ describe("prêmios e rankings", () => {
       expect(p.tabela).toHaveLength(10);
       // O craque é o de maior nota da seleção.
       expect(Math.max(...p.selecao.map((x) => x.nota))).toBe(p.craque!.nota);
-      expect(c.noticias.some((n) => n.texto.startsWith("Bola de Ouro da {liga}"))).toBe(true);
+      expect(c.noticias.some((n) => n.texto.startsWith("Melhor da temporada na {liga}"))).toBe(
+        true,
+      );
       // Rankings: ordenados, com o técnico e o clube dele.
       const m = mundoNaData(base, c, c.data);
       const clubes = rankingDeClubes(c, m, banco.clubes, c.data);

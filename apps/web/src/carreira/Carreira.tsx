@@ -534,8 +534,10 @@ function TelaCarreira({ cr, onSair }: { cr: Cr; onSair: () => void }) {
       <header className="border-b border-placar-borda bg-gradient-to-b from-topo to-placar shadow-[0_6px_18px_rgba(0,0,0,0.35)]">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 lg:px-7">
           {clube && <Escudo clube={clube} tamanho={46} relevo />}
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate font-placar text-4xl leading-none font-black">
+          <div className="min-w-[min(17rem,70%)] flex-1">
+            <h1
+              className={`truncate font-placar leading-none font-black ${(clube?.nomeCurto.length ?? 0) > 16 ? "text-3xl" : "text-4xl"}`}
+            >
               {clube?.nomeCurto}
             </h1>
             <p className="text-[13px] text-suave">

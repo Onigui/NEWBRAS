@@ -16,7 +16,7 @@ import { NOTAVEIS } from "./reais/notaveis";
 import { DATA_REFERENCIA, montarBanco } from "./montar";
 import { PAISES } from "./mundo/paises";
 
-const banco = montarBanco();
+const banco = montarBanco({ nomesReais: true });
 /** Jogadores gerados do clube (o clube pode ter recebido também quem sobrou em outro elenco). */
 const geradosDe = (clube: string) =>
   banco.jogadores.filter((j) => j.clube === clube && j.id.startsWith(`${clube}-`));
@@ -132,8 +132,12 @@ describe("banco montado", () => {
   });
 
   it("é determinístico: a mesma semente gera o mesmo banco", () => {
-    expect(montarBanco().jogadores.slice(0, 50)).toEqual(banco.jogadores.slice(0, 50));
-    expect(montarBanco({ semente: "outra" }).jogadores[0]).not.toEqual(banco.jogadores[0]);
+    expect(montarBanco({ nomesReais: true }).jogadores.slice(0, 50)).toEqual(
+      banco.jogadores.slice(0, 50),
+    );
+    expect(montarBanco({ semente: "outra", nomesReais: true }).jogadores[0]).not.toEqual(
+      banco.jogadores[0],
+    );
   });
 
   it("titulares da Série A são mais fortes que os da Série C", () => {
@@ -468,7 +472,7 @@ describe("ícones na base", () => {
   });
 
   it("o clube de cada ícone depende da semente do mundo", () => {
-    const outro = montarBanco({ semente: "outra" }).jogadores.filter((j) =>
+    const outro = montarBanco({ semente: "outra", nomesReais: true }).jogadores.filter((j) =>
       j.id.startsWith("icone-"),
     );
     expect(outro.map((j) => j.clube)).not.toEqual(icones.map((j) => j.clube));

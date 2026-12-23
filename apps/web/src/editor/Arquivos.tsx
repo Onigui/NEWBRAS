@@ -334,7 +334,7 @@ export function Arquivos({
                 </li>
               ))}
               {previa.resumo.momento && (
-                <li>{t("Técnicos de verdade e ranking da Fifa atualizados")}</li>
+                <li>{t("Técnicos de verdade e ranking mundial atualizados")}</li>
               )}
               {previa.resumo.imagens > 0 && (
                 <li>

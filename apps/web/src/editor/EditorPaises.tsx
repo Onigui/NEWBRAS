@@ -137,7 +137,7 @@ function FormPais({
           onChange={(e) => mudar({ nome: e.target.value })}
         />
       </Campo>
-      <Campo rotulo={t("Código")} {...(novo ? { dica: t("3 letras, como na Fifa") } : {})}>
+      <Campo rotulo={t("Código")} {...(novo ? { dica: t("3 letras, como BRA") } : {})}>
         <input
           className={estiloCampo}
           value={p.codigo}
@@ -319,7 +319,7 @@ function FormSelecao({
         </select>
       </Campo>
       <Campo
-        rotulo={t("Pontos no ranking da Fifa")}
+        rotulo={t("Pontos no ranking mundial")}
         dica={t("Vazio: o jogo calcula pela profundidade do país.")}
       >
         <input
