@@ -24,12 +24,12 @@ import { FichaDoJogador, MarcacoesCampo } from "../components/Pitch";
 
 /** Nome das confederações no seletor de países (as continentais de cada uma). */
 const NOME_CONFEDERACAO: Record<string, string> = {
-  CONMEBOL: t("América do Sul (CONMEBOL)"),
-  UEFA: t("Europa (UEFA)"),
-  CONCACAF: t("Américas do Norte e Central (CONCACAF)"),
-  AFC: t("Ásia (AFC)"),
-  CAF: t("África (CAF)"),
-  OFC: t("Oceania (OFC)"),
+  CONMEBOL: t("América do Sul"),
+  UEFA: t("Europa"),
+  CONCACAF: t("Américas do Norte e Central"),
+  AFC: t("Ásia"),
+  CAF: t("África"),
+  OFC: t("Oceania"),
 };
 
 /** Seleções de cada confederação ficam juntas na lista de países ("sel-conf:UEFA"). */
@@ -45,7 +45,7 @@ const NOME_SELECOES: Record<string, string> = {
   AFC: t("Seleções da Ásia"),
   CAF: t("Seleções da África"),
   OFC: t("Seleções da Oceania"),
-  FIFA: t("Seleções (FIFA)"),
+  FIFA: t("Seleções do mundo"),
 };
 
 /** Cor da zona da posição: classificação para a próxima fase; na fase única, acesso, playoff e rebaixamento. */
@@ -141,7 +141,7 @@ export function Competicoes({ c, montado }: { c: Carreira; montado: MundoMontado
           codigo: p,
           nome:
             p === CHAVE_MUNDIAL
-              ? t("Mundial (FIFA)")
+              ? t("Mundial")
               : p.startsWith("sel-conf:")
                 ? (NOME_SELECOES[p.slice(9)] ?? p.slice(9))
                 : p.startsWith("conf:")
@@ -676,7 +676,7 @@ function Rodadas({
               className={`grid grid-cols-[minmax(0,1fr)_3.5rem_minmax(0,1fr)] items-center gap-2 border-t border-white/5 py-1.5 first:border-t-0 ${meu ? "font-bold text-canarinho" : ""}`}
             >
               <span className="flex min-w-0 items-center justify-end gap-1.5">
-                <span className="truncate">{nome(j.casa)}</span>
+                <span className="line-clamp-2 leading-tight">{nome(j.casa)}</span>
                 {escudo(j.casa)}
               </span>
               <span className="rounded-md bg-white/5 py-0.5 text-center font-placar font-bold tabular-nums text-cal">
@@ -684,7 +684,7 @@ function Rodadas({
               </span>
               <span className="flex min-w-0 items-center gap-1.5">
                 {escudo(j.fora)}
-                <span className="truncate">{nome(j.fora)}</span>
+                <span className="line-clamp-2 leading-tight">{nome(j.fora)}</span>
               </span>
             </li>
           );

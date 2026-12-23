@@ -1,6 +1,6 @@
 /**
  * Competições de base (17j, segunda leva): a liga nacional sub-20 e a sub-17 do país do clube do
- * técnico (no Brasil, o Brasileirão Sub-20 e o Sub-17) e, no Brasil, a Copinha em janeiro.
+ * técnico (no Brasil, o Liga Brasileira Sub-20 e o Sub-17) e, no Brasil, a Copinha em janeiro.
  *
  * - Liga: os 16 clubes mais fortes do país (o do técnico sempre entra), turno único e depois
  *   semifinal e final em jogo único, na casa do mais bem colocado.
@@ -388,14 +388,14 @@ function proximaFase(comp: CompeticaoDaBase): CompeticaoDaBase {
   return { ...comp, jogos: [...comp.jogos, ...jogos] };
 }
 
-/** Nome (chave de tradução): no Brasil, o Brasileirão Sub-20 e o Sub-17. */
+/** Nome (chave de tradução): no Brasil, o Liga Brasileira Sub-20 e o Sub-17. */
 export function nomeDaCompeticaoDaBase(mundo: Mundo, c: Carreira, tipo: TipoDeCompeticaoDaBase) {
   if (tipo === "copinha") return chave("Copinha");
   if (tipo === "copa-sub20") return chave("Copa nacional sub-20");
   const brasil = mundo.clube(c.clube)?.pais === "BRA";
   if (tipo === "liga-sub20")
-    return brasil ? chave("Brasileirão Sub-20") : chave("Liga nacional sub-20");
-  return brasil ? chave("Brasileirão Sub-17") : chave("Liga nacional sub-17");
+    return brasil ? chave("Liga Brasileira Sub-20") : chave("Liga nacional sub-20");
+  return brasil ? chave("Liga Brasileira Sub-17") : chave("Liga nacional sub-17");
 }
 
 /**

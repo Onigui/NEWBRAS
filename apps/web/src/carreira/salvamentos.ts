@@ -23,7 +23,7 @@ export function lerCarreira(
 ): { ok: true; carreira: Carreira } | { ok: false; erro: string } {
   const c = bruto as Partial<Carreira> | null;
   if (!c || typeof c !== "object")
-    return { ok: false, erro: t("o arquivo não é uma carreira do NewBras") };
+    return { ok: false, erro: t("o arquivo não é uma carreira do Craque") };
   // Formatos antigos (1 a 4) são atualizados ao abrir a carreira.
   if (c.formato !== FORMATO_CARREIRA && ![1, 2, 3, 4, 5, 6, 7, 8].includes(Number(c.formato)))
     return {
@@ -87,7 +87,7 @@ export function exportarCarreira(c: Carreira, clube: string): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `newbras-${clube.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${c.data}.json`;
+  a.download = `craque-${clube.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${c.data}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

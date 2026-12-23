@@ -17,8 +17,8 @@ export default defineConfig({
       registerType: "autoUpdate",
       includeAssets: ["favicon.svg"],
       manifest: {
-        name: "NewBras",
-        short_name: "NewBras",
+        name: "Craque: Histórias de Futebol",
+        short_name: "Craque",
         description: "Manager de futebol com simulação em campo e editor de times.",
         lang: "pt-BR",
         theme_color: "#1D2B3A",

@@ -148,7 +148,7 @@ export function NovoJogo({
               className={estiloCampo}
               value={busca}
               aria-label={t("Procurar clube")}
-              placeholder={t("Procurar: Corinthians, Barcelona, Botafogo-SP…")}
+              placeholder={t("Procurar: São Paulo, Barcelona, Ribeirão Preto…")}
               onChange={(e) => setBusca(e.target.value)}
             />
             {achados.length > 0 ? (

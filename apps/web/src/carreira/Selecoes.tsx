@@ -75,7 +75,7 @@ export function Selecoes({
         <Painel
           titulo={t("Convocados do {clube}", { clube: clube?.nomeCurto ?? c.clube })}
           descricao={t(
-            "Nas datas FIFA os convocados se apresentam à seleção; fora delas, saem 3 dias antes de cada jogo e ficam durante os torneios. Quem joga pela seleção volta cansado.",
+            "Nas datas de seleções os convocados se apresentam à seleção; fora delas, saem 3 dias antes de cada jogo e ficam durante os torneios. Quem joga pela seleção volta cansado.",
           )}
         >
           {convocados.size ? (
@@ -154,7 +154,9 @@ export function Selecoes({
             <div className="flex flex-col gap-4">
               <ListaDeJogos
                 titulo={t("Próximos jogos")}
-                vazio={t("Nenhum jogo marcado. Os amistosos saem na véspera de cada data FIFA.")}
+                vazio={t(
+                  "Nenhum jogo marcado. Os amistosos saem na véspera de cada data de seleções.",
+                )}
                 jogos={proximos}
                 selecao={selecao}
                 montado={montado}

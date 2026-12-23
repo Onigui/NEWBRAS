@@ -100,9 +100,9 @@ export function Calendario({
           </li>
           <li className="flex items-center gap-1.5 rounded-full bg-white/5 px-2 py-0.5">
             <span className="rounded-sm bg-[#9b8cff]/30 px-1 font-bold text-[#cfc6ff]">
-              {t("FIFA")}
+              {t("SEL")}
             </span>{" "}
-            {t("Data FIFA (as ligas param)")}
+            {t("Data de seleções (as ligas param)")}
           </li>
           <li className="flex items-center gap-1.5 rounded-full bg-white/5 px-2 py-0.5">
             <span className="h-2.5 w-2.5 rounded-full ring-2 ring-canarinho" /> {t("Hoje")}
@@ -154,7 +154,7 @@ export function Calendario({
                   </span>
                   {d.dataFifa && (
                     <span className="rounded-sm bg-[#9b8cff]/30 px-1 text-[10px] font-bold text-[#cfc6ff]">
-                      {t("FIFA")}
+                      {t("SEL")}
                     </span>
                   )}
                 </span>

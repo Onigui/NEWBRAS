@@ -4146,3 +4146,39 @@ Pontos que o plano de 10/12 não previa:
 - **O banco genérico precisa vir antes da página "em breve".** A Steam pede pelo menos 5 capturas de jogo, e hoje o jogo mostra clubes e jogadores reais. Pelo plano, os genéricos só viriam na Fase 18; adiantar depende do dono.
 - **Repositório privado:** no plano grátis do GitHub, o Pages sai do ar (o teste passa para a Vercel) e os testes automáticos têm 2.000 minutos por mês. Com uns 25 minutos por rodada, é preciso encurtar a CI antes.
 - **Regras da loja:** cápsulas só com arte e nome; texto sem citar outros jogos nem preço; uso de IA declarado; envio com 7 dias úteis de antecedência e página no ar 2 semanas antes do lançamento.
+
+## Nome definitivo, banco genérico e revisão das pendências (23/12/2026)
+
+**Nome (decisão do dono):** **Craque: Histórias de Futebol**. No jogo, o título, a janela e o aplicativo instalado já usam o nome novo. O repositório, os pacotes do código, os ids e as chaves dos salvamentos continuam "newbras", para nada que já existe deixar de abrir.
+
+- **Conferência feita:** nenhum jogo com esse nome na busca da Steam; no INPI, nenhuma marca "Craque" em vigor na classe 9 (jogos e programas); na classe 41 (entretenimento) há dezenas de marcas compostas, de donos diferentes. O pedido de registro deve ser da frase inteira.
+- **Em inglês, "Football Stories" sai:** já existe "Football Story" na Steam. O subtítulo em inglês fica em aberto com o dono.
+- **Prêmios sem "Craque de Ouro" nem "Craque de Prata":** a Globo tem marcas parecidas. "Bola de Ouro" e "Bola de Prata" viraram "Melhor da temporada" e "Seleção da temporada".
+
+**Banco genérico adiantado da Fase 18 para a vitrine (decisão do dono), banco 0.41.0:**
+
+- **Como funciona:** `packages/banco/src/generico` troca os nomes no fim da montagem. Ids, notas, elencos e fórmulas não mudam. `montarBanco({ nomesReais: true })` devolve o banco real e só serve para os testes da fonte e para o pacote pessoal.
+- **Clubes:** a cidade e as cores, na língua do país ("Rio Rubro-Negro", "Milano Rossonero", "Merseyside Red"). Os mais famosos que ficariam iguais têm o nome escolhido à mão. Nos menores entram palavras comuns ("Unión", "Athletic").
+- **Jogadores e técnicos:** nomes inventados no costume do país, sem imitar o real (a pesquisa de 25/11 mostrou que trocar letras não resolve).
+- **Competições:** dizem o que são e de onde ("Liga Inglesa", "Taça Europa Ouro", "Mundial de Seleções"). Estádios também são genéricos. Países, seleções e cidades continuam reais.
+- **Interface:** saíram Fifa, UEFA, Conmebol e as outras siglas, e os exemplos com clubes e jogadores reais.
+- **Teste (`generico.test.ts`):** nenhum nome real aparece, os nomes não se repetem, e o pacote pessoal devolve tudo.
+- **Pacote pessoal do dono:** já estava em `Downloads/newbras-privado/nomes-reais/`, idêntico ao banco de antes da troca.
+- **Continua para a Fase 18:**
+  - o pacote vendido não pode levar os nomes reais dentro (hoje a fonte vai junto no arquivo do banco, e os ids trazem os nomes);
+  - idade, número, posição e valor de mercado ainda vêm do FotMob: trocar a fonte;
+  - o parecer do advogado sobre o conjunto.
+
+**Repositório aberto (decisão do dono):** fica aberto enquanto os testes precisarem dele. O limite é o dia em que a página da Steam for ao ar, porque até lá o jogo inteiro se joga de graça no site.
+
+**Revisão das pendências (pedido do dono).** Foram relidos o plano de 10/12, a auditoria do motor, o cronograma e as anotações de "depois". Quase tudo estava feito ou com fase marcada. Estas sobras estavam sem data e agora formam a **17q, antes da 17i**:
+
+1. Contrapressão com efeito pequeno no motor novo.
+2. Teste próprio do que está "parcial" na auditoria: cobradores escolhidos, o resto da personalidade em campo e das instruções individuais.
+3. Jogo pelos lados ainda pouco usado no último terço (anotado em 18/12).
+4. Na 2.5D: a troca de pose do jogador caído de frente e de costas, e o gesto do chute casado com a saída da bola.
+5. O relatório de calibração (`docs/CALIBRACAO.md`) refeito com o motor novo.
+
+A liga profissional da Oceania segue sem fase, por decisão de 10/12: cabe num pacote de dados futuro.
+
+**Para o dono decidir, sem pressa (nada é ajustado antes):** a média de gols subiu de 2,7 para 3,2 por jogo com os estilos novos.

@@ -17,6 +17,7 @@ import {
   type JogadorEntrada,
 } from "@newbras/data";
 import { Rng, gerarElenco } from "@newbras/engine";
+import { comNomesGenericos } from "./generico";
 import { PAISES } from "./mundo/paises";
 import { DATAS_FIFA, SELECOES } from "./mundo/selecoes";
 import * as brasil from "./paises/brasil";
@@ -58,7 +59,7 @@ import { iconesNaBase } from "./lendas/icones";
 import { DATA_REFERENCIA } from "./referencia";
 
 export { DATA_REFERENCIA };
-export const VERSAO_BANCO = "0.40.0";
+export const VERSAO_BANCO = "0.41.0";
 
 interface PaisNoBanco {
   clubes: readonly ClubeEntrada[];
@@ -391,6 +392,11 @@ const PAISES_NO_BANCO: Readonly<Record<string, PaisNoBanco>> = {
 export interface OpcoesBanco {
   /** Semente dos jogadores gerados. A mesma semente sempre gera o mesmo banco. */
   semente?: string;
+  /**
+   * Mantém os nomes reais. Só para os testes da fonte e para exportar o pacote pessoal do dono: o
+   * jogo usa sempre os genéricos.
+   */
+  nomesReais?: boolean;
 }
 
 /** Monta o banco mundial completo e valida pelo esquema. */
@@ -452,14 +458,14 @@ export function montarBanco(opcoes: OpcoesBanco = {}): BancoT {
   // Ícones aposentados recomeçam na base de clubes sorteados.
   elencos.push(...iconesNaBase(clubes, semente));
 
-  return Banco.parse({
+  const banco = Banco.parse({
     formato: 1,
     meta: {
       id: "newbras/mundo-2026",
-      nome: "NewBras: Mundo 2026",
+      nome: "Mundo 2026",
       versao: VERSAO_BANCO,
       descricao:
-        "Banco oficial do NewBras. Clubes reais; jogadores reais na Série A, na Premier League, na LaLiga, na Serie A italiana, na Bundesliga, na Ligue 1, nas primeiras divisões de 17 países de nível 2, na MLS e na Saudi Pro League, ícones na base e elencos gerados no resto.",
+        "Banco oficial do jogo, com nomes genéricos: clubes, jogadores e competições inventados, em países e cidades reais.",
       atualizadoEm: "2026-11-25",
     },
     paises: paisesComTemporadaAjustada(PAISES, competicoes),
@@ -471,6 +477,7 @@ export function montarBanco(opcoes: OpcoesBanco = {}): BancoT {
     selecoes: SELECOES,
     momento: momentoDoBanco(MOMENTO, elencos, clubes),
   });
+  return opcoes.nomesReais ? banco : comNomesGenericos(banco);
 }
 
 /**

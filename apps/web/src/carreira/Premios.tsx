@@ -83,7 +83,7 @@ export function Premios({
           { id: "temporada", nome: t("Prêmios da temporada") },
           { id: "mundo", nome: t("Melhor do mundo") },
           { id: "rankings", nome: t("Rankings") },
-          ...(temFifa ? [{ id: "fifa" as const, nome: t("Ranking da Fifa") }] : []),
+          ...(temFifa ? [{ id: "fifa" as const, nome: t("Ranking mundial") }] : []),
           { id: "recordes", nome: t("Recordes") },
         ]}
       />
@@ -297,7 +297,7 @@ function PremiosDasLigas({ c, montado }: { c: Carreira; montado: MundoMontado })
       {!p ? (
         <p className="text-sm text-suave">
           {t(
-            "Os prêmios saem quando a temporada de cada liga termina: Bola de Ouro, Bola de Prata, artilheiro, revelação e técnico da temporada.",
+            "Os prêmios saem quando a temporada de cada liga termina: melhor da temporada, seleção da temporada, artilheiro, revelação e técnico da temporada.",
           )}
         </p>
       ) : (
@@ -353,7 +353,7 @@ function PremiosDeUmaLiga({
         )}
         {p.craque && (
           <div>
-            <dt className="text-xs text-canarinho">{t("Bola de Ouro")}</dt>
+            <dt className="text-xs text-canarinho">{t("Melhor da temporada")}</dt>
             <dd>
               <Nome c={c} montado={montado} x={p.craque} />
             </dd>
@@ -390,9 +390,7 @@ function PremiosDeUmaLiga({
         )}
       </dl>
       <div className={`p-4 text-sm ${BLOCO}`}>
-        <h3 className="mb-2 font-placar text-lg font-bold">
-          {t("Bola de Prata: a seleção da temporada")}
-        </h3>
+        <h3 className="mb-2 font-placar text-lg font-bold">{t("A seleção da temporada")}</h3>
         {!p.selecao.length && (
           <p className="text-xs text-suave">
             {t("Temporada antes da carreira: ficam o campeão, a tabela e o artilheiro de verdade.")}
@@ -447,7 +445,7 @@ function MelhoresDoMundo({ c, montado }: { c: Carreira; montado: MundoMontado })
       {!ano ? (
         <p className="text-sm text-suave">
           {t(
-            "O melhor do mundo vale pela temporada de agosto a julho, entre os premiados das ligas, pela força da liga e pelos títulos e finais do clube e da seleção (Champions e Copa do Mundo pesam mais): os 100 indicados em 10 de agosto, os 50 em 24, os 30 em 7 de setembro (com a votação de técnicos e capitães, e o seu voto), os finalistas em 5 de outubro e a cerimônia em 26 de outubro.",
+            "O melhor do mundo vale pela temporada de agosto a julho, entre os premiados das ligas, pela força da liga e pelos títulos e finais do clube e da seleção (a principal taça da Europa e o Mundial pesam mais): os 100 indicados em 10 de agosto, os 50 em 24, os 30 em 7 de setembro (com a votação de técnicos e capitães, e o seu voto), os finalistas em 5 de outubro e a cerimônia em 26 de outubro.",
           )}
         </p>
       ) : (
@@ -483,7 +481,7 @@ function MelhoresDoMundo({ c, montado }: { c: Carreira; montado: MundoMontado })
   );
 }
 
-/** Ranking da Fifa das seleções (17e): pontos oficiais no começo e a fórmula da Fifa a cada jogo. */
+/** Ranking mundial das seleções (17e): pontos oficiais no começo e a fórmula da Fifa a cada jogo. */
 function RankingDaFifa({ c, montado }: { c: Carreira; montado: MundoMontado }) {
   const { mundo } = montado;
   const [todas, setTodas] = useState(false);
@@ -504,9 +502,9 @@ function RankingDaFifa({ c, montado }: { c: Carreira; montado: MundoMontado }) {
     : [...lista.slice(0, MOSTRAR), ...lista.slice(MOSTRAR).filter((x) => minhas.has(x.pais))];
   return (
     <Painel
-      titulo={t("Ranking da Fifa")}
+      titulo={t("Ranking mundial")}
       descricao={t(
-        "Começa com os pontos oficiais e anda a cada jogo de seleção, pela fórmula da Fifa: amistoso pesa pouco, Copa do Mundo pesa muito, e ganhar de quem está acima vale mais. A seta compara com o começo do mês.",
+        "Começa com os pontos oficiais e anda a cada jogo de seleção, com esta conta: amistoso pesa pouco, o Mundial pesa muito, e ganhar de quem está acima vale mais. A seta compara com o começo do mês.",
       )}
       acao={
         <button type="button" className={BOTAO_PEQUENO} onClick={() => setTodas((x) => !x)}>

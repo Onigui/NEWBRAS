@@ -1,4 +1,6 @@
-# NewBras
+# Craque: Histórias de Futebol
+
+Nome de trabalho no código: NewBras.
 
 Manager de futebol inspirado no Brasfoot: você comanda um clube, escala o time, negocia no mercado e acompanha as partidas num mini-campo simulado em tempo real. O editor de times e jogadores fica na tela inicial, antes de começar o jogo.
 

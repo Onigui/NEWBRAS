@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Panel } from "../components/Panel";
 import { MENU, type ScreenId } from "../menu";
-import { APP_VERSION, FASE_ATUAL, TOTAL_FASES } from "../version";
+import { APP_VERSION } from "../version";
 import { t } from "@newbras/textos";
 
 interface Props {
@@ -44,8 +44,11 @@ export function MainMenu({ onOpen, initialFocus }: Props) {
   return (
     <Panel>
       <h1 className="font-placar text-[5.5rem] leading-[0.85] font-black tracking-tight text-cal">
-        {t("NewBras")}
+        {t("Craque")}
       </h1>
+      <p className="mt-5 font-placar text-3xl leading-none font-semibold text-canarinho">
+        {t("Histórias de Futebol")}
+      </p>
       <p className="mt-4 max-w-[34ch] text-base leading-relaxed text-suave">
         {t("Monte seu time, escale os titulares e veja a partida acontecer no campo.")}
       </p>
@@ -73,11 +76,7 @@ export function MainMenu({ onOpen, initialFocus }: Props) {
       </nav>
 
       <p className="mt-8 text-sm text-suave">
-        {t("Versão {appVersion}, em construção (fase {faseAtual} de {totalFases}).", {
-          appVersion: APP_VERSION,
-          faseAtual: FASE_ATUAL,
-          totalFases: TOTAL_FASES,
-        })}
+        {t("Versão {appVersion}, em construção.", { appVersion: APP_VERSION })}
       </p>
     </Panel>
   );

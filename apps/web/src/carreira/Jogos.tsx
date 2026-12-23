@@ -104,7 +104,7 @@ export function Jogos({
                       {nomeDoCompromisso(c, mundo, x)}
                     </span>
                     <span className="flex min-w-0 items-center justify-end gap-1.5 text-right">
-                      <span className="truncate">{casa?.nomeCurto}</span>
+                      <span className="line-clamp-2 leading-tight">{casa?.nomeCurto}</span>
                       {casa && <Escudo clube={casa} tamanho={20} />}
                     </span>
                     <span
@@ -122,7 +122,7 @@ export function Jogos({
                     </span>
                     <span className="flex min-w-0 items-center gap-1.5">
                       {fora && <Escudo clube={fora} tamanho={20} />}
-                      <span className="truncate">{fora?.nomeCurto}</span>
+                      <span className="line-clamp-2 leading-tight">{fora?.nomeCurto}</span>
                       {x.neutro && x.tipo === "amistoso" && (
                         <span className="text-xs text-suave">{t("(neutro)")}</span>
                       )}
