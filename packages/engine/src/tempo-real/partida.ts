@@ -4700,12 +4700,13 @@ export class PartidaTempoReal {
     const g = this.times[this.outro(c.lado)].jogadores.find((o) => o.goleiro && !o.expulso);
     if (!g || !this.naAreaDe(g)) return;
     const golX = this.q(g.lado, { x: 0, y: MEIO_Y }).x;
-    const { noGoleiro, noGol } = caminhoDoChute(this.bola, g.corpo.pos.x, golX, this.escala);
-    if (!noGoleiro || !noGol) return;
+    const { noGoleiro, noGol } = caminhoDoChute(this.bola, g.corpo.pos, golX, this.escala);
+    if (!noGol) return;
     const n = this.notasDoGoleiro(g);
     const contato = this.t + noGoleiro.t;
     const b = noGoleiro.b;
     const lateral = (b.y - g.corpo.pos.y) * this.escala;
+    const passa = dist(b, g.corpo.pos) * this.escala;
     const vaiNoGol = Math.abs(noGol.y - MEIO_Y) < MEIA_BOCA + 0.15 && noGol.z < TRAVESSAO + 0.1;
     const ponto = { x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz };
     if (this.penalti) {
@@ -4742,7 +4743,7 @@ export class PartidaTempoReal {
         tempoDeReagir(n) + atraso + 0.05 * Math.min(2, naFrente) + this.rng.normal(0, 0.025),
       ) +
       noChao;
-    const distancia = distanciaDaMao(Math.abs(lateral), b.z);
+    const distancia = distanciaDaMao(passa, b.z);
     // Não vai no gol e passa longe: acompanha com os olhos. Perto da trave, se joga por garantia.
     if (!vaiNoGol && (distancia > 2.6 || Math.abs(noGol.y - MEIO_Y) > MEIA_BOCA + 1.2)) return;
     const alcance =
@@ -4774,7 +4775,7 @@ export class PartidaTempoReal {
       desfecho,
       esticada,
     };
-    this.jogarSe(g, desfecho === "passa" ? Math.min(alcance, Math.abs(lateral)) : distancia);
+    this.jogarSe(g, Math.min(desfecho === "passa" ? alcance : distancia, Math.abs(lateral)));
   }
 
   /** O goleiro sai do lugar para a bola: o corpo voa até as mãos chegarem a `mao` metros dele. */
@@ -4788,9 +4789,11 @@ export class PartidaTempoReal {
     // Sem tempo, o corpo ainda sai: chega depois da bola.
     // Se toca na bola, a mão está lá na hora em que ela chega.
     const salto = d.gesto === "mergulho" ? 0.28 : 0.15;
-    const inicio =
-      d.desfecho === "passa" ? d.reage : Math.max(this.t, Math.min(d.reage, d.contato - salto));
-    const fim = d.desfecho === "passa" ? Math.max(d.contato, d.reage + salto) : d.contato;
+    // Sem tempo de reagir (cara a cara), ele se joga junto com o chute, no palpite, e não depois de a
+    // bola passar; se ainda está se levantando, vai quando consegue.
+    const livre = Math.max(this.t, (g.voo?.levanta ?? g.atordoadoAte) || 0);
+    const inicio = Math.max(livre, Math.min(d.reage, d.contato - salto));
+    const fim = d.desfecho === "passa" ? Math.max(d.contato, inicio + salto) : d.contato;
     const levanta = fim + tempoNoChao(d.gesto, n);
     g.voo = {
       de: { ...g.corpo.pos },
@@ -4802,7 +4805,8 @@ export class PartidaTempoReal {
     g.atordoadoAte = Math.max(g.atordoadoAte, levanta);
     this.gesto(g, d.gesto, {
       t: fim,
-      desde: inicio,
+      // (A tela está um pouco atrás do motor: o corpo já sai na hora da batida.)
+      desde: livre > this.t ? inicio : Math.min(inicio, Math.max(this.t - 0.15, fim - salto)),
       ate: levanta,
       lado: d.lado,
       toca: d.desfecho !== "passa",

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { TODOS_OS_DETALHES, type Detalhe } from "@newbras/data";
 import { timeDeTeste } from "../partida/teste-utils";
-import { alcanceDaDefesa, lugarDoGoleiroNaFalta } from "./goleiro";
+import { alcanceDaDefesa, caminhoDoChute, lugarDoGoleiroNaFalta } from "./goleiro";
 import { COMPRIMENTO, LARGURA } from "./forma";
 import { PartidaTempoReal, type GestoTR, type Jogador } from "./partida";
 
@@ -89,6 +89,30 @@ describe("partida viva: o goleiro", () => {
     expect(chutes).toBeGreaterThan(40);
     // Sobra só a bola por cima do travessão, que ele acompanha com os olhos.
     expect(semReacao / chutes).toBeLessThan(0.15);
+  });
+
+  it("cara a cara ele se joga junto com o chute, não depois de a bola passar", () => {
+    let atrasados = 0;
+    let voos = 0;
+    for (const { gestos } of jogos)
+      gestos.forEach((g, k) => {
+        if (g.tipo !== "mergulho") return;
+        const c = gestos.slice(0, k).findLast((o) => o.tipo === "chute" || o.tipo === "cabeceio");
+        if (!c || g.desde! - c.t > 2) return;
+        voos++;
+        // Os 0,4 s cobrem a leitura do chute com gente na frente e a bola desviada.
+        if (g.desde! - c.t > 0.4) atrasados++;
+      });
+    expect(voos).toBeGreaterThan(30);
+    // Os poucos que passam disso são os do rebote, com ele ainda no chão.
+    expect(atrasados / voos).toBeLessThan(0.1);
+  });
+
+  it("o chute de ângulo fechado não atravessa o goleiro", () => {
+    // Quase na linha de fundo, com a bola correndo paralela ao gol, na direção do corpo dele.
+    const bola = { x: 3, y: 20, z: 0.8, vx: -4, vy: 22, vz: 2, efeito: 0 };
+    const { noGoleiro } = caminhoDoChute(bola, { x: 0.8, y: MEIO_Y - 3 }, 0);
+    expect(Math.hypot(noGoleiro.b.x - 0.8, noGoleiro.b.y - (MEIO_Y - 3))).toBeLessThan(0.6);
   });
 
   it("a mão está perto da bola na hora do toque", () => {

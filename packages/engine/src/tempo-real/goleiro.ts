@@ -39,49 +39,56 @@ export interface Voo {
   levanta: number;
 }
 
-/** Onde a bola passa pelo goleiro (na linha dele, paralela ao gol) e onde cruza a linha do gol. */
+/**
+ * Onde a bola passa mais perto do goleiro e onde cruza a linha do gol. (O ponto mais perto vale também
+ * no chute de ângulo fechado, que corre quase paralelo à linha: medindo só na linha do goleiro, a
+ * bola atravessava quem estava fechando a trave.)
+ */
 export function caminhoDoChute(
   bola: Bola,
-  xDoGoleiro: number,
+  goleiro: Vetor,
   xDoGol: number,
   escala = 1,
 ): {
-  noGoleiro: { t: number; b: Bola } | null;
+  noGoleiro: { t: number; b: Bola };
   noGol: { t: number; y: number; z: number } | null;
 } {
   const b = { ...bola };
   const h = 0.02;
   const sinal = Math.sign(xDoGol - bola.x) || 1;
-  let noGoleiro: { t: number; b: Bola } | null = null;
-  // O goleiro já ficou para trás da bola: ela passa por ele agora.
-  if ((xDoGoleiro - bola.x) * sinal <= 0) noGoleiro = { t: 0, b: { ...b } };
+  let noGoleiro = { t: 0, b: { ...b } };
+  let perto = Math.hypot(b.x - goleiro.x, b.y - goleiro.y);
   for (let t = h; t < 3; t += h) {
     const antes = { ...b };
     moverBola(b, h, escala);
     if (b.vx * sinal < 0.5) break;
-    const cruza = (x: number) => (x - antes.x) / (b.x - antes.x || 1e-6);
-    if (!noGoleiro && (b.x - xDoGoleiro) * sinal >= 0) {
-      const f = cruza(xDoGoleiro);
-      noGoleiro = {
-        t: t - h + h * f,
-        b: {
-          ...b,
-          x: xDoGoleiro,
-          y: antes.y + (b.y - antes.y) * f,
-          z: antes.z + (b.z - antes.z) * f,
-        },
-      };
+    const noMeio = (f: number) => ({
+      ...b,
+      x: antes.x + (b.x - antes.x) * f,
+      y: antes.y + (b.y - antes.y) * f,
+      z: antes.z + (b.z - antes.z) * f,
+    });
+    const passou = (b.x - xDoGol) * sinal >= 0;
+    const naLinha = passou ? (xDoGol - antes.x) / (b.x - antes.x || 1e-6) : 1;
+    // O ponto do trecho mais perto do goleiro, sem passar da linha do gol.
+    const dx = b.x - antes.x;
+    const dy = b.y - antes.y;
+    const f = Math.max(
+      0,
+      Math.min(
+        naLinha,
+        ((goleiro.x - antes.x) * dx + (goleiro.y - antes.y) * dy) / (dx * dx + dy * dy || 1e-6),
+      ),
+    );
+    const ponto = noMeio(f);
+    const d = Math.hypot(ponto.x - goleiro.x, ponto.y - goleiro.y);
+    if (d < perto) {
+      perto = d;
+      noGoleiro = { t: t - h + h * f, b: ponto };
     }
-    if ((b.x - xDoGol) * sinal >= 0) {
-      const f = cruza(xDoGol);
-      return {
-        noGoleiro,
-        noGol: {
-          t: t - h + h * f,
-          y: antes.y + (b.y - antes.y) * f,
-          z: antes.z + (b.z - antes.z) * f,
-        },
-      };
+    if (passou) {
+      const { y, z } = noMeio(naLinha);
+      return { noGoleiro, noGol: { t: t - h + h * naLinha, y, z } };
     }
   }
   return { noGoleiro, noGol: null };
