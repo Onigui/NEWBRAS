@@ -86,12 +86,26 @@ import {
   moverCorpo,
   PASSO,
   quemChegaPrimeiro,
+  tempoAte,
   type Bola,
   type Corpo,
   type Ritmo,
   type Vetor,
 } from "./fisica";
 import { alvoSemBola, COMPRIMENTO, LARGURA, ritmoAte, type Fase } from "./forma";
+import {
+  alcanceDaDefesa,
+  caminhoDoChute,
+  distanciaDaMao,
+  gestoDaDefesa,
+  lugarDoGoleiro,
+  tempoDeReagir,
+  tempoNoChao,
+  type GestoDoGoleiro,
+  type NotasDoGoleiro,
+  type PlanoDeDefesa,
+  type Voo,
+} from "./goleiro";
 import { personalidade, type Personalidade } from "./personalidade";
 
 /** Segundos de jogo na tela por tempo (2 tempos de 5 minutos = 90 do relógio). */
@@ -219,6 +233,54 @@ export interface Jogador {
    * a bola perdida e o chute torto; volta devagar para zero.
    */
   confianca: number;
+  /** O goleiro no ar ou no chão, depois de se jogar (null quando está de pé). */
+  voo: Voo | null;
+}
+
+/** O que o jogador faz na bola (só para a tela: não muda a partida). */
+export type TipoDeGesto =
+  | GestoDoGoleiro
+  | "passe"
+  | "chute"
+  | "lateral"
+  | "cabeceio"
+  | "disputa"
+  | "dominio"
+  | "desarme"
+  | "carrinho"
+  | "desarmado"
+  | "drible"
+  | "driblado"
+  | "bloqueio"
+  | "reposicao"
+  | "chutao";
+
+/**
+ * Um gesto com a hora exata do toque na bola e o ponto em que ela está. A tela começa a animação
+ * antes, para o pé, a cabeça ou a mão chegar na bola nesse instante.
+ */
+export interface GestoTR {
+  /** Ordem de saída (a tela sabe quais já viu). */
+  n: number;
+  tipo: TipoDeGesto;
+  i: number;
+  /** Quando toca na bola (segundos da partida). */
+  t: number;
+  /** A bola nesse instante. */
+  x: number;
+  y: number;
+  z: number;
+  /** Para onde a bola vai (o corpo olha para lá). */
+  para?: Vetor;
+  /** O adversário da disputa. */
+  outro?: number;
+  /** No goleiro: quando sai do lugar, até quando fica no chão, para que lado foi e se tocou na bola. */
+  desde?: number;
+  ate?: number;
+  lado?: -1 | 0 | 1;
+  toca?: boolean;
+  /** Ficou com a bola nas mãos. */
+  segura?: boolean;
 }
 
 export type TipoDeEventoTR =
@@ -514,7 +576,7 @@ export const CALIBRAGEM = {
   /** Chance de o chute bloqueado ir para escanteio. */
   escanteioNoBloqueio: 0.65,
   /** Chance de a bola espalmada pelo goleiro ir para escanteio. */
-  escanteioNaEspalmada: 0.75,
+  escanteioNaEspalmada: 0.65,
   /** Chance de o corte de cabeça perto da linha de fundo desviar para escanteio. */
   escanteioNoCorte: 0.6,
   /** Facilidade de dominar a bola (somada à disputa entre controle e força da bola). */
@@ -528,15 +590,15 @@ export const CALIBRAGEM = {
   /** Segundos de vantagem de quem corre na bola em profundidade (sai antes, a zaga reage). */
   largadaNaProfundidade: 0.7,
   /** Multiplica o alcance do mergulho do goleiro. */
-  mergulho: 0.85,
+  mergulho: 0.88,
   /** Alcance do goleiro parado (m), antes da colocação. */
   bracoDoGoleiro: 0.75,
   /**
-   * Facilidade da defesa do goleiro quando a bola chega nele (base da disputa). Era 2,5 com o
-   * bug do goleiro (o atacante colado roubava a reposição e fazia quase metade dos gols); sem ele
-   * e com a marcação na área, 1,15 volta aos ~2,5 gols por jogo.
+   * Firmeza das mãos quando o goleiro chega na bola (base da disputa). Com o goleiro que se joga
+   * (23/12), quem decide é se ele chega: 1,6 dá uns 2,8 gols por jogo, com 25% de aproveitamento
+   * dentro da área e 5% de longe.
    */
-  defesa: 1.15,
+  defesa: 1.6,
   /** Chance de o chute resvalar em quem estava no caminho e não travou. */
   desvio: 0.5,
   /** Chance de, na própria área, o defensor tirar o pé e não fazer a falta. */
@@ -641,6 +703,31 @@ export class PartidaTempoReal {
   }
   /** O pênalti batido: se o goleiro defende e para onde ele pula. */
   private penalti: { defende: boolean; mergulho: Vetor } | null = null;
+  /** A defesa do chute em andamento. */
+  private defesa: PlanoDeDefesa | null = null;
+  /** O goleiro que saiu do gol para buscar o cruzamento: onde e até quando. */
+  private saiuNoCruzamento: { g: number; ponto: Vetor; ate: number } | null = null;
+  /** Quanto do passo a bola ainda anda (o toque no meio do passo). */
+  private restoDoPasso: number | null = null;
+  /** Os gestos dos últimos segundos (para a tela). */
+  gestos: GestoTR[] = [];
+  private numeroDoGesto = 0;
+
+  private gesto(j: Jogador, tipo: TipoDeGesto, extra: Partial<GestoTR> = {}): void {
+    if (this.gestos.length > 120) this.gestos.splice(0, 60);
+    const b = this.bola;
+    this.gestos.push({
+      n: this.numeroDoGesto++,
+      tipo,
+      i: j.i,
+      t: this.t,
+      x: b.x,
+      y: b.y,
+      z: b.z,
+      ...extra,
+    });
+  }
+
   /** Passe em andamento: para quem (para o impedimento e a estatística). */
   private passe: {
     de: number;
@@ -824,6 +911,7 @@ export class PartidaTempoReal {
       humor,
       iluminado,
       confianca: 0,
+      voo: null,
     };
   }
 
@@ -1071,6 +1159,7 @@ export class PartidaTempoReal {
       const base = { x: Math.min(j.vaga.x * 0.48, MEIO_X - 1.5), y: j.vaga.y };
       j.corpo.pos = this.q(j.lado, base);
       j.corpo.vel = { x: 0, y: 0 };
+      j.voo = null;
     }
     const quem =
       this.times[lado].jogadores.find((j) => j.vaga.posicao === "A") ??
@@ -1090,6 +1179,8 @@ export class PartidaTempoReal {
     this.tabelas.clear();
     this.chute = null;
     this.penalti = null;
+    this.defesa = null;
+    this.saiuNoCruzamento = null;
     this.passe = null;
     this.maosDesde = null;
     this.semImpedimento = false;
@@ -1499,6 +1590,13 @@ export class PartidaTempoReal {
   }
 
   private darBola(j: Jogador, maos = false): void {
+    this.defesa = null;
+    this.saiuNoCruzamento = null;
+    // Domina a bola que chega (nas mãos do goleiro, o gesto sai na defesa).
+    if (!maos && Math.hypot(this.bola.vx, this.bola.vy) > 2 && this.dono === null)
+      this.gesto(j, "dominio", {
+        para: { x: j.corpo.pos.x - this.bola.vx, y: j.corpo.pos.y - this.bola.vy },
+      });
     this.maosDesde = maos ? this.t : null;
     this.recebeuEm = this.t;
     this.alturaNaRecepcao = this.bola.z;
@@ -1542,7 +1640,7 @@ export class PartidaTempoReal {
       else if (this.dono !== null && this.maosDesde !== null && this.t - this.maosDesde > 8)
         this.oitoSegundos(this.todos[this.dono]!);
       else if (this.dono !== null) this.agirComBola(this.todos[this.dono]!);
-      else this.bolaSolta();
+      else if (!this.resolverDefesa()) this.bolaSolta();
     }
     this.moverTodos(parado);
     if (this.dono !== null && this.cobranca?.cobrador === this.dono) {
@@ -1562,9 +1660,10 @@ export class PartidaTempoReal {
       this.bola.z = 0;
       this.times[j.lado].est.posse += PASSO;
     } else if (!parado) {
-      moverBola(this.bola, PASSO, this.escala);
+      moverBola(this.bola, this.restoDoPasso ?? PASSO, this.escala);
       this.verificarSaida();
     }
+    this.restoDoPasso = null;
     for (const j of this.todos) {
       if (j.expulso) continue;
       // A função cansa diferente (o ala que sobe e desce cansa mais que o zagueiro).
@@ -1783,7 +1882,8 @@ export class PartidaTempoReal {
         const passeDeles = !!this.passe && this.todos[this.passe.de]!.lado !== lado;
         const candidatos = this.times[lado].jogadores.filter(
           (j) =>
-            !(j.i === this.ultimoJogador && this.t - this.bateuEm < 1.2) &&
+            !j.voo &&
+            !(j.i === this.ultimoJogador && this.t - this.bateuEm < (j.goleiro ? 0.3 : 1.2)) &&
             !(passeDeles && this.t - this.bateuEm < this.reacaoAoPasse(j)),
         );
         const r = quemChegaPrimeiro(
@@ -1793,6 +1893,23 @@ export class PartidaTempoReal {
           this.escala,
         );
         if (r) caca.add(candidatos[r.indice]!.i);
+        // A sobra perto do gol: o goleiro também vai, se chega antes do adversário.
+        const g = candidatos.find((j) => j.goleiro);
+        if (g && !caca.has(g.i) && !this.chute) {
+          const dele = quemChegaPrimeiro([g.corpo], this.bola, 1.5, this.escala);
+          const q = dele && this.q(lado, dele.ponto);
+          if (dele && q && q.x < 9 && Math.abs(q.y - MEIO_Y) < 11) {
+            const rival = quemChegaPrimeiro(
+              this.times[this.outro(lado)].jogadores
+                .filter((o) => !o.expulso && o.atordoadoAte <= this.t)
+                .map((o) => o.corpo),
+              this.bola,
+              1.5,
+              this.escala,
+            );
+            if (!rival || dele.tempo <= rival.tempo) caca.add(g.i);
+          }
+        }
       }
     }
     const dono = this.dono !== null ? this.todos[this.dono]! : null;
@@ -1893,6 +2010,10 @@ export class PartidaTempoReal {
             ? this.fecharSaida(lado, dono, pressionam, false, true)
             : null;
       for (const j of time.jogadores) {
+        if (j.voo) {
+          this.voar(j);
+          continue;
+        }
         if (j.i === this.dono) continue;
         if (j.atordoadoAte > this.t) {
           moverCorpo(j.corpo, j.corpo.pos, "parado", PASSO, this.escala);
@@ -1926,8 +2047,19 @@ export class PartidaTempoReal {
                 : falta > 0.8
                   ? "trote"
                   : "andar";
+        } else if (j.goleiro && this.defesa?.g === j.i) {
+          // O chute saiu: até reagir, ele fica onde está.
+          alvo = j.corpo.pos;
+          ritmo = "parado";
         } else if (j.goleiro && this.chuteContra(j)) {
-          alvo = this.penalti ? this.penalti.mergulho : this.destinoDoChute(j);
+          alvo = this.destinoDoChute(j);
+          ritmo = "pique";
+        } else if (
+          j.goleiro &&
+          this.saiuNoCruzamento?.g === j.i &&
+          this.t < this.saiuNoCruzamento.ate
+        ) {
+          alvo = this.saiuNoCruzamento.ponto;
           ritmo = "pique";
         } else if (caca.has(j.i)) {
           const r = quemChegaPrimeiro([j.corpo], this.bola, 4, this.escala);
@@ -1971,10 +2103,17 @@ export class PartidaTempoReal {
           );
           // O goleiro que sai bem fecha o ângulo mais longe do gol (com a bola perto da área); o que
           // sai mal fica mais na linha.
-          if (j.goleiro && bolaQ.x < 32) {
-            const sai = 0.7 + 0.6 * (nota(j.d, "saida") / 100);
-            q.x *= sai;
-            q.y = MEIO_Y + (q.y - MEIO_Y) * sai;
+          const perigoNoGol = j.goleiro && bolaQ.x < 40 && !(dono && dono.lado === lado);
+          if (perigoNoGol) {
+            const lugar = lugarDoGoleiro(
+              bolaQ,
+              MEIO_Y,
+              MEIA_BOCA,
+              nota(j.d, "saida"),
+              !!dono && !parado && this.sozinhoParaOGol(dono),
+            );
+            q.x = lugar.x;
+            q.y = lugar.y;
           }
           // Sem voltar para marcar: fica na frente esperando o contra-ataque.
           if (fase === "defesa" && !j.goleiro && j.ind.voltar === false) q.x = Math.max(q.x, 66);
@@ -2038,6 +2177,12 @@ export class PartidaTempoReal {
             : (marcado || correndo) && dist(j.corpo.pos, alvo) > 3
               ? "pique"
               : ritmoAte(dist(j.corpo.pos, alvo), transicao);
+          // O goleiro se ajeita sem parar, com a bola perto: passos curtos ou correndo, se está longe.
+          if (perigoNoGol) {
+            const falta = dist(j.corpo.pos, alvo) * this.escala;
+            ritmo =
+              falta > 3 ? "pique" : falta > 1.2 ? "correr" : falta > 0.25 ? "trote" : "parado";
+          }
           // Quem sobe para fechar a saída do goleiro vai correndo (chega antes da cobrança).
           if (saida && dist(j.corpo.pos, alvo) > 2) ritmo = "correr";
         }
@@ -2074,7 +2219,9 @@ export class PartidaTempoReal {
         this.dentro(j.corpo);
       }
     }
-    if (dono && !parado && this.maosDesde !== null) {
+    if (dono?.voo) {
+      // Agarrou no chão: levanta antes de andar com a bola.
+    } else if (dono && !parado && this.maosDesde !== null) {
       // Com a bola nas mãos, o goleiro anda até a frente da área para repor.
       const q = this.q(dono.lado, dono.corpo.pos);
       moverCorpo(
@@ -2528,6 +2675,7 @@ export class PartidaTempoReal {
   }
 
   private agirComBola(j: Jogador): void {
+    if (this.saidaNosPes(j)) return;
     // Disputas: quem pressiona colado tenta o desarme (o goleiro com a bola nas mãos, não).
     for (const o of this.maosDesde !== null ? [] : this.times[this.outro(j.lado)].jogadores) {
       if (o.goleiro || o.atordoadoAte > this.t) continue;
@@ -2608,6 +2756,8 @@ export class PartidaTempoReal {
         o.feitos.desarmes++;
         if (this.q(o.lado, o.corpo.pos).x > MEIO_X) this.times[o.lado].est.recuperacoesNoAtaque++;
         this.evento("desarme", o.lado, o);
+        this.gesto(o, jeito.carrinho ? "carrinho" : "desarme", { outro: j.i });
+        this.gesto(j, "desarmado", { outro: o.i });
         this.confiar(o, 0.06);
         this.confiar(j, -0.04);
         j.atordoadoAte = this.t + 0.6;
@@ -2629,6 +2779,9 @@ export class PartidaTempoReal {
         } else this.soltar(j, o);
         return;
       }
+      // Escapou do bote: quem tinha a bola tira, e o defensor passa batido.
+      this.gesto(o, jeito.carrinho ? "carrinho" : "desarme", { outro: j.i, toca: false });
+      this.gesto(j, "drible", { outro: o.i });
     }
     if (this.t < this.decideEm) return;
     this.decidir(j);
@@ -2719,6 +2872,8 @@ export class PartidaTempoReal {
         j.comp.chute *
         (0.5 + habilidade / 100) *
         instrucao *
+        // De longe o goleiro tem tempo de chegar: quanto mais longe, menos vale a pena.
+        Math.max(0.2, 1 - 0.075 * Math.max(0, distGol * this.escala - 18)) *
         (livre ? 1.3 : 1);
       if (this.rng.chance(Math.min(0.9, vontade * CALIBRAGEM.chute)))
         return this.chutar(j, distGol);
@@ -2797,6 +2952,8 @@ export class PartidaTempoReal {
           this.confiar(j, 0.15);
           this.confiar(marcador, -0.05);
           marcador.atordoadoAte = this.t + 0.9;
+          this.gesto(j, "drible", { outro: marcador.i });
+          this.gesto(marcador, "driblado", { outro: j.i });
           j.corpo.vel.x *= r.velocidadeAtaque;
           j.corpo.vel.y *= r.velocidadeAtaque;
           this.decideEm = this.t + 0.6;
@@ -2809,6 +2966,8 @@ export class PartidaTempoReal {
         this.confiar(j, -0.06);
         this.confiar(marcador, 0.06);
         j.atordoadoAte = this.t + 0.6;
+        this.gesto(marcador, "desarme", { outro: j.i });
+        this.gesto(j, "desarmado", { outro: marcador.i });
         return this.darBola(marcador);
       }
     }
@@ -3218,6 +3377,20 @@ export class PartidaTempoReal {
       : peloAlto
         ? bolaPeloAlto(this.peDaBola(j), destino, 0.9 + (dd * this.escala) / 30)
         : this.passeRasteiro(this.peDaBola(j), destino, dd, this.chegadaDoPasse(j, dd));
+    const comAMao = this.maosDesde !== null;
+    this.gesto(
+      j,
+      arremesso
+        ? "lateral"
+        : comAMao
+          ? peloAlto && dd * this.escala > 32
+            ? "chutao"
+            : "reposicao"
+          : dd * this.escala > 28 || peloAlto
+            ? "chute"
+            : "passe",
+      { para: { ...destino } },
+    );
     this.maosDesde = null;
     this.times[j.lado].est.passes++;
     this.passe = { de: j.i, para: para.i, ...(profundidade ? { profundidade: true } : {}) };
@@ -3306,6 +3479,8 @@ export class PartidaTempoReal {
       destino,
       1.1 + (dist(this.peDaBola(j), destino) * this.escala) / 35,
     );
+    this.gesto(j, "chute", { para: { ...destino } });
+    this.sairNoCruzamento(this.outro(j.lado));
     this.times[j.lado].est.cruzamentos++;
     this.passe = { de: j.i, para: alvo.i, cruzamento: true };
     this.dono = null;
@@ -3417,6 +3592,7 @@ export class PartidaTempoReal {
       vz,
       efeito: 0,
     };
+    this.gesto(j, tipo === "cabeca" ? "cabeceio" : "chute", { para: { ...alvo } });
     this.times[j.lado].est.chutes++;
     if (dist(j.corpo.pos, this.golQueAtaca(j.lado)) < 18) this.d(`chute-area-${j.lado}`);
     j.feitos.chutes++;
@@ -3456,6 +3632,7 @@ export class PartidaTempoReal {
     this.dono = null;
     this.ultimoToque = j.lado;
     this.ultimoJogador = j.i;
+    this.planejarDefesa();
     if (tipo === "penalti") return;
     // Bloqueio: um defensor no caminho, nos primeiros metros e abaixo da altura do pulo, se joga
     // na frente (a barreira também).
@@ -3482,13 +3659,17 @@ export class PartidaTempoReal {
           this.ultimoToque = o.lado;
           this.ultimoJogador = o.i;
           this.bola.vy += this.rng.normal(0, 1.5);
+          // A bola mudou de rumo: o goleiro lê de novo, e perde um instante.
+          this.planejarDefesa(0.12);
           return;
         }
         continue;
       }
       this.d("bloqueio");
       this.eventoDoChute("bloqueio", o, { x: o.corpo.pos.x, y: o.corpo.pos.y });
+      this.gesto(o, "bloqueio", { outro: j.i });
       this.chute = null;
+      this.defesa = null;
       this.ultimoToque = o.lado;
       this.ultimoJogador = o.i;
       if (this.rng.chance(CALIBRAGEM.escanteioNoBloqueio)) {
@@ -3537,7 +3718,7 @@ export class PartidaTempoReal {
     const ladoDoPulo = acerta ? canto : -canto;
     const defende = !fora && acerta && this.rng.chance(0.2 + 0.35 * qg - 0.2 * hab + 0.15);
     const golX = gol.x === 0 ? 0.4 : COMPRIMENTO - 0.4;
-    this.penalti = { defende, mergulho: { x: golX, y: gol.y + ladoDoPulo * 2.4 } };
+    this.penalti = { defende, mergulho: { x: golX, y: gol.y + ladoDoPulo * 1.7 } };
     this.d(fora ? "penalti-fora" : defende ? "penalti-defendido" : "penalti-gol");
     this.lancar(
       j,
@@ -3569,8 +3750,24 @@ export class PartidaTempoReal {
       if (r.falta)
         return this.cometerFalta(rival, j, { porTras: false, carrinho: false, atrasado: 0 });
       quem = r.venceu === "ataque" ? j : rival;
-      (quem === j ? rival : j).atordoadoAte = this.t + 0.5;
+      const perdeu = quem === j ? rival : j;
+      perdeu.atordoadoAte = this.t + 0.5;
+      this.gesto(perdeu, "disputa", { outro: quem.i });
     }
+    // Quem mais está embaixo da bola também sobe (até dois).
+    this.todos
+      .filter(
+        (o) =>
+          o !== quem &&
+          o !== rival &&
+          o !== j &&
+          !o.goleiro &&
+          !o.expulso &&
+          o.atordoadoAte <= this.t &&
+          dist(o.corpo.pos, this.bola) < 2.2 / this.escala,
+      )
+      .slice(0, 2)
+      .forEach((o) => this.gesto(o, "disputa", { outro: quem.i }));
     this.cabecear(quem);
   }
 
@@ -3580,6 +3777,7 @@ export class PartidaTempoReal {
     if (q.x > 88.5 && Math.abs(q.y - MEIO_Y) < 20.16)
       return this.chutar(j, dist(j.corpo.pos, this.golQueAtaca(j.lado)), "cabeca");
     const z = Math.max(1.2, this.bola.z);
+    this.gesto(j, "cabeceio", { z });
     this.ultimoToque = j.lado;
     this.ultimoJogador = j.i;
     this.bateuEm = this.t;
@@ -3714,19 +3912,48 @@ export class PartidaTempoReal {
 
   /** O goleiro com a bola nas mãos repõe: passe curto ou com a mão; sem opção, o chutão. */
   private reporComAMao(g: Jogador): void {
+    const segurando = this.t - this.maosDesde!;
     // A reposição boa alcança mais longe (de 45 a 65 m, como no motor de lances).
     const p = this.melhorPasse(g, 45 + 20 * (nota(g.d, "reposicao") / 100));
-    if (p && (p.valor > 0.2 || this.t - this.maosDesde! > 4.5))
+    if (p && (p.valor > 0.2 || segurando > 4.5) && this.reposicaoSegura(g, p.alvo, p.peloAlto))
       return this.passar(g, p.alvo, p.para, p.peloAlto, false);
-    if (this.t - this.maosDesde! < 4.5) {
-      this.decideEm = this.t + 0.5;
+    if (segurando < 4.5) {
+      this.decideEm = this.t + 0.4;
       return;
     }
     // Chutão: para o companheiro mais adiantado.
     const alvo = this.times[g.lado].jogadores
-      .filter((c) => c !== g && dist(c.corpo.pos, g.corpo.pos) < 65)
+      .filter((c) => c !== g && !c.expulso && dist(c.corpo.pos, g.corpo.pos) < 65)
       .sort((a, b) => this.q(g.lado, b.corpo.pos).x - this.q(g.lado, a.corpo.pos).x)[0];
     if (alvo) this.passar(g, alvo.corpo.pos, alvo, true, false);
+  }
+
+  /**
+   * A reposição não passa perto de adversário: na bola curta, ninguém deles pode chegar no caminho
+   * nem estar em cima de quem recebe. (Antes o goleiro rolava a bola para o atacante na entrada da
+   * área.) Perto do próprio gol o cuidado é maior.
+   */
+  private reposicaoSegura(g: Jogador, alvo: Vetor, peloAlto: boolean): boolean {
+    const de = g.corpo.pos;
+    const d = dist(de, alvo) || 1;
+    if (peloAlto && d * this.escala > 32) return true;
+    return !this.times[this.outro(g.lado)].jogadores.some((o) => {
+      if (o.expulso || o.goleiro) return false;
+      const f = Math.max(
+        0,
+        Math.min(
+          1,
+          ((o.corpo.pos.x - de.x) * (alvo.x - de.x) + (o.corpo.pos.y - de.y) * (alvo.y - de.y)) /
+            (d * d),
+        ),
+      );
+      const longe = dist(o.corpo.pos, {
+        x: de.x + (alvo.x - de.x) * f,
+        y: de.y + (alvo.y - de.y) * f,
+      });
+      // Quanto mais longe na trajetória, mais tempo o adversário tem para chegar.
+      return longe * this.escala < 3 + 0.18 * d * f * this.escala;
+    });
   }
 
   /** Regra dos 8 segundos: o goleiro segurou demais, escanteio para o adversário. */
@@ -4079,11 +4306,18 @@ export class PartidaTempoReal {
           !j.expulso &&
           j.atordoadoAte <= this.t &&
           !(j.i === this.ultimoJogador && this.t - this.bateuEm < 1.0) &&
+          this.defesa?.g !== j.i &&
           (j.goleiro ? this.alcanceDoGoleiro(j) : b.z <= ALCANCE_DE_ALTURA ? 0.9 : 0) /
             this.escala >
             dist(j.corpo.pos, b),
       )
-      .sort((a, c) => dist(a.corpo.pos, b) - dist(c.corpo.pos, b));
+      // Na bola alta, as mãos do goleiro chegam antes da cabeça dos outros.
+      .sort(
+        (a, c) =>
+          dist(a.corpo.pos, b) -
+          (a.goleiro && b.z > 1.4 ? 0.6 : 0) -
+          (dist(c.corpo.pos, b) - (c.goleiro && b.z > 1.4 ? 0.6 : 0)),
+      );
     if (!perto.length) return;
     const j = perto[0]!;
     // O goleiro na área dele pega com as mãos, menos o passe de um companheiro (recuo e
@@ -4336,7 +4570,6 @@ export class PartidaTempoReal {
     // Bola alta (cruzamento, lançamento): o goleiro que sai bem vai buscar mais longe.
     if (!this.chuteContra(g))
       return this.bola.z > 1.4 ? base + 0.8 * (nota(g.d, "saida") / 100) : base;
-    if (this.penalti) return this.penalti.defende ? 4 : 0;
     const reacao = 0.26 - 0.12 * (nota(g.d, "reflexo") / 100);
     const mergulho = Math.max(0, Math.min(1, (this.t - this.chute!.em - reacao) / 0.4));
     return base + mergulho * (1.0 + 1.1 * (nota(g.d, "elasticidade") / 100)) * CALIBRAGEM.mergulho;
@@ -4360,65 +4593,365 @@ export class PartidaTempoReal {
     return q.x < 16.5 && Math.abs(q.y - MEIO_Y) < 20.16;
   }
 
-  /** O goleiro chega na bola: agarra, espalma ou rebate, pelos reflexos e pela força do chute. */
-  private defender(g: Jogador): void {
-    const b = this.bola;
+  private notasDoGoleiro(g: Jogador): NotasDoGoleiro {
+    return {
+      reflexo: nota(g.d, "reflexo"),
+      elasticidade: nota(g.d, "elasticidade"),
+      colocacao: nota(g.d, "colocacao"),
+    };
+  }
+
+  /**
+   * O chute saiu: o goleiro lê a bola, reage e se joga. Aqui sai se ele chega e o que faz com ela; o
+   * toque acontece quando a bola passa por ele (`resolverDefesa`). Serve também para o segundo
+   * chute, com ele ainda no chão: quem não levantou só alcança o que passa em cima dele.
+   */
+  private planejarDefesa(atraso = 0): void {
+    this.defesa = null;
+    const c = this.chute;
+    if (!c) return;
+    const g = this.times[this.outro(c.lado)].jogadores.find((o) => o.goleiro && !o.expulso);
+    if (!g || !this.naAreaDe(g)) return;
+    const golX = this.q(g.lado, { x: 0, y: MEIO_Y }).x;
+    const { noGoleiro, noGol } = caminhoDoChute(this.bola, g.corpo.pos.x, golX, this.escala);
+    if (!noGoleiro || !noGol) return;
+    const n = this.notasDoGoleiro(g);
+    const contato = this.t + noGoleiro.t;
+    const b = noGoleiro.b;
+    const lateral = (b.y - g.corpo.pos.y) * this.escala;
+    const vaiNoGol = Math.abs(noGol.y - MEIO_Y) < MEIA_BOCA + 0.15 && noGol.z < TRAVESSAO + 0.1;
+    const ponto = { x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz };
+    if (this.penalti) {
+      // No pênalti ele escolhe o canto e se joga junto com a batida.
+      const lado = this.penalti.mergulho.y > MEIO_Y ? 1 : -1;
+      const defende = this.penalti.defende;
+      this.defesa = {
+        g: g.i,
+        chuteEm: c.em,
+        reage: this.t + 0.08,
+        contato,
+        ponto,
+        gesto: "mergulho",
+        lado,
+        desfecho: defende ? "espalma" : "passa",
+        esticada: 1,
+      };
+      this.jogarSe(g, defende ? Math.max(1, Math.abs(lateral)) : 2.7);
+      return;
+    }
+    // Gente na frente atrapalha a visão; no chão, ele ainda precisa se levantar.
+    const naFrente = this.todos.filter((o) => {
+      if (o.goleiro || o.expulso || o.i === c.de) return false;
+      const f = (o.corpo.pos.x - this.bola.x) / (g.corpo.pos.x - this.bola.x || 1);
+      if (f < 0.15 || f > 0.95) return false;
+      const y = this.bola.y + (g.corpo.pos.y - this.bola.y) * f;
+      return Math.abs(o.corpo.pos.y - y) * this.escala < 0.8;
+    }).length;
+    const noChao = Math.max(0, (g.voo?.levanta ?? g.atordoadoAte) - this.t);
+    const reage =
+      this.t +
+      Math.max(
+        0.06,
+        tempoDeReagir(n) + atraso + 0.05 * Math.min(2, naFrente) + this.rng.normal(0, 0.025),
+      ) +
+      noChao;
+    const distancia = distanciaDaMao(Math.abs(lateral), b.z);
+    // Não vai no gol e passa longe: acompanha com os olhos. Perto da trave, se joga por garantia.
+    if (!vaiNoGol && (distancia > 2.6 || Math.abs(noGol.y - MEIO_Y) > MEIA_BOCA + 1.2)) return;
+    const alcance =
+      alcanceDaDefesa(n, contato - reage) *
+      CALIBRAGEM.mergulho *
+      (1 + ESP_POR_NIVEL * this.nivelEsp(g, "goleiroDeSaida"));
+    const folga = alcance - distancia + this.rng.normal(0, 0.16);
+    const esticada = Math.max(0, Math.min(1, distancia / Math.max(0.5, alcance)));
+    const gesto = gestoDaDefesa(Math.abs(lateral), b.z);
+    let desfecho: PlanoDeDefesa["desfecho"] = "passa";
+    if (vaiNoGol && folga >= 0) {
+      // A mão chega: segurar, espalmar ou só resvalar depende dele e da força da bola.
+      const { defende, agarra } = this.maosDoGoleiro(g, b, esticada);
+      desfecho = !this.rng.chance(defende)
+        ? "desvia"
+        : gesto !== "espalma" &&
+            this.rng.chance(agarra * (1.2 - 0.5 * esticada) * CALIBRAGEM.encaixe)
+          ? "agarra"
+          : "espalma";
+    } else if (vaiNoGol && folga > -0.22 && this.rng.chance(0.4)) desfecho = "desvia";
+    this.defesa = {
+      g: g.i,
+      chuteEm: c.em,
+      reage,
+      contato,
+      ponto,
+      gesto,
+      lado: Math.abs(lateral) < 0.25 ? 0 : lateral > 0 ? 1 : -1,
+      desfecho,
+      esticada,
+    };
+    this.jogarSe(g, desfecho === "passa" ? Math.min(alcance, Math.abs(lateral)) : distancia);
+  }
+
+  /** O goleiro sai do lugar para a bola: o corpo voa até as mãos chegarem a `mao` metros dele. */
+  private jogarSe(g: Jogador, mao: number): void {
+    const d = this.defesa!;
+    const n = this.notasDoGoleiro(g);
+    const lado = d.lado || 1;
+    // Esticado, as mãos ficam 1 m à frente do corpo; de pé, ele só dá o passo que falta.
+    const braco = d.gesto === "mergulho" ? 1 : 0.35;
+    const anda = Math.max(0, mao - braco) / this.escala;
+    // Sem tempo, o corpo ainda sai: chega depois da bola.
+    const fim = Math.max(d.contato, d.reage + (d.gesto === "mergulho" ? 0.28 : 0.15));
+    const levanta = fim + tempoNoChao(d.gesto, n);
+    g.voo = {
+      de: { ...g.corpo.pos },
+      para: { x: g.corpo.pos.x, y: g.corpo.pos.y + lado * anda },
+      inicio: d.reage,
+      fim,
+      levanta,
+    };
+    g.atordoadoAte = Math.max(g.atordoadoAte, levanta);
+    this.gesto(g, d.gesto, {
+      t: fim,
+      desde: d.reage,
+      ate: levanta,
+      lado: d.lado,
+      toca: d.desfecho !== "passa",
+      segura: d.desfecho === "agarra",
+      x: d.ponto.x,
+      y: d.ponto.y,
+      z: d.ponto.z,
+    });
+  }
+
+  /** O corpo do goleiro no ar, no chão e levantando. */
+  private voar(g: Jogador): void {
+    const v = g.voo!;
+    const t = this.t + PASSO;
+    const p = Math.max(0, Math.min(1, (t - v.inicio) / Math.max(0.05, v.fim - v.inicio)));
+    const s = 1 - (1 - p) ** 1.4;
+    const x = v.de.x + (v.para.x - v.de.x) * s;
+    const y = v.de.y + (v.para.y - v.de.y) * s;
+    g.corpo.vel = { x: (x - g.corpo.pos.x) / PASSO, y: (y - g.corpo.pos.y) / PASSO };
+    g.corpo.pos = { x, y };
+    if (t >= v.levanta) {
+      g.voo = null;
+      g.corpo.vel = { x: 0, y: 0 };
+    }
+  }
+
+  /**
+   * A bola chega no goleiro neste passo: agarra, espalma, resvala ou passa. Devolve se tratou dela
+   * (com o toque no instante certo, no meio do passo).
+   */
+  private resolverDefesa(): boolean {
+    const d = this.defesa;
+    if (!d) return false;
+    if (!this.chute || this.chute.em !== d.chuteEm) {
+      this.defesa = null;
+      return false;
+    }
+    if (d.contato >= this.t + PASSO - 1e-9) return false;
+    const g = this.todos[d.g]!;
+    this.defesa = null;
+    if (d.desfecho === "passa") {
+      this.d("defesa-nao-chegou");
+      return true;
+    }
+    const { x, y, z, vx, vy, vz } = d.ponto;
+    this.bola = { ...this.bola, x, y, z, vx, vy, vz };
+    this.restoDoPasso = Math.max(0.01, this.t + PASSO - Math.max(this.t, d.contato));
+    if (d.desfecho === "desvia") {
+      // Tocou, mas a bola segue: perde força e muda um pouco de rumo (entra, bate na trave ou sai).
+      this.d("defesa-falhou");
+      this.ultimoToque = g.lado;
+      this.bola.vx *= 0.75;
+      this.bola.vy = this.bola.vy * 0.75 + d.lado * this.rng.float(0, 2.2);
+      this.bola.vz = this.bola.vz * 0.6 + this.rng.float(0, 1.5);
+      return true;
+    }
+    const noPenalti = !!this.penalti;
+    this.contarDefesa(g);
+    this.chute = null;
+    this.penalti = null;
+    if (d.desfecho === "agarra") {
+      this.darBola(g, true);
+      this.decideEm = (g.voo?.levanta ?? this.t) + this.tempoComAMao(g);
+      return true;
+    }
+    this.espalmar(g, noPenalti);
+    return true;
+  }
+
+  /** Reflexos e mãos contra a força da bola e o quanto ele se esticou. */
+  private maosDoGoleiro(
+    g: Jogador,
+    b: Bola,
+    esticada: number,
+  ): { defende: number; agarra: number } {
     const v = Math.hypot(b.vx, b.vy, b.vz);
     const chutador = this.chute ? this.todos[this.chute.de] : undefined;
     this.espUsada.delete(g.id);
     const reflexo =
       ((nota(g.d, "reflexo") + nota(g.d, "elasticidade") + nota(g.d, "encaixe")) / 300) *
       this.espNoLance(g, "paredao", chutador);
-    const agarra = chanceDeVencer(reflexo * this.espNoLance(g, "maosSeguras"), v / 32, 6, 0.6);
+    return {
+      defende: chanceDeVencer(reflexo, (v / 30) * 0.6 + esticada * 0.5, 5, CALIBRAGEM.defesa),
+      agarra: chanceDeVencer(reflexo * this.espNoLance(g, "maosSeguras"), v / 32, 6, 0.6),
+    };
+  }
+
+  /** Defesa de chute do adversário: nas contas dele, do time e na narração. */
+  private contarDefesa(g: Jogador): void {
+    if (!this.chute || this.chute.lado === g.lado) return;
+    g.feitos.defesas++;
+    this.times[g.lado].est.defesas++;
+    this.eventoDoChute("defesa", g, { x: g.corpo.pos.x, y: g.corpo.pos.y });
+    if (this.chute.penalti) this.eventoDoChute("penalti-perdido", g);
+    this.confiar(g, 0.05);
+  }
+
+  /**
+   * Espalma para longe do perigo: muitas vezes pela linha de fundo, por fora da trave ou por cima (a
+   * bola sai de campo e vira escanteio); senão para o lado, longe do meio da área.
+   */
+  private espalmar(g: Jogador, noPenalti = false): void {
+    const b = this.bola;
+    const fundo = this.atacaParaDireita(g.lado) ? -1 : 1;
+    const golX = this.q(g.lado, { x: 0, y: MEIO_Y }).x;
+    const lado = Math.sign(b.y - g.corpo.pos.y) || Math.sign(b.y - MEIO_Y) || 1;
+    this.ultimoToque = g.lado;
+    this.ultimoJogador = g.i;
+    this.bateuEm = this.t;
+    this.passe = null;
+    this.dono = null;
+    if (this.rng.chance(noPenalti ? 0.5 : CALIBRAGEM.escanteioNaEspalmada)) {
+      const ate = Math.max(0.3, Math.abs(golX - b.x));
+      const porCima = b.z > 1.5 && Math.abs(b.y - MEIO_Y) < 2.6;
+      const vx = porCima ? 5 : this.rng.float(5, 8);
+      const tempo = ate / vx;
+      const alvoY = porCima ? b.y : MEIO_Y + lado * (MEIA_BOCA + this.rng.float(0.8, 3));
+      this.bola = {
+        ...b,
+        vx: fundo * vx,
+        vy: Math.max(-14, Math.min(14, (alvoY - b.y) / tempo)),
+        // Por cima: passa a uns 3 m na linha.
+        vz: porCima
+          ? (3.1 + this.rng.float(0, 0.5) - b.z) / tempo + 4.9 * tempo
+          : this.rng.float(1, 3),
+        efeito: 0,
+      };
+      // Não coube (a bola chegou longe demais da trave): vai para o lado mesmo.
+      const naLinha = b.y + this.bola.vy * tempo;
+      if (porCima || Math.abs(naLinha - MEIO_Y) > MEIA_BOCA + 0.5) return;
+    }
+    this.bola = {
+      ...b,
+      z: Math.max(0.2, b.z),
+      vx: -fundo * this.rng.float(1.5, 5),
+      vy: lado * this.rng.float(6, 10),
+      vz: this.rng.float(1, 3),
+      efeito: 0,
+    };
+  }
+
+  /**
+   * O goleiro chega numa bola que não é chute direto (cruzamento, sobra, passe do adversário):
+   * agarra, espalma ou perde a passada.
+   */
+  private defender(g: Jogador): void {
+    const b = this.bola;
     const chuteDeAdversario = this.ultimoToque !== g.lado;
-    const dePenalti = !!this.chute?.penalti;
-    // Mergulhando no limite, nem sempre chega: a bola passa.
-    const esticada = dist(g.corpo.pos, b) / Math.max(1, this.alcanceDoGoleiro(g));
-    // A defesa: reflexos contra a força do chute e o quanto ele precisou se esticar.
-    const defende = chanceDeVencer(reflexo, (v / 30) * 0.6 + esticada * 0.5, 5, CALIBRAGEM.defesa);
-    if (chuteDeAdversario && !this.penalti && !this.rng.chance(defende)) {
-      g.atordoadoAte = this.t + 1.5;
+    const esticada = Math.min(
+      1,
+      dist(g.corpo.pos, b) / Math.max(1, this.alcanceDoGoleiro(g) / this.escala),
+    );
+    const { defende, agarra } = this.maosDoGoleiro(g, b, esticada);
+    const n = this.notasDoGoleiro(g);
+    const gesto: GestoDoGoleiro =
+      b.z > 1.5 ? "agarra-alto" : b.z < 0.4 && Math.hypot(b.vx, b.vy) > 6 ? "rasteira" : "agarra";
+    const mostrar = (tipo: GestoDoGoleiro, toca: boolean, segura = false) =>
+      this.gesto(g, tipo, { ate: this.t + tempoNoChao(tipo, n), toca, segura });
+    if (chuteDeAdversario && !this.rng.chance(defende)) {
+      g.atordoadoAte = this.t + 0.9;
       this.d("defesa-falhou");
+      mostrar(gesto, false);
       return;
     }
-    // Defesa de chute (não conta o cruzamento que ele agarra).
-    if (chuteDeAdversario && this.chute && this.chute.lado !== g.lado) {
-      g.feitos.defesas++;
-      this.times[g.lado].est.defesas++;
-      this.eventoDoChute("defesa", g, { x: g.corpo.pos.x, y: g.corpo.pos.y });
-      if (dePenalti) this.eventoDoChute("penalti-perdido", g);
-      this.confiar(g, 0.05);
-    }
-    this.chute = null;
     const noPenalti = !!this.penalti;
+    if (chuteDeAdversario) this.contarDefesa(g);
+    this.chute = null;
     this.penalti = null;
     if (!noPenalti && this.rng.chance(agarra * (1.2 - 0.5 * esticada) * CALIBRAGEM.encaixe)) {
+      mostrar(gesto, true, true);
       this.darBola(g, true);
       this.decideEm = this.t + this.tempoComAMao(g);
       return;
     }
-    g.atordoadoAte = this.t + 0.8;
-    this.chute = null;
-    // Espalma: muitas vezes pela linha de fundo (escanteio), senão para o lado.
-    if (chuteDeAdversario && this.rng.chance(CALIBRAGEM.escanteioNaEspalmada)) {
-      const ataca = this.outro(g.lado);
-      this.times[ataca].est.escanteios++;
-      this.evento("escanteio", ataca);
-      return this.reinicio(ataca, this.cantoPerto(g.lado, b), "escanteio", 4);
+    mostrar(b.z > 1.2 ? "espalma" : "rasteira", true);
+    g.atordoadoAte = this.t + 0.5;
+    this.espalmar(g, noPenalti);
+  }
+
+  /**
+   * O cruzamento passa perto do gol: o goleiro que confia na saída vai buscar no alto (quem não
+   * confia fica embaixo das traves e espera a cabeçada).
+   */
+  private sairNoCruzamento(lado: LadoCampo): void {
+    this.saiuNoCruzamento = null;
+    const g = this.times[lado].jogadores.find((o) => o.goleiro && !o.expulso);
+    if (!g || g.voo || g.atordoadoAte > this.t || !this.naAreaDe(g)) return;
+    const b = { ...this.bola };
+    for (let t = PASSO; t < 3; t += PASSO) {
+      moverBola(b, PASSO, this.escala);
+      if (b.z > 2.55 || b.z < 0.9) continue;
+      const q = this.q(lado, b);
+      if (q.x < 0.5 || q.x > 9 || Math.abs(q.y - MEIO_Y) > 9) continue;
+      if (tempoAte(g.corpo, b) + 0.25 > t) continue;
+      if (this.rng.chance(0.03 + 0.4 * (nota(g.d, "saida") / 100)))
+        this.saiuNoCruzamento = { g: g.i, ponto: { x: b.x, y: b.y }, ate: this.t + t + 0.3 };
+      return;
     }
-    const lado = this.rng.chance(0.5) ? 1 : -1;
-    const fora = this.atacaParaDireita(g.lado) ? 1 : -1;
-    this.bola = {
-      x: g.corpo.pos.x,
-      y: g.corpo.pos.y,
-      z: 0.5,
-      vx: fora * this.rng.float(4, 9),
-      vy: lado * this.rng.float(5, 10),
-      vz: 2,
-      efeito: 0,
+  }
+
+  /**
+   * O atacante chegou na cara do gol com a bola: o goleiro se joga nos pés dele. Ganhando, fica com
+   * ela; perdendo, o gol fica aberto; atrasado, é pênalti.
+   */
+  private saidaNosPes(j: Jogador): boolean {
+    if (j.goleiro || this.maosDesde !== null) return false;
+    const g = this.times[this.outro(j.lado)].jogadores.find((o) => o.goleiro && !o.expulso);
+    if (!g || g.voo || g.atordoadoAte > this.t || !this.naAreaDe(g)) return false;
+    if (dist(g.corpo.pos, j.corpo.pos) * this.escala > 1.9) return false;
+    if ((this.proximoBote.get(g.i) ?? 0) > this.t) return false;
+    this.proximoBote.set(g.i, this.t + 2.5);
+    const dele = (0.5 * nota(g.d, "saida") + 0.5 * nota(g.d, "reflexo")) / 100;
+    const doOutro = (0.5 * j.v.drible + 0.3 * j.v.controle + 0.2 * j.v.agilidade) / 100;
+    const levanta = this.t + tempoNoChao("saida", this.notasDoGoleiro(g));
+    const ganhou = this.rng.chance(chanceDeVencer(dele, doOutro, 5, 0.2));
+    this.gesto(g, "saida", { outro: j.i, ate: levanta, toca: ganhou, segura: ganhou });
+    g.voo = {
+      de: { ...g.corpo.pos },
+      para: { ...j.corpo.pos },
+      inicio: this.t,
+      fim: this.t + 0.25,
+      levanta,
     };
-    this.ultimoToque = g.lado;
-    this.ultimoJogador = g.i;
+    g.atordoadoAte = levanta;
+    this.d(ganhou ? "saida-nos-pes" : "saida-driblado");
+    if (ganhou) {
+      this.gesto(j, "desarmado", { outro: g.i });
+      j.atordoadoAte = this.t + 0.8;
+      this.confiar(g, 0.05);
+      this.darBola(g, true);
+      this.decideEm = levanta + this.tempoComAMao(g);
+      return true;
+    }
+    if (this.rng.chance(0.12)) {
+      this.cometerFalta(g, j, { porTras: false, carrinho: false, atrasado: 0 });
+      return true;
+    }
+    this.gesto(j, "drible", { outro: g.i });
+    this.confiar(j, 0.05);
+    return false;
   }
 
   /**
