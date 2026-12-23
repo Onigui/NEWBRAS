@@ -4228,6 +4228,8 @@ A liga profissional da Oceania segue sem fase, por decisão de 10/12: cabe num p
 - O motor avisa cada toque na bola com a hora e o ponto exatos (`gestos`), e roda meio segundo à frente da tela. Assim a perna arma antes do chute, os dois sobem antes da bola na disputa, e o goleiro voa antes de ela chegar (`gestos25d.ts`).
 - A mão do goleiro encontra a bola, e ela só passa a ser dele depois do toque.
 - Folhas novas do Gemini (40 e 41): o voo do goleiro visto de lado, para perto e para longe da câmera, e a barreira, que espera com as mãos na frente e salta na cobrança.
+- **Goleiro com a bola (o dono viu no vídeo, 23/12):** ao caminhar com ela, a bola ficava colada no ombro, porque a tela usava a caminhada comum. Agora ele anda com a bola nas mãos, à frente do corpo (folha 42).
+- **Bola por cima da cabeça (o dono viu no vídeo, 23/12):** ele "defendia de cabeça", porque a defesa de frente era desenhada na altura do peito. Agora salta com os dois braços esticados e agarra ou espalma lá em cima (folha 43).
 - A câmera fica mais perto dos jogadores e, no chute, corre para mostrar a bola e o goleiro juntos.
 
 **O nível de cada um continua mandando (pergunta do dono, medido em 160 partidas por tabela, trocando só a nota):**

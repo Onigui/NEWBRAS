@@ -63,6 +63,8 @@ const DO_GOLEIRO: ReadonlySet<TipoDeGesto> = new Set<TipoDeGesto>([
 const LEVANTAR = 0.45;
 /** Antes de sair do lugar, ele já está flexionado, pronto para pular (s). */
 const FLEXIONA = 0.22;
+/** Até onde as mãos chegam com os braços esticados para cima, sem sair do chão (m). */
+const ALCANCE_NO_SALTO = 2.1;
 /** O salto do goleiro dura no máximo isso até a bola (s); com mais tempo, antes ele dá passos. */
 const SALTO = 0.42;
 
@@ -223,10 +225,12 @@ function poseDoGoleiro(
   // agarrou, a bola já está nas mãos dele a partir do toque.
   const estica = g.t + (g.segura ? 0 : 0.16);
   const prog = f < 0.42 ? 0.3 : t < estica ? 0.5 : t < g.t + 0.34 ? 0.7 : 0.9;
+  // Bola por cima da cabeça: salta com os dois braços esticados.
+  const salto = g.tipo === "agarra-alto" || (g.tipo === "espalma" && g.z > 1.6);
   const alto = voa
     ? limita(g.z - 0.45, 0.08, 1.15)
-    : g.tipo === "espalma" || g.tipo === "agarra-alto"
-      ? limita(g.z - 1.95, 0.08, 0.75)
+    : salto
+      ? limita(g.z - ALCANCE_NO_SALTO, 0.12, 0.7)
       : 0;
   const dz = alto * arco(t, g.t, Math.max(0.12, g.t - salta), 0.3);
   if (caiu && g.lado)
@@ -250,5 +254,20 @@ function poseDoGoleiro(
   };
   const deFrente = g.tipo === "agarra" || g.tipo === "espalma" || voa;
   const angulo = outro ? Math.atan2(outro.y - eu.y, outro.x - eu.x) : deFrente ? campo : olhar;
+  if (salto) {
+    // No ar ele vira para onde vai tocar nela (e não segue a bola que já passou).
+    const px = g.x - eu.x;
+    const py = g.y - eu.y;
+    const paraOToque = Math.hypot(px, py) > 0.6 ? Math.atan2(py, px) : campo;
+    return {
+      ...base,
+      anim: "gSalto",
+      // Sem a bola, fica esticado enquanto está no ar e pousa agachado (o quadro do pouso tem a bola).
+      prog: g.segura ? prog : t < g.t + 0.24 ? Math.min(prog, 0.5) : 0.1,
+      angulo: paraOToque,
+      dz,
+      encosta: arco(t, g.t, 0.3, 0.35),
+    };
+  }
   return { ...base, anim: anims[g.tipo]!, prog, angulo, dz };
 }
