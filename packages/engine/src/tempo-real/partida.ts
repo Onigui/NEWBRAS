@@ -4080,6 +4080,8 @@ export class PartidaTempoReal {
         outro: j.i,
         toca: false,
       });
+    // Pelo alto, quem sofre também subiu para a bola (e cai depois do contato).
+    if (jeito.aereo) this.gesto(j, "disputa", { outro: o.i, toca: false });
     this.times[o.lado].est.faltas++;
     o.feitos.faltas++;
     j.feitos.faltasSofridas++;
