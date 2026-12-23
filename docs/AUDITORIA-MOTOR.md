@@ -73,3 +73,4 @@ Legenda: **funciona** (com teste que prova), **parcial** (usado, falta prova ou 
 | Gestos no instante do toque e bola passando pelo pé, cabeça e mão | funciona na tela (`gestos25d.test.ts`)                         |
 | Laterais por jogo                                                 | poucos (perto de 2 por jogo): anotado para as sobras da 17q    |
 | Voo do goleiro visto de lado e barreira que salta                 | funciona (folhas 40 e 41; `vida.test.ts`, `folhas25d.test.ts`) |
+| Goleiro salta na bola alta e anda com a bola nas mãos             | funciona na tela (folhas 42 e 43; `gestos25d.test.ts`)         |

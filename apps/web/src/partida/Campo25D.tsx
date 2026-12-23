@@ -383,6 +383,8 @@ const MAO_NA_RASTEIRA = [
   [0.72, 0.18],
   [0.72, 0.18],
 ] as const;
+/** Quanto a folha do salto desce o desenho nos quadros com os braços para cima (22 de 60 px por m). */
+const SOBE_NO_SALTO = 22 / 60;
 /** A mão que não chega fica a isso da bola (m). */
 const FALTOU = 0.45;
 
@@ -982,6 +984,24 @@ class Animador {
         dx: 0,
         dy: 0,
       };
+    // O goleiro andando com a bola nas mãos (antes era a caminhada comum, com a bola colada no ombro).
+    if (f.goleiro && f.comBola && this.maos && naAreaDoGoleiro(f) && folha?.anims.gAndarBola) {
+      const v = Math.hypot(f.vx, f.vy);
+      if (v > 0.35) {
+        const antes = this.passos.get(f.i) ?? { fase: 0, t: agora };
+        // Um ciclo (dois passos) a cada 1,5 m, com a cadência de quem anda.
+        const ciclo = Math.max(520, 1500 / Math.max(1, v));
+        const fase = (antes.fase + Math.min(100, agora - antes.t) / ciclo) % 1;
+        this.passos.set(f.i, { fase, t: agora });
+        return {
+          anim: "gAndarBola",
+          quadro: Math.floor(fase * folha.anims.gAndarBola.quadros),
+          angulo: Math.atan2(f.vy, f.vx),
+          dx: 0,
+          dy: 0,
+        };
+      }
+    }
     // O goleiro com o jogo perto do gol dele: de frente para a bola, flexionado, em passos de lado.
     if (f.goleiro && !f.comBola && this.instante !== null) {
       const golDele = f.x < MEIO_X ? 0 : COMPRIMENTO;
@@ -1140,7 +1160,10 @@ function desenharSprite(
     voo !== null ? voo : ponta ? 0 : direcaoNaTela(Math.atan2(p.y - frente.y, frente.x - p.x));
   const q = quadroDaFolha(folha, pose.anim, direcao, pose.quadro);
   if (!q) return;
-  const noAr = alto > 0 ? (proj(x, y, alto) ?? p) : p;
+  // No alto do salto a folha desce o desenho para caber na célula: aqui ele volta para o lugar.
+  const sobe =
+    pose.anim === "gSalto" && (pose.quadro === 2 || pose.quadro === 3) ? SOBE_NO_SALTO * t : 0;
+  const noAr = alto + sobe > 0 ? (proj(x, y, alto + sobe) ?? p) : p;
   const s = (pxPorMetro / p.prof / folha.pxPorMetro) * t;
   const c = folha.celula;
   // A folha reduzida mais perto do tamanho na tela (reduzir muito de uma vez serrilha).

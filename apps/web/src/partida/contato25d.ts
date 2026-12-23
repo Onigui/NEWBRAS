@@ -33,6 +33,8 @@ export function deslocamentoDeContato(
 
 /** A que distância cada ação de disputa encosta no adversário. */
 export const CONTATO_DA_ACAO: Readonly<Record<string, number>> = {
+  // O salto na bola alta: as mãos ficam em cima da cabeça.
+  gSalto: 0.15,
   dividida: 0.75,
   carrinho: 0.35,
   // No chute, no passe e no cabeceio, o corpo vai até a bola (o pé ou a cabeça nela).

@@ -7,6 +7,7 @@ import {
   type GestoTR,
   type TimePartida,
 } from "@newbras/engine";
+import { BOLA_NO_QUADRO } from "./bolaNoSprite";
 import { cameraDoModo, estadoInicial, focoDaCamera, projetor, seguir } from "./camera25d";
 import { duracaoDoGesto, gestoAgora, golNoLance, poseDoGesto } from "./gestos25d";
 
@@ -52,7 +53,12 @@ describe("gestos da partida em tempo real", () => {
     expect(Math.floor(pose(10.02).prog * 5)).toBe(3);
     expect(pose(10).dz).toBeGreaterThan(0.3);
     expect(pose(10).mao).toBeGreaterThan(0.95);
-    expect(pose(10.95).anim).toBe("levantar");
+    // Levanta abraçado com a bola; sem ela, usa a folha comum de levantar.
+    for (const t of [10.6, 10.75, 10.95]) {
+      const p = pose(t);
+      expect(BOLA_NO_QUADRO[p.anim]).toContain(Math.floor(p.prog * 5));
+    }
+    expect(poseDoGesto(g({ segura: false }), 10.95, 1, 34, 0).anim).toBe("levantar");
   });
 
   it("o lado do voo é o da bola, nos dois gols", () => {
@@ -87,6 +93,26 @@ describe("gestos da partida em tempo real", () => {
     const defesa = g();
     const dominio = g({ n: 2, tipo: "dominio", t: 10.02 });
     expect(gestoAgora([defesa, dominio], 0, 10.02)?.tipo).toBe("mergulho");
+  });
+
+  it("na bola por cima da cabeça, o goleiro salta com os dois braços esticados", () => {
+    // Reclamação do dono (23/12): a falta que vinha por cima ele "defendia de cabeça".
+    for (const tipo of ["agarra-alto", "espalma"] as const)
+      for (const segura of [true, false]) {
+        const alta = g({ tipo, segura, z: 2.5, y: 34, lado: 0 });
+        const pose = (t: number) => poseDoGesto(alta, t, 1, 34, 0);
+        const quadro = (t: number) => Math.floor(pose(t).prog * 5);
+        expect(pose(9.95).anim).toBe("gSalto");
+        expect(quadro(9.95)).toBe(2);
+        expect(quadro(10.05)).toBe(segura ? 3 : 2);
+        expect(pose(10).dz).toBeGreaterThan(0.3);
+        // Quem não segurou pousa sem bola nas mãos (os quadros 3 e 4 têm a bola).
+        if (!segura) for (let t = 9.7; t < 10.9; t += 0.05) expect(quadro(t)).toBeLessThan(3);
+      }
+    // Na altura do peito, continua sendo a defesa de frente.
+    expect(poseDoGesto(g({ tipo: "espalma", z: 1.2, lado: 0 }), 9.95, 1, 34, 0).anim).toBe(
+      "gEspalma",
+    );
   });
 
   it("a bola passa pela mão do goleiro, sem cortar caminho", () => {

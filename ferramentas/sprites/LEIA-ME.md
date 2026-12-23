@@ -20,7 +20,10 @@ Os jogadores da partida em 2.5D são um boneco genérico, sem rosto, desenhado n
 - **Disputas e deslocamentos (34 a 39):** disputa de ombro, desarmado tropeçando, cabeceio disputado, andar de costas e passo lateral para os dois lados. Enquanto não chegam, o jogo usa a ação mais parecida.
 - **Voo do goleiro visto de lado (40):** 2 linhas, na direção da câmera e para longe dela. É o que aparece nas defesas; a tela gira o desenho o que faltar e leva a mão até a bola. O boneco dessa folha veio maior, e o script encolhe (`REDUZIR`).
 - **Barreira (41):** 5 direções, parado com as mãos na frente, impulso, salto e queda.
-- **Nomes dos arquivos:** começam pelo número da folha (`01-parado.png`, `08-goleiro-agarra.png`...). A lista das folhas (28 de base, 11 pedidas em 16/12 e 2 em 23/12), com o número de quadros de cada uma, está em `FOLHAS`, no começo de `gemini.py`.
+- **Goleiro com a bola nas mãos (42):** 5 direções. O script junta o tronco com a bola às pernas da folha de andar (25) e monta a ação `gAndarBola`: o goleiro que caminha com a bola à frente do corpo.
+- **Salto na bola alta (43):** 5 direções: agachado, subindo, no alto com os dois braços esticados sem a bola, o mesmo com a bola, e pousando com ela abraçada. No alto o desenho desce 22 px para caber na célula, e a tela devolve essa altura (`SOBE_NO_SALTO`).
+- **Fundo cinza (42 e 43):** o Gemini devolveu fundo cinza em vez de transparente, da mesma cor do brilho da cabeça: `CABECAS` marca onde cada cabeça está para o recorte não comer o alto dela.
+- **Nomes dos arquivos:** começam pelo número da folha (`01-parado.png`, `08-goleiro-agarra.png`...). A lista das folhas (28 de base, 11 pedidas em 16/12 e 4 em 23/12), com o número de quadros de cada uma, está em `FOLHAS`, no começo de `gemini.py`.
 
 ## Como converter
 

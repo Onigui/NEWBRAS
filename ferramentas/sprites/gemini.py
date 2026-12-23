@@ -75,6 +75,10 @@ FOLHAS = {
     "gVoo": ("40", 5, 1.3, 2),
     # A barreira pulando na falta (23/12).
     "barreira": ("41", 4, 0.9),
+    # O goleiro com a bola nas mãos (vira a caminhada `gAndarBola`, com as pernas da folha 25) e o
+    # salto com os dois braços para a bola alta (23/12).
+    "gComBola": ("42", 5, 1.0),
+    "gSalto": ("43", 5, 1.0),
 }
 # Câmera do alto (plano B, 15/12: o Gemini não conseguiu girar a câmera): a mesma figura da TV,
 # encurtada na vertical a partir dos pés (de 21° para 55°, um jogador de 1,75 m parece uns 77% da
@@ -92,12 +96,15 @@ AJUSTE_DE_ESCALA = {
 }
 # Folhas em que o boneco inteiro veio maior: encolhem antes de tudo (a cabeça da folha 40 tem 1,43 vez
 # a da folha 07; reduzir antes também acerta o tamanho com que a bola desenhada é procurada).
-REDUZIR = {"gVoo": 0.67}
+REDUZIR = {"gVoo": 0.67, "gSalto": 1.14}
+# No alto do salto, com os braços esticados, a figura passa do teto da célula: o quadro desce isso
+# (px) e a tela sobe de volta (`SOBE_NO_SALTO`, em Campo25D.tsx).
+BAIXAR = {("gSalto", 2): 22, ("gSalto", 3): 22}
 # A bola nas mãos que perdeu um pedaço para o fundo (branco com branco): vem inteira de outro quadro,
 # por baixo da figura. (ação, linha, quadro) -> (linha, quadro, centro da bola lá, centro aqui, raio).
 BOLA_INTEIRA = {("gVoo", 1, 3): (0, 3, (115, 105), (112, 17), 10)}
 # Quadros desenhados virados para o lado contrário do resto da linha: (ação, linha, quadro).
-ESPELHAR = {("gVoo", 0, 1)}
+ESPELHAR = {("gVoo", 0, 1)} | {(n, d, q) for n in ("gComBola", "gSalto") for d in (1, 2) for q in range(5)}
 
 
 def segmentos(perfil: np.ndarray, minimo: int, juntar: int):
@@ -146,14 +153,76 @@ def do_alto(cel: Image.Image) -> Image.Image:
 
 # Folhas com a bola desenhada em algum quadro (o branco fechado delas pode ser a bola).
 COM_BOLA = {"gAgarra", "gAgarraAlto", "gSaida", "gRasteira", "gEspalma", "gChutao", "gArremesso",
-            "gChutaoEsq", "gArremessoEsq", "gMergulhoEsq", "gVoo", "lateral", "dominio", "drible",
+            "gChutaoEsq", "gArremessoEsq", "gMergulhoEsq", "gVoo", "gComBola", "gSalto", "lateral", "dominio", "drible",
             "dividida"}
+
+
+def sem_fundo_cinza(img: Image.Image, cor: np.ndarray) -> np.ndarray:
+    """Folha com fundo cinza liso (a bola branca não some nele): sai o cinza ligado às bordas e o
+    fechado entre os braços e as pernas. O brilho da cabeça tem a mesma cor e sai junto: quem o
+    devolve é `cabecas_inteiras`."""
+    rgb = np.array(img.convert("RGB")).astype(np.int16)
+    longe = np.abs(rgb - cor).max(axis=2)
+    igual = ndimage.binary_opening(longe <= 9) | (longe <= 4)
+    rotulos, _ = ndimage.label(igual)
+    borda = np.unique(np.concatenate([rotulos[0], rotulos[-1], rotulos[:, 0], rotulos[:, -1]]))
+    fundo = np.isin(rotulos, borda[borda > 0])
+    # Os vãos fechados: cinza do fundo, chapado (a pele tem degradê).
+    for k, sl in enumerate(ndimage.find_objects(rotulos), 1):
+        if sl is None or fundo[sl][rotulos[sl] == k].any():
+            continue
+        dentro = rotulos[sl] == k
+        chapado = rgb[sl][dentro].std(axis=0).max()
+        if dentro.sum() > 60 and (chapado < 2.5 or (dentro.sum() > 350 and chapado < 4)):
+            fundo[sl] |= dentro
+    fundo = ndimage.binary_dilation(fundo)
+    alfa = np.where(fundo, 0, 255).astype(np.uint8)
+    alfa[ndimage.binary_dilation(~fundo) & fundo] = 70
+    return np.dstack([rgb.astype(np.uint8), alfa])
+
+
+# O brilho no alto da cabeça tem a cor do fundo cinza e sai com ele: aqui está o centro de cada cabeça
+# (px do original, por linha e coluna), e a metade de cima volta como uma elipse.
+CABECAS = {
+    "42": (16, 19, [
+        [(447, 116), (896, 116), (1343, 116), (1792, 116), (2239, 116)],
+        [(443, 391), (892, 391), (1337, 391), (1787, 391), (2237, 391)],
+        [(445, 664), (893, 664), (1341, 664), (1789, 664), (2238, 664)],
+        [(449, 939), (897, 939), (1345, 939), (1792, 939), (2239, 939)],
+        [(447, 1202), (895, 1202), (1343, 1202), (1791, 1202), (2239, 1202)],
+    ]),
+    "43": (14.5, 17, [
+        [(447, 140), (894, 128), (1344, 122), (1792, 125), (2239, 141)],
+        [(431, 431), (884, 416), (1346, 416), (1793, 420), (2229, 431)],
+        [(430, 697), (898, 686), (1350, 687), (1799, 687), (2223, 698)],
+        [(460, 973), (904, 956), (1345, 963), (1787, 968), (2247, 972)],
+        [(447, 1243), (894, 1236), (1344, 1238), (1792, 1243), (2239, 1244)],
+    ]),
+}
+
+
+def cabecas_inteiras(im: np.ndarray, prefixo: str, escala: float) -> None:
+    """Devolve o alto das cabeças que saiu com o fundo cinza (veja `CABECAS`)."""
+    if prefixo not in CABECAS:
+        return
+    rx, ry, linhas = CABECAS[prefixo]
+    rx, ry = rx * escala, ry * escala
+    for linha in linhas:
+        for x, y in linha:
+            cx, cy = x * escala, y * escala
+            y0, y1, x0, x1 = int(cy - ry), int(cy) + 1, int(cx - rx), int(cx + rx) + 2
+            yy, xx = np.mgrid[y0:y1, x0:x1]
+            dentro = ((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2 <= 1
+            im[y0:y1, x0:x1, 3][dentro] = 255
 
 
 def sem_fundo(img: Image.Image, com_bola: bool = True) -> np.ndarray:
     """Folha sem transparência (o Gemini às vezes devolve JPEG com fundo branco): o branco ligado
     às bordas vira transparente, e o branco de dentro (a bola) fica."""
     rgb = np.array(img.convert("RGB")).astype(np.int16)
+    canto = np.median(rgb[:20, :20].reshape(-1, 3), axis=0)
+    if canto.max() < 226 and canto.max() - canto.min() < 12:
+        return sem_fundo_cinza(img, canto)
     claro = (rgb.min(axis=2) > 226) & ((rgb.max(axis=2) - rgb.min(axis=2)) < 18)
     rotulos, _ = ndimage.label(claro)
     borda = np.unique(np.concatenate([rotulos[0], rotulos[-1], rotulos[:, 0], rotulos[:, -1]]))
@@ -244,6 +313,8 @@ def quadros_da_folha(arquivo: str, colunas: int, quantas: int = 5, com_bola: boo
         if original.mode == "RGBA"
         else sem_fundo(original, com_bola)
     )
+    im = im.copy()
+    cabecas_inteiras(im, arquivo[:2], reduzir)
     alfa = im[:, :, 3] > 40
     linhas = segmentos(alfa.sum(axis=1), 2, 25)
     linhas = sorted(sorted(linhas, key=lambda t: t[1] - t[0], reverse=True)[:quantas])
@@ -349,7 +420,7 @@ for nome, (_, n, duracao, _q) in presentes.items():
             # Pés na âncora; quem está no ar fica acima, na mesma proporção da folha.
             base_y = ANCORA - (chao - fundo) * kq
             x = round(CELULA / 2 - img.width / 2)
-            y = round(base_y - img.height)
+            y = round(base_y - img.height) + BAIXAR.get((nome, q), 0)
             cel.paste(img, (x, y), img)  # o PIL corta o que passar da célula
             prontas[(nome, d, q)] = cel
             if (nome, d, q) in BOLA_INTEIRA:
@@ -366,6 +437,69 @@ for nome, (_, n, duracao, _q) in presentes.items():
             b, m = separar(np.array(cel))
             ba, ma = separar(np.array(do_alto(cel)))
             celulas.append((nome, d, q, b, m, ba, ma))
+
+
+
+def com_as_pernas(cima: Image.Image, baixo: Image.Image) -> Image.Image:
+    """O tronco com a bola de uma célula sobre o calção e as pernas de outra (a mesma figura)."""
+    c, p = np.array(cima), np.array(baixo)
+
+    def cores(a):
+        r, g, b = (a[:, :, i].astype(np.int16) for i in range(3))
+        cheio = a[:, :, 3] > 60
+        return (cheio & (r > g + 40) & (b > g + 40), cheio & (g > r + 40) & (b > r + 40),
+                cheio & (r > b + 40) & (g > b + 40))
+
+    camisa_c, calcao_c, _ = cores(c)
+    camisa_p, calcao_p, _ = cores(p)
+    cintura_c = int(np.percentile(np.nonzero(calcao_c)[0], 2))
+    cintura_p = int(np.percentile(np.nonzero(calcao_p)[0], 2))
+    meio_c = float(np.mean(np.nonzero(calcao_c[cintura_c:cintura_c + 6])[1]))
+    meio_p = float(np.mean(np.nonzero(calcao_p[cintura_p:cintura_p + 6])[1]))
+    dy, dx = cintura_p - cintura_c, round(meio_p - meio_c)
+    # Por baixo de tudo, o calção da própria figura (onde a mão que balançava tapava o outro).
+    proprio = c.copy()
+    proprio[~calcao_c] = 0
+    chao = Image.new("RGBA", baixo.size, (0, 0, 0, 0))
+    chao.paste(Image.fromarray(proprio), (dx, dy))
+    saida = np.zeros_like(p)
+    # Embaixo: do calção para baixo, sem as mãos que balançavam ao lado dele.
+    fim_do_calcao = int(np.nonzero(calcao_p)[0].max())
+    for y in range(cintura_p, p.shape[0]):
+        linha = p[y].copy()
+        if y <= fim_do_calcao:
+            xs = np.nonzero(calcao_p[y])[0]
+            if len(xs):
+                linha[: max(0, xs.min() - 1)] = 0
+                linha[xs.max() + 2:] = 0
+        saida[y] = linha
+    # Em cima: tudo até a cintura, mais a bola e as luvas que passam dela.
+    figura = Image.alpha_composite(chao, Image.fromarray(saida))
+    tronco = c.copy()
+    tronco[cintura_c + 2:][calcao_c[cintura_c + 2:]] = 0
+    resto = tronco[cintura_c + 2:]
+    croma = resto[:, :, :3].max(axis=2).astype(int) - resto[:, :, :3].min(axis=2)
+    resto[(croma > 40) | (np.arange(len(resto))[:, None] > 11)] = 0
+    camada = Image.new("RGBA", figura.size, (0, 0, 0, 0))
+    camada.paste(Image.fromarray(tronco), (dx, dy))
+    return Image.alpha_composite(figura, camada)
+
+
+if ("gComBola", 0, 0) in prontas and ("andar", 0, 0) in prontas:
+    n = FOLHAS["andar"][1]
+    anims["gAndarBola"] = {"inicio": len(celulas), "quadros": n, "duracao": FOLHAS["andar"][2],
+                           "deslocamento": [[0, 0]] * n}
+    medidas_por_acao["gAndarBola"] = [m[:2] + medidas_por_acao["gComBola"][d * 5][2:]
+                                      for d in range(5)
+                                      for m in medidas_por_acao["andar"][d * n:(d + 1) * n]]
+    for d in range(5):
+        for q in range(n):
+            # Na diagonal de frente a folha 25 quase não mexe as pernas: valem as da própria folha 42.
+            cel = (prontas[("gComBola", d, [4, 1, 2, 0, 1, 3][q])] if d == 1
+                   else com_as_pernas(prontas[("gComBola", d, 0)], prontas[("andar", d, q)]))
+            b, m = separar(np.array(cel))
+            ba, ma = separar(np.array(do_alto(cel)))
+            celulas.append(("gAndarBola", d, q, b, m, ba, ma))
 
 cols = math.ceil(math.sqrt(len(celulas)))
 linhas = math.ceil(len(celulas) / cols)
