@@ -4700,6 +4700,8 @@ export class PartidaTempoReal {
     const g = this.times[this.outro(c.lado)].jogadores.find((o) => o.goleiro && !o.expulso);
     if (!g || !this.naAreaDe(g)) return;
     const golX = this.q(g.lado, { x: 0, y: MEIO_Y }).x;
+    // Já passou por ele (driblado, ou saiu e perdeu a bola): o gol está vazio, não adianta pular.
+    if (Math.abs(this.bola.x - golX) < Math.abs(g.corpo.pos.x - golX) - 0.8) return;
     const { noGoleiro, noGol } = caminhoDoChute(this.bola, g.corpo.pos, golX, this.escala);
     if (!noGol) return;
     const n = this.notasDoGoleiro(g);
