@@ -7,6 +7,7 @@ import {
   type GestoTR,
   type TimePartida,
 } from "@newbras/engine";
+import { BOLA_NO_QUADRO } from "./bolaNoSprite";
 import { cameraDoModo, estadoInicial, focoDaCamera, projetor, seguir } from "./camera25d";
 import { duracaoDoGesto, gestoAgora, golNoLance, poseDoGesto } from "./gestos25d";
 
@@ -52,7 +53,12 @@ describe("gestos da partida em tempo real", () => {
     expect(Math.floor(pose(10.02).prog * 5)).toBe(3);
     expect(pose(10).dz).toBeGreaterThan(0.3);
     expect(pose(10).mao).toBeGreaterThan(0.95);
-    expect(pose(10.95).anim).toBe("levantar");
+    // Levanta abraçado com a bola; sem ela, usa a folha comum de levantar.
+    for (const t of [10.6, 10.75, 10.95]) {
+      const p = pose(t);
+      expect(BOLA_NO_QUADRO[p.anim]).toContain(Math.floor(p.prog * 5));
+    }
+    expect(poseDoGesto(g({ segura: false }), 10.95, 1, 34, 0).anim).toBe("levantar");
   });
 
   it("o lado do voo é o da bola, nos dois gols", () => {

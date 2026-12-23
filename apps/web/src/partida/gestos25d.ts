@@ -185,6 +185,14 @@ export function poseDoGesto(
   };
 }
 
+/**
+ * Quem agarrou no chão levanta abraçado com ela: encolhido no chão e, depois, agachado com ela no
+ * peito. A folha de levantar não tem bola, e ela ficava solta na altura do ombro.
+ */
+function levantaComABola(prog: number): { anim: string; prog: number } {
+  return prog < 0.5 ? { anim: "gSaida", prog: 0.7 } : { anim: "gSalto", prog: 0.9 };
+}
+
 /** Os quadros da folha do goleiro: pronto, sai, estica (o toque), cai e fica. */
 function poseDoGoleiro(
   g: GestoTR,
@@ -211,15 +219,14 @@ function poseDoGoleiro(
   const levanta = g.segura ? Math.max(g.t + 0.2, fim - LEVANTAR) : g.t + 0.3;
   if (caiu && t > levanta) {
     const prog = limita((t - levanta) / Math.max(0.1, fim - levanta), 0, 1);
+    if (g.segura) return { ...base, ...levantaComABola(prog), angulo: campo };
     return { ...base, anim: "levantar", prog, angulo: prog < 0.55 && voa ? paraOLado : campo };
   }
-  if (g.tipo === "saida" && t > Math.max(g.t + 0.15, fim - LEVANTAR))
-    return {
-      ...base,
-      anim: "levantar",
-      prog: limita(1 - (fim - t) / LEVANTAR, 0, 1),
-      angulo: campo,
-    };
+  if (g.tipo === "saida" && t > Math.max(g.t + 0.15, fim - LEVANTAR)) {
+    const prog = limita(1 - (fim - t) / LEVANTAR, 0, 1);
+    if (g.segura) return { ...base, ...levantaComABola(prog), angulo: campo };
+    return { ...base, anim: "levantar", prog, angulo: campo };
+  }
   const f = (t - salta) / Math.max(0.05, g.t - salta);
   // Um quinto do andamento por quadro: sai do chão, estica (e fica esticado até a bola), cai. Se
   // agarrou, a bola já está nas mãos dele a partir do toque.
