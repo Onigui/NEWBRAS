@@ -112,7 +112,7 @@ export function seguir(
   const k = 1 - Math.exp(-dt / (chute ? 210 : 420));
   const kZoom = 1 - Math.exp(-dt / (chute ? 450 : 700));
   const pertoDoGol = bx < 24 || bx > COMPRIMENTO - 24;
-  const zoomAlvo = zoomDaCena ?? (chute ? 1.6 : perigo ? 1.45 : pertoDoGol ? 1.18 : 1);
+  const zoomAlvo = zoomDaCena ?? (chute ? 1.8 : perigo ? 1.65 : pertoDoGol ? 1.42 : 1.25);
   return {
     cx: e.cx + (bx - e.cx) * k,
     cy: e.cy + (by - e.cy) * k,
