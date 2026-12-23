@@ -122,7 +122,7 @@ export function distanciaDaMao(lateral: number, z: number): number {
 
 /** O gesto pela posição da bola: no corpo, no alto, rasteira ou longe (o mergulho). */
 export function gestoDaDefesa(lateral: number, z: number): GestoDoGoleiro {
-  if (lateral >= 0.85) return "mergulho";
+  if (lateral >= 0.5) return "mergulho";
   if (z > 1.75) return "espalma";
   if (z < 0.45) return "rasteira";
   return "agarra";
@@ -157,7 +157,7 @@ export function lugarDoGoleiro(
   const dy = bola.y - meioY;
   const d = Math.hypot(dx, dy);
   const ousadia = 0.7 + 0.6 * (saida / 100);
-  let frente = Math.min(5, 0.7 + 0.13 * d) * ousadia;
+  let frente = Math.min(5, 0.6 + 0.11 * d) * ousadia;
   if (sozinho && d < 24) frente = Math.max(frente, Math.min(9, (24 - d) * 0.55 + 2) * ousadia);
   frente = Math.min(frente, Math.max(0.5, d - 2.2));
   return {
@@ -165,3 +165,20 @@ export function lugarDoGoleiro(
     y: meioY + Math.max(-meiaBoca, Math.min(meiaBoca, (dy / d) * frente)),
   };
 }
+
+/**
+ * Onde o goleiro espera a falta perto da área: um passo à frente da linha, cobrindo o canto que a
+ * barreira não cobre. Quem se coloca mal erra a conta: fica adiantado (e toma por cobertura) e vai
+ * demais para o canto dele, deixando aberto o da barreira.
+ */
+export function lugarDoGoleiroNaFalta(bola: Vetor, meioY: number, colocacao: number): Vetor {
+  const d = Math.hypot(bola.x, bola.y - meioY);
+  const erra = Math.max(0, (75 - colocacao) / 75);
+  return {
+    x: 0.5 + 0.03 * Math.min(36, d) + 2.6 * erra,
+    y: meioY - ladoDaBarreira(bola, meioY) * (0.6 + 1.3 * erra),
+  };
+}
+
+/** O lado do gol que a barreira cobre: o da trave mais perto da bola. */
+export const ladoDaBarreira = (bola: Vetor, meioY: number): 1 | -1 => (bola.y < meioY ? -1 : 1);

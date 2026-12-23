@@ -24,6 +24,8 @@ export interface PoseDoGesto {
    * visto de frente: a tela gira esse desenho até ele apontar para onde o goleiro se joga.
    */
   plano?: -1 | 1;
+  /** De 0 a 1, no voo: quanto a mão já foi para o ponto do toque. */
+  mao?: number;
   gesto: GestoTR;
 }
 
@@ -119,12 +121,21 @@ function arco(t: number, toque: number, subida: number, descida: number): number
   return f >= 1 ? 0 : 1 - f * f;
 }
 
+const suave = (n: number) => {
+  const f = Math.max(0, Math.min(1, n));
+  return f * f * (3 - 2 * f);
+};
+
 /** A que altura a cabeça de um jogador de pé alcança a bola (m). */
 const CABECA = 1.65;
 
 const limita = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
 
-/** A pose do gesto no instante `t`. `x`, `y`: onde o jogador está; `campo`: ângulo do meio-campo. */
+/**
+ * A pose do gesto no instante `t`. `x`, `y`: onde o jogador está; `campo`: ângulo do meio-campo;
+ * `bola`: onde ela está agora (o goleiro que se prepara olha para ela, não para onde vai tocar nela,
+ * que pode estar ao lado ou atrás dele).
+ */
 export function poseDoGesto(
   g: GestoTR,
   t: number,
@@ -132,9 +143,14 @@ export function poseDoGesto(
   y: number,
   campo: number,
   outro?: { x: number; y: number },
+  bola?: readonly [number, number],
 ): PoseDoGesto {
   const paraPonto = Math.atan2(g.y - y, g.x - x);
-  if (DO_GOLEIRO.has(g.tipo)) return poseDoGoleiro(g, t, campo, paraPonto, outro, { x, y });
+  if (DO_GOLEIRO.has(g.tipo)) {
+    const longe = bola && Math.hypot(bola[0] - x, bola[1] - y) > 2;
+    const olhar = longe ? Math.atan2(bola[1] - y, bola[0] - x) : campo;
+    return poseDoGoleiro(g, t, campo, olhar, outro, { x, y });
+  }
   const k = TEMPO[g.tipo]!;
   const prog =
     t < g.t
@@ -166,7 +182,7 @@ function poseDoGoleiro(
   g: GestoTR,
   t: number,
   campo: number,
-  paraPonto: number,
+  olhar: number,
   outro: { x: number; y: number } | undefined,
   eu: { x: number; y: number },
 ): PoseDoGesto {
@@ -179,7 +195,7 @@ function poseDoGoleiro(
   // Antes de saltar: flexionado, de frente para a bola, e em passos de lado se tem tempo.
   if (t < salta)
     return t < desde || !g.lado
-      ? { ...base, anim: "gMergulhoEsq", prog: 0.1, angulo: paraPonto }
+      ? { ...base, anim: "gMergulhoEsq", prog: 0.1, angulo: olhar }
       : { ...base, anim: "gLateral", prog: ((t - desde) / 0.34) % 1, angulo: campo };
   const paraOLado = g.lado ? (g.lado * Math.PI) / 2 : campo;
   // Sem a bola nas mãos, cai e já começa a levantar (os quadros do chão da folha têm a bola): o
@@ -210,6 +226,7 @@ function poseDoGoleiro(
   if (caiu && g.lado)
     return {
       ...base,
+      mao: t < g.t ? suave((t - salta) / Math.max(0.08, g.t - salta)) : 1 - suave((t - g.t) / 0.45),
       anim: voa ? "gMergulhoEsq" : "gRasteira",
       plano: g.lado,
       angulo: campo,
@@ -226,6 +243,6 @@ function poseDoGoleiro(
     saida: "gSaida",
   };
   const deFrente = g.tipo === "agarra" || g.tipo === "espalma" || voa;
-  const angulo = outro ? Math.atan2(outro.y - eu.y, outro.x - eu.x) : deFrente ? campo : paraPonto;
+  const angulo = outro ? Math.atan2(outro.y - eu.y, outro.x - eu.x) : deFrente ? campo : olhar;
   return { ...base, anim: anims[g.tipo]!, prog, angulo, dz };
 }

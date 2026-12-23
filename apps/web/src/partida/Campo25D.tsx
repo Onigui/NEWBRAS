@@ -328,6 +328,8 @@ interface Pose {
   dz?: number;
   /** Corpo estendido na linha do gol, para este lado do campo (o voo do goleiro). */
   plano?: -1 | 1;
+  /** No voo: o ponto do toque e quanto a mão já foi até ele (0 a 1); `falta`: a mão não chega. */
+  alvo?: { x: number; y: number; z: number; quanto: number; falta: boolean };
 }
 
 interface Acao {
@@ -348,6 +350,25 @@ interface Acao {
 const SUBIDA_NA_FOLHA = -0.42;
 /** O corpo recua um pouco para as mãos (e não o peito) caírem na bola. */
 const RECUO_NO_VOO = 0.25;
+/** Onde está a mão da frente (ou a bola nela) em cada quadro da folha de frente (m, dos pés). */
+const MAO_NA_FOLHA: Readonly<Record<string, readonly (readonly [number, number])[]>> = {
+  gMergulhoEsq: [
+    [0.45, 0.75],
+    [0.8, 0.8],
+    [0.95, 1.0],
+    [0.73, 0.94],
+    [0.73, 0.94],
+  ],
+  gRasteira: [
+    [0.45, 0.75],
+    [0.75, 0.35],
+    [0.72, 0.18],
+    [0.72, 0.18],
+    [0.72, 0.18],
+  ],
+};
+/** A mão que não chega fica a isso da bola (m). */
+const FALTOU = 0.45;
 
 /** O goleiro está dentro da área dele (onde pode usar as mãos). */
 const naAreaDoGoleiro = (f: { x: number; y: number }) =>
@@ -438,7 +459,7 @@ class Animador {
     bola: readonly [number, number],
   ) {
     const { anterior, atual, altura } = props;
-    this.maos = !!atual.maos;
+    this.maos = !!donoNaTela(props).maos;
     const porId = new Map(figuras.map((f) => [f.i, f]));
     for (const f of figuras) this.posicoes.set(f.i, f);
     this.figuras = figuras;
@@ -831,7 +852,7 @@ class Animador {
       };
     }
     const p =
-      (emAcao ? null : this.poseDoLance(f, folha)) ?? this.poseNormal(agora, f, bola, folha);
+      (emAcao ? null : this.poseDoLance(f, folha, bola)) ?? this.poseNormal(agora, f, bola, folha);
     p.angulo = this.virar(f.i, p.angulo, agora);
     return ox || oy ? { ...p, dx: p.dx + ox, dy: p.dy + oy } : p;
   }
@@ -850,12 +871,16 @@ class Animador {
   }
 
   /** O gesto do motor em tempo real neste instante (o chute, a cabeçada, o voo do goleiro). */
-  private poseDoLance(f: Figura, folha: FolhaPintada | null): Pose | null {
+  private poseDoLance(
+    f: Figura,
+    folha: FolhaPintada | null,
+    bola: readonly [number, number],
+  ): Pose | null {
     if (this.instante === null) return null;
     const g = gestoAgora(this.gestos, f.i, this.instante);
     if (!g) return null;
     const outro = g.outro !== undefined ? this.posicoes.get(g.outro) : undefined;
-    const p = poseDoGesto(g, this.instante, f.x, f.y, f.x < MEIO_X ? 0 : Math.PI, outro);
+    const p = poseDoGesto(g, this.instante, f.x, f.y, f.x < MEIO_X ? 0 : Math.PI, outro, bola);
     const a = folha?.anims[p.anim];
     const quadro = a ? Math.min(a.quadros - 1, Math.floor(p.prog * a.quadros)) : 0;
     // O corpo vai até a bola (ou até o adversário) para o toque acontecer nela, e volta.
@@ -882,6 +907,9 @@ class Animador {
       dy,
       dz: p.dz,
       ...(p.plano ? { plano: p.plano } : {}),
+      ...(p.mao
+        ? { alvo: { x: g.x, y: g.y, z: g.z, quanto: p.mao, falta: g.toca === false } }
+        : {}),
     };
   }
 
@@ -1037,6 +1065,20 @@ function corDeGoleiro(evitar: readonly string[], outra?: string): string {
 }
 
 /** O jogador com o sprite: sombra, o anel de quem tem a bola e o quadro da animação. */
+/**
+ * Quem está com a bola neste instante, entre os dois quadros: só depois de tocar nela. (O quadro que
+ * vem já tem o dono novo, e a bola pulava para o corpo do goleiro antes de ele a pegar.)
+ */
+function donoNaTela({ anterior, atual, fracao, gestos }: Props): Instantaneo {
+  if (anterior.tr === undefined || atual.tr === undefined || atual.dono === anterior.dono)
+    return atual;
+  const t = anterior.tr + (atual.tr - anterior.tr) * fracao;
+  const toque = gestos?.findLast(
+    (g) => g.i === atual.dono && g.toca !== false && g.t > anterior.tr! && g.t <= atual.tr!,
+  );
+  return (toque ? t >= toque.t : fracao >= 0.5) ? atual : anterior;
+}
+
 function desenharSprite(
   ctx: CanvasRenderingContext2D,
   proj: Proj,
@@ -1079,10 +1121,26 @@ function desenharSprite(
     // Gira em volta do quadril até o corpo apontar para onde ele se joga.
     const metro = (pxPorMetro / p.prof) * t;
     const inclina = Math.atan2(ponta.y - p.y, Math.abs(ponta.x - p.x));
-    const giro = Math.max(-0.35, Math.min(0.95, (inclina - SUBIDA_NA_FOLHA) * 0.72));
+    const todo = Math.max(-0.7, Math.min(0.95, (inclina - SUBIDA_NA_FOLHA) * 0.72));
+    const giro = pose.quadro >= 2 ? todo : todo * 0.6;
+    const lado = ponta.x < p.x ? -1 : 1;
+    // A mão vai até a bola: a folha tem um só voo, e a bola passa mais alta, mais baixa ou mais
+    // perto do que ele.
+    const mao = MAO_NA_FOLHA[pose.anim]?.[pose.quadro];
+    const bola = pose.alvo ? proj(pose.alvo.x, pose.alvo.y, pose.alvo.z) : null;
+    if (pose.alvo && mao && bola) {
+      const mx = mao[0] * metro;
+      const my = (0.55 - mao[1]) * metro;
+      const vx = bola.x - noAr.x - lado * (mx * Math.cos(giro) - my * Math.sin(giro));
+      const vy = bola.y - noAr.y + 0.55 * metro - (mx * Math.sin(giro) + my * Math.cos(giro));
+      const d = Math.hypot(vx, vy);
+      const anda = Math.min(1.3 * metro, d - (pose.alvo.falta ? FALTOU * metro : 0));
+      if (d > 0 && anda > 0)
+        ctx.translate((vx / d) * anda * pose.alvo.quanto, (vy / d) * anda * pose.alvo.quanto);
+    }
     ctx.translate(0, -0.55 * metro);
-    ctx.scale(ponta.x < p.x ? -1 : 1, 1);
-    ctx.rotate(pose.quadro >= 2 ? giro : giro * 0.6);
+    ctx.scale(lado, 1);
+    ctx.rotate(giro);
     ctx.translate(0, 0.55 * metro);
   } else if (q.espelhar) ctx.scale(-1, 1);
   ctx.drawImage(
@@ -1259,6 +1317,7 @@ function desenhar(
     anterior.tr !== undefined && atual.tr !== undefined
       ? Math.max(0.03, atual.tr - anterior.tr)
       : 1;
+  const naTela = donoNaTela(props);
   const mistura = (i: number) => {
     const a = anterior.posicoes[i] ?? NaN;
     const b = atual.posicoes[i] ?? NaN;
@@ -1306,7 +1365,7 @@ function desenhar(
       prof: p.prof,
       lado: i < porTime ? "casa" : "fora",
       goleiro: i === 0 || i === porTime,
-      comBola: atual.dono === i,
+      comBola: naTela.dono === i,
       vx: Number.isNaN(vx) ? 0 : vx / dt,
       vy: Number.isNaN(vy) ? 0 : vy / dt,
     });
@@ -1396,7 +1455,7 @@ function desenhar(
       });
   }
   // Com o goleiro segurando na área, a bola fica nas mãos dele (na altura do peito), não no pé.
-  const goleiroComBola = atual.maos
+  const goleiroComBola = naTela.maos
     ? figuras.find((f) => f.goleiro && f.comBola && naAreaDoGoleiro(f))
     : undefined;
   const [bolaXv, bolaYv, alturaV] = goleiroComBola
