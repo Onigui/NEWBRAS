@@ -506,8 +506,8 @@ describe("motor em tempo real: cada especialidade muda o lance", () => {
       ["cobradorDeFalta", longe, "falta"],
     ];
     for (const [e, ponto, tipo, preparar] of casos)
-      expect(noAlvo(nivel3(e), ponto, tipo, preparar), e).toBeGreaterThan(
-        noAlvo(sem(e), ponto, tipo, preparar) + 0.01,
+      expect(noAlvo(nivel3(e), ponto, tipo, preparar, 8000), e).toBeGreaterThan(
+        noAlvo(sem(e), ponto, tipo, preparar, 8000) + 0.01,
       );
     // A bomba também sai mais forte.
     expect(forcaDoChute(nivel3("bomba"), "jogo", 25)).toBeGreaterThan(

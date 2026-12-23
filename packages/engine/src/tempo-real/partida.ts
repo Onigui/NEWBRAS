@@ -576,19 +576,19 @@ export const CALIBRAGEM = {
   /** Quanto vale, no último terço, o passe para quem está aberto. */
   abrirOJogo: 0.35,
   /** Chance de o chute bloqueado ir para escanteio. */
-  escanteioNoBloqueio: 0.65,
+  escanteioNoBloqueio: 0.85,
   /** Chance de a bola espalmada pelo goleiro ir para escanteio. */
-  escanteioNaEspalmada: 0.65,
+  escanteioNaEspalmada: 0.85,
   /** Chance de o corte de cabeça perto da linha de fundo desviar para escanteio. */
-  escanteioNoCorte: 0.6,
+  escanteioNoCorte: 0.85,
   /** Facilidade de dominar a bola (somada à disputa entre controle e força da bola). */
   dominio: 2,
   /** Quanto o passe em profundidade é evitado por quem não gosta de arriscar. */
   riscoDaProfundidade: 0.08,
   /** Multiplica a chance de o goleiro encaixar (o resto ele espalma). */
-  encaixe: 1,
+  encaixe: 0.85,
   /** Chance de a bola desarmada perto da própria linha de fundo sair para escanteio. */
-  escanteioNoDesarme: 0.55,
+  escanteioNoDesarme: 0.75,
   /** Segundos de vantagem de quem corre na bola em profundidade (sai antes, a zaga reage). */
   largadaNaProfundidade: 0.7,
   /** Multiplica o alcance do mergulho do goleiro. */
@@ -597,8 +597,8 @@ export const CALIBRAGEM = {
   bracoDoGoleiro: 0.75,
   /**
    * Firmeza das mãos quando o goleiro chega na bola (base da disputa). Com o goleiro que se joga
-   * (23/12), quem decide é se ele chega: 1,6 dá uns 2,8 gols por jogo, com 25% de aproveitamento
-   * dentro da área e 5% de longe.
+   * (23/12), quem decide é se ele chega: 1,6 dá uns 2,8 gols por jogo, com uns 20% de aproveitamento
+   * dentro da área e 8% de longe.
    */
   defesa: 1.6,
   /** Chance de o chute resvalar em quem estava no caminho e não travou. */
@@ -4432,7 +4432,7 @@ export class PartidaTempoReal {
       this.d("corte-na-area");
       this.ultimoToque = j.lado;
       this.ultimoJogador = j.i;
-      if (this.rng.chance(0.65)) {
+      if (this.rng.chance(0.8)) {
         const ataca = this.outro(j.lado);
         this.times[ataca].est.escanteios++;
         this.evento("escanteio", ataca);
