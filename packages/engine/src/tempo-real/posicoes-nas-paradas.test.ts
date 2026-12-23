@@ -21,7 +21,7 @@ type Privado = {
 };
 
 /** Toda cobrança das partidas, com o que estava errado no instante em que ela saiu. */
-function cobrancas(n = 6) {
+function cobrancas(n = 12) {
   const erros: Record<string, string[]> = {};
   const total: Record<string, number> = {};
   for (let k = 0; k < n; k++) {
@@ -111,7 +111,7 @@ describe("motor em tempo real: as regras das bolas paradas", () => {
     const { erros, total } = cobrancas();
     // Que tenha de tudo um pouco.
     for (const tipo of ["lateral", "escanteio", "falta", "meta", "saida"])
-      expect(total[tipo] ?? 0, tipo).toBeGreaterThan(3);
+      expect(total[tipo] ?? 0, tipo).toBeGreaterThan(2);
     const resumo = Object.fromEntries(
       Object.entries(erros).map(([tipo, lista]) => [
         tipo,

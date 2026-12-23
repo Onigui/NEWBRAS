@@ -101,7 +101,7 @@ describe("motor em tempo real: a partida oficial (o que o jogo usa)", () => {
     }
     expect(pen).toBeGreaterThan(0);
     expect(pro).toBeGreaterThan(0);
-  });
+  }, 120_000);
 
   it("troca pedida entra na parada e vira lance de substituição (quem sai, quem entra)", () => {
     const p = new PartidaTR(opcoes("troca"));

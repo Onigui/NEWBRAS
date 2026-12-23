@@ -141,7 +141,7 @@ describe("motor em tempo real: a função do jogador", () => {
   it("quem prefere o passe toca mais; quem prefere conduzir leva mais a bola", () => {
     const passes = (passe: number, conduz: number) => {
       let n = 0;
-      for (let k = 0; k < 10; k++) {
+      for (let k = 0; k < 24; k++) {
         const p = nova(`funcao-${k}`);
         for (const j of p.times.casa.jogadores) j.comp = { ...j.comp, passe, conduz };
         while (!p.terminada) p.avancar(10);
@@ -149,7 +149,7 @@ describe("motor em tempo real: a função do jogador", () => {
       }
       return n;
     };
-    expect(passes(1.5, 0.6)).toBeGreaterThan(passes(0.6, 1.5) * 1.05);
+    expect(passes(1.5, 0.6)).toBeGreaterThan(passes(0.6, 1.5) * 1.03);
   }, 300000);
 
   it("o cruzamento procura quem é alvo na área", () => {

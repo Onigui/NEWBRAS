@@ -1077,7 +1077,8 @@ function Vista25D({
   // Perigo: lance com placa ("GOL!", defesa) ou a bola voando no lance congelado perto do gol.
   const bx = exibicao.atual.bola[0];
   const voando = exibicao.atual === exibicao.anterior && exibicao.atual.dono === null;
-  const perigo = !!exibicao.destaque || (voando && (bx < 24 || bx > 81));
+  // No motor em tempo real o jogo é contínuo: a câmera chega perto sempre que a bola ronda a área.
+  const perigo = !!exibicao.destaque || ((voando || !!exibicao.gestos) && (bx < 24 || bx > 81));
   const botao = (ativo: boolean) =>
     `rounded px-2 py-0.5 text-xs font-bold ${ativo ? "bg-canarinho text-placar" : "bg-placar/80 text-suave hover:text-giz"}`;
   return (
@@ -1087,6 +1088,8 @@ function Vista25D({
         atual={exibicao.atual}
         fracao={exibicao.fracao}
         altura={exibicao.altura}
+        {...(exibicao.bola ? { bola: exibicao.bola } : {})}
+        {...(exibicao.gestos ? { gestos: exibicao.gestos } : {})}
         lance={exibicao.lance}
         cores={cores}
         numeros={numeros}

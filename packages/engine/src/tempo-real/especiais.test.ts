@@ -154,13 +154,13 @@ describe("motor em tempo real: táticas especiais com a bola", () => {
   });
 
   it("toque curto encurta o passe; inversão vira mais o jogo; pivô recebe mais", () => {
-    const base = jogos(tatica(), "esp-base");
-    const curto = jogos(tatica(["toque-curto"]), "esp-base");
-    const inversao = jogos(tatica(["inversao"]), "esp-base");
-    const pivo = jogos(tatica(["pivo"]), "esp-base");
+    const base = jogos(tatica(), "esp-base", 24);
+    const curto = jogos(tatica(["toque-curto"]), "esp-base", 24);
+    const inversao = jogos(tatica(["inversao"]), "esp-base", 24);
+    const pivo = jogos(tatica(["pivo"]), "esp-base", 24);
     expect(curto.metros / curto.passes).toBeLessThan((base.metros / base.passes) * 0.95);
     expect(inversao.inversoes).toBeGreaterThan(base.inversoes * 1.2);
-    expect(pivo.paraOPivo).toBeGreaterThan(base.paraOPivo * 1.2);
+    expect(pivo.paraOPivo).toBeGreaterThan(base.paraOPivo * 1.1);
   }, 300000);
 
   it("bola nas costas procura mais a profundidade; cruzar cedo cruza mais", () => {

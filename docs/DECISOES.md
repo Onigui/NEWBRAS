@@ -4202,3 +4202,42 @@ A liga profissional da Oceania segue sem fase, por decisão de 10/12: cabe num p
 - Fica no computador do dono (`Downloads/newbras-ia/trailer`), junto com a receita da montagem, e não no repositório.
 - A versão em inglês espera a tradução do jogo (16e), porque as telas aparecem no vídeo.
 - Na página da Steam, o uso de IA nas cenas e na trilha precisa ser declarado.
+
+## Partida viva (23/12/2026)
+
+**Queixa do dono ao ver o trailer:** em todas as cenas o goleiro falhava (defendia de costas, ficava olhando o rebote, soltava a bola no pé do atacante, nem tentava pular), na disputa pelo alto ninguém saltava, e o jogo parecia "cru, morto, sem vida". O trailer v1 está descartado.
+
+**O que era:**
+
+- As animações de chute, cabeçada e defesa só disparavam no motor antigo, por lances. No motor em tempo real nunca apareciam.
+- A velocidade era medida por quadro, e não por segundo: ninguém corria, todos deslizavam em pose de quem anda.
+- As janelas dos lances ainda usavam a conta do motor antigo: a defesa era um relance de 1 segundo e o jogo já acelerava.
+- No motor, a defesa que falhava deixava a bola atravessar um goleiro parado, ele não reagia ao rebote e repunha a bola perto de adversário.
+
+**Como ficou no motor (1.8.0):**
+
+- **Goleiro (`goleiro.ts`):** lê o chute, reage, se joga para o lado da bola, cai e levanta. O reflexo dá o tempo de reação, a elasticidade o alcance, a colocação o quanto já está no lugar, o encaixe se segura ou espalma. No chão, ele só alcança o que passa em cima dele. Sai nos cruzamentos e nos pés do atacante conforme a nota de saída.
+- **Reposição segura:** não sai bola curta com adversário no caminho nem em cima de quem recebe. Quem está ao lado do companheiro que tocou deixa a bola passar.
+- **Falta perto da área (pedido do dono em 23/12):** o goleiro espera perto da linha (antes ficava uns 4 m à frente), no canto que a barreira não cobre, e a barreira cobre a trave mais perto. A nota de colocação vale: quem se coloca mal fica adiantado e torto, e toma por cobertura.
+- **Rebote:** quem está perto corre para a sobra, e o goleiro pode defender duas vezes.
+- **Bola que sai** segue até as placas; o corte para escanteio aparece saindo pela linha de fundo (antes ela surgia direto na bandeirinha).
+- Chute de muito longe perdeu força de gol: de fora de 20 m, um em cada doze entra.
+
+**Como ficou na tela:**
+
+- O motor avisa cada toque na bola com a hora e o ponto exatos (`gestos`), e roda meio segundo à frente da tela. Assim a perna arma antes do chute, os dois sobem antes da bola na disputa, e o goleiro voa antes de ela chegar (`gestos25d.ts`).
+- A mão do goleiro encontra a bola, e ela só passa a ser dele depois do toque.
+- A câmera fica mais perto dos jogadores e, no chute, corre para mostrar a bola e o goleiro juntos.
+
+**O nível de cada um continua mandando (pergunta do dono, medido em 160 partidas por tabela, trocando só a nota):**
+
+| Nota | Goleiro: chutes no gol que defende | Finalizador: chutes que viram gol |
+| ---- | ---------------------------------- | --------------------------------- |
+| 50   | 46%                                | 12%                               |
+| 65   | 63%                                | 12%                               |
+| 80   | 68%                                | 17%                               |
+| 95   | 80%                                | 22%                               |
+
+**Testes novos (`vida.test.ts` e `gestos25d.test.ts`):** o goleiro nunca pula para o lado contrário da bola e reage aos chutes no gol; na disputa os dois sobem; o melhor goleiro defende mais e o melhor finalizador converte mais; a posição na falta; a câmera mostra bola e goleiro na defesa; ninguém dá tranco.
+
+**Ordem (a confirmar com o dono):** o modo história (17i) antes do trailer novo e da página da Steam, porque é um dos pontos fortes e o trailer v1 não o mostrava por ele ainda não existir.

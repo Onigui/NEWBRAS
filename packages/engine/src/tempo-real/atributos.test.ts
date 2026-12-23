@@ -462,8 +462,8 @@ describe("motor em tempo real: cada sub-atributo muda o lance", () => {
       p.avancar(3);
       const g = p.times.fora.jogadores.find((o) => o.goleiro)!;
       comNota(g, "saida", nota);
-      // A casa com a bola parada perto da área deles.
-      p.apitar("falta", "casa", priv(p).q("casa", { x: 80, y: MEIO_Y + 10 }));
+      // A casa com a bola parada na lateral da área deles (sem barreira: na falta ele fica perto da linha).
+      p.apitar("indireto", "casa", priv(p).q("casa", { x: 80, y: MEIO_Y + 10 }));
       p.avancar(2.5);
       return Math.abs(priv(p).q("fora", g.corpo.pos).x);
     };
@@ -506,8 +506,8 @@ describe("motor em tempo real: cada especialidade muda o lance", () => {
       ["cobradorDeFalta", longe, "falta"],
     ];
     for (const [e, ponto, tipo, preparar] of casos)
-      expect(noAlvo(nivel3(e), ponto, tipo, preparar), e).toBeGreaterThan(
-        noAlvo(sem(e), ponto, tipo, preparar) + 0.01,
+      expect(noAlvo(nivel3(e), ponto, tipo, preparar, 8000), e).toBeGreaterThan(
+        noAlvo(sem(e), ponto, tipo, preparar, 8000) + 0.01,
       );
     // A bomba também sai mais forte.
     expect(forcaDoChute(nivel3("bomba"), "jogo", 25)).toBeGreaterThan(
