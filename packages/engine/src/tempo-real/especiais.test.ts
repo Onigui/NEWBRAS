@@ -186,8 +186,8 @@ describe("motor em tempo real: táticas especiais sem a bola", () => {
     expect(alvoSemBola(zagueiro, z, INSTRUCOES_PADRAO, defesa(["impedimento"])).x).toBeGreaterThan(
       alvoSemBola(zagueiro, z, INSTRUCOES_PADRAO, defesa([])).x + 2,
     );
-    const base = jogos(tatica(), "esp-imp", 16);
-    const armada = jogos(tatica([], ["impedimento"]), "esp-imp", 16);
+    const base = jogos(tatica(), "esp-imp", 40);
+    const armada = jogos(tatica([], ["impedimento"]), "esp-imp", 40);
     expect(armada.impedimentosDeles).toBeGreaterThan(base.impedimentosDeles * 1.15);
   }, 300000);
 
@@ -205,7 +205,7 @@ describe("motor em tempo real: táticas especiais sem a bola", () => {
     const cerco = (t: Tatica) => {
       let soma = 0;
       let n = 0;
-      for (let k = 0; k < 20; k++) {
+      for (let k = 0; k < 50; k++) {
         const p = partida(`esp-dobra-${k}`, t);
         let donoAntes: number | null = null;
         let vigiado: { j: Jogador; ate: number } | null = null;

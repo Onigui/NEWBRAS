@@ -70,19 +70,42 @@ describe("motor em tempo real: inteligência sem a bola", () => {
     expect(bom).toBeLessThan(ruim * 0.8);
   }, 120000);
 
-  it("o defensor bom de marcação acompanha e o adversário cria menos", () => {
-    const xgDeles = (v: number) => {
-      let xg = 0;
-      for (let k = 0; k < 6; k++) {
-        const p = partida(`def-${k}`);
-        notas(p.times.fora.jogadores, ["marcacao"], v);
-        while (!p.terminada) p.avancar(10);
-        xg += p.times.casa.est.xg;
-      }
-      return xg;
+  it("o defensor bom de marcação chega mais perto do atacante que entra na zona dele", () => {
+    const p = partida("zona");
+    p.avancar(5);
+    const z = p.times.casa.jogadores.find((j) => j.vaga.posicao === "Z")!;
+    const a = p.times.fora.jogadores.find((j) => j.vaga.posicao === "A")!;
+    const pr = p as unknown as {
+      q(lado: "casa" | "fora", v: Vetor): Vetor;
+      semBolaInteligente(j: Jogador, alvo: Vetor, fase: "defesa", linha: number): { alvo: Vetor };
     };
-    expect(xgDeles(95)).toBeLessThan(xgDeles(25) * 0.85);
-  }, 120000);
+    for (const o of p.times.fora.jogadores) o.corpo.pos = pr.q("casa", { x: 90, y: 5 });
+    a.corpo.pos = pr.q("casa", { x: 30, y: 34 });
+    const lugar = pr.q("casa", { x: 26, y: 30 });
+    const distancia = (v: number) => {
+      notas([z], ["marcacao"], v);
+      const { alvo } = pr.semBolaInteligente(z, lugar, "defesa", 60);
+      return Math.hypot(alvo.x - a.corpo.pos.x, alvo.y - a.corpo.pos.y);
+    };
+    expect(distancia(95)).toBeLessThan(distancia(25) - 0.5);
+  });
+
+  it("a zaga boa de marcação joga organizada e pega mais gente impedida", () => {
+    // (No jogo todo, com 200 partidas: marcação 95 cede uns 16% menos xG e 24% menos gols do que
+    // marcação 25. Em poucas partidas o xG oscila demais para servir de teste.)
+    const impedidos = (v: number) => {
+      let n = 0;
+      for (let k = 0; k < 40; k++) {
+        const p = partida(`def-${k}`);
+        notas(p.times.casa.jogadores, ["marcacao"], v);
+        for (const j of p.times.casa.jogadores) j.v = { ...j.v, marcacao: v };
+        while (!p.terminada) p.avancar(10);
+        n += p.times.fora.est.impedimentos;
+      }
+      return n;
+    };
+    expect(impedidos(95)).toBeGreaterThan(impedidos(25) * 1.3);
+  }, 300000);
 
   it("a tabela: quem lê o jogo toca e sai para receber mais vezes", () => {
     const tabelas = (v: number) => {

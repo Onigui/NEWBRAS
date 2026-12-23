@@ -56,9 +56,12 @@ export interface Corpo {
  */
 export const ESCALA_DO_RELOGIO = 9;
 
-/** Quanto a energia pesa na velocidade máxima e na aceleração (cansado de tudo: 80% e 75%). */
+/**
+ * Quanto a energia pesa na velocidade máxima e na aceleração. Até 40% de energia a queda é suave;
+ * abaixo disso o jogador está esgotado e cai de vez (sem energia nenhuma: 65% e 75%).
+ */
 export const fatorDoCansaco = (energia = 1) => ({
-  velocidade: 0.8 + 0.2 * energia,
+  velocidade: 0.8 + 0.2 * energia - 0.15 * Math.max(0, 1 - energia / 0.4),
   aceleracao: 0.75 + 0.25 * energia,
   /**
    * A técnica do cansado: abaixo de 60% de energia, o passe, o domínio, o drible e o desarme
