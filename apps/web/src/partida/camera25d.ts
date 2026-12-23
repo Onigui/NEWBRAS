@@ -104,13 +104,15 @@ export function seguir(
   dt: number,
   /** Nas cenas (entrada, fim), a aproximação vem da cena. */
   zoomDaCena?: number,
+  /** Chute no gol: a câmera corre para mostrar a bola e o goleiro juntos. */
+  chute = false,
 ): EstadoDaCamera {
   const [bx, by] = bola;
   if (Number.isNaN(bx) || Number.isNaN(by)) return e;
-  const k = 1 - Math.exp(-dt / 450);
-  const kZoom = 1 - Math.exp(-dt / 700);
+  const k = 1 - Math.exp(-dt / (chute ? 210 : 420));
+  const kZoom = 1 - Math.exp(-dt / (chute ? 450 : 700));
   const pertoDoGol = bx < 24 || bx > COMPRIMENTO - 24;
-  const zoomAlvo = zoomDaCena ?? (perigo ? 1.45 : pertoDoGol ? 1.18 : 1);
+  const zoomAlvo = zoomDaCena ?? (chute ? 1.6 : perigo ? 1.45 : pertoDoGol ? 1.18 : 1);
   return {
     cx: e.cx + (bx - e.cx) * k,
     cy: e.cy + (by - e.cy) * k,
@@ -120,6 +122,24 @@ export function seguir(
 
 /** Abaixo disso (metros da lateral de perto), a câmera de TV ajusta o olhar para o canto. */
 const PERTO_DA_LATERAL = 16;
+
+/**
+ * Para onde a câmera olha com a bola em jogo: um pouco à frente dela, no sentido em que ela vai. No
+ * chute (ou cabeçada) no gol e na defesa, entre a bola e o gol, para o goleiro estar na tela antes
+ * de a bola chegar (antes ela seguia só a bola, chegava atrasada e a defesa saía do quadro).
+ */
+export function focoDaCamera(
+  bola: readonly [number, number],
+  velocidade: readonly [number, number],
+  gol: readonly [number, number] | null,
+): [number, number] {
+  if (gol) return [bola[0] + (gol[0] - bola[0]) * 0.65, bola[1] + (gol[1] - bola[1]) * 0.5];
+  const adiante = (v: number) => limitar(v * 0.35, -6, 6);
+  return [
+    limitar(bola[0] + adiante(velocidade[0]), 0, COMPRIMENTO),
+    limitar(bola[1] + adiante(velocidade[1]) * 0.6, 0, LARGURA),
+  ];
+}
 
 /** A câmera de cada modo, a partir do estado suavizado. */
 export function cameraDoModo(modo: ModoDaCamera, e: EstadoDaCamera): Camera {
@@ -137,7 +157,7 @@ export function cameraDoModo(modo: ModoDaCamera, e: EstadoDaCamera): Camera {
   // (a mais perto da câmera) o campo visível é mais estreito: a câmera desce o olhar e chega mais
   // perto do canto, para quem bate o escanteio ou cobra o lateral aparecer inteiro.
   const perto = limitar((PERTO_DA_LATERAL - e.cy) / PERTO_DA_LATERAL, 0, 1);
-  const margem = 18 - 16 * perto;
+  const margem = 10 - 8 * perto;
   const cx = limitar(e.cx, margem, COMPRIMENTO - margem);
   return {
     pos: { x: cx, y: -24, z: 21 },

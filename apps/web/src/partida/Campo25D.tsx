@@ -17,8 +17,9 @@ import {
   type EstadoDaCamera,
   type ModoDaCamera,
   type NaTela,
+  focoDaCamera,
 } from "./camera25d";
-import type { Evento } from "@newbras/engine";
+import type { Evento, GestoTR } from "@newbras/engine";
 import {
   ARBITROS,
   DURACAO_DA_CENA,
@@ -27,6 +28,7 @@ import {
   type TipoDeCena,
 } from "./cenas25d";
 import { umaBolaSo } from "./bolaNoSprite";
+import { duracaoDoGesto, gestoAgora, golNoLance, poseDoGesto } from "./gestos25d";
 import { Chao, NO_CHAO, opacidadeAoSurgir, saltou, VOLTA_CORRENDO } from "./chao25d";
 import { jeitoDeAndar, passoDoMovimento } from "./movimento25d";
 import { agendar } from "./sincronia25d";
@@ -47,6 +49,10 @@ interface Props {
   anterior: Instantaneo;
   atual: Instantaneo;
   fracao: number;
+  /** Onde a bola está agora (motor em tempo real); sem isso, no meio dos dois quadros. */
+  bola?: readonly [number, number];
+  /** Os gestos do motor em tempo real: quem toca na bola, onde e em que instante. */
+  gestos?: readonly GestoTR[];
   /** Altura da bola em metros. */
   altura: number;
   /** Chute na tela: tempos e pontos da bola, para o gesto casar com ela (sincronia25d). */
@@ -318,6 +324,10 @@ interface Pose {
   /** Deslocamento do corpo no campo, em metros (mergulho, carrinho). */
   dx: number;
   dy: number;
+  /** Altura do corpo no ar, em metros (salto da cabeçada, voo do goleiro). */
+  dz?: number;
+  /** Corpo estendido na linha do gol, para este lado do campo (o voo do goleiro). */
+  plano?: -1 | 1;
 }
 
 interface Acao {
@@ -330,6 +340,14 @@ interface Acao {
   /** No chute ou cabeceio: onde está a bola (o corpo vai até ela). */
   ponto?: { x: number; y: number };
 }
+
+/**
+ * O voo do goleiro na linha do gol. A folha é vista de frente, com o corpo subindo para o lado da
+ * mão (uns 24 graus); a tela gira esse desenho até ele apontar para onde o goleiro se joga.
+ */
+const SUBIDA_NA_FOLHA = -0.42;
+/** O corpo recua um pouco para as mãos (e não o peito) caírem na bola. */
+const RECUO_NO_VOO = 0.25;
 
 /** O goleiro está dentro da área dele (onde pode usar as mãos). */
 const naAreaDoGoleiro = (f: { x: number; y: number }) =>
@@ -388,6 +406,12 @@ class Animador {
   /** Onde a bola passou na tela nos últimos instantes, com a altura (o rastro atrás dela). */
   rastro: { x: number; y: number; z: number; t: number }[] = [];
 
+  /** Motor em tempo real: o instante da ação na tela (s) e os gestos em volta dele. */
+  private instante: number | null = null;
+  private gestos: readonly GestoTR[] = [];
+  /** Para onde cada um está virado: o corpo gira, não troca de lado de uma vez. */
+  private olhar = new Map<number, { angulo: number; t: number }>();
+
   /** Guarda a bola para o rastro; um salto grande (bola reposta) apaga o que havia. */
   guardarBola(agora: number, x: number, y: number, z: number) {
     if (Number.isNaN(x) || Number.isNaN(y)) {
@@ -419,6 +443,11 @@ class Animador {
     for (const f of figuras) this.posicoes.set(f.i, f);
     this.figuras = figuras;
     this.tamanho = Math.min(2.4, 1 / (props.escala ?? 1));
+    this.instante =
+      anterior.tr !== undefined && atual.tr !== undefined
+        ? anterior.tr + (atual.tr - anterior.tr) * props.fracao
+        : null;
+    this.gestos = props.gestos ?? [];
     const comecar = (
       i: number,
       anim: string,
@@ -458,6 +487,24 @@ class Animador {
     }
     const anguloPara = (f: Figura, x: number, y: number) => Math.atan2(y - f.y, x - f.x);
     this.lances(props, porId, comecar, anguloPara);
+    // No motor em tempo real, cada toque na bola vem do motor com a hora certa (gestos25d); aqui
+    // ficam só as reações aos lances (queda, comemoração, lamento).
+    if (this.instante !== null) {
+      for (const f of figuras) {
+        const acao = this.acoes.get(f.i);
+        if (f.comBola && acao && /queda|caido/.test(acao.anim) && agora >= acao.inicio) {
+          this.acoes.set(f.i, {
+            anim: "levantar",
+            inicio: agora,
+            duracao: 600,
+            angulo: acao.angulo,
+          });
+          this.fila.set(f.i, []);
+        }
+      }
+      this.ultimo = atual;
+      return;
+    }
     // Quem está no chão e recebe a bola (vai cobrar a falta) levanta logo.
     for (const f of figuras) {
       const acao = this.acoes.get(f.i);
@@ -708,10 +755,21 @@ class Animador {
           const perto = !!marcou && Math.hypot(f.x - marcou.x, f.y - marcou.y) < 25;
           if (doTime && !f.goleiro && (f === marcou || perto))
             comecar(f.i, "comemorar", Math.atan2(MEIO_Y - f.y, 0));
-          else if (!doTime && (f.goleiro || Math.min(f.x, COMPRIMENTO - f.x) < 30))
+          else if (!doTime && (f.goleiro || Math.min(f.x, COMPRIMENTO - f.x) < 30)) {
             comecar(f.i, "lamentar", Math.atan2(MEIO_Y - f.y, COMPRIMENTO / 2 - f.x));
+            // Quem ainda está no chão ou no meio de um gesto termina antes de lamentar.
+            const g = this.instante === null ? null : gestoAgora(this.gestos, f.i, this.instante);
+            const acao = this.acoes.get(f.i);
+            if (g && acao)
+              acao.inicio += Math.max(0, (duracaoDoGesto(g).fim - this.instante!) * 1000);
+          }
         }
-      } else if (e.tipo === "defesa" && quem?.goleiro && !this.acoes.has(quem.i)) {
+      } else if (
+        e.tipo === "defesa" &&
+        this.instante === null &&
+        quem?.goleiro &&
+        !this.acoes.has(quem.i)
+      ) {
         // Defesa sem o goleiro ter decidido no voo: espalma ou defesa rasteira.
         comecar(
           quem.i,
@@ -772,8 +830,59 @@ class Animador {
         dy: oy,
       };
     }
-    const p = this.poseNormal(agora, f, bola, folha);
+    const p =
+      (emAcao ? null : this.poseDoLance(f, folha)) ?? this.poseNormal(agora, f, bola, folha);
+    p.angulo = this.virar(f.i, p.angulo, agora);
     return ox || oy ? { ...p, dx: p.dx + ox, dy: p.dy + oy } : p;
+  }
+
+  /** O corpo vira na direção nova em um décimo de segundo, pelo lado mais curto. */
+  private virar(i: number, angulo: number, agora: number): number {
+    const antes = this.olhar.get(i);
+    if (!antes || agora - antes.t > 400) {
+      this.olhar.set(i, { angulo, t: agora });
+      return angulo;
+    }
+    const dif = Math.atan2(Math.sin(angulo - antes.angulo), Math.cos(angulo - antes.angulo));
+    const novo = antes.angulo + dif * (1 - Math.exp(-(agora - antes.t) / 70));
+    this.olhar.set(i, { angulo: novo, t: agora });
+    return novo;
+  }
+
+  /** O gesto do motor em tempo real neste instante (o chute, a cabeçada, o voo do goleiro). */
+  private poseDoLance(f: Figura, folha: FolhaPintada | null): Pose | null {
+    if (this.instante === null) return null;
+    const g = gestoAgora(this.gestos, f.i, this.instante);
+    if (!g) return null;
+    const outro = g.outro !== undefined ? this.posicoes.get(g.outro) : undefined;
+    const p = poseDoGesto(g, this.instante, f.x, f.y, f.x < MEIO_X ? 0 : Math.PI, outro);
+    const a = folha?.anims[p.anim];
+    const quadro = a ? Math.min(a.quadros - 1, Math.floor(p.prog * a.quadros)) : 0;
+    // O corpo vai até a bola (ou até o adversário) para o toque acontecer nela, e volta.
+    let dx = 0;
+    let dy = 0;
+    const contato = CONTATO_DA_ACAO[p.anim];
+    if (contato !== undefined && p.encosta > 0) {
+      const alvo = outro ?? g;
+      const vx = alvo.x - f.x;
+      const vy = alvo.y - f.y;
+      const d = Math.hypot(vx, vy);
+      const anda = Math.min(1.2, d - contato * this.tamanho) * p.encosta;
+      if (d > 0.01 && d < 3 && anda > 0) {
+        dx = ((vx / d) * anda) / this.tamanho;
+        dy = ((vy / d) * anda) / this.tamanho;
+      }
+    }
+    if (p.plano) dy -= p.plano * RECUO_NO_VOO;
+    return {
+      anim: p.anim,
+      quadro,
+      angulo: p.angulo,
+      dx,
+      dy,
+      dz: p.dz,
+      ...(p.plano ? { plano: p.plano } : {}),
+    };
   }
 
   /** As ações que já prenderam o jogador no chão (a mesma queda não prende duas vezes). */
@@ -815,6 +924,29 @@ class Animador {
       return { anim: acao.anim, quadro, angulo: acao.angulo, dx, dy };
     }
     if (acao && agora >= acao.inicio) this.acoes.delete(f.i);
+    // O goleiro com o jogo perto do gol dele: de frente para a bola, flexionado, em passos de lado.
+    if (f.goleiro && !f.comBola && this.instante !== null) {
+      const golDele = f.x < MEIO_X ? 0 : COMPRIMENTO;
+      const v = Math.hypot(f.vx, f.vy);
+      if (Math.abs(bola[0] - golDele) < 38 && v < 4.5) {
+        const olhar = Math.atan2(bola[1] - f.y, bola[0] - f.x);
+        const lado = folha?.anims.gLateral;
+        if (v > 0.35 && lado) {
+          const antes = this.passos.get(f.i) ?? { fase: 0, t: agora };
+          const ciclo = Math.max(320, 950 / Math.max(0.8, v));
+          const fase = (antes.fase + Math.min(100, agora - antes.t) / ciclo) % 1;
+          this.passos.set(f.i, { fase, t: agora });
+          return {
+            anim: "gLateral",
+            quadro: Math.floor(fase * lado.quadros),
+            angulo: olhar,
+            dx: 0,
+            dy: 0,
+          };
+        }
+        return { anim: "gMergulhoEsq", quadro: 0, angulo: olhar, dx: 0, dy: 0 };
+      }
+    }
     // Andando ou correndo, o passo acompanha a velocidade (sem deslizar parado).
     const passo = passoDoMovimento(
       Math.hypot(f.vx, f.vy),
@@ -917,7 +1049,10 @@ function desenharSprite(
   const y = f.y + pose.dy * t;
   t *= TAMANHO_DOS_JOGADORES;
   ctx.fillStyle = "rgba(0, 0, 0, 0.32)";
-  if (elipse(ctx, proj, x + 0.3 * t, y + 0.1 * t, 0.5 * t)) ctx.fill();
+  const alto = (pose.dz ?? 0) * t;
+  // No ar, a sombra fica no chão, menor e mais longe do corpo.
+  const encolhe = 1 - 0.3 * Math.min(1, alto);
+  if (elipse(ctx, proj, x + (0.3 + 0.25 * alto) * t, y + 0.1 * t, 0.5 * t * encolhe)) ctx.fill();
   if (f.comBola) {
     ctx.strokeStyle = "#f4c430";
     ctx.lineWidth = 2.5;
@@ -926,9 +1061,12 @@ function desenharSprite(
   const p = proj(x, y, 0);
   const frente = proj(x + Math.cos(pose.angulo), y + Math.sin(pose.angulo), 0);
   if (!p || !frente) return;
-  const direcao = direcaoNaTela(Math.atan2(p.y - frente.y, frente.x - p.x));
+  // Voando na linha do gol: a folha de frente, girada para onde ele se joga.
+  const ponta = pose.plano ? proj(x, y + pose.plano, 0) : null;
+  const direcao = ponta ? 0 : direcaoNaTela(Math.atan2(p.y - frente.y, frente.x - p.x));
   const q = quadroDaFolha(folha, pose.anim, direcao, pose.quadro);
   if (!q) return;
+  const noAr = alto > 0 ? (proj(x, y, alto) ?? p) : p;
   const s = (pxPorMetro / p.prof / folha.pxPorMetro) * t;
   const c = folha.celula;
   // A folha reduzida mais perto do tamanho na tela (reduzir muito de uma vez serrilha).
@@ -936,8 +1074,17 @@ function desenharSprite(
   const k = 2 ** nivel;
   ctx.save();
   ctx.imageSmoothingQuality = "high";
-  ctx.translate(p.x, p.y);
-  if (q.espelhar) ctx.scale(-1, 1);
+  ctx.translate(noAr.x, noAr.y);
+  if (ponta) {
+    // Gira em volta do quadril até o corpo apontar para onde ele se joga.
+    const metro = (pxPorMetro / p.prof) * t;
+    const inclina = Math.atan2(ponta.y - p.y, Math.abs(ponta.x - p.x));
+    const giro = Math.max(-0.35, Math.min(0.95, (inclina - SUBIDA_NA_FOLHA) * 0.72));
+    ctx.translate(0, -0.55 * metro);
+    ctx.scale(ponta.x < p.x ? -1 : 1, 1);
+    ctx.rotate(pose.quadro >= 2 ? giro : giro * 0.6);
+    ctx.translate(0, 0.55 * metro);
+  } else if (q.espelhar) ctx.scale(-1, 1);
   ctx.drawImage(
     folha.niveis[nivel]!,
     q.sx / k,
@@ -1106,6 +1253,12 @@ function desenhar(
   const porTime = atual.posicoes.length / 4;
   const figuras: Figura[] = [];
   const agora = performance.now();
+  // Quanto dura o trecho entre os dois quadros (s): no motor em tempo real, um nono de segundo. Sem
+  // isso, quem corria a 6 m/s aparecia a 0,6, e o jogador deslizava pela grama sem correr.
+  const dt =
+    anterior.tr !== undefined && atual.tr !== undefined
+      ? Math.max(0.03, atual.tr - anterior.tr)
+      : 1;
   const mistura = (i: number) => {
     const a = anterior.posicoes[i] ?? NaN;
     const b = atual.posicoes[i] ?? NaN;
@@ -1154,14 +1307,14 @@ function desenhar(
       lado: i < porTime ? "casa" : "fora",
       goleiro: i === 0 || i === porTime,
       comBola: atual.dono === i,
-      vx: Number.isNaN(vx) ? 0 : vx,
-      vy: Number.isNaN(vy) ? 0 : vy,
+      vx: Number.isNaN(vx) ? 0 : vx / dt,
+      vy: Number.isNaN(vy) ? 0 : vy / dt,
     });
   }
   const [ax, ay] = anterior.bola;
   const [bx, by] = atual.bola;
-  const bolaX = ax + (bx - ax) * fracao;
-  const bolaY = ay + (by - ay) * fracao;
+  const bolaX = props.bola?.[0] ?? ax + (bx - ax) * fracao;
+  const bolaY = props.bola?.[1] ?? ay + (by - ay) * fracao;
   if (!daCena) animador.atualizar(agora, props, figuras, [bolaX, bolaY]);
   // Uniformes: camisa e calção do time; o goleiro de cada time numa cor que não confunde.
   const gCasa = corDeGoleiro([cores.casa.fundo, cores.fora.fundo]);
@@ -1389,11 +1542,25 @@ export function Campo25D(props: Props) {
     const { anterior, atual, fracao } = p;
     const foco: [number, number] = daCena
       ? [daCena.foco[0], daCena.foco[1]]
-      : [
-          anterior.bola[0] + (atual.bola[0] - anterior.bola[0]) * fracao,
-          anterior.bola[1] + (atual.bola[1] - anterior.bola[1]) * fracao,
-        ];
-    estado.current = seguir(estado.current, foco, p.perigo, dt, daCena?.zoom);
+      : p.bola
+        ? [p.bola[0], p.bola[1]]
+        : [
+            anterior.bola[0] + (atual.bola[0] - anterior.bola[0]) * fracao,
+            anterior.bola[1] + (atual.bola[1] - anterior.bola[1]) * fracao,
+          ];
+    // No motor em tempo real a câmera sabe do chute e corre para o gol junto com ele.
+    let chute = false;
+    if (!daCena && p.gestos && anterior.tr !== undefined && atual.tr !== undefined) {
+      const gol = golNoLance(p.gestos, anterior.tr + (atual.tr - anterior.tr) * fracao);
+      const passo = Math.max(0.03, atual.tr - anterior.tr);
+      const vx = atual.bola[0] - anterior.bola[0];
+      const vy = atual.bola[1] - anterior.bola[1];
+      // Bola reposta em outro lugar não é velocidade.
+      const v: [number, number] = Math.hypot(vx, vy) > 7 ? [0, 0] : [vx / passo, vy / passo];
+      [foco[0], foco[1]] = focoDaCamera(foco, v, gol);
+      chute = gol !== null;
+    }
+    estado.current = seguir(estado.current, foco, p.perigo, dt, daCena?.zoom, chute);
     const { w, h, dpr } = tamanho.current;
     if (!w || !h) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

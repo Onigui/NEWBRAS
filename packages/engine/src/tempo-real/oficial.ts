@@ -37,7 +37,14 @@ import type {
 import { atribuicaoOtima, valorNaVaga, vagasDaEscalacao } from "../partida/escalacao";
 import { lerAdversario, taticaDaCpu } from "../partida/leitura";
 import { chave } from "@newbras/textos";
-import { PartidaTempoReal, RELOGIO, type EventoTR, type Jogador } from "./partida";
+import {
+  PartidaTempoReal,
+  RELOGIO,
+  type EventoTR,
+  type GestoTR,
+  type Jogador,
+  type QuadroTR,
+} from "./partida";
 
 const LADOS: readonly LadoCampo[] = ["casa", "fora"];
 /** O grito vale 10 minutos do relógio. */
@@ -231,19 +238,44 @@ export class PartidaTR {
     return new Map(this.doTime(lado).map((j) => [j.id, j.humor]));
   }
 
-  /** Posição dos 22 e da bola (com a altura dela), quem está com a bola e se é nas mãos. */
-  instantaneo(): Quadro & { dono: number | null; maos?: boolean; altura: number } {
-    const q = this.motor.quadro();
-    const um = (n: number) => Math.round(n * 10) / 10;
+  /** O quadro do motor antes do último passo e o de agora (a tela fica entre os dois). */
+  private quadroAntes: QuadroTR | null = null;
+  private quadroAgora: QuadroTR | null = null;
+
+  /** Os gestos dos últimos segundos, com a hora exata de cada toque na bola. */
+  get gestos(): readonly GestoTR[] {
+    return this.motor.gestos;
+  }
+
+  /**
+   * Posição dos 22 e da bola (com a altura dela), quem está com a bola e se é nas mãos. `tr` é o
+   * instante da ação em segundos: o relógio anda em nonos de segundo e o motor em décimos, então o
+   * quadro sai no meio de dois passos (antes, uma vez por segundo, dois passos vinham juntos e os
+   * jogadores davam um tranco).
+   */
+  instantaneo(): Quadro & { dono: number | null; maos?: boolean; altura: number; tr: number } {
+    const agora = this.quadroAgora ?? this.motor.quadro();
+    const antes = this.quadroAntes ?? agora;
+    const tr = Math.max(antes.t, Math.min(agora.t, this.alvo - 0.05));
+    const f = agora.t > antes.t ? (tr - antes.t) / (agora.t - antes.t) : 1;
+    const q = f >= 0.5 ? agora : antes;
+    const cem = (n: number) => Math.round(n * 100) / 100;
+    const entre = (a: number, b: number) => cem(a + (b - a) * f);
     const posicoes: number[] = [];
     this.motor.todos.forEach((j, k) => {
+      const [ax, ay] = [antes.posicoes[2 * k]!, antes.posicoes[2 * k + 1]!];
+      const [bx, by] = [agora.posicoes[2 * k]!, agora.posicoes[2 * k + 1]!];
       if (j.expulso) posicoes.push(Number.NaN, Number.NaN);
-      else posicoes.push(um(q.posicoes[2 * k]!), um(q.posicoes[2 * k + 1]!));
+      // Quem foi posto em outro lugar (saída de bola, cobrança) não passa pelo meio do caminho.
+      else if (Math.hypot(bx - ax, by - ay) > 1.6) posicoes.push(cem(bx), cem(by));
+      else posicoes.push(entre(ax, bx), entre(ay, by));
     });
+    const bola = bolaNoInstante(antes, agora, this.motor.gestos, tr);
     return {
       t: this.tempo,
-      bola: [um(q.bola[0]), um(q.bola[1])],
-      altura: Math.round(q.bola[2] * 100) / 100,
+      tr,
+      bola: [cem(bola[0]), cem(bola[1])],
+      altura: cem(bola[2]),
       posicoes,
       dono: q.dono,
       ...(q.maos && q.dono !== null ? { maos: true } : {}),
@@ -260,7 +292,9 @@ export class PartidaTR {
     this.alvo += segundos / RELOGIO;
     while (this.motor.t + 0.05 < this.alvo && !this.motor.terminada) {
       const segundoAntes = this.tempo;
+      this.quadroAntes = this.quadroAgora ?? this.motor.quadro();
       this.motor.avancar(0.1);
+      this.quadroAgora = this.motor.quadro();
       this.lerEventos();
       this.aCadaMinuto();
       if (this.opcoes.gravarQuadros && this.tempo !== segundoAntes)
@@ -902,4 +936,32 @@ export class PartidaTR {
 /** Simula a partida inteira no motor em tempo real. */
 export function simularPartidaTR(opcoes: OpcoesPartida): ResultadoPartida {
   return new PartidaTR(opcoes).simular();
+}
+
+/** Salto da bola entre dois quadros (metros) que é bola reposta, não movimento. */
+const BOLA_REPOSTA = 7;
+
+/**
+ * Onde a bola está no instante `t`, entre dois quadros: ela passa pelos pontos em que foi tocada (o
+ * pé, a cabeça, a mão do goleiro), em vez de cortar caminho e mudar de rumo antes de chegar.
+ */
+export function bolaNoInstante(
+  de: { t: number; bola: readonly [number, number, number] },
+  para: { t: number; bola: readonly [number, number, number] },
+  gestos: readonly GestoTR[],
+  t: number,
+): [number, number, number] {
+  let a: { t: number; p: readonly [number, number, number] } = { t: de.t, p: de.bola };
+  let b = { t: para.t, p: para.bola };
+  const salto = Math.hypot(b.p[0] - a.p[0], b.p[1] - a.p[1]);
+  if (salto > BOLA_REPOSTA * Math.max(1, (b.t - a.t) * 9)) return [...para.bola];
+  for (let k = gestos.length - 1; k >= 0; k--) {
+    const g = gestos[k]!;
+    if (g.toca === false || g.t <= a.t || g.t >= b.t) continue;
+    if (g.t <= t) a = { t: g.t, p: [g.x, g.y, g.z] };
+    else b = { t: g.t, p: [g.x, g.y, g.z] };
+  }
+  const f = b.t > a.t ? Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t))) : 1;
+  const entre = (i: 0 | 1 | 2) => a.p[i] + (b.p[i] - a.p[i]) * f;
+  return [entre(0), entre(1), entre(2)];
 }

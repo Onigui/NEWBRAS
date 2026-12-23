@@ -17,13 +17,14 @@ import { preferencias } from "../opcoes/preferencias";
 import { useEffect, useState } from "react";
 import type {
   Evento,
+  GestoTR,
   LadoCampo,
   LetraDoPlano,
   OpcoesPartida,
   Quadro,
   ResultadoPartida,
 } from "@newbras/engine";
-import { LARGURA, Partida, PartidaTR } from "@newbras/engine";
+import { bolaNoInstante, LARGURA, Partida, PartidaTR } from "@newbras/engine";
 import { t } from "@newbras/textos";
 import { DURACAO_DAS_PLACAS, FATOR_DA_PLACA } from "./Placas";
 
@@ -40,12 +41,29 @@ export const DURACAO: Record<Velocidade, number> = { rapida: 180, normal: 300, l
 /** Ritmo durante um lance: segundos de jogo por segundo real (perto do tempo real). */
 export const RITMO_LANCE: Record<Velocidade, number> = { rapida: 4.8, normal: 2.8, lenta: 1.6 };
 /** Quantos segundos de jogo a previsão roda à frente. */
-const PREVISAO = 20;
+const PREVISAO = 70;
 /** Segundos de jogo mostrados antes do lance (a jogada se armando) e depois dele. */
 const ANTES: Record<Exibicao, number> = { principais: 10, estendidos: 7, inteiro: 0 };
 const DEPOIS = 2;
+/**
+ * No motor em tempo real, o segundo do relógio dura um nono de segundo na tela: a jogada aparece uns
+ * 5 segundos antes do lance e segue uns 2,5 depois (com a conta do motor antigo, o lance era um
+ * relance de 1 segundo, e o goleiro agarrava e soltava a bola na mesma hora).
+ */
+const ANTES_TEMPO_REAL: Record<Exibicao, number> = { principais: 45, estendidos: 32, inteiro: 0 };
+const DEPOIS_TEMPO_REAL = 23;
+/**
+ * Motor em tempo real: quantos segundos do relógio o motor anda à frente da tela (0,55 s de ação).
+ * É o tempo de armar o chute, subir para a cabeçada e se preparar para a defesa antes da bola.
+ */
+const ADIANTE = 5;
 /** Quanto do jogo costuma ser lance em cada exibição (o ponto de partida da conta do ritmo). */
 const DENSIDADE: Record<Exibicao, number> = { principais: 0.045, estendidos: 0.12, inteiro: 0 };
+const DENSIDADE_TEMPO_REAL: Record<Exibicao, number> = {
+  principais: 0.13,
+  estendidos: 0.35,
+  inteiro: 0,
+};
 /** Tempo real das placas por segundo de jogo, para começar a conta (depois vale o medido). */
 const PLACAS_POR_SEGUNDO = 0.007;
 /** Ritmo do tempo morto: mínimo e máximo. */
@@ -138,7 +156,24 @@ const SEGURAR: Partial<Record<Evento["tipo"], number>> = {
  * O quadro da tela: posições, bola, quem está com ela, se o goleiro a segura nas mãos e (no motor
  * em tempo real) a altura da bola.
  */
-export type Instantaneo = Quadro & { dono: number | null; maos?: boolean; altura?: number };
+export type Instantaneo = Quadro & {
+  dono: number | null;
+  maos?: boolean;
+  altura?: number;
+  /** O instante da ação em segundos (motor em tempo real). */
+  tr?: number;
+};
+
+/** Um segundo do relógio que o motor já jogou e a tela ainda vai mostrar. */
+interface PassoJogado {
+  novos: Evento[];
+  quadro: Instantaneo;
+  placar: [number, number];
+  periodo: number;
+  terminada: boolean;
+  /** Os times do técnico com o gatilho de um plano batido neste passo. */
+  planos: { lado: LadoCampo; plano: LetraDoPlano }[];
+}
 
 /** A partida ao vivo: o motor em tempo real (padrão) ou o antigo, por lances. */
 export type PartidaAoVivo = Partida | PartidaTR;
@@ -230,6 +265,11 @@ export class ControleAoVivo {
   get segundosJogados(): number {
     return this.passos;
   }
+  /** Os passos que o motor já jogou e a tela ainda não mostrou. */
+  private fila: PassoJogado[] = [];
+  /** O que a tela já mostrou: o período e se o jogo acabou (o motor pode estar à frente). */
+  private periodo: number;
+  private acabou = false;
   /** Cópia do motor rodando `PREVISAO` segundos à frente. */
   private futuro: PartidaAoVivo | null = null;
   /** Trechos de lance, em passos: [início, fim]. */
@@ -274,6 +314,65 @@ export class ControleAoVivo {
     this.anterior = this.atual;
     this.eventos = [...this.partida.eventos];
     this.placar = [this.partida.placar[0], this.partida.placar[1]];
+    this.periodo = this.partida.relogio.periodo;
+  }
+
+  /** Os gestos do motor em tempo real, até um pouco à frente da tela (vazio no motor antigo). */
+  get gestos(): readonly GestoTR[] {
+    return this.partida instanceof PartidaTR ? this.partida.gestos : [];
+  }
+
+  /** O motor joga mais um segundo do relógio e guarda o que a tela vai mostrar. */
+  private jogar(): PassoJogado {
+    const p = this.partida;
+    const novos = p.avancar(1);
+    const passo = this.passos + this.fila.length + 1;
+    if (this.futuro && !this.futuro.terminada)
+      this.marcar(this.futuro.avancar(1), passo + PREVISAO, this.exibicaoDasJanelas ?? "inteiro");
+    return {
+      novos,
+      quadro: p.instantaneo(),
+      placar: [p.placar[0], p.placar[1]],
+      periodo: p.relogio.periodo,
+      terminada: p.terminada,
+      planos: [...this.humanos].flatMap((lado) => {
+        const plano = p.planoSugerido(lado);
+        return plano ? [{ lado, plano }] : [];
+      }),
+    };
+  }
+
+  /** Lesão ou expulsão no time do técnico: ele decide o que fazer. */
+  private pedeDecisao(novos: readonly Evento[]): Evento | undefined {
+    return novos.find(
+      (ev) =>
+        (ev.tipo === "lesao" || ev.tipo === "cartao-vermelho") &&
+        ev.time !== undefined &&
+        this.humanos.has(ev.time),
+    );
+  }
+
+  /** O motor não passa daqui antes de o técnico responder (ou do intervalo, ou do fim). */
+  private barreira(p: PassoJogado, periodoAntes: number): boolean {
+    return (
+      p.terminada ||
+      p.planos.length > 0 ||
+      p.periodo !== periodoAntes ||
+      !!this.pedeDecisao(p.novos)
+    );
+  }
+
+  /** O próximo segundo do relógio para a tela, com o motor sempre um pouco à frente. */
+  private proximo(): PassoJogado {
+    if (this.tempoReal)
+      while (this.fila.length <= ADIANTE) {
+        const ultimo = this.fila[this.fila.length - 1];
+        const antes = this.fila[this.fila.length - 2]?.periodo ?? this.periodo;
+        if (ultimo && this.barreira(ultimo, antes)) break;
+        if (this.partida.terminada) break;
+        this.fila.push(this.jogar());
+      }
+    return this.fila.shift() ?? this.jogar();
   }
 
   /**
@@ -282,19 +381,22 @@ export class ControleAoVivo {
    */
   prever(exibicao: Exibicao): void {
     this.exibicaoDasJanelas = exibicao;
-    this.janelas = this.janelas.filter(([a]) => a <= this.passos);
+    this.janelas = this.janelas.filter(([a]) => a <= this.passos + this.fila.length);
     if (exibicao === "inteiro" || this.partida.terminada) {
       this.futuro = null;
       return;
     }
     this.futuro = this.partida.prever();
+    const daqui = this.passos + this.fila.length;
     for (let k = 1; k <= PREVISAO && !this.futuro.terminada; k++)
-      this.marcar(this.futuro.avancar(1), this.passos + k, exibicao);
+      this.marcar(this.futuro.avancar(1), daqui + k, exibicao);
   }
 
   private marcar(novos: readonly Evento[], passo: number, exibicao: Exibicao): void {
+    const antes = (this.tempoReal ? ANTES_TEMPO_REAL : ANTES)[exibicao];
+    const depois = this.tempoReal ? DEPOIS_TEMPO_REAL : DEPOIS;
     for (const ev of novos)
-      if (ehLance(ev, exibicao)) this.janelas.push([passo - ANTES[exibicao], passo + DEPOIS]);
+      if (ehLance(ev, exibicao)) this.janelas.push([passo - antes, passo + depois]);
   }
 
   /** Ritmo de agora (segundos de jogo por segundo real) na exibição por lances. */
@@ -312,10 +414,12 @@ export class ControleAoVivo {
       return lance;
     }
     // Tempo morto: o ritmo que cabe no que sobra do tempo real. A prorrogação estica a conta.
-    const prorrogacao = this.partida.relogio.periodo >= 3;
+    const prorrogacao = this.periodo >= 3;
     const total = JOGO_NORMAL + (prorrogacao ? 1920 : 0);
     const resta = Math.max(60, total - n);
-    const densidade = (this.passosDeLance + DENSIDADE[exibicao] * 900) / (n + 900);
+    const densidade =
+      (this.passosDeLance + (this.tempoReal ? DENSIDADE_TEMPO_REAL : DENSIDADE)[exibicao] * 900) /
+      (n + 900);
     const placas = (this.msDePlacas / 1000 + PLACAS_POR_SEGUNDO * 900) / (n + 900);
     const deLance = densidade * resta;
     const sobra =
@@ -335,9 +439,8 @@ export class ControleAoVivo {
 
   /** O período mudou (intervalo ou prorrogação): avisa e para. */
   private pararNoIntervalo(periodoAntes: number): boolean {
-    const p = this.partida;
-    const periodo = p.relogio.periodo;
-    if (periodo === periodoAntes || p.terminada || periodo === 5) return false;
+    const periodo = this.periodo;
+    if (periodo === periodoAntes || this.acabou || periodo === 5) return false;
     this.aviso =
       periodoAntes === 2
         ? t("Fim do tempo normal: vai ter prorrogação. Faça suas mudanças e continue.")
@@ -353,6 +456,9 @@ export class ControleAoVivo {
   private seguirGol(agora: number): boolean {
     const g = this.rede!;
     if (!g.revelado) {
+      // O quadro da tela pode estar um décimo atrás do motor: espera a bola passar da linha nele.
+      const x = this.atual.bola[0];
+      if (x >= 0 && x <= 105 && this.passos < g.ate - BOLA_NA_REDE + 2) return false;
       g.revelado = true;
       g.fim = agora + g.espera;
       this.msDePlacas += g.espera;
@@ -361,13 +467,13 @@ export class ControleAoVivo {
       this.placar = this.placarPendente;
       this.destaque = g.evento;
     }
-    const acabou = this.partida.terminada || this.partida.relogio.periodo !== g.periodoAntes;
+    const acabou = this.acabou || this.periodo !== g.periodoAntes;
     if (this.passos < g.ate && !acabou) return false;
     this.rede = null;
     this.seguraAte = Math.max(agora, g.fim);
     this.anterior = this.atual;
     this.acumulado = 0;
-    if (!this.partida.terminada && acabou) this.intervaloDepois = g.periodoAntes;
+    if (!this.acabou && acabou) this.intervaloDepois = g.periodoAntes;
     return true;
   }
 
@@ -381,7 +487,6 @@ export class ControleAoVivo {
     velocidade: Velocidade,
     exibicao: Exibicao = "inteiro",
   ): "segue" | "pausa" {
-    const p = this.partida;
     this.agora = agora;
     this.msReais += Math.min(250, dt);
     if (this.pendentes.length && agora >= this.revelarEm) {
@@ -417,21 +522,22 @@ export class ControleAoVivo {
         : this.ritmoPorLances(velocidade, exibicao);
     if (exibicao === "inteiro") this.acelerando = false;
     this.acumulado += (Math.min(250, dt) / 1000) * ritmo;
-    while (this.acumulado >= 1 && (!p.terminada || this.rede)) {
+    while (this.acumulado >= 1 && (!this.acabou || this.rede)) {
       if (this.rede && this.seguirGol(agora)) break;
       this.acumulado -= 1;
       this.anterior = this.atual;
-      const periodoAntes = p.relogio.periodo;
-      const novos = p.avancar(1);
+      const periodoAntes = this.periodo;
+      const jogado = this.proximo();
+      const { novos } = jogado;
       this.passos++;
+      this.periodo = jogado.periodo;
+      this.acabou = jogado.terminada;
       if (this.janelas.some(([a, b]) => this.passos >= a && this.passos <= b)) this.passosDeLance++;
-      if (this.futuro && !this.futuro.terminada)
-        this.marcar(this.futuro.avancar(1), this.passos + PREVISAO, exibicao);
-      this.atual = p.instantaneo();
+      this.atual = jogado.quadro;
       // Gatilho do plano no time do técnico: o jogo para e pergunta.
-      for (const l of this.humanos) {
-        const plano = p.planoSugerido(l);
-        if (!plano) continue;
+      const sugerido = jogado.planos[0];
+      if (sugerido) {
+        const { lado: l, plano } = sugerido;
         this.eventos = [...this.eventos, ...novos];
         this.sugestao = { lado: l, plano };
         this.aviso = t("O gatilho do plano {plano} bateu. Trocar para o plano {plano}?", { plano });
@@ -441,12 +547,7 @@ export class ControleAoVivo {
       if (novos.length) {
         this.eventos = [...this.eventos, ...novos];
         // Lesão ou expulsão no time do técnico: o jogo para e ele decide o que fazer.
-        const decisao = novos.find(
-          (ev) =>
-            (ev.tipo === "lesao" || ev.tipo === "cartao-vermelho") &&
-            ev.time !== undefined &&
-            this.humanos.has(ev.time),
-        );
+        const decisao = this.pedeDecisao(novos);
         if (decisao) {
           const nome = this.nomes.get(decisao.jogador ?? "") ?? "";
           this.destaque = decisao;
@@ -475,7 +576,7 @@ export class ControleAoVivo {
           // O gol só aparece quando a bola terminar de cruzar a linha na tela (no próximo passo).
           this.eventos = this.eventos.slice(0, this.eventos.length - novos.length);
           this.pendentes = [...novos];
-          this.placarPendente = [p.placar[0], p.placar[1]];
+          this.placarPendente = [...jogado.placar];
           this.revelarEm = Infinity;
           this.rede = {
             evento: importante,
@@ -530,7 +631,7 @@ export class ControleAoVivo {
           if (this.voo) {
             this.eventos = this.eventos.slice(0, this.eventos.length - novos.length);
             this.pendentes = [...novos];
-            this.placarPendente = [p.placar[0], p.placar[1]];
+            this.placarPendente = [...jogado.placar];
             this.revelarEm = this.voo.inicio + this.voo.duracao;
           }
           const espera =
@@ -544,13 +645,12 @@ export class ControleAoVivo {
           this.acumulado = 0;
           // O lance importante foi no último segundo do tempo: a tela mostra o lance inteiro e
           // só depois para no intervalo.
-          if (p.relogio.periodo !== periodoAntes && !p.terminada)
-            this.intervaloDepois = periodoAntes;
+          if (this.periodo !== periodoAntes && !this.acabou) this.intervaloDepois = periodoAntes;
           break;
         }
       }
-      if (!this.pendentes.length) this.placar = [p.placar[0], p.placar[1]];
-      if (this.rede && p.relogio.periodo !== periodoAntes) {
+      if (!this.pendentes.length) this.placar = [...jogado.placar];
+      if (this.rede && this.periodo !== periodoAntes) {
         // O tempo acabou com a bola na rede: a placa do gol termina antes do intervalo.
         this.rede.periodoAntes = periodoAntes;
         continue;
@@ -563,7 +663,7 @@ export class ControleAoVivo {
     this.fracao = Math.min(1, this.acumulado);
     if (this.rede) return "segue";
     // O gol do apito final também espera a bola chegar antes do fim de jogo.
-    if (p.terminada && this.seguraAte <= agora) {
+    if (this.acabou && this.seguraAte <= agora) {
       this.terminar();
       return "pausa";
     }
@@ -583,6 +683,10 @@ export class ControleAoVivo {
     especial: { evento: Evento; ponto: readonly [number, number]; progresso: number } | null;
     /** Altura da bola em metros (só para a partida em 2.5D: sai do tamanho do lance). */
     altura: number;
+    /** Onde a bola está agora (motor em tempo real); sem isso, no meio dos dois quadros. */
+    bola?: readonly [number, number];
+    /** Os gestos do motor em tempo real, até um pouco à frente da tela. */
+    gestos?: readonly GestoTR[];
     /**
      * Chute na tela (ms): quando a bola sai (do pé de quem cruza, se teve cruzamento), quando
      * sai o chute e quando chega, para a 2.5D casar os gestos com a bola.
@@ -664,16 +768,26 @@ export class ControleAoVivo {
     const [bx, by] = this.atual.bola;
     const salto = Math.hypot(bx - ax, by - ay);
     if (this.tempoReal) {
-      // A altura vem do motor: só interpola entre os dois quadros.
-      const a = this.anterior.altura ?? 0;
-      const b = this.atual.altura ?? 0;
+      // A bola vem do motor, com a altura, passando pelos pontos em que foi tocada.
+      const a = this.anterior;
+      const b = this.atual;
+      const ta = a.tr ?? 0;
+      const tb = b.tr ?? 0;
+      const [x, y, z] = bolaNoInstante(
+        { t: ta, bola: [a.bola[0], a.bola[1], a.altura ?? 0] },
+        { t: tb, bola: [b.bola[0], b.bola[1], b.altura ?? 0] },
+        this.gestos,
+        ta + (tb - ta) * this.fracao,
+      );
       return {
-        anterior: this.anterior,
-        atual: this.atual,
+        anterior: a,
+        atual: b,
         fracao: this.fracao,
         destaque: this.destaque,
         especial: null,
-        altura: salto > 45 || Number.isNaN(salto) ? 0 : a + (b - a) * this.fracao,
+        altura: z,
+        bola: [x, y],
+        gestos: this.gestos,
         lance: null,
       };
     }
@@ -696,8 +810,8 @@ export class ControleAoVivo {
    */
   registrarRastro(agora: number): void {
     const e = this.exibicao();
-    const x = e.anterior.bola[0] + (e.atual.bola[0] - e.anterior.bola[0]) * e.fracao;
-    const y = e.anterior.bola[1] + (e.atual.bola[1] - e.anterior.bola[1]) * e.fracao;
+    const x = e.bola?.[0] ?? e.anterior.bola[0] + (e.atual.bola[0] - e.anterior.bola[0]) * e.fracao;
+    const y = e.bola?.[1] ?? e.anterior.bola[1] + (e.atual.bola[1] - e.anterior.bola[1]) * e.fracao;
     if (Number.isNaN(x) || Number.isNaN(y)) return;
     const ultimo = this.rastroDaBola[this.rastroDaBola.length - 1];
     if (ultimo && Math.hypot(x - ultimo.x, y - ultimo.y) > SALTO_DO_RASTRO) this.rastroDaBola = [];
@@ -725,6 +839,11 @@ export class ControleAoVivo {
 
   /** Depois de uma troca ou mudança, a tela passa a mostrar o estado novo (e o futuro mudou). */
   atualizar(): void {
+    // O motor está um pouco à frente: a tela chega lá passo a passo, sem pular o que ainda não viu.
+    if (this.fila.length || this.rede) {
+      if (this.exibicaoDasJanelas) this.prever(this.exibicaoDasJanelas);
+      return;
+    }
     this.atual = this.partida.instantaneo();
     this.anterior = this.atual;
     this.pendentes = [];
@@ -751,6 +870,9 @@ export class ControleAoVivo {
   }
 
   private terminar(): void {
+    this.fila = [];
+    this.acabou = true;
+    this.periodo = this.partida.relogio.periodo;
     this.resultado = this.partida.resultado();
     this.pendentes = [];
     this.rede = null;
@@ -815,7 +937,7 @@ export function usePartidaAoVivo(opcoes: OpcoesPartida, espera = false) {
     setExibicao,
     pausar: () => setRodando(false),
     continuar: () => {
-      if (controle.partida.terminada) return;
+      if (controle.resultado) return;
       controle.continuar();
       setRodando(true);
     },
