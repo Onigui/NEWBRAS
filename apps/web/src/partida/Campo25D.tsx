@@ -34,6 +34,7 @@ import { jeitoDeAndar, passoDoMovimento } from "./movimento25d";
 import { agendar } from "./sincronia25d";
 import { CONTATO_DA_ACAO, deslocamentoDeContato } from "./contato25d";
 import { desenharEstadio } from "./estadio25d";
+import { bolaNaRede, desenharGol } from "./gol25d";
 import type { CorTime } from "./MiniCampo";
 import {
   COM_LADO,
@@ -231,55 +232,6 @@ function desenharCampo(ctx: CanvasRenderingContext2D, proj: Proj) {
   }
 }
 
-/** As traves e a rede de um gol (desenhadas na ordem da profundidade, junto com os jogadores). */
-function desenharGol(ctx: CanvasRenderingContext2D, proj: Proj, lado: 0 | 1, tamanho: number) {
-  const x = lado ? COMPRIMENTO : 0;
-  const fundo = x + (lado ? 2 : -2);
-  const a = 3.66;
-  const h = 2.44;
-  ctx.strokeStyle = "rgba(240, 244, 236, 0.35)";
-  ctx.lineWidth = 1;
-  // Rede: linhas do fundo e do teto.
-  for (let i = 0; i <= 8; i++) {
-    const y = MEIO_Y - a + (2 * a * i) / 8;
-    linha(
-      ctx,
-      proj,
-      [
-        [x, y, h],
-        [fundo, y, h * 0.75],
-        [fundo, y, 0],
-      ],
-      0.02,
-    );
-  }
-  for (let i = 0; i <= 4; i++) {
-    const z = (h * 0.75 * i) / 4;
-    linha(
-      ctx,
-      proj,
-      [
-        [fundo, MEIO_Y - a, z],
-        [fundo, MEIO_Y + a, z],
-      ],
-      0.02,
-    );
-  }
-  ctx.strokeStyle = "#f6f8f2";
-  const t = 0.12 * Math.max(1, tamanho * 0.6);
-  linha(
-    ctx,
-    proj,
-    [
-      [x, MEIO_Y - a, 0],
-      [x, MEIO_Y - a, h],
-      [x, MEIO_Y + a, h],
-      [x, MEIO_Y + a, 0],
-    ],
-    t,
-  );
-}
-
 function elipse(
   ctx: CanvasRenderingContext2D,
   proj: Proj,
@@ -463,6 +415,8 @@ class Animador {
     const alfa = Math.min(1, passou / 0.12, (1.9 - passou) / 0.35);
     // Na vantagem o aviso acompanha quem sofreu e segue com a bola.
     const f = a.vantagem ? this.figuras.find((q) => q.i === a.jogador) : undefined;
+    // O outro time já recuperou a bola: a vantagem acabou.
+    if (f && this.figuras.some((q) => q.comBola && q.lado !== f.lado)) return null;
     return { x: f?.x ?? a.x, y: f?.y ?? a.y, alfa, vantagem: a.vantagem };
   }
   /** Onde a bola passou na tela nos últimos instantes, com a altura (o rastro atrás dela). */
@@ -1568,12 +1522,20 @@ function desenhar(
   }));
   const prontos = figuras.every((f) => preparadas.get(f.i));
   for (const lado of [0, 1] as const) {
-    const p = proj(lado ? COMPRIMENTO : 0, MEIO_Y, 1);
-    if (p)
-      itens.push({
-        prof: p.prof + 0.5,
-        desenha: () => desenharGol(ctx, proj, lado, t),
-      });
+    const x = lado ? COMPRIMENTO : 0;
+    const rede = daCena ? null : bolaNaRede(lado, bolaX, bolaY, altura);
+    // O fundo do gol atrás de todo mundo; o lado de perto, por cima de quem entrou nele.
+    for (const [parte, y] of [
+      ["atras", MEIO_Y + 3.9],
+      ["frente", MEIO_Y - 3.66],
+    ] as const) {
+      const p = proj(x, y, 0);
+      if (p)
+        itens.push({
+          prof: p.prof,
+          desenha: () => desenharGol(ctx, proj, lado, parte, rede, pxPorMetro, t),
+        });
+    }
   }
   // Com o goleiro segurando na área, a bola fica nas mãos dele (na altura do peito), não no pé.
   const goleiroComBola = naTela.maos

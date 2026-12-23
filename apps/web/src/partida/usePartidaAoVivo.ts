@@ -628,8 +628,10 @@ export class ControleAoVivo {
         if (this.tempoReal && importante && !ehGol(importante) && this.periodo === periodoAntes) {
           // O cartão da vantagem saía com o chute no ar e congelava a jogada: a placa espera o lance
           // morrer (menos de um segundo).
-          this.eventos = this.eventos.slice(0, this.eventos.length - novos.length);
-          this.placa = { lances: [...novos], em: this.passos + ESPERA_DA_PLACA };
+          // A falta que deu o cartão aparece na hora: quem sofreu cai no contato, não com a placa.
+          const daPlaca = novos.findIndex(segura);
+          this.eventos = this.eventos.slice(0, this.eventos.length - novos.length + daPlaca);
+          this.placa = { lances: novos.slice(daPlaca), em: this.passos + ESPERA_DA_PLACA };
           if (!this.pendentes.length) this.placar = [...jogado.placar];
           continue;
         }

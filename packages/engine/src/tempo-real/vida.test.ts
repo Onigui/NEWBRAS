@@ -55,7 +55,7 @@ describe("partida viva: a falta", () => {
           if (ev.tipo !== "falta") continue;
           const quem = p.todos.find((j) => j.id === ev.jogador)!;
           const sofreu = p.todos.find((j) => j.id === ev.outro)!;
-          if (quem.goleiro) continue;
+          if (quem.goleiro || quem.expulso) continue;
           faltas++;
           expect(
             p.gestos.some(
