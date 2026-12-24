@@ -4283,3 +4283,17 @@ A liga profissional da Oceania segue sem fase, por decisão de 10/12: cabe num p
 - a aparência guardada em poucos números na ficha do jogador, para ir e voltar nas planilhas e nos pacotes da comunidade.
 
 **O que o teste já provou, sem depender da arte:** os 292 movimentos do Gameplay Football (domínio público, Unlicense) funcionam no nosso motor, e a CPU joga contra a CPU com bola solta e contato decidindo o lance (`packages/engine/src/futebol3d`). O pacote pago de animações não é necessário.
+
+**Estilo escolhido pelo dono (24/12/2026): o 4, retrô evoluído.** O dono pediu ajuda para achar o que mudar antes do 3D. Ajustes feitos no desenho:
+
+- **Sem contorno preto.** As formas se separam só por luz, sombra e cor: com contorno parecia desenho animado, e de longe ele suja o jogador.
+- **Facetas maiores**, seguindo o corpo e as dobras do pano, e não um mosaico de triângulos.
+- **Rosto:** só plano da testa, nariz e queixo. Nada que lembre olho fechado, sobrancelha ou boca.
+- **Cabeça, mãos e chuteiras um pouco maiores**, e cabelo e barba em volumes grandes, para reconhecer o jogador na câmera de longe.
+- **Gramado calmo**, com faixas largas e textura de pixel bem fina: a bola precisa aparecer sempre.
+- **Torcida em blocos simples**, na cor do time da casa e menos viva que os jogadores, com bandeiras, faixas e fumaça.
+- **Luz de assinatura:** sol dourado de um lado e sombra azulada do outro (a hora do jogo muda a luz, mas mantém essa ideia).
+
+**Um corpo só para todos.** O 3D é feito uma vez: um corpo base careca, de uniforme branco, com um esqueleto. O jogo muda altura, peso e músculo, encaixa cabelo, barba e acessórios e pinta pele e uniforme por código. Os cabelos e as peças são modelados uma vez cada. O goleiro é o mesmo corpo com luvas e manga comprida.
+
+**Imagens de referência** (na conversa "Football Game Concept" do Gemini): lance de perto, câmera da partida, elenco de oito jogadores com o mesmo corpo e folha do corpo base (frente, lado e costas).
