@@ -31,7 +31,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
+        globPatterns: ["**/*.{js,css,html,svg,png,woff2}", "3d/*.{json,bin}"],
         // O jogo roda sem internet: o pacote do motor (com os dois motores) passou dos 2 MiB.
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
       },

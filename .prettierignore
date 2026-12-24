@@ -3,3 +3,5 @@ dev-dist
 coverage
 pnpm-lock.yaml
 apps/web/public/sprites/
+apps/web/public/3d/
+packages/engine/src/futebol3d/movimentos.json

@@ -4264,3 +4264,73 @@ A liga profissional da Oceania segue sem fase, por decisão de 10/12: cabe num p
 **Rede do gol:** malha completa (fundo, teto e os dois lados), traves roliças, e a rede estica onde a bola bate (`gol25d.ts`).
 
 **Arte nova do estádio, da torcida e do gramado (pedido do dono): em espera.** O dono perguntou, no mesmo dia, se o jogo não deveria passar para bonecos em 3D e partida jogável com controle. Se for por aí, o estádio é refeito em 3D, e a arte 2D iria para o lixo. A decisão vem primeiro.
+
+## Partida em 3D: teste, identidade e editor de aparência (24/12/2026)
+
+**Decisões do dono.**
+
+- **Teste em 3D aprovado, só com a CPU jogando.** Controlar os jogadores fica para DLC ou conteúdo extra, depois.
+- **Primeiro boneco recusado.** O jogador esculpido por código (`ferramentas/3d/jogador.py`) ficou feio e foi descartado. Arte de personagem não se faz por código: primeiro a imagem, que o dono aprova, e depois o 3D numa ferramenta própria.
+- **Identidade:** o jogo não pode virar mais um que copia os outros. Os jogadores ficam sem rosto e cabelo definidos: existem, mas só sugeridos.
+- **Quatro estilos para escolher:** realista, semirrealista, estilizado e a evolução do que se via no Super Nintendo e no PS1 (simples, bem feito e com charme).
+- **Editor de aparência completo**, no mesmo nível do resto do editor, para a comunidade personalizar os jogadores como quiser. O personagem em 3D já nasce pensado para isso.
+
+**O que o editor de aparência pede do personagem em 3D** (a detalhar quando o estilo for escolhido):
+
+- um esqueleto só, com altura, peso e proporções ajustáveis;
+- peças separadas e trocáveis: volume de cabelo, barba, camisa, mangas, meias, chuteiras, luvas e acessórios;
+- cores livres para pele, cabelo e cada peça, sem gravar a cor na textura;
+- a aparência guardada em poucos números na ficha do jogador, para ir e voltar nas planilhas e nos pacotes da comunidade.
+
+**O que o teste já provou, sem depender da arte:** os 292 movimentos do Gameplay Football (domínio público, Unlicense) funcionam no nosso motor, e a CPU joga contra a CPU com bola solta e contato decidindo o lance (`packages/engine/src/futebol3d`). O pacote pago de animações não é necessário.
+
+**Estilo escolhido pelo dono (24/12/2026): o 4, retrô evoluído.** O dono pediu ajuda para achar o que mudar antes do 3D. Ajustes feitos no desenho:
+
+- **Sem contorno preto.** As formas se separam só por luz, sombra e cor: com contorno parecia desenho animado, e de longe ele suja o jogador.
+- **Facetas maiores**, seguindo o corpo e as dobras do pano, e não um mosaico de triângulos.
+- **Rosto:** só plano da testa, nariz e queixo. Nada que lembre olho fechado, sobrancelha ou boca.
+- **Cabeça, mãos e chuteiras um pouco maiores**, e cabelo e barba em volumes grandes, para reconhecer o jogador na câmera de longe.
+- **Gramado calmo**, com faixas largas e textura de pixel bem fina: a bola precisa aparecer sempre.
+- **Torcida em blocos simples**, na cor do time da casa e menos viva que os jogadores, com bandeiras, faixas e fumaça.
+- **Luz de assinatura:** sol dourado de um lado e sombra azulada do outro (a hora do jogo muda a luz, mas mantém essa ideia).
+
+**Um corpo só para todos.** O 3D é feito uma vez: um corpo base careca, de uniforme branco, com um esqueleto. O jogo muda altura, peso e músculo, encaixa cabelo, barba e acessórios e pinta pele e uniforme por código. Os cabelos e as peças são modelados uma vez cada. O goleiro é o mesmo corpo com luvas e manga comprida.
+
+**Imagens de referência** (na conversa "Football Game Concept" do Gemini): lance de perto, câmera da partida, elenco de oito jogadores com o mesmo corpo e folha do corpo base (frente, lado e costas).
+
+**Visual aprovado pelo dono (24/12/2026), com uma correção:** o campo do desenho parecia pequeno, com os jogadores apertados. No jogo o campo usa as medidas oficiais (105 × 68 m, área de 16,5 m, gol de 7,32 × 2,44 m) e o jogador tem altura real, então o espaço aparece. A câmera mostra cerca de 45 m de campo. O desenho do Gemini vale pelo estilo, não pelas distâncias.
+
+**Quem faz o 3D: o Blender, aqui mesmo, sem custo.** O dono pediu para comparar os concorrentes do Meshy e perguntou se dava para modelar por conta própria.
+
+- O corpo base foi modelado no Blender com as medidas tiradas da folha aprovada (frente e lado). São cerca de 2.300 triângulos, com cabelo, barba, faixa e uniforme em peças separadas (`ferramentas/3d/blender`). O boneco esculpido antes, sem desenho de base, foi apagado.
+- Vantagens sobre os geradores: o modelo é todo nosso, sem licença de terceiros, já nasce leve e dividido em peças coloridas à parte, que é o que o editor de aparência precisa.
+- Geradores pesquisados em 24/12/2026: Hi3D e 3D AI Studio não deixam baixar no plano grátis; no Tripo grátis os modelos são públicos e sem venda; no Meshy grátis só baixa o modelo simples, com crédito obrigatório; o Hunyuan3D não vale na União Europeia, no Reino Unido e na Coreia do Sul; o TRELLIS.2 é livre, mas pede placa de vídeo de 24 GB e usa uma peça com licença não comercial ao exportar. Se um dia faltar algo difícil (troféu, estátua, mascote), o Meshy Pro por um mês é a primeira opção.
+
+**Camisa corrigida (24/12/2026).** O dono viu que a cor da manga entrava torta na lateral do tronco e fazia o boneco parecer com defeito. A costura agora fica no ombro, e a peça inteira é espelhada: o lado direito é cópia do esquerdo, então nenhuma camisa sai torta. Desenhos (listras, faixa) partem do meio da frente e do meio das costas. Vale para toda estampa nova.
+
+**O corpo novo dentro do teste.** `ferramentas/3d/blender/exporta.py` leva o corpo e as peças para `apps/web/public/3d` (194 KB). Um esqueleto de 13 juntas recebe os 292 movimentos; altura, peso, ombros e barriga mudam o mesmo corpo na hora, e todas as cores são livres. O goleiro usa a mesma mão, maior, como luva.
+
+**A partida do teste.** Estádio no estilo aprovado (`estadio3d.ts`), câmera de TV, câmera que chega no autor do gol e replay de perto em câmera lenta. No motor do teste: a defesa só tira a bola do pé com bote (antes ela "chegava antes" e afastava), quem é pressionado encurta o toque e, no começo do ataque, o time gira a bola. Os ataques que terminam em finalização foram de 21% para 45%. A bola não fica mais parada em cima do travessão, e quem comemora não atravessa a rede.
+
+**A partida em 3D vira o caminho oficial (dono, 24/12/2026).** "Foi a melhor decisão que tomamos". A 2.5D continua no jogo, como padrão, até a 3D estar melhor em tudo.
+
+## Partida em 3D no jogo: o motor decide, o corpo interpreta (24/12/2026)
+
+**Decisão técnica.** O motor em tempo real (regras, táticas, notas, cartões, trocas, calibração) continua mandando na partida. Um intérprete (`packages/engine/src/futebol3d/interprete.ts`) dá um corpo a cada jogador: ele segue o lugar que o motor manda com passadas de verdade e, como o motor avisa cada toque na bola 0,55 s antes, escolhe entre os 292 movimentos o que põe o pé, a cabeça ou a mão na bola no instante certo. Nada do resultado muda (a versão do motor é a mesma) e nenhuma regra precisou ser refeita. O motor do teste (`partida3d.ts`) fica guardado para o modo com controle, que é conteúdo extra.
+
+- **Medido numa partida do motor:** todos os passes, chutes e domínios viram movimento, com o pé a cerca de 1 cm da bola; o corpo fica em média a menos de 10 cm do lugar do motor; o custo é de 0,2 ms por quadro para os 22.
+- **Na tela (`apps/web/src/partida3d`):** opção "3D (novo)" em Visão da partida. Uniformes com as cores e o desenho do clube, goleiros em cor que não confunde, torcida visitante no canto dela, rede que estufa onde a bola bate, câmera de TV ou do alto, câmera que chega em quem marcou, comemoração e lamento durante a placa do gol, etiqueta de falta. Ninguém congela com o jogo parado.
+- **Aparelho fraco:** a qualidade desce sozinha (resolução, sombra) quando a tela fica lenta; no celular a torcida é menor. Sem placa de vídeo compatível, volta para a 2.5D. O 3D só baixa quando alguém escolhe.
+- **Aparência:** enquanto o editor não chega, sai do próprio jogador, sempre igual (pele, cabelo, barba, corpo pela força física, altura pela posição).
+- **Ainda na 2.5D:** coletivos em campo reduzido, o motor antigo e as cenas de entrada, intervalo e fim.
+
+**Próximas etapas da 3D, nesta ordem:** replay do gol; árbitro e assistentes (cartão na mão); cenas de entrada, intervalo e fim; disputa de pênaltis; jogadas acrobáticas; nome do jogador com a bola; editor de aparência; e então a 3D vira o padrão.
+
+**Jogadas acrobáticas (pergunta do dono, 24/12/2026).** A bicicleta do vídeo era do motor de teste; no jogo ela precisa existir de fato:
+
+- **Bicicleta, voleio com movimento próprio e peixinho**, decididos pelo motor em tempo real.
+- **Atributos:** voleio, agilidade, impulsão e frieza. Quem não tem nível quase não tenta e, se tentar, fura ou isola; o craque acerta mais. Sem nivelar por médias.
+- **Situação:** bola alta, dentro da área, de costas para o gol (bicicleta), de lado (voleio) ou na frente e baixa (peixinho). Raro, para ser um acontecimento.
+- **Comando do técnico:** instrução individual "Arriscar jogadas de efeito" (evitar, normal, à vontade). É preferência, não ordem.
+- **No modo com controle (extra):** um botão para tentar, com os mesmos atributos decidindo.
+- Muda o resultado de uma mesma semente: sobe `ENGINE_VERSION` e pede medição dos números por jogo.

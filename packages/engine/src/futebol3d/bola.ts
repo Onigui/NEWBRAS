@@ -1,0 +1,220 @@
+/** A bola da partida em 3D: solta de verdade, com peso, ar, efeito, quique e atrito na grama. */
+import { type V3 } from "./vetor";
+
+export const PASSO = 0.01;
+export const RAIO = 0.11;
+/** O gol: linha em x = 52,5, com o centro em y = 0. */
+export const LINHA = 52.5;
+export const TRAVE = 3.66;
+export const TRAVESSAO = 2.44;
+const G = 9.81;
+const ARRASTO = 0.0105;
+const RAIO_DA_TRAVE = 0.06;
+
+export interface EstadoDaBola {
+  p: V3;
+  v: V3;
+  /** Efeito: giro em torno do eixo vertical (curva) e para a frente (cai antes), em rad/s. */
+  curva: number;
+  mergulho: number;
+}
+
+/** Um passo da bola. Devolve o que ela bateu, se bateu. */
+export function andarBola(b: EstadoDaBola, dt = PASSO): "trave" | "rede" | null {
+  const { p, v } = b;
+  const vel = Math.hypot(v.x, v.y, v.z);
+  const noAr = p.z > RAIO + 0.005 || v.z > 0.05;
+  const k = ARRASTO * vel;
+  v.x -= v.x * k * dt;
+  v.y -= v.y * k * dt;
+  if (noAr) {
+    v.z -= (G + v.z * k) * dt;
+    // A curva empurra de lado; o giro para a frente empurra para baixo.
+    const h = Math.hypot(v.x, v.y);
+    if (h > 1) {
+      const m = 0.0052 * b.curva * dt;
+      const [vx, vy] = [v.x, v.y];
+      v.x -= vy * m;
+      v.y += vx * m;
+      v.z -= 0.0052 * b.mergulho * h * dt;
+    }
+  } else {
+    // Rolando: a grama segura, mais quanto mais devagar ela vai em proporção.
+    const h = Math.hypot(v.x, v.y);
+    if (h > 0) {
+      const freio = Math.min(h, (0.75 + 0.16 * h) * dt);
+      v.x -= (v.x / h) * freio;
+      v.y -= (v.y / h) * freio;
+    }
+    v.z = 0;
+    p.z = RAIO;
+  }
+  const antes = { x: p.x, y: p.y, z: p.z };
+  p.x += v.x * dt;
+  p.y += v.y * dt;
+  p.z += v.z * dt;
+  if (p.z < RAIO) {
+    p.z = RAIO;
+    if (v.z < -0.7) {
+      v.z = -v.z * 0.56;
+      v.x *= 0.8;
+      v.y *= 0.8;
+      b.curva *= 0.6;
+      b.mergulho *= 0.3;
+    } else v.z = 0;
+  }
+  return bater(b, antes);
+}
+
+/** Trave, travessão e rede. */
+function bater(b: EstadoDaBola, antes: V3): "trave" | "rede" | null {
+  const { p, v } = b;
+  if (p.x < LINHA - 1 || p.x > LINHA + 3.2) return null;
+  const alcance = RAIO + RAIO_DA_TRAVE;
+  const rebate = (nx: number, ny: number, nz: number) => {
+    const n = Math.hypot(nx, ny, nz) || 1;
+    const vn = (v.x * nx + v.y * ny + v.z * nz) / n;
+    if (vn >= 0) return false;
+    v.x -= (1.65 * vn * nx) / n;
+    v.y -= (1.65 * vn * ny) / n;
+    v.z -= (1.65 * vn * nz) / n;
+    // Sai encostada, sem entrar no ferro; e nunca fica equilibrada em cima do travessão.
+    const fora = Math.max(0, alcance + 0.002 - n) / n;
+    p.x += nx * fora;
+    p.y += ny * fora;
+    p.z = Math.max(RAIO, p.z + nz * fora);
+    if (nz > 0 && Math.abs(vn) < 1) v.x += antes.x < LINHA ? -0.9 : 0.9;
+    return true;
+  };
+  for (const y of [-TRAVE - RAIO_DA_TRAVE, TRAVE + RAIO_DA_TRAVE]) {
+    const dx = p.x - LINHA;
+    const dy = p.y - y;
+    if (p.z < TRAVESSAO + 0.1 && Math.hypot(dx, dy) < alcance && rebate(dx, dy, 0)) return "trave";
+  }
+  {
+    const dx = p.x - LINHA;
+    const dz = p.z - (TRAVESSAO + RAIO_DA_TRAVE);
+    if (Math.abs(p.y) < TRAVE + 0.1 && Math.hypot(dx, dz) < alcance && rebate(dx, 0, dz))
+      return "trave";
+  }
+  // A rede: segura a bola por dentro (e por fora também, para quem erra por pouco).
+  const fundo = 2.1 - 1.15 * Math.min(1, Math.max(0, p.z / TRAVESSAO));
+  const dentroAntes = antes.x > LINHA + 0.02 && Math.abs(antes.y) < TRAVE && antes.z < TRAVESSAO;
+  if (!dentroAntes) return null;
+  let bateu = false;
+  if (p.x - LINHA > fundo) {
+    p.x = LINHA + fundo + Math.min(0.55, (p.x - LINHA - fundo) * 0.8);
+    v.x *= 0.72;
+    if (v.x > 0) v.x -= 42 * PASSO;
+    v.y *= 0.86;
+    v.z *= 0.9;
+    bateu = true;
+  }
+  if (Math.abs(p.y) > TRAVE - RAIO) {
+    p.y = Math.sign(p.y) * (TRAVE - RAIO);
+    v.y *= -0.12;
+    v.x *= 0.8;
+    bateu = true;
+  }
+  if (p.z > TRAVESSAO - RAIO) {
+    p.z = TRAVESSAO - RAIO;
+    v.z *= -0.1;
+    bateu = true;
+  }
+  return bateu ? "rede" : null;
+}
+
+const copia = (b: EstadoDaBola): EstadoDaBola => ({
+  p: { ...b.p },
+  v: { ...b.v },
+  curva: b.curva,
+  mergulho: b.mergulho,
+});
+
+export class Bola implements EstadoDaBola {
+  p: V3 = { x: 0, y: 0, z: RAIO };
+  v: V3 = { x: 0, y: 0, z: 0 };
+  curva = 0;
+  mergulho = 0;
+  private caminho: V3[] = [];
+  private ponta: EstadoDaBola | null = null;
+
+  /** Muda a velocidade (um toque) e joga fora a previsão. */
+  tocar(v: V3, curva = 0, mergulho = 0) {
+    this.v = { ...v };
+    this.curva = curva;
+    this.mergulho = mergulho;
+    this.esquecer();
+  }
+
+  esquecer() {
+    this.caminho.length = 0;
+    this.ponta = null;
+  }
+
+  andar(): "trave" | "rede" | null {
+    const r = andarBola(this);
+    if (r) this.esquecer();
+    else this.caminho.shift();
+    return r;
+  }
+
+  /** Onde ela vai estar daqui a `t` segundos, se ninguém tocar. */
+  prever(t: number): V3 {
+    const n = Math.max(0, Math.round(t / PASSO));
+    if (n === 0) return this.p;
+    this.ponta ??= copia(this);
+    while (this.caminho.length < n) {
+      andarBola(this.ponta);
+      this.caminho.push({ ...this.ponta.p });
+    }
+    return this.caminho[n - 1]!;
+  }
+}
+
+/** A velocidade para a bola sair de `de` e passar por `alvo` com `rapidez` m/s (pelo ar). */
+export function mirar(de: V3, alvo: V3, rapidez: number, curva = 0, mergulho = 0): V3 {
+  let ax = alvo.x;
+  let ay = alvo.y;
+  let az = alvo.z;
+  let v: V3 = { x: 0, y: 0, z: 0 };
+  for (let k = 0; k < 7; k++) {
+    const dx = ax - de.x;
+    const dy = ay - de.y;
+    const h = Math.hypot(dx, dy) || 1;
+    const t = h / rapidez;
+    const vz = (az - de.z) / t + 0.5 * G * t;
+    v = { x: (dx / h) * rapidez, y: (dy / h) * rapidez, z: vz };
+    const b: EstadoDaBola = { p: { ...de }, v: { ...v }, curva, mergulho };
+    const alvoH = Math.hypot(alvo.x - de.x, alvo.y - de.y);
+    let n = 0;
+    while (Math.hypot(b.p.x - de.x, b.p.y - de.y) < alvoH && n++ < 500) {
+      // Só o ar: o chão e as traves não contam para a mira.
+      const kk = ARRASTO * Math.hypot(b.v.x, b.v.y, b.v.z);
+      const hh = Math.hypot(b.v.x, b.v.y);
+      const m = 0.0052 * curva * PASSO;
+      const [vx, vy] = [b.v.x, b.v.y];
+      b.v.x += (-vx * kk - 0) * PASSO - vy * m;
+      b.v.y += (-vy * kk - 0) * PASSO + vx * m;
+      b.v.z -= (G + b.v.z * kk + 0.0052 * mergulho * hh) * PASSO;
+      b.p.x += b.v.x * PASSO;
+      b.p.y += b.v.y * PASSO;
+      b.p.z += b.v.z * PASSO;
+    }
+    ax += alvo.x - b.p.x;
+    ay += alvo.y - b.p.y;
+    az += alvo.z - b.p.z;
+  }
+  return v;
+}
+
+/** A força de um passe rasteiro para chegar a `d` metros ainda com `chegada` m/s. */
+export function forcaDoPasse(d: number, chegada: number): number {
+  let v = chegada;
+  let x = 0;
+  while (x < d && v < 32) {
+    x += v * PASSO;
+    v += (0.75 + 0.16 * v + ARRASTO * v * v) * PASSO;
+  }
+  return v;
+}

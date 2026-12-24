@@ -3,6 +3,7 @@
  * O eixo y é invertido para desenhar (a esquerda de quem ataca para a direita fica em cima),
  * igual ao editor de formação.
  */
+import type { Camisa } from "@newbras/data";
 import type { Evento } from "@newbras/engine";
 import { FichaDoJogador, MarcacoesCampo } from "../components/Pitch";
 import type { Instantaneo } from "./usePartidaAoVivo";
@@ -13,6 +14,8 @@ export interface CorTime {
   texto: string;
   /** Cor do calção (a segunda cor da camisa), para as miniaturas da 2.5D. */
   calcao?: string;
+  /** Desenho da camisa, para os jogadores em 3D. */
+  padrao?: Camisa["padrao"];
 }
 
 interface Props {
