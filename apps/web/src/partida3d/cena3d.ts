@@ -1,0 +1,340 @@
+/**
+ * A cena da partida em 3D: estádio, luz, os 22, a bola e a câmera. Recebe a cada quadro o que o
+ * controle da partida ao vivo mostra e põe na tela; quem anima os corpos é o intérprete do motor.
+ */
+import "@fontsource-variable/big-shoulders-display";
+import * as THREE from "three";
+import type { GestoTR } from "@newbras/engine";
+import { Interprete, RAIO } from "@newbras/engine/futebol3d";
+import { focoDaCamera, seguir, estadoInicial } from "../partida/camera25d";
+import { golNoLance } from "../partida/gestos25d";
+import type { Instantaneo } from "../partida/usePartidaAoVivo";
+import { balancarRede, montarEstadio, vida, type Rede } from "./estadio3d";
+import { carregarModelo, Jogador3D, type Aparencia, type Modelo, type Uniforme } from "./jogador3d";
+
+export interface QuemJoga {
+  id: string;
+  numero: number;
+  goleiro: boolean;
+  altura: number;
+  aparencia: Aparencia;
+  uniforme: Uniforme;
+}
+
+/** O que a tela manda a cada quadro. */
+export interface Quadro3D {
+  anterior: Instantaneo;
+  atual: Instantaneo;
+  fracao: number;
+  bola?: readonly [number, number] | undefined;
+  altura: number;
+  gestos: readonly GestoTR[];
+  perigo: boolean;
+  camera: "tv" | "alto";
+  /** O gol que está na tela (a placa segura o jogo): quem fez, pela vaga em campo. */
+  gol: { autor: number; time: readonly number[] } | null;
+}
+
+let modelo: Promise<Modelo> | null = null;
+/** Começa a baixar o corpo dos jogadores antes de a partida abrir. */
+export function aquecer3D(): Promise<Modelo> {
+  modelo ??= carregarModelo(import.meta.env.BASE_URL).catch((e: unknown) => {
+    modelo = null;
+    throw e;
+  });
+  return modelo;
+}
+
+function fazerBola(): THREE.Mesh {
+  const g = new THREE.IcosahedronGeometry(RAIO * 1.25, 2);
+  const pos = g.getAttribute("position");
+  const cor = new Float32Array(pos.count * 3).fill(0.96);
+  const gomos = new THREE.IcosahedronGeometry(1, 0).getAttribute("position");
+  const v = new THREE.Vector3();
+  const w = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i += 3) {
+    v.set(0, 0, 0);
+    for (let k = 0; k < 3; k++) v.add(w.fromBufferAttribute(pos, i + k));
+    v.normalize();
+    let perto = 0;
+    for (let k = 0; k < gomos.count; k++)
+      perto = Math.max(perto, v.dot(w.fromBufferAttribute(gomos, k).normalize()));
+    if (perto > 0.965) cor.fill(0.03, i * 3, i * 3 + 9);
+  }
+  g.setAttribute("color", new THREE.BufferAttribute(cor, 3));
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(
+    g,
+    new THREE.MeshLambertMaterial({ vertexColors: true, emissive: "#3a3a3a" }),
+  );
+  m.castShadow = true;
+  return m;
+}
+
+/** Do mais bonito ao mais leve: resolução da tela, da sombra e quanto da torcida aparece. */
+const QUALIDADES = [
+  { pixels: 2, sombra: 4096 },
+  { pixels: 1.25, sombra: 2048 },
+  { pixels: 0.9, sombra: 1024 },
+  { pixels: 0.7, sombra: 0 },
+] as const;
+
+export class Cena3D {
+  private readonly r: THREE.WebGLRenderer;
+  private readonly cena = new THREE.Scene();
+  private readonly camera = new THREE.PerspectiveCamera(24, 16 / 9, 1, 320);
+  private readonly sol = new THREE.DirectionalLight("#ffe3bb", 3.1);
+  private readonly bola = fazerBola();
+  private readonly redes: Rede[];
+  private bonecos: (Jogador3D | null)[] = [];
+  private quem: (string | null)[] = [];
+  private interprete: Interprete | null = null;
+  private corpos: Modelo | null = null;
+  private estado = estadoInicial();
+  private antes = 0;
+  private tr = -1;
+  private qualidade: number;
+  private lentos = 0;
+  private medidos = 0;
+  private descartada = false;
+  private readonly antesDaBola = new THREE.Vector3();
+  private noGol = 0;
+
+  constructor(
+    canvas: HTMLCanvasElement,
+    cores: { casa: readonly [string, string]; fora: readonly [string, string] },
+    { leve = false, filme = false }: { leve?: boolean; filme?: boolean } = {},
+  ) {
+    this.r = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      powerPreference: "high-performance",
+      preserveDrawingBuffer: filme,
+    });
+    this.r.shadowMap.enabled = true;
+    this.r.shadowMap.type = THREE.PCFShadowMap;
+    this.qualidade = leve ? 1 : 0;
+    this.cena.background = this.ceu();
+    // Sol dourado de um lado e sombra azulada do outro.
+    this.cena.add(new THREE.HemisphereLight("#d3e0ff", "#a39e86", 2));
+    const { sol } = this;
+    sol.castShadow = true;
+    Object.assign(sol.shadow.camera, {
+      left: -40,
+      right: 40,
+      top: 34,
+      bottom: -34,
+      near: 1,
+      far: 150,
+    });
+    sol.shadow.normalBias = 0.03;
+    sol.shadow.bias = -0.0004;
+    this.cena.add(sol, sol.target, this.bola);
+    this.redes = montarEstadio(this.cena, {
+      mandante: cores.casa,
+      visitante: cores.fora,
+      densidade: leve ? 0.55 : 1,
+    });
+    this.camera.up.set(0, 0, 1);
+    this.aplicarQualidade();
+    void aquecer3D().then((m) => (this.corpos = m));
+  }
+
+  get pronta(): boolean {
+    return this.corpos !== null;
+  }
+
+  private ceu(): THREE.Texture {
+    const c = document.createElement("canvas");
+    c.width = 4;
+    c.height = 256;
+    const x = c.getContext("2d")!;
+    const g = x.createLinearGradient(0, 0, 0, 256);
+    g.addColorStop(0, "#7fa4c8");
+    g.addColorStop(0.6, "#f0d3a4");
+    g.addColorStop(1, "#f3b87c");
+    x.fillStyle = g;
+    x.fillRect(0, 0, 4, 256);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+
+  private aplicarQualidade() {
+    const q = QUALIDADES[this.qualidade]!;
+    this.r.setPixelRatio(
+      Math.min(q.pixels, window.devicePixelRatio || 1) * (q.pixels < 1 ? q.pixels : 1),
+    );
+    const { sol } = this;
+    sol.castShadow = q.sombra > 0;
+    if (q.sombra) sol.shadow.mapSize.set(q.sombra, q.sombra);
+    sol.shadow.map?.dispose();
+    sol.shadow.map = null;
+  }
+
+  tamanho(w: number, h: number) {
+    if (!w || !h) return;
+    this.r.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    // Na tela em pé o campo precisa caber na largura.
+    this.camera.fov = w / h < 1.2 ? 34 : 24;
+    this.camera.updateProjectionMatrix();
+  }
+
+  /** Quem está em campo, na ordem das vagas (troca e expulsão mudam só quem mudou). */
+  escalar(lista: readonly (QuemJoga | null)[]) {
+    if (!this.corpos) return;
+    if (!this.interprete || this.interprete.atores.length !== lista.length) {
+      this.interprete = new Interprete(lista.length, {
+        altura: (i) => lista[i]?.altura ?? 1.8,
+        goleiro: (i) => lista[i]?.goleiro ?? false,
+      });
+      this.tr = -1;
+    }
+    lista.forEach((j, i) => {
+      const chave = j ? `${j.id}|${j.uniforme.camisa}` : null;
+      if (this.quem[i] === chave && this.bonecos.length > i) return;
+      this.bonecos[i]?.descartar();
+      this.quem[i] = chave;
+      this.bonecos[i] = null;
+      if (!j) return;
+      const b = new Jogador3D(this.corpos!, j.uniforme, j.aparencia, {
+        numero: j.numero,
+        goleiro: j.goleiro,
+        altura: j.altura,
+      });
+      this.interprete!.atores[i]!.corpo.fisico.altura = j.altura;
+      this.cena.add(b.grupo);
+      this.bonecos[i] = b;
+    });
+  }
+
+  /** Onde um ponto do campo aparece na tela (0 a 1), ou null fora dela. */
+  naTela(x: number, y: number, z: number): [number, number] | null {
+    const v = new THREE.Vector3(x - 52.5, y - 34, z).project(this.camera);
+    return v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1
+      ? null
+      : [(v.x + 1) / 2, (1 - v.y) / 2];
+  }
+
+  desenhar(q: Quadro3D, agora: number) {
+    if (this.descartada || !this.interprete) return;
+    const dt = this.antes ? Math.min(0.1, (agora - this.antes) / 1000) : 0.016;
+    this.antes = agora;
+    const { anterior: a, atual: b, fracao: f } = q;
+    const ta = a.tr ?? 0;
+    const tr = ta + ((b.tr ?? ta) - ta) * f;
+    const entre = (p: number, r: number, salto: number) =>
+      Number.isNaN(p) || Math.abs(r - p) > salto ? r : p + (r - p) * f;
+    const it = this.interprete;
+    const bx = q.bola?.[0] ?? entre(a.bola[0], b.bola[0], 10);
+    const by = q.bola?.[1] ?? entre(a.bola[1], b.bola[1], 10);
+    if (tr !== this.tr) {
+      it.avancar(
+        tr,
+        {
+          posicoes: b.posicoes.map((p, i) => entre(a.posicoes[i] ?? NaN, p, 2.5)),
+          dono: b.dono,
+          ...(b.maos ? { maos: true } : {}),
+        },
+        { x: bx, y: by, z: q.altura },
+        q.gestos,
+      );
+      this.tr = tr;
+      this.noGol = 0;
+    } else {
+      it.respirar(dt, q.gol);
+      if (q.gol) this.noGol += dt;
+    }
+    it.atores.forEach((at, i) => {
+      const boneco = this.bonecos[i];
+      if (!boneco) return;
+      boneco.grupo.visible = at.presente;
+      const c = at.corpo;
+      if (at.presente) boneco.posar(c.pose, c.x, c.y, c.rumo);
+    });
+    this.porBola(it.bola, Number.isNaN(bx));
+    for (const r of this.redes) balancarRede(r, it.bola, dt);
+    vida.t.value += dt;
+    const festa = q.gol ? 1 : q.perigo ? 0.4 : 0.16;
+    vida.festa.value += (festa - vida.festa.value) * (1 - Math.exp(-dt * 3));
+    this.enquadrar(q, [bx, by], tr, dt);
+    this.r.render(this.cena, this.camera);
+    this.medir(dt);
+  }
+
+  private porBola(p: { x: number; y: number; z: number }, some: boolean) {
+    this.bola.visible = !some;
+    if (some) return;
+    this.bola.position.set(p.x, p.y, Math.max(p.z, RAIO * 1.25));
+    const dx = p.x - this.antesDaBola.x;
+    const dy = p.y - this.antesDaBola.y;
+    const h = Math.hypot(dx, dy);
+    if (h > 0.001 && h < 3)
+      this.bola.quaternion.premultiply(
+        new THREE.Quaternion().setFromAxisAngle(
+          new THREE.Vector3(-dy / h, dx / h, 0),
+          Math.min(0.9, h / RAIO),
+        ),
+      );
+    this.antesDaBola.set(p.x, p.y, p.z);
+  }
+
+  private enquadrar(q: Quadro3D, bola: [number, number], tr: number, dt: number) {
+    const { anterior: a, atual: b } = q;
+    const passo = Math.max(0.03, (b.tr ?? 0) - (a.tr ?? 0));
+    const vx = b.bola[0] - a.bola[0];
+    const vy = b.bola[1] - a.bola[1];
+    const v: [number, number] = Math.hypot(vx, vy) > 7 ? [0, 0] : [vx / passo, vy / passo];
+    const gol = golNoLance(q.gestos, tr);
+    let foco = focoDaCamera(bola, v, gol);
+    let zoom: number | undefined;
+    // Depois do gol, a câmera chega em quem marcou.
+    const autor = q.gol && this.noGol > 0.7 ? this.interprete!.atores[q.gol.autor] : null;
+    if (autor?.presente) {
+      foco = [autor.corpo.x + 52.5, autor.corpo.y + 34];
+      zoom = 3;
+    }
+    this.estado = seguir(this.estado, foco, q.perigo, dt * 1000, zoom, gol !== null);
+    const e = this.estado;
+    const cx = Math.min(43, Math.max(-43, e.cx - 52.5));
+    const cy = Math.min(23, Math.max(-24, (e.cy - 34) * 0.8));
+    const alto = q.camera === "alto";
+    const d = (alto ? 92 : 64) / e.zoom;
+    const inclina = alto ? 1.02 : 0.4 - 0.05 * Math.max(0, e.zoom - 1.65);
+    const c = this.camera;
+    c.position.set(cx, cy - Math.cos(inclina) * d, Math.sin(inclina) * d);
+    c.lookAt(cx, cy, 0.5);
+    this.sol.target.position.set(cx, cy + 3, 0);
+    this.sol.position.set(cx - 46, cy - 34, 36);
+  }
+
+  /** Aparelho que não dá conta: baixa a qualidade um degrau por vez. */
+  private medir(dt: number) {
+    if (dt >= 0.099) return;
+    this.medidos++;
+    if (dt > 0.029) this.lentos++;
+    if (this.medidos < 90) return;
+    if (this.lentos > 45 && this.qualidade < QUALIDADES.length - 1) {
+      this.qualidade++;
+      const { x, y } = this.r.getSize(new THREE.Vector2());
+      this.aplicarQualidade();
+      this.r.setSize(x, y, false);
+    }
+    this.medidos = this.lentos = 0;
+  }
+
+  descartar() {
+    this.descartada = true;
+    for (const b of this.bonecos) b?.descartar();
+    this.cena.traverse((o) => {
+      if (!(o instanceof THREE.Mesh || o instanceof THREE.LineSegments)) return;
+      (o.geometry as THREE.BufferGeometry).dispose();
+      for (const m of [o.material].flat() as THREE.Material[]) {
+        (m as THREE.MeshLambertMaterial).map?.dispose();
+        m.dispose();
+      }
+    });
+    this.r.dispose();
+  }
+}

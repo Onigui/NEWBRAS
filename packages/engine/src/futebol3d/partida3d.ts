@@ -1,4 +1,7 @@
 /**
+ * Não é a partida do jogo (essa é a do motor em tempo real, mostrada pelo `interprete.ts`): fica como
+ * base do modo em que o técnico joga com o controle, conteúdo extra para depois do lançamento.
+ *
  * O teste da partida em 3D: ataque contra defesa num gol, tudo pela CPU. Cada jogador decide sozinho
  * (o que ele vê, o que sabe fazer) e o corpo tenta executar. Quem resolve o lance é o contato: o pé
  * chegou na bola antes do outro ou não chegou. Mesma semente, mesmo jogo.

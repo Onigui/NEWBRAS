@@ -4311,3 +4311,26 @@ A liga profissional da Oceania segue sem fase, por decisão de 10/12: cabe num p
 **O corpo novo dentro do teste.** `ferramentas/3d/blender/exporta.py` leva o corpo e as peças para `apps/web/public/3d` (194 KB). Um esqueleto de 13 juntas recebe os 292 movimentos; altura, peso, ombros e barriga mudam o mesmo corpo na hora, e todas as cores são livres. O goleiro usa a mesma mão, maior, como luva.
 
 **A partida do teste.** Estádio no estilo aprovado (`estadio3d.ts`), câmera de TV, câmera que chega no autor do gol e replay de perto em câmera lenta. No motor do teste: a defesa só tira a bola do pé com bote (antes ela "chegava antes" e afastava), quem é pressionado encurta o toque e, no começo do ataque, o time gira a bola. Os ataques que terminam em finalização foram de 21% para 45%. A bola não fica mais parada em cima do travessão, e quem comemora não atravessa a rede.
+
+**A partida em 3D vira o caminho oficial (dono, 24/12/2026).** "Foi a melhor decisão que tomamos". A 2.5D continua no jogo, como padrão, até a 3D estar melhor em tudo.
+
+## Partida em 3D no jogo: o motor decide, o corpo interpreta (24/12/2026)
+
+**Decisão técnica.** O motor em tempo real (regras, táticas, notas, cartões, trocas, calibração) continua mandando na partida. Um intérprete (`packages/engine/src/futebol3d/interprete.ts`) dá um corpo a cada jogador: ele segue o lugar que o motor manda com passadas de verdade e, como o motor avisa cada toque na bola 0,55 s antes, escolhe entre os 292 movimentos o que põe o pé, a cabeça ou a mão na bola no instante certo. Nada do resultado muda (a versão do motor é a mesma) e nenhuma regra precisou ser refeita. O motor do teste (`partida3d.ts`) fica guardado para o modo com controle, que é conteúdo extra.
+
+- **Medido numa partida do motor:** todos os passes, chutes e domínios viram movimento, com o pé a cerca de 1 cm da bola; o corpo fica em média a menos de 10 cm do lugar do motor; o custo é de 0,2 ms por quadro para os 22.
+- **Na tela (`apps/web/src/partida3d`):** opção "3D (novo)" em Visão da partida. Uniformes com as cores e o desenho do clube, goleiros em cor que não confunde, torcida visitante no canto dela, rede que estufa onde a bola bate, câmera de TV ou do alto, câmera que chega em quem marcou, comemoração e lamento durante a placa do gol, etiqueta de falta. Ninguém congela com o jogo parado.
+- **Aparelho fraco:** a qualidade desce sozinha (resolução, sombra) quando a tela fica lenta; no celular a torcida é menor. Sem placa de vídeo compatível, volta para a 2.5D. O 3D só baixa quando alguém escolhe.
+- **Aparência:** enquanto o editor não chega, sai do próprio jogador, sempre igual (pele, cabelo, barba, corpo pela força física, altura pela posição).
+- **Ainda na 2.5D:** coletivos em campo reduzido, o motor antigo e as cenas de entrada, intervalo e fim.
+
+**Próximas etapas da 3D, nesta ordem:** replay do gol; árbitro e assistentes (cartão na mão); cenas de entrada, intervalo e fim; disputa de pênaltis; jogadas acrobáticas; nome do jogador com a bola; editor de aparência; e então a 3D vira o padrão.
+
+**Jogadas acrobáticas (pergunta do dono, 24/12/2026).** A bicicleta do vídeo era do motor de teste; no jogo ela precisa existir de fato:
+
+- **Bicicleta, voleio com movimento próprio e peixinho**, decididos pelo motor em tempo real.
+- **Atributos:** voleio, agilidade, impulsão e frieza. Quem não tem nível quase não tenta e, se tentar, fura ou isola; o craque acerta mais. Sem nivelar por médias.
+- **Situação:** bola alta, dentro da área, de costas para o gol (bicicleta), de lado (voleio) ou na frente e baixa (peixinho). Raro, para ser um acontecimento.
+- **Comando do técnico:** instrução individual "Arriscar jogadas de efeito" (evitar, normal, à vontade). É preferência, não ordem.
+- **No modo com controle (extra):** um botão para tentar, com os mesmos atributos decidindo.
+- Muda o resultado de uma mesma semente: sobe `ENGINE_VERSION` e pede medição dos números por jogo.

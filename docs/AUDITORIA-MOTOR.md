@@ -75,3 +75,5 @@ Legenda: **funciona** (com teste que prova), **parcial** (usado, falta prova ou 
 | Voo do goleiro visto de lado e barreira que salta                   | funciona (folhas 40 e 41; `vida.test.ts`, `folhas25d.test.ts`) |
 | Goleiro salta na bola alta e anda com a bola nas mãos               | funciona na tela (folhas 42 e 43; `gestos25d.test.ts`)         |
 | Falta: gesto de quem faz, queda no contato e trecho que começa nela | funciona (`vida.test.ts`, `aoVivo.test.ts`)                    |
+| Corpo 3D representa cada toque do motor no instante certo           | funciona na tela (`interprete.test.ts`)                        |
+| Bicicleta, voleio e peixinho com movimento e decisão próprios       | falta (registrado em DECISOES, 24/12/2026)                     |

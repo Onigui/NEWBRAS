@@ -42,6 +42,7 @@ function pes(c: Clipe): [V3, V3] {
 
 const DE_MOVIMENTO = () => clipesDoTipo("movimento").filter((c) => !/todo/.test(c.nome));
 let movimentos: Clipe[] | null = null;
+let comABola: Clipe[] | null = null;
 const comBola = new Map<string, Clipe[]>();
 export function clipesComToque(tipos: readonly TipoDeClipe[]): Clipe[] {
   const chave = tipos.join();
@@ -113,6 +114,8 @@ export class Corpo {
   tocaEm = -1;
   deitado: "frente" | "costas" | null = null;
   empurrao: V2 = { x: 0, y: 0 };
+  /** Anda com a bola nas mãos (o goleiro): os braços abraçam a bola. */
+  comBola = false;
 
   constructor(readonly fisico: Fisico) {
     this.clipe = clipe("templates/idleD000");
@@ -176,7 +179,7 @@ export class Corpo {
   }
 
   /** O rumo em que um clipe começa, a partir de como o corpo está. */
-  private rumoPara(c: Clipe): number {
+  rumoPara(c: Clipe): number {
     const v0 = Math.hypot(c.vx0, c.vy0);
     if (v0 > 1.4 && this.velocidade > 0.9) return rumoDe(this.vx, this.vy);
     return volta(this.frente - c.olha0);
@@ -274,6 +277,9 @@ export class Corpo {
 
   private escolherPasso() {
     movimentos ??= DE_MOVIMENTO();
+    comABola ??= clipesDoTipo("especial").filter(
+      (c) => /holdball/.test(c.nome) && !/stand_up|back_to_front/.test(c.nome),
+    );
     const v = this.velocidade;
     const frente = this.frente;
     const querV = Math.hypot(this.quer.x, this.quer.y);
@@ -287,7 +293,7 @@ export class Corpo {
     let menor = Infinity;
     let rumoDoMelhor = 0;
     let escala = 1;
-    for (const c of movimentos) {
+    for (const c of this.comBola ? comABola : movimentos) {
       const v0 = Math.hypot(c.vx0, c.vy0);
       if (Math.abs(v0 - v) > 3.2) continue;
       const rumo = this.rumoPara(c);
@@ -315,7 +321,9 @@ export class Corpo {
         escala = k;
       }
     }
-    const c = melhor ?? clipe("templates/idleD000");
+    const c =
+      melhor ??
+      clipe(this.comBola ? "movement_special/idle/special/000_holdball" : "templates/idleD000");
     if (!melhor) rumoDoMelhor = frente;
     this.comecar(c, rumoDoMelhor, Math.sqrt(escala), Math.sqrt(escala), 0.1);
   }

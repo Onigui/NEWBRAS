@@ -59,7 +59,7 @@ export interface Uniforme {
   calcao: string;
   meias: string;
   numero: string;
-  estilo: "lisa" | "listras" | "faixa" | "mangas";
+  estilo: "lisa" | "listras" | "argolas" | "diagonal" | "metades" | "mangas";
 }
 export type Corte =
   | "careca"
@@ -107,13 +107,32 @@ function pano(u: Uniforme, numero: number): THREE.CanvasTexture {
     const n = 12;
     for (let k = 0; k <= n; k++) x.fillRect((k * L) / n - L / n / 4, 0, L / n / 2, A);
   }
-  if (u.estilo === "faixa") x.fillRect(0, A * 0.3, L, A * 0.2);
+  if (u.estilo === "argolas")
+    for (let k = 0; k < 4; k++) x.fillRect(0, A * (0.13 + k * 0.25), L, A * 0.125);
+  if (u.estilo === "metades") x.fillRect(0, 0, L / 2, A);
+  if (u.estilo === "diagonal")
+    // Desce de um ombro ao outro lado da cintura, na frente e nas costas.
+    for (const [meio, s] of [
+      [0, 1],
+      [L, 1],
+      [L / 2, -1],
+    ] as const) {
+      x.beginPath();
+      for (const [dx, y] of [
+        [-210, 0],
+        [-120, 0],
+        [210, A],
+        [120, A],
+      ] as const)
+        x.lineTo(meio + s * dx, y);
+      x.fill();
+    }
   x.textAlign = "center";
   x.textBaseline = "middle";
   x.font = `800 ${A * 0.46}px 'Big Shoulders Display Variable', Impact, sans-serif`;
-  if (u.estilo === "listras") {
+  if (u.estilo !== "lisa" && u.estilo !== "mangas") {
     x.fillStyle = u.camisa;
-    x.fillRect(L / 2 - 52, A * 0.2, 104, A * 0.5);
+    x.fillRect(L / 2 - 56, A * 0.2, 112, A * 0.5);
   }
   x.fillStyle = u.numero;
   x.fillText(String(numero), L / 2, A * 0.46);
@@ -128,6 +147,7 @@ const matCor = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.D
 
 export class Jogador3D {
   readonly grupo = new THREE.Group();
+  private readonly lixo: { dispose(): void }[] = [];
   private readonly ossos: THREE.Bone[] = [];
   private readonly escala: number;
 
@@ -251,6 +271,12 @@ export class Jogador3D {
       ],
     ];
     for (const [g, m] of malhas) {
+      this.lixo.push(g);
+      if (m !== matCor) {
+        this.lixo.push(m);
+        const { map } = m as THREE.MeshLambertMaterial;
+        if (map) this.lixo.push(map);
+      }
       const malha = new THREE.SkinnedMesh(g, m);
       malha.bind(esqueleto, new THREE.Matrix4());
       malha.castShadow = true;
@@ -275,5 +301,10 @@ export class Jogador3D {
       const q = 3 + j * 4;
       this.ossos[j]!.quaternion.set(pose[q]!, pose[q + 1]!, pose[q + 2]!, pose[q + 3]!);
     }
+  }
+
+  descartar() {
+    this.grupo.removeFromParent();
+    for (const l of this.lixo) l.dispose();
   }
 }

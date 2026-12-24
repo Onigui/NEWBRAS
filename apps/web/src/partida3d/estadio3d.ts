@@ -129,7 +129,13 @@ function linhas(): THREE.Mesh {
 
 const LG = 52.5;
 const TR = 3.72;
-function gol(s: 1 | -1): THREE.Group {
+export type Rede = {
+  lado: 1 | -1;
+  base: Float32Array;
+  pontos: THREE.BufferAttribute;
+  mole: number;
+};
+function gol(s: 1 | -1): { grupo: THREE.Group; rede: Rede } {
   const g = new THREE.Group();
   const branco = fosco("#f6f6f2", { vertexColors: true });
   const traves = caixas(
@@ -164,12 +170,32 @@ function gol(s: 1 | -1): THREE.Group {
   pano([[2.1, -Y, 0], [2.1, Y, 0], [2.1, Y, 1.7], [2.1, -Y, 1.7]], 40, 10); // prettier-ignore
   pano([[0, -Y, 2.44], [0, Y, 2.44], [2.1, Y, 1.7], [2.1, -Y, 1.7]], 40, 12); // prettier-ignore
   for (const y of [-Y, Y]) pano([[0, y, 0], [2.1, y, 0], [2.1, y, 1.7], [0, y, 2.44]], 12, 12); // prettier-ignore
+  const pontos = new THREE.BufferAttribute(new Float32Array(fio), 3);
   const rede = new THREE.LineSegments(
-    new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(fio, 3)),
+    new THREE.BufferGeometry().setAttribute("position", pontos),
     new THREE.LineBasicMaterial({ color: "#f4f4f0", transparent: true, opacity: 0.62 }),
   );
+  rede.frustumCulled = false;
   g.add(rede);
-  return g;
+  return { grupo: g, rede: { lado: s, base: new Float32Array(fio), pontos, mole: 0 } };
+}
+
+/** A bola estufa a rede onde bate, e o pano volta devagar. */
+export function balancarRede(r: Rede, bola: { x: number; y: number; z: number }, dt: number) {
+  const dentro = bola.x * r.lado - LG;
+  const fundo = 2.1 - 0.4 * Math.min(1, bola.z / 1.7);
+  const noGol = dentro > 0.6 && dentro < 3.6 && Math.abs(bola.y) < 4.2 && bola.z < 2.8;
+  const quer = noGol ? Math.max(0.12, Math.min(0.9, dentro - fundo + 0.45)) : 0;
+  if (quer === 0 && r.mole < 0.004) return;
+  r.mole += (quer - r.mole) * (1 - Math.exp(-dt * (quer > r.mole ? 26 : 4)));
+  const a = r.pontos.array as Float32Array;
+  for (let i = 0; i < a.length; i += 3) {
+    const [x, y, z] = [r.base[i]!, r.base[i + 1]!, r.base[i + 2]!];
+    const d2 = (y - bola.y) ** 2 + (z - bola.z) ** 2;
+    const k = r.mole * Math.exp(-d2 / 1.1) * Math.min(1, Math.max(0, (x * r.lado - LG) / 1.7));
+    a[i] = x + r.lado * k;
+  }
+  r.pontos.needsUpdate = true;
 }
 
 // ---------- torcida
@@ -209,10 +235,17 @@ function lugares(r: () => number): Lugar[] {
   return l;
 }
 
-function torcida(cores: readonly string[]): THREE.Group {
+/** O canto da torcida visitante, atrás do gol da esquerda. */
+const doVisitante = (x: number, y: number) => x < -60 && y > 9;
+
+function torcida(
+  cores: readonly string[],
+  deFora: readonly string[],
+  densidade: number,
+): THREE.Group {
   const g = new THREE.Group();
   const r = sorteio(5);
-  const todos = lugares(r);
+  const todos = lugares(r).filter(() => r() < densidade);
   const peles = ["#d2a482", "#a5734f", "#6d4b39", "#e2bd9d"];
   const corpo = new THREE.BoxGeometry(0.42, 0.27, 0.72).translate(0, 0, 0.36);
   const cabeca = new THREE.BoxGeometry(0.2, 0.2, 0.24).translate(0, 0, 0.84);
@@ -237,7 +270,10 @@ function torcida(cores: readonly string[]): THREE.Group {
     im.frustumCulled = false;
     g.add(im);
   };
-  const roupa = todos.map(() => cores[Math.floor(r() * cores.length)]!);
+  const roupa = todos.map((p) => {
+    const l = doVisitante(p.x, p.y) ? deFora : cores;
+    return l[Math.floor(r() * l.length)]!;
+  });
   const pele = todos.map(() => peles[Math.floor(r() * peles.length)]!);
   por(corpo, todos, (i) => roupa[i]!);
   por(cabeca, todos, (i) => pele[i]!);
@@ -336,7 +372,7 @@ function placas(): THREE.Group {
   return g;
 }
 
-function bandeiras(a: string, b: string): THREE.Group {
+function bandeiras(a: string, b: string, fora: readonly [string, string]): THREE.Group {
   const g = new THREE.Group();
   const r = sorteio(23);
   const onda = `
@@ -344,7 +380,8 @@ function bandeiras(a: string, b: string): THREE.Group {
     float solto = uv.x;
     transformed.z += sin(f) * 0.17 * solto + sin(f * 0.6) * 0.1 * solto;
     transformed.y += cos(f) * 0.28 * solto;`;
-  const panos = [[a], [b], [a, b], [b, a, b]].map((cores) => {
+  const desenhos = (p: string, q: string) => [[p], [q], [p, q], [q, p, q]];
+  const panos = [...desenhos(a, b), ...desenhos(...fora)].map((cores) => {
     const c = document.createElement("canvas");
     c.width = 8;
     c.height = 12;
@@ -359,15 +396,15 @@ function bandeiras(a: string, b: string): THREE.Group {
     return mexer(fosco("#ffffff", { map: t, side: THREE.DoubleSide }), onda);
   });
   const mastro = fosco("#4a4038");
-  for (let i = 0; i < 46; i++) {
+  for (let i = 0; i < 56; i++) {
     const fila = 1 + Math.floor(r() * (FILAS - 5));
-    const lado = i % 3;
+    const lado = i % 4;
     const l = 1.9 + r() * 1.7;
     const h = l * 0.66;
     const tubo = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, h + 1.6), mastro);
     const pano = new THREE.Mesh(
       new THREE.PlaneGeometry(l, h, 10, 4).rotateX(Math.PI / 2).translate(l / 2, 0, 0),
-      panos[Math.floor(r() * panos.length)]!,
+      panos[Math.floor(r() * 4) + (lado === 3 && i % 8 === 3 ? 4 : 0)]!,
     );
     const mais = new THREE.Group();
     tubo.position.z = (h + 1.6) / 2 + 0.7;
@@ -375,10 +412,12 @@ function bandeiras(a: string, b: string): THREE.Group {
     mais.add(tubo, pano);
     const z = BASE + fila * DEGRAU;
     const d = fila * FUNDO + 0.3;
-    if (lado < 2) mais.position.set(-40 + r() * 98, 40.5 + d, z);
+    const s = lado === 2 ? 1 : -1;
+    if (lado < 2) mais.position.set(-58 + r() * 116, 40.5 + d, z);
     else {
-      mais.position.set(60.5 + d, -26 + r() * 62, z);
-      mais.rotation.z = -Math.PI / 2;
+      const y = lado === 3 ? (i % 8 === 3 ? 12 + r() * 24 : -34 + r() * 40) : -30 + r() * 66;
+      mais.position.set(s * (60.5 + d), y, z);
+      mais.rotation.z = (-s * Math.PI) / 2;
     }
     mais.rotation.y = (r() - 0.5) * 0.4;
     g.add(mais);
@@ -397,16 +436,27 @@ function bandeiras(a: string, b: string): THREE.Group {
 
 export function montarEstadio(
   cena: THREE.Scene,
-  { mandante }: { mandante: readonly [string, string] },
-) {
+  {
+    mandante,
+    visitante,
+    densidade = 1,
+  }: {
+    mandante: readonly [string, string];
+    visitante: readonly [string, string];
+    /** Quantos lugares ocupados (0 a 1): menos gente em aparelho fraco. */
+    densidade?: number;
+  },
+): Rede[] {
   const [a, b] = mandante;
   const claro = (cor: string, k: number) =>
     `#${new THREE.Color(cor).lerp(new THREE.Color("#8d857d"), k).getHexString()}`;
-  cena.add(gramado(), linhas(), gol(1), gol(-1), arquibancada(), placas(), bandeiras(a, b));
+  const gols = [gol(1), gol(-1)];
+  cena.add(gramado(), linhas(), ...gols.map((g) => g.grupo), arquibancada(), placas());
+  cena.add(bandeiras(a, b, visitante));
   // Mais apagada que os jogadores: o olho fica no campo.
-  cena.add(
-    torcida([a, a, a, b, b, "#77706a", "#58617a"].map((c, i) => claro(c, 0.22 + (i % 3) * 0.1))),
-  );
+  const povo = (p: string, q: string) =>
+    [p, p, p, q, q, "#77706a", "#58617a"].map((c, i) => claro(c, 0.22 + (i % 3) * 0.1));
+  cena.add(torcida(povo(a, b), povo(...visitante), densidade));
   const vara = caixas(
     [52.5, -52.5].flatMap((x) =>
       [-34, 34].map((y): Caixa => [x, y, 0, 0.05, 0.05, 1.5, "#f4f0dc"]),
@@ -415,4 +465,5 @@ export function montarEstadio(
   );
   vara.castShadow = true;
   cena.add(vara);
+  return gols.map((g) => g.rede);
 }

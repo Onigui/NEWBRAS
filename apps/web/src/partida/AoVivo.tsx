@@ -5,7 +5,7 @@
  * notas) e Rodada (plantão, jogos do dia e tabela ao vivo). Sair do Ao vivo pausa o jogo, e voltar
  * continua (se ele estava rodando).
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { camisasDoClube, corDeTexto, DADOS_ESPECIALIDADE, type Clube } from "@newbras/data";
 import {
   escalaDoFormato,
@@ -29,7 +29,9 @@ import {
   type CameraDa25D,
   type VisaoDaPartida,
 } from "../opcoes/preferencias";
+import type { PropsDoCampo3D } from "../partida3d/Campo3D";
 import { Campo25D } from "./Campo25D";
+
 import { aquecerFolhas } from "./sprites";
 import type { TipoDeCena } from "./cenas25d";
 import { Escudo } from "../components/Escudo";
@@ -63,6 +65,9 @@ const ROTULO_DESTAQUE: Partial<Record<Evento["tipo"], string>> = {
   "cartao-vermelho": "EXPULSO!",
   lesao: t("LESÃO"),
 };
+
+/** O 3D só baixa quando alguém escolhe essa visão. */
+const Campo3D = lazy(() => import("../partida3d/Campo3D"));
 
 /** Sub-abas da Rodada: gols saindo nos outros jogos, placares do dia e a tabela ao vivo. */
 export type AbaDoPlantao = "plantao" | "jogos" | "tabela";
@@ -119,6 +124,7 @@ function coresDosTimes(
       fundo,
       texto: corDeTexto(fundo),
       ...(camisa?.cor2 ? { calcao: camisa.cor2 } : {}),
+      ...(camisa ? { padrao: camisa.padrao } : {}),
     };
   };
   const a = cor(casa, 0);
@@ -230,7 +236,10 @@ export function AoVivo({
     () => new Map([...opcoes.casa.jogadores, ...opcoes.fora.jogadores].map((j) => [j.id, j])),
     [opcoes],
   );
-  const visao = prefs.visaoPartida;
+  // A 3D mostra o motor em tempo real no campo inteiro; no motor antigo e nos coletivos, a 2.5D.
+  const [sem3D, setSem3D] = useState(false);
+  const da3D = !sem3D && !opcoes.formato && ao.controle.tempoReal;
+  const visao = prefs.visaoPartida === "3d" && !da3D ? "25d" : prefs.visaoPartida;
   const classico = visao === "classico";
   const contexto = {
     nomes: new Map([...porId].map(([id, j]) => [id, j.nome])),
@@ -439,11 +448,12 @@ export function AoVivo({
           <select
             className={estiloCampo.replace("w-full", "w-auto")}
             aria-label={t("Visão da partida")}
-            value={visao}
+            value={prefs.visaoPartida}
             onChange={(e) => mudarPreferencias({ visaoPartida: e.target.value as VisaoDaPartida })}
           >
             <option value="mini">{t("Mini-campo")}</option>
             <option value="25d">{t("2.5D")}</option>
+            <option value="3d">{t("3D (novo)")}</option>
             <option value="classico">{t("Modo clássico")}</option>
           </select>
         </div>
@@ -539,7 +549,18 @@ export function AoVivo({
                           )}
                     </p>
                   )}
-                  {visao === "25d" ? (
+                  {visao === "3d" ? (
+                    <Vista3D
+                      exibicao={exibicao}
+                      cores={cores}
+                      numeros={numeros}
+                      camera={prefs.camera25d === "alto" ? "alto" : "tv"}
+                      eventos={estado.eventos}
+                      emCampo={emCampo}
+                      jogadores={porId}
+                      onSemSuporte={() => setSem3D(true)}
+                    />
+                  ) : visao === "25d" ? (
                     <Vista25D
                       exibicao={exibicao}
                       cores={cores}
@@ -1050,6 +1071,78 @@ function vencedorDe(
   return c > f ? "casa" : f > c ? "fora" : null;
 }
 
+/** Os botões de câmera (TV ou do alto), iguais na 2.5D e na 3D. */
+function BotoesDeCamera({ camera }: { camera: CameraDa25D }) {
+  const botao = (ativo: boolean) =>
+    `rounded px-2 py-0.5 text-xs font-bold ${ativo ? "bg-canarinho text-placar" : "bg-placar/80 text-suave hover:text-giz"}`;
+  return (
+    <div className="absolute right-2 top-2 flex items-center gap-1">
+      <span className="text-xs text-suave">{t("Câmera:")}</span>
+      <button
+        type="button"
+        className={botao(camera === "tv")}
+        onClick={() => mudarPreferencias({ camera25d: "tv" })}
+      >
+        {t("TV")}
+      </button>
+      <button
+        type="button"
+        className={botao(camera === "alto")}
+        onClick={() => mudarPreferencias({ camera25d: "alto" })}
+      >
+        {t("Do alto")}
+      </button>
+    </div>
+  );
+}
+
+/** Perigo: lance com placa ("GOL!", defesa) ou a bola rondando uma das áreas. */
+function perigoNaTela(e: ReturnType<ControleAoVivo["exibicao"]>): boolean {
+  const bx = e.atual.bola[0];
+  const voando = e.atual === e.anterior && e.atual.dono === null;
+  // No motor em tempo real o jogo é contínuo: a câmera chega perto sempre que a bola ronda a área.
+  return !!e.destaque || ((voando || !!e.gestos) && (bx < 24 || bx > 81));
+}
+
+/** A partida em 3D. */
+function Vista3D({
+  exibicao,
+  camera,
+  ...resto
+}: Pick<
+  PropsDoCampo3D,
+  "cores" | "numeros" | "eventos" | "emCampo" | "jogadores" | "onSemSuporte"
+> & {
+  exibicao: ReturnType<ControleAoVivo["exibicao"]>;
+  camera: CameraDa25D;
+}) {
+  return (
+    <div className="relative h-full">
+      <Suspense
+        fallback={
+          <p className="flex h-full items-center justify-center text-sm font-bold">
+            {t("Preparando os jogadores...")}
+          </p>
+        }
+      >
+        <Campo3D
+          anterior={exibicao.anterior}
+          atual={exibicao.atual}
+          fracao={exibicao.fracao}
+          altura={exibicao.altura}
+          {...(exibicao.bola ? { bola: exibicao.bola } : {})}
+          gestos={exibicao.gestos ?? []}
+          perigo={perigoNaTela(exibicao)}
+          destaque={exibicao.destaque}
+          camera={camera}
+          {...resto}
+        />
+      </Suspense>
+      <BotoesDeCamera camera={camera} />
+    </div>
+  );
+}
+
 /** A partida em 2.5D: as miniaturas no campo em perspectiva e a escolha da câmera (TV ou do alto). */
 function Vista25D({
   exibicao,
@@ -1074,13 +1167,7 @@ function Vista25D({
   onFimDaCena: () => void;
   escala?: number;
 }) {
-  // Perigo: lance com placa ("GOL!", defesa) ou a bola voando no lance congelado perto do gol.
-  const bx = exibicao.atual.bola[0];
-  const voando = exibicao.atual === exibicao.anterior && exibicao.atual.dono === null;
-  // No motor em tempo real o jogo é contínuo: a câmera chega perto sempre que a bola ronda a área.
-  const perigo = !!exibicao.destaque || ((voando || !!exibicao.gestos) && (bx < 24 || bx > 81));
-  const botao = (ativo: boolean) =>
-    `rounded px-2 py-0.5 text-xs font-bold ${ativo ? "bg-canarinho text-placar" : "bg-placar/80 text-suave hover:text-giz"}`;
+  const perigo = perigoNaTela(exibicao);
   return (
     <div className="relative h-full">
       <Campo25D
@@ -1109,23 +1196,7 @@ function Vista25D({
           {cena === "fim" ? t("Ver as estatísticas") : t("Pular a cena")}
         </button>
       )}
-      <div className="absolute right-2 top-2 flex items-center gap-1">
-        <span className="text-xs text-suave">{t("Câmera:")}</span>
-        <button
-          type="button"
-          className={botao(camera === "tv")}
-          onClick={() => mudarPreferencias({ camera25d: "tv" })}
-        >
-          {t("TV")}
-        </button>
-        <button
-          type="button"
-          className={botao(camera === "alto")}
-          onClick={() => mudarPreferencias({ camera25d: "alto" })}
-        >
-          {t("Do alto")}
-        </button>
-      </div>
+      <BotoesDeCamera camera={camera} />
     </div>
   );
 }

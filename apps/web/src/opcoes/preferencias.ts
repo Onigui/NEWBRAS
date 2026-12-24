@@ -7,7 +7,7 @@ import { useSyncExternalStore } from "react";
 export type VelocidadeDaPartida = "lenta" | "normal" | "rapida";
 export type VelocidadeDoAvanco = "lenta" | "normal" | "rapida";
 export type ExibicaoDaPartida = "principais" | "estendidos" | "inteiro";
-export type VisaoDaPartida = "mini" | "25d" | "classico";
+export type VisaoDaPartida = "mini" | "25d" | "3d" | "classico";
 export type CameraDa25D = "tv" | "alto";
 export type MotorDaPartida = "tempo-real" | "lances";
 
@@ -32,7 +32,7 @@ export interface Preferencias {
   especialidadesNaPartida: boolean;
   /** Moeda dos valores (o jogo guarda em euros); "auto" segue o idioma. */
   moeda: "auto" | "BRL" | "EUR" | "USD" | "GBP";
-  /** Como ver a partida: mini-campo, 2.5D ou o modo clássico (só texto). */
+  /** Como ver a partida: mini-campo, 2.5D, 3D (novo) ou o modo clássico (só texto). */
   visaoPartida: VisaoDaPartida;
   /** Na 2.5D: câmera de TV ou do alto. */
   camera25d: CameraDa25D;
