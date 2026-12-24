@@ -4297,3 +4297,11 @@ A liga profissional da Oceania segue sem fase, por decisão de 10/12: cabe num p
 **Um corpo só para todos.** O 3D é feito uma vez: um corpo base careca, de uniforme branco, com um esqueleto. O jogo muda altura, peso e músculo, encaixa cabelo, barba e acessórios e pinta pele e uniforme por código. Os cabelos e as peças são modelados uma vez cada. O goleiro é o mesmo corpo com luvas e manga comprida.
 
 **Imagens de referência** (na conversa "Football Game Concept" do Gemini): lance de perto, câmera da partida, elenco de oito jogadores com o mesmo corpo e folha do corpo base (frente, lado e costas).
+
+**Visual aprovado pelo dono (24/12/2026), com uma correção:** o campo do desenho parecia pequeno, com os jogadores apertados. No jogo o campo usa as medidas oficiais (105 × 68 m, área de 16,5 m, gol de 7,32 × 2,44 m) e o jogador tem altura real, então o espaço aparece. A câmera mostra cerca de 45 m de campo. O desenho do Gemini vale pelo estilo, não pelas distâncias.
+
+**Quem faz o 3D: o Blender, aqui mesmo, sem custo.** O dono pediu para comparar os concorrentes do Meshy e perguntou se dava para modelar por conta própria.
+
+- O corpo base foi modelado no Blender com as medidas tiradas da folha aprovada (frente e lado). São cerca de 2.300 triângulos, com cabelo, barba, faixa e uniforme em peças separadas (`ferramentas/3d/blender`). O boneco esculpido antes, sem desenho de base, foi apagado.
+- Vantagens sobre os geradores: o modelo é todo nosso, sem licença de terceiros, já nasce leve e dividido em peças coloridas à parte, que é o que o editor de aparência precisa.
+- Geradores pesquisados em 24/12/2026: Hi3D e 3D AI Studio não deixam baixar no plano grátis; no Tripo grátis os modelos são públicos e sem venda; no Meshy grátis só baixa o modelo simples, com crédito obrigatório; o Hunyuan3D não vale na União Europeia, no Reino Unido e na Coreia do Sul; o TRELLIS.2 é livre, mas pede placa de vídeo de 24 GB e usa uma peça com licença não comercial ao exportar. Se um dia faltar algo difícil (troféu, estátua, mascote), o Meshy Pro por um mês é a primeira opção.
