@@ -1,28 +1,38 @@
-/** O jogador em 3D na tela: a malha esculpida, o uniforme e o esqueleto que recebe as poses do motor. */
+/**
+ * O jogador em 3D na tela: um corpo só para todos (`ferramentas/3d/blender`), com altura, peso e
+ * ombros ajustáveis, peças trocáveis (cabelo, barba, luvas) e cores livres. O esqueleto recebe as
+ * poses do motor.
+ */
 import * as THREE from "three";
 import { JUNTAS, type Pose } from "@newbras/engine/futebol3d";
 
 interface Peca {
   nome: string;
   pontos: number;
-  faces: number;
   pos: number;
-  nor: number;
-  uv: number;
   osso: number;
   peso: number;
-  sombra: number;
-  face: number;
+  tom: number;
+  cor: number;
+  uv?: number;
 }
 interface Indice {
-  ossos: { nome: string; pai: number; desloc: [number, number, number]; pose: number }[];
+  altura: number;
+  ossos: { pai: number; x: [number, number, number]; giro: [number, number, number, number] }[];
   pecas: Peca[];
 }
-
+interface Forma {
+  pos: Float32Array;
+  osso: Uint8Array;
+  peso: Uint8Array;
+  tom: Uint8Array;
+  cor: Uint8Array;
+  uv: Float32Array | null;
+}
 export interface Modelo {
+  altura: number;
   ossos: Indice["ossos"];
-  pecas: Map<string, THREE.BufferGeometry>;
-  inversas: THREE.Matrix4[];
+  pecas: Map<string, Forma>;
 }
 
 export async function carregarModelo(base: string): Promise<Modelo> {
@@ -30,43 +40,17 @@ export async function carregarModelo(base: string): Promise<Modelo> {
     fetch(`${base}3d/jogador.json`).then((r) => r.json() as Promise<Indice>),
     fetch(`${base}3d/jogador.bin`).then((r) => r.arrayBuffer()),
   ]);
-  const pecas = new Map<string, THREE.BufferGeometry>();
-  for (const p of indice.pecas) {
-    const g = new THREE.BufferGeometry();
-    const pos = new Float32Array(new Int16Array(bin, p.pos, p.pontos * 3)).map((v) => v / 10000);
-    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    const nor = new Float32Array(new Int8Array(bin, p.nor, p.pontos * 3)).map((v) => v / 127);
-    g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
-    g.setAttribute(
-      "uv",
-      new THREE.BufferAttribute(new Uint16Array(bin, p.uv, p.pontos * 2), 2, true),
-    );
-    g.setAttribute(
-      "skinIndex",
-      new THREE.BufferAttribute(new Uint8Array(bin, p.osso, p.pontos * 4), 4),
-    );
-    const pesos = new Float32Array(new Uint8Array(bin, p.peso, p.pontos * 4));
-    for (let i = 0; i < pesos.length; i += 4) {
-      const s = pesos[i]! + pesos[i + 1]! + pesos[i + 2]! + pesos[i + 3]! || 1;
-      for (let k = i; k < i + 4; k++) pesos[k]! /= s;
-    }
-    g.setAttribute("skinWeight", new THREE.BufferAttribute(pesos, 4));
-    const som = new Uint8Array(bin, p.sombra, p.pontos);
-    const cor = new Uint8Array(p.pontos * 3);
-    som.forEach((v, i) => cor.fill(v, i * 3, i * 3 + 3));
-    g.setAttribute("color", new THREE.BufferAttribute(cor, 3, true));
-    g.setIndex(new THREE.BufferAttribute(new Uint16Array(bin, p.face, p.faces * 3), 1));
-    pecas.set(p.nome, g);
-  }
-  // As matrizes da pose em que ele foi esculpido, ao contrário.
-  const mundo: THREE.Matrix4[] = [];
-  for (const o of indice.ossos) {
-    const m = new THREE.Matrix4()
-      .makeRotationY((o.pose * Math.PI) / 180)
-      .setPosition(o.desloc[0], o.desloc[1], o.desloc[2]);
-    mundo.push(o.pai < 0 ? m : mundo[o.pai]!.clone().multiply(m));
-  }
-  return { ossos: indice.ossos, pecas, inversas: mundo.map((m) => m.clone().invert()) };
+  const pecas = new Map<string, Forma>();
+  for (const p of indice.pecas)
+    pecas.set(p.nome, {
+      pos: new Float32Array(new Int16Array(bin, p.pos, p.pontos * 3)).map((v) => v / 10000),
+      osso: new Uint8Array(bin, p.osso, p.pontos * 4),
+      peso: new Uint8Array(bin, p.peso, p.pontos * 4),
+      tom: new Uint8Array(bin, p.tom, p.pontos),
+      cor: new Uint8Array(bin, p.cor, p.pontos),
+      uv: p.uv === undefined ? null : new Float32Array(bin, p.uv, p.pontos * 2),
+    });
+  return { altura: indice.altura, ossos: indice.ossos, pecas };
 }
 
 export interface Uniforme {
@@ -77,201 +61,216 @@ export interface Uniforme {
   numero: string;
   estilo: "lisa" | "listras" | "faixa" | "mangas";
 }
-
-function clarear(cor: string, f: number): string {
-  const c = new THREE.Color(cor);
-  const alvo = f > 0 ? 1 : 0;
-  const k = Math.abs(f);
-  return `#${c.lerp(new THREE.Color(alvo, alvo, alvo), k).getHexString()}`;
-}
-
-/** A camisa aberta num pano: frente à esquerda, costas à direita. */
-function tecidoDaCamisa(u: Uniforme, numero: number, nome: string): THREE.CanvasTexture {
-  const c = document.createElement("canvas");
-  c.width = 1024;
-  c.height = 512;
-  const x = c.getContext("2d")!;
-  x.fillStyle = u.camisa;
-  x.fillRect(0, 0, 1024, 512);
-  for (const meio of [256, 768]) {
-    x.fillStyle = u.detalhe;
-    if (u.estilo === "listras")
-      for (let k = -5; k <= 5; k += 2) x.fillRect(meio + k * 23 - 11, 0, 23, 512);
-    if (u.estilo === "faixa") {
-      x.save();
-      x.translate(meio, 230);
-      x.rotate(meio < 512 ? -0.75 : 0.75);
-      x.fillRect(-400, -27, 800, 54);
-      x.restore();
-    }
-    if (u.estilo === "mangas") {
-      x.fillRect(meio - 256, 0, 134, 512);
-      x.fillRect(meio + 122, 0, 134, 512);
-    }
-    // Barra e punhos.
-    x.fillStyle = u.estilo === "mangas" ? u.camisa : u.detalhe;
-    x.fillRect(meio - 130, 484, 260, 10);
-  }
-  x.textAlign = "center";
-  x.textBaseline = "middle";
-  const borda = clarear(
-    u.numero,
-    new THREE.Color(u.numero).getHSL({ h: 0, s: 0, l: 0 }).l > 0.5 ? -0.8 : 0.85,
-  );
-  const escreve = (t: string, px: number, py: number, fonte: string, l: number) => {
-    x.font = fonte;
-    x.lineWidth = l;
-    x.lineJoin = "round";
-    x.strokeStyle = borda;
-    if (u.estilo === "listras" || u.estilo === "faixa") x.strokeText(t, px, py);
-    x.fillStyle = u.numero;
-    x.fillText(t, px, py);
-  };
-  escreve(
-    String(numero),
-    768,
-    238,
-    "800 158px 'Big Shoulders Display Variable', Impact, sans-serif",
-    10,
-  );
-  escreve(
-    nome.toUpperCase(),
-    768,
-    142,
-    "800 38px 'Big Shoulders Display Variable', Impact, sans-serif",
-    5,
-  );
-  escreve(
-    String(numero),
-    214,
-    208,
-    "800 44px 'Big Shoulders Display Variable', Impact, sans-serif",
-    5,
-  );
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
-}
-
-/** Dobras de pano, iguais para todos: um relevo de ondas suaves. */
-let relevo: THREE.CanvasTexture | null = null;
-function relevoDoPano(): THREE.CanvasTexture {
-  if (relevo) return relevo;
-  const n = 256;
-  const c = document.createElement("canvas");
-  c.width = c.height = n;
-  const x = c.getContext("2d")!;
-  const img = x.createImageData(n, n);
-  const alt = (i: number, j: number) => {
-    const u = (i / n) * Math.PI * 2;
-    const v = (j / n) * Math.PI * 2;
-    return (
-      0.5 +
-      0.2 * Math.sin(3 * u + 1.7 * Math.sin(2 * v)) +
-      0.14 * Math.sin(5 * v + 2 * Math.sin(3 * u + 1)) +
-      0.1 * Math.sin(9 * u + 4 * v + 1.3 * Math.sin(5 * v))
-    );
-  };
-  for (let j = 0; j < n; j++)
-    for (let i = 0; i < n; i++) {
-      const v = Math.round(alt(i, j) * 255);
-      img.data.set([v, v, v, 255], (j * n + i) * 4);
-    }
-  x.putImageData(img, 0, 0);
-  relevo = new THREE.CanvasTexture(c);
-  relevo.wrapS = relevo.wrapT = THREE.RepeatWrapping;
-  relevo.repeat.set(3, 2.2);
-  return relevo;
-}
-
+export type Corte =
+  | "careca"
+  | "maquina"
+  | "curto"
+  | "topete"
+  | "cacheado"
+  | "black"
+  | "moicano"
+  | "coque"
+  | "comprido";
 export interface Aparencia {
   pele: string;
   cabelo: string;
-  corte: "curto" | "topete" | "cacheado" | "black" | "longo" | "careca";
+  corte: Corte;
   chuteira: string;
+  barba?: "curta" | "cheia";
+  faixa?: boolean;
+  /** 1 é o corpo base: mais fino ou mais largo, e só os ombros. */
+  peso?: number;
+  ombros?: number;
+  barriga?: number;
 }
 
-const materiais = new Map<string, THREE.MeshStandardMaterial>();
-function material(cor: string, aspero: number, extra?: THREE.MeshStandardMaterialParameters) {
-  const chave = `${cor}|${aspero}|${extra ? 1 : 0}`;
-  let m = materiais.get(chave);
-  if (!m) {
-    m = new THREE.MeshStandardMaterial({
-      color: cor,
-      roughness: aspero,
-      vertexColors: true,
-      ...extra,
-    });
-    materiais.set(chave, m);
+/** Os três tons de uma cor: é o que faz as facetas aparecerem, como no desenho aprovado. */
+const TOM = [0.93, 1, 1.05];
+const suave = (a: number, b: number, v: number) => {
+  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/** O pano da camisa: a volta do corpo na largura (o meio da frente nas pontas, as costas no centro). */
+function pano(u: Uniforme, numero: number): THREE.CanvasTexture {
+  const L = 1024;
+  const A = 256;
+  const c = document.createElement("canvas");
+  c.width = L;
+  c.height = A;
+  const x = c.getContext("2d")!;
+  x.fillStyle = u.camisa;
+  x.fillRect(0, 0, L, A);
+  x.fillStyle = u.detalhe;
+  if (u.estilo === "listras") {
+    // Uma listra no meio da frente e outra no meio das costas: os dois lados ficam iguais.
+    const n = 12;
+    for (let k = 0; k <= n; k++) x.fillRect((k * L) / n - L / n / 4, 0, L / n / 2, A);
   }
-  return m;
+  if (u.estilo === "faixa") x.fillRect(0, A * 0.3, L, A * 0.2);
+  x.textAlign = "center";
+  x.textBaseline = "middle";
+  x.font = `800 ${A * 0.46}px 'Big Shoulders Display Variable', Impact, sans-serif`;
+  if (u.estilo === "listras") {
+    x.fillStyle = u.camisa;
+    x.fillRect(L / 2 - 52, A * 0.2, 104, A * 0.5);
+  }
+  x.fillStyle = u.numero;
+  x.fillText(String(numero), L / 2, A * 0.46);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  return t;
 }
+
+const matCor = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
 
 export class Jogador3D {
   readonly grupo = new THREE.Group();
   private readonly ossos: THREE.Bone[] = [];
+  private readonly escala: number;
 
   constructor(
-    modelo: Modelo,
+    private readonly modelo: Modelo,
     uniforme: Uniforme,
     aparencia: Aparencia,
-    {
-      numero,
-      nome,
-      goleiro,
-      altura,
-    }: { numero: number; nome: string; goleiro: boolean; altura: number },
+    { numero, goleiro, altura }: { numero: number; goleiro: boolean; altura: number },
   ) {
-    for (const o of modelo.ossos) {
+    const { peso = 1, ombros = 1, barriga = 0 } = aparencia;
+    // O mesmo corpo, mais largo ou mais fino. A cabeça não muda.
+    const molda = (x: number, y: number, z: number): [number, number, number] => {
+      const corpo = 1 - suave(1.5, 1.58, z);
+      const k = 1 + (peso - 1) * corpo;
+      const o = 1 + (ombros - 1) * Math.exp(-(((z - 1.41) / 0.13) ** 2)) * corpo;
+      const b = Math.abs(x) < 0.24 ? barriga * Math.exp(-(((z - 1.09) / 0.12) ** 2)) : 0;
+      return [
+        x * k * o * (1 + b * 2),
+        y * (1 + (peso - 1) * corpo * 0.9) - b * Math.max(0, -y) * 7.5,
+        z,
+      ];
+    };
+    const mundo = modelo.ossos.map((o) => {
+      const p = molda(...o.x);
+      return new THREE.Matrix4().compose(
+        new THREE.Vector3(...p),
+        new THREE.Quaternion(...o.giro),
+        new THREE.Vector3(1, 1, 1),
+      );
+    });
+    // Cada osso fica no lugar dele em relação ao pai, com os braços para baixo, como nas animações.
+    modelo.ossos.forEach((o, i) => {
       const b = new THREE.Bone();
-      b.position.set(...o.desloc);
+      const m = mundo[i]!;
+      const rel = o.pai < 0 ? m.clone() : mundo[o.pai]!.clone().invert().multiply(m);
+      b.position.setFromMatrixPosition(rel);
       this.ossos.push(b);
       if (o.pai >= 0) this.ossos[o.pai]!.add(b);
-    }
+    });
     this.grupo.add(this.ossos[0]!);
     const esqueleto = new THREE.Skeleton(
       this.ossos,
-      modelo.inversas.map((m) => m.clone()),
+      mundo.map((m) => m.clone().invert()),
     );
-    const pano = { bumpMap: relevoDoPano(), bumpScale: 0.7 };
-    const pecas: [string, THREE.Material][] = [
-      ["pele", material(aparencia.pele, 0.62)],
+
+    const camisaDeGoleiro = goleiro ? uniforme.camisa : null;
+    const manga = uniforme.estilo === "mangas" ? uniforme.detalhe : uniforme.camisa;
+    // Na ordem das cores do corpo: camisa, pele, calção, meias, chuteira, mangas, punhos, cabelo, faixa.
+    const cores = [
+      "#ffffff",
+      aparencia.pele,
+      uniforme.calcao,
+      uniforme.meias,
+      aparencia.chuteira,
+      manga,
+      uniforme.detalhe,
+      aparencia.cabelo,
+      "#f1efe8",
+    ];
+    const pecas = ["cabeca", "bracos", "maos", "pernas", "camisa", "calcao", "meioes", "chuteiras"];
+    if (aparencia.corte !== "careca") pecas.push(`cabelo_${aparencia.corte}`);
+    if (aparencia.barba) pecas.push(`barba_${aparencia.barba}`);
+    if (aparencia.faixa) pecas.push("faixa");
+
+    const juntar = (lista: string[], doPano: boolean) => {
+      const formas = lista.map((n) => [n, modelo.pecas.get(n)!] as const);
+      const usa = (f: Forma, i: number, n: string) => (n === "camisa" && f.cor[i] === 0) === doPano;
+      let n = 0;
+      for (const [nome, f] of formas)
+        for (let i = 0; i < f.tom.length; i++) if (usa(f, i, nome)) n++;
+      const pos = new Float32Array(n * 3);
+      const osso = new Uint8Array(n * 4);
+      const pesos = new Float32Array(n * 4);
+      const cor = new Float32Array(n * 3);
+      const uv = new Float32Array(n * 2);
+      const tinta = new THREE.Color();
+      let k = 0;
+      for (const [nome, f] of formas)
+        for (let i = 0; i < f.tom.length; i++) {
+          if (!usa(f, i, nome)) continue;
+          let [x, y, z] = [f.pos[i * 3]!, f.pos[i * 3 + 1]!, f.pos[i * 3 + 2]!];
+          if (nome === "maos" && goleiro) {
+            // A luva: a mesma mão, maior.
+            const c = Math.sign(x) * 0.485;
+            x = c + (x - c) * 1.34;
+            y = -0.01 + (y + 0.01) * 1.28;
+            z = 0.955 + (z - 0.955) * 1.16;
+          }
+          pos.set(molda(x, y, z), k * 3);
+          osso.set(f.osso.subarray(i * 4, i * 4 + 4), k * 4);
+          for (let q = 0; q < 4; q++) pesos[k * 4 + q] = f.peso[i * 4 + q]! / 255;
+          const c =
+            nome === "maos" && goleiro
+              ? "#e9ecee"
+              : nome === "bracos" && camisaDeGoleiro
+                ? camisaDeGoleiro
+                : cores[f.cor[i]!]!;
+          tinta.set(c).multiplyScalar(TOM[f.tom[i]!]! ** 1.6);
+          cor.set([tinta.r, tinta.g, tinta.b], k * 3);
+          if (f.uv) uv.set([f.uv[i * 2]!, f.uv[i * 2 + 1]!], k * 2);
+          k++;
+        }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+      g.setAttribute("skinIndex", new THREE.BufferAttribute(osso, 4));
+      g.setAttribute("skinWeight", new THREE.BufferAttribute(pesos, 4));
+      g.setAttribute("color", new THREE.BufferAttribute(cor, 3));
+      if (doPano) g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+      g.computeVertexNormals();
+      return g;
+    };
+    const malhas: [THREE.BufferGeometry, THREE.Material][] = [
+      [juntar(pecas, false), matCor],
       [
-        goleiro ? "luvas" : "maos",
-        goleiro ? material("#e9edf0", 0.7) : material(aparencia.pele, 0.62),
-      ],
-      [
-        "camisa",
-        new THREE.MeshStandardMaterial({
-          map: tecidoDaCamisa(uniforme, numero, nome),
-          roughness: 0.78,
+        juntar(["camisa"], true),
+        new THREE.MeshLambertMaterial({
           vertexColors: true,
-          ...pano,
+          side: THREE.DoubleSide,
+          map: pano(uniforme, numero),
         }),
       ],
-      ["calcao", material(uniforme.calcao, 0.8, pano)],
-      ["meias", material(uniforme.meias, 0.9)],
-      ["chuteiras", material(aparencia.chuteira, 0.35)],
     ];
-    if (aparencia.corte !== "careca")
-      pecas.push([`cabelo_${aparencia.corte}`, material(aparencia.cabelo, 0.85)]);
-    for (const [nomeDaPeca, mat] of pecas) {
-      const malha = new THREE.SkinnedMesh(modelo.pecas.get(nomeDaPeca)!, mat);
+    for (const [g, m] of malhas) {
+      const malha = new THREE.SkinnedMesh(g, m);
       malha.bind(esqueleto, new THREE.Matrix4());
       malha.castShadow = true;
       malha.receiveShadow = true;
       malha.frustumCulled = false;
       this.grupo.add(malha);
     }
-    this.grupo.scale.setScalar(altura / 1.83);
+    this.escala = altura / modelo.altura;
+    this.grupo.scale.setScalar(this.escala);
   }
 
   /** Põe o jogador na pose, no chão em (x, y), virado pelo rumo. */
   posar(pose: Pose, x: number, y: number, rumo: number) {
     this.grupo.position.set(x, y, 0);
     this.grupo.rotation.z = rumo;
-    this.ossos[0]!.position.z = 0.96 + pose[2]!;
+    // As pernas dele são um pouco mais curtas que as das animações: o quadril desce na proporção.
+    const o = this.modelo.ossos;
+    const pe = o[9]!.x[2];
+    const perna = (o[0]!.x[2] - pe) / 0.87;
+    this.ossos[0]!.position.set(0, 0, Math.max(0.12, pe + (0.87 + pose[2]!) * perna));
     for (let j = 0; j < JUNTAS; j++) {
       const q = 3 + j * 4;
       this.ossos[j]!.quaternion.set(pose[q]!, pose[q + 1]!, pose[q + 2]!, pose[q + 3]!);

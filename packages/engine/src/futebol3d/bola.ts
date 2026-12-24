@@ -70,6 +70,7 @@ export function andarBola(b: EstadoDaBola, dt = PASSO): "trave" | "rede" | null 
 function bater(b: EstadoDaBola, antes: V3): "trave" | "rede" | null {
   const { p, v } = b;
   if (p.x < LINHA - 1 || p.x > LINHA + 3.2) return null;
+  const alcance = RAIO + RAIO_DA_TRAVE;
   const rebate = (nx: number, ny: number, nz: number) => {
     const n = Math.hypot(nx, ny, nz) || 1;
     const vn = (v.x * nx + v.y * ny + v.z * nz) / n;
@@ -77,12 +78,14 @@ function bater(b: EstadoDaBola, antes: V3): "trave" | "rede" | null {
     v.x -= (1.65 * vn * nx) / n;
     v.y -= (1.65 * vn * ny) / n;
     v.z -= (1.65 * vn * nz) / n;
-    p.x = antes.x;
-    p.y = antes.y;
-    p.z = Math.max(RAIO, antes.z);
+    // Sai encostada, sem entrar no ferro; e nunca fica equilibrada em cima do travessão.
+    const fora = Math.max(0, alcance + 0.002 - n) / n;
+    p.x += nx * fora;
+    p.y += ny * fora;
+    p.z = Math.max(RAIO, p.z + nz * fora);
+    if (nz > 0 && Math.abs(vn) < 1) v.x += antes.x < LINHA ? -0.9 : 0.9;
     return true;
   };
-  const alcance = RAIO + RAIO_DA_TRAVE;
   for (const y of [-TRAVE - RAIO_DA_TRAVE, TRAVE + RAIO_DA_TRAVE]) {
     const dx = p.x - LINHA;
     const dy = p.y - y;

@@ -2,7 +2,7 @@
 import numpy as np, math
 PARTES={}
 class M:
-    def __init__(s): s.v=[]; s.f=[]; s.c=[]
+    def __init__(s): s.v=[]; s.f=[]; s.c=[]; s.u={}
     def add(s,p): s.v.append(tuple(map(float,p))); return len(s.v)-1
     def ring(s,ps): return [s.add(p) for p in ps]
     def tri(s,a,b,c,m): s.f.append((a,b,c)); s.c.append(m)
@@ -14,6 +14,20 @@ class M:
         for i in range(n):
             if i in skip: continue
             j=(i+1)%n; s.quad(r0[i],r0[j],r1[j],r1[i],m,(i+fase)%2==0)
+    def simetrica(s,r0,r1,m,skip=(),fase=0):
+        """anel de 12 pontos com o 0 na frente: a diagonal de um lado é o espelho da do outro"""
+        for i in range(12):
+            if i in skip: continue
+            j=(i+1)%12; k=i if i<6 else 11-i
+            s.quad(r0[i],r0[j],r1[j],r1[i],m,((k+fase)%2==0)!=(i>=6))
+    def espelhar(s,v0=0,f0=0,par=None):
+        """copia o que foi feito do lado esquerdo (pontos >= v0, faces >= f0) para o direito"""
+        par=dict(par or {}); n=len(s.v)
+        for i in range(v0,n):
+            x,y,f=s.v[i]; par[i]=s.add((-x,y,f))
+            if i in s.u: s.u[par[i]]=1-s.u[i]
+        for (a,b,c),m in list(zip(s.f[f0:],s.c[f0:])): s.tri(par[a],par[c],par[b],m)
+        return s
     def cap(s,r,m,p=None,inv=False):
         c=s.add(p if p is not None else np.mean([s.v[i] for i in r],0))
         for i in range(len(r)):
@@ -44,43 +58,40 @@ def camisa():
     R.append(m.ring(anel(n,408,94,F(440),F(576),p=2.4)))
     R.append(m.ring(anel(n,458,97,F(437),F(577),p=2.5)))
     R.append(m.ring(anel(n,499,101,F(437),F(585),p=2.6,ty=6)))
+    for r in R:
+        for i,v in enumerate(r): m.u[v]=i/12
     for s in (3,9):
         x,y,f=m.v[R[3][s]]; m.v[R[3][s]]=(math.copysign(127,x),221,f)
         x,y,f=m.v[R[6][s]]; m.v[R[6][s]]=(math.copysign(100,x),346,f)
-    # dobras grandes do pano: puxam da axila para a barriga e nas costas
-    D={(6,0):(0,0,-5),(6,1):(0,6,3),(6,11):(0,-4,3),(7,0):(-8,0,4),(7,1):(5,8,-4),(7,11):(-9,-10,-3),(7,2):(-2,0,5),(7,10):(3,6,5),
-       (8,0):(7,4,-4),(8,1):(-4,-6,4),(8,11):(4,6,4),(8,2):(4,8,-3),(8,10):(-3,-4,-2),(9,1):(3,2,-3),(9,11):(-2,0,2),
-       (5,1):(6,-2,1),(5,11):(-6,-2,1),(7,5):(5,6,-4),(7,7):(-6,-8,-3),(7,6):(-4,0,4),(8,6):(6,6,-5),(8,5):(-3,-6,3),(6,6):(0,0,5)}
+    # dobras grandes do pano, iguais dos dois lados: da axila para a barriga e no meio das costas
+    D={(6,0):(0,2,-5),(6,1):(3,4,3),(7,0):(0,4,4),(7,1):(5,8,-4),(7,2):(2,3,5),(8,0):(0,-2,-3),(8,1):(-3,-5,4),(8,2):(3,6,-2),
+       (9,1):(2,1,-3),(5,1):(5,-2,1),(7,5):(5,6,-4),(7,6):(0,2,4),(8,6):(0,4,-5),(8,5):(-3,-5,3),(6,6):(0,0,5)}
     for (r,i),(dx,dy,df) in D.items():
-        x,y,f=m.v[R[r][i]]; m.v[R[r][i]]=(x+dx,y+dy,f+df)
-    for k in range(9):
-        sk=(2,3,8,9) if 3<=k<6 else ()
-        m.bridge(R[k],R[k+1],6 if k==0 else 0,skip=sk,fase=k)
-    # barra por dentro
-    dentro=m.ring([(x*.93,y-3,f*.93+0) for x,y,f in [m.v[i] for i in R[9]]]); m.bridge(R[9],dentro,0)
-    # mangas
-    for lado,s,A,B in ((1,3,2,4),(-1,9,10,8)):
-        cava=[R[3][s],R[3][A],R[4][A],R[5][A],R[6][A],R[6][s],R[6][B],R[5][B],R[4][B],R[3][B]]
-        if lado<0: pass
-        def braco(c,d,hw,hd,fc,ang0=0):
-            # 10 pontos, começando em cima/fora, indo pela frente
-            ax=np.array(d,float); ax/=np.linalg.norm(ax); lat=np.array([ax[1]*1.0,-ax[0]])  # perpendicular no plano frontal, para fora/cima
-            if lat[1]>0: lat=-lat
-            r=[]
-            for i in range(10):
-                t=2*math.pi*i/10; u,w=math.cos(t),math.sin(t); q=2/2.3
-                u=math.copysign(abs(u)**q,u); w=math.copysign(abs(w)**q,w)
-                r.append((lado*(c[0]+lat[0]*hw*u),c[1]+lat[1]*hw*u,fc+hd*w))
-            return r
-        m1=m.ring(braco((123,279),(.45,.89),41,43,F(546)))
-        m2=m.ring(braco((145,308),(.5,.87),37,40,F(549)))
-        mx=m.ring(braco((153,329),(.5,.87),36.5,39.5,F(549))); m3=m.ring(braco((157,337),(.5,.87),36.5,39.5,F(549)))
-        m4=m.ring(braco((153,330),(.5,.87),31,34,F(549)))
-        an=[cava,m1,m2,mx,m3,m4]
-        for k,(a,b) in enumerate(zip(an,an[1:])):
-            c=6 if k==3 else 5
-            if lado>0: m.bridge(b,a,c,fase=k)
-            else: m.bridge(a,b,c,fase=k)
+        for j,sx in ({i:1,(12-i)%12:-1} if i not in (0,6) else {i:0}).items():
+            x,y,f=m.v[R[r][j]]; m.v[R[r][j]]=(x+sx*dx,y+dy,f+df)
+    for k in range(9): m.simetrica(R[k],R[k+1],6 if k==0 else 0,skip=(2,3,8,9) if 3<=k<6 else (),fase=k)
+    dentro=m.ring([(x*.93,y-3,f*.93) for x,y,f in [m.v[i] for i in R[9]]])
+    for i,v in enumerate(dentro): m.u[v]=i/12
+    m.simetrica(R[9],dentro,0)
+    # manga esquerda; a direita é o espelho. A costura fica no ombro (m1): dali para dentro é camisa.
+    s,A,B=3,2,4
+    cava=[R[3][s],R[3][A],R[4][A],R[5][A],R[6][A],R[6][s],R[6][B],R[5][B],R[4][B],R[3][B]]
+    v0,f0=len(m.v),len(m.f)
+    def braco(c,d,hw,hd,fc):
+        ax=np.array(d,float); ax/=np.linalg.norm(ax); lat=np.array([ax[1],-ax[0]])
+        r=[]
+        for i in range(10):
+            t=2*math.pi*i/10; u,w=math.cos(t),math.sin(t); q=2/2.3
+            u=math.copysign(abs(u)**q,u); w=math.copysign(abs(w)**q,w)
+            r.append((c[0]+lat[0]*hw*u,c[1]+lat[1]*hw*u,fc+hd*w))
+        return r
+    m1=m.ring(braco((112,262),(.46,.888),42,45,F(546)))
+    for v in m1: m.u[v]=.25-(m.v[v][2]-F(546))/45*.07
+    m2=m.ring(braco((145,308),(.5,.87),37,40,F(549)))
+    mx=m.ring(braco((153,329),(.5,.87),36.5,39.5,F(549))); m3=m.ring(braco((157,337),(.5,.87),36.5,39.5,F(549))); m4=m.ring(braco((153,330),(.5,.87),31,34,F(549)))
+    an=[cava,m1,m2,mx,m3,m4]
+    for k,(a,b) in enumerate(zip(an,an[1:])): m.bridge(b,a,(0,5,5,6,6)[k],fase=k)
+    m.espelhar(v0,f0,{i:R[r][(12-j)%12] for r in range(3,7) for j,i in enumerate(R[r])})
     return m
 def tubo_braco(lado,c,d,hw,hd,fc,n=8,p=2.2,rot=0):
     ax=np.array(d,float); ax/=np.linalg.norm(ax); lat=np.array([ax[1],-ax[0]])
@@ -92,7 +103,7 @@ def tubo_braco(lado,c,d,hw,hd,fc,n=8,p=2.2,rot=0):
     return r
 def pele_bracos():
     m=M()
-    for lado in (1,-1):
+    for lado in (1,):
         L=[((146,316),(.5,.87),28,30,F(549)),
            ((163,346),(.5,.87),30,33,F(549)),
            ((181,372),(.55,.84),30,30,F(551)),
@@ -123,7 +134,7 @@ def pele_bracos():
         for a,b in zip(an,an[1:]):
             m.bridge(a,b,1) if lado>0 else m.bridge(b,a,1)
         m.cap(an[-1],1,inv=lado>0)
-    return m
+    return m.espelhar()
 # ---------------- CALÇÃO
 def calcao():
     m=M(); n=12
@@ -132,10 +143,11 @@ def calcao():
     for r,k in ((R[2],3),(R[3],9)):
         for i in (0,6):
             x,y,f=m.v[r[i]]; m.v[r[i]]=(x,y,f-(k if i==0 else -k))
-    for k in range(3): m.bridge(R[k],R[k+1],2,fase=k+1)
+    for k in range(3): m.simetrica(R[k],R[k+1],2,fase=k+1)
     fr=m.add((0,580,F(478))); ce=m.add((0,584,F(510))); tr=m.add((0,580,F(545)))
-    for lado in (1,-1):
-        idx=list(range(0,7)) if lado>0 else [0,11,10,9,8,7,6]
+    v0,f0=len(m.v),len(m.f)
+    for lado in (1,):
+        idx=list(range(0,7))
         cima=[R[3][i] for i in idx]+[tr,ce,fr]
         def perna(y,x0,x1,f0,f1,p=2.8):
             cx=(x0+x1)/2; h=(x1-x0)/2; r=[]
@@ -146,7 +158,7 @@ def calcao():
         a=m.ring(perna(618,7,117,F(451),F(568))); b=m.ring(perna(660,12,119,F(452),F(567))); d=m.ring(perna(655,18,112,F(459),F(560)))
         for k,(u,v) in enumerate(((cima,a),(a,b),(b,d))):
             m.bridge(u,v,2,fase=k) if lado>0 else m.bridge(v,u,2,fase=k)
-    return m
+    return m.espelhar(v0,f0,{**{i:R[3][(12-j)%12] for j,i in enumerate(R[3])},fr:fr,ce:ce,tr:tr})
 def pilha(m,lado,L,mat,n=8,p=2.4,rot=.5):
     """anéis horizontais de perna: (y,x0,x1,f0,f1)"""
     rs=[]
@@ -162,17 +174,17 @@ def pilha(m,lado,L,mat,n=8,p=2.4,rot=.5):
     return rs
 def pernas():
     m=M()
-    for s in (1,-1):
+    for s in (1,):
         pilha(m,s,[(630,24,112,F(464),F(556)),(664,24,109,F(465),F(554)),(688,31,106,F(473),F(550)),(708,35,103,F(476),F(549)),(728,40,102,F(479),F(550)),(745,42,104,F(487),F(558)),(775,44,104,F(498),F(562))],1,rot=.5)
-    return m
+    return m.espelhar()
 def meioes():
     m=M()
-    for s in (1,-1):
+    for s in (1,):
         pilha(m,s,[(764,42,106,F(502),F(558)),(756,38,113,F(491),F(567)),(794,36,117,F(497),F(576)),(796,38,115,F(500),F(574)),(818,39,116,F(502),F(574)),(845,46,113,F(506),F(569)),(882,59,110,F(511),F(565)),(908,67,105,F(517),F(560)),(940,71,101,F(522),F(556))],3,rot=.5)
-    return m
+    return m.espelhar()
 def chuteiras():
     m=M()
-    for s in (1,-1):
+    for s in (1,):
         g=lambda x,y,f:(s*x,y,f)
         # contorno visto de cima: ponta para fora
         base=[(112,90),(130,74),(143,40),(131,0),(112,-34),(103,-57),(76,-57),(66,-34),(66,0),(70,42),(84,78)]
@@ -190,7 +202,7 @@ def chuteiras():
             a=m.ring([g(x+dx,974,f+df) for dx,df in ((6,6),(6,-6),(-6,-6),(-6,6))]); b=m.ring([g(x+dx*.6,985,f+df*.6) for dx,df in ((6,6),(6,-6),(-6,-6),(-6,6))])
             m.bridge(a,b,4) if s>0 else m.bridge(b,a,4)
             m.cap(b,4,inv=s>0)
-    return m
+    return m.espelhar()
 # ---------------- CABEÇA
 def cabeca():
     m=M()
@@ -233,8 +245,8 @@ def cabeca():
             m.tri(c,a[j],a[i],1) if s>0 else m.tri(c,a[i],a[j],1)
             m.quad(a[i],a[j],t[j],t[i],1) if s>0 else m.quad(a[j],a[i],t[i],t[j],1)
     # pescoço
-    P=[m.ring(anel(10,y,a,F(f),F(b),p=2.2,ty=t)) for y,a,f,b,t in ((150,34,478,548,0),(178,37,485,553,3),(200,42,484,561,14),(222,52,484,566,14))]
-    for k,(a,b) in enumerate(zip(P,P[1:])): m.bridge(a,b,1,fase=k)
+    P=[m.ring(anel(12,y,a,F(f),F(b),p=2.2,ty=t)) for y,a,f,b,t in ((150,34,478,548,0),(178,37,485,553,3),(200,42,484,561,14),(222,52,484,566,14))]
+    for k,(a,b) in enumerate(zip(P,P[1:])): m.simetrica(a,b,1,fase=k)
     return m
 
 # ---------------- CABELO E BARBA (peças separadas)
@@ -346,7 +358,7 @@ def posa(d,om=(( -30,0),(-30,0)),co=(20,20),qu=((0,0),(0,0)),jo=(0,0),tn=(0,0),t
                 o=J(s*112,240,-32); e=J(s*188,384,-37)
                 ax=(e-o)/np.linalg.norm(e-o); t=(V-o)@ax
                 if nome=='camisa':
-                    w=_s(-28,42,t)*lado*(V[:,1]>-380); w=np.where(np.isin(np.arange(len(V)),list({i for f_,c in zip(m.f,m.c) if c==5 for i in f_})),w,w*.55)
+                    w=_s(-28,42,t)*lado*(V[:,1]>-380); w=np.where(np.isin(np.arange(len(V)),list({i for f_,c in zip(m.f,m.c) if c in(5,6) for i in f_})),w,w*.55)
                 else: w=1.*lado
                 R=_r('x',-om[l][1])@_r('z',s*om[l][0]); 
                 Q=out.copy()

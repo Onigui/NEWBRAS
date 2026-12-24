@@ -483,7 +483,8 @@ export class Partida3D {
       const v = chanceDeGol(p) * (0.55 + 0.75 * nota(n.chute)) * Math.exp(-0.75 * tapado) * ansia;
       opcao(v, { tipo: "chute", alvo: this.ondeChutar(p, j) });
     }
-    // Passar.
+    // Passar. No começo do ataque vale girar a bola; perto do fim, só o que machuca.
+    const toca = 0.02 * nota(n.visao) * limita(1 - tempoDeLance / 10, 0, 1);
     for (const m of this.doTime(0)) {
       if (m === j) continue;
       for (const ponto of this.pontosDePasse(p, m)) {
@@ -500,7 +501,7 @@ export class Partida3D {
           chega *
           (0.35 + 0.65 * livre) *
           (0.55 + 0.45 * nota(n.passe)) *
-          (perigo(ponto) * 1.5 + (cruza ? 0.05 : 0) + 0.012 * pressao) *
+          (perigo(ponto) * 1.5 + (cruza ? 0.05 : 0) + 0.02 * pressao + toca) *
           (dp > 24 ? 0.8 : 1);
         opcao(v, { tipo: "passe", para: m.i, ponto, alto: alto || cruza, cruza });
       }
@@ -603,7 +604,7 @@ export class Partida3D {
       if (alto && ao < 0.72) continue;
       const perto = { x: a.x + dx * ao, y: a.y + dy * ao };
       const tempo = (ao * n) / (alto ? 15 : 14);
-      const sobra = dist(q.corpo, perto) - 0.7 - Math.max(0, tempo - 0.22) * 4.6;
+      const sobra = dist(q.corpo, perto) - 0.95 - Math.max(0, tempo - 0.16) * 5.6;
       pior = Math.min(pior, limita(0.5 + sobra / 2.6, 0.03, 1));
     }
     return pior;
@@ -693,7 +694,7 @@ export class Partida3D {
     const minha = this.chegada[j.i]!;
     j.intencao = null;
     // Chega antes: vai nela e tira dali.
-    if (nosso === j && (minha.t < tDeles - 0.08 || this.donoLonge(deles))) {
+    if (nosso === j && ((minha.t < tDeles - 0.16 && !this.noPe(deles)) || this.donoLonge(deles))) {
       j.intencao = { tipo: "afastar", rumo: this.paraOndeAfastar(j) };
       this.irNaBola(j, minha.p);
       return;
@@ -735,8 +736,13 @@ export class Partida3D {
     if (falta > 4.5) c.olhar = null;
   }
 
+  /** A bola está no pé de quem conduz: para tirar dali, só no bote. */
+  private noPe(d: Jogador): boolean {
+    return this.ultimo === d.i && dist(d.corpo, this.bola.p) < 1.7;
+  }
+
   private donoLonge(d: Jogador): boolean {
-    return this.ultimo === d.i && dist(d.corpo, this.bola.p) > 2.4;
+    return this.ultimo === d.i && dist(d.corpo, this.bola.p) > 3;
   }
 
   private distribuirMarcacao() {
@@ -788,7 +794,7 @@ export class Partida3D {
     const alcance = 0.42 + 0.22 * tecnica;
     const relativa = Math.hypot(b.v.x - c.vx, b.v.y - c.vy);
     const alta = b.prever(0.2).z > 0.45;
-    let jeito: JeitoDeTocar | null = null;
+    let jeito: JeitoDeTocar | null;
     if (i.tipo === "chute") {
       const direcao = rumoDe(i.alvo.x - b.p.x, i.alvo.y - b.p.y);
       jeito = c.jeitoDeTocar(b, {
@@ -797,8 +803,10 @@ export class Partida3D {
         alcance: alcance + 0.12,
         ritmos: [1, 1.2],
         altura: 0.34,
+        // Bicicleta e peixinho, só perto do gol: de longe não assustam ninguém.
+        filtro: (q) => q.toque!.z < 1.05 || dist(b.p, GOL) < 14,
       });
-      if (b.prever(0.25).z > 1.2) {
+      if (b.prever(0.25).z > 1.2 && dist(b.p, GOL) < 14) {
         const cabeca = c.jeitoDeTocar(b, {
           tipos: ["chute", "passe"],
           direcao,
@@ -1029,10 +1037,15 @@ export class Partida3D {
       rumo = corpo + limita(volta(rumo - corpo), -0.45, 0.45);
     }
     rumo += r.normal(0, 0.05 + 0.11 * (1 - tec));
-    const quer = i.tipo === "conduzir" ? i.rapidez : Math.min(vaiA, 4.2);
+    // Com gente em cima, ele encurta o toque.
+    const cerco = limita((aperto - 0.25) * 1.6, 0, 1);
+    const quer = Math.min(
+      i.tipo === "conduzir" ? i.rapidez : Math.min(vaiA, 4.2),
+      mistura(9, 3.6 + 1.6 * tec, cerco),
+    );
     const depois = Math.max(1, mistura(vaiA, quer, 0.55));
     const solta =
-      (1.05 + 0.75 * (1 - tec) + 0.13 * depois - 0.3 * Math.min(1, aperto)) * r.float(0.88, 1.14);
+      (1.05 + 0.75 * (1 - tec) + 0.13 * depois - (0.35 + 0.35 * tec) * cerco) * r.float(0.88, 1.14);
     const v = depois * 1.02 + solta;
     const f = doRumo(rumo);
     b.tocar({ x: f.x * v, y: f.y * v, z: b.p.z > 0.5 ? r.float(-0.5, 0.5) : 0 });
@@ -1185,7 +1198,7 @@ export class Partida3D {
     const v = b.v;
     // Vem chute no gol?
     const falta = LINHA - b.p.x;
-    if (v.x > 7 && falta > 0 && this.jogadores[this.ultimo] !== j) {
+    if (v.x > 3.5 && falta > 0 && this.jogadores[this.ultimo] !== j) {
       const t = falta / v.x;
       const noGol = b.prever(Math.min(2.5, t));
       const perigosa = Math.abs(noGol.y) < TRAVE + 0.9 && noGol.z < TRAVESSAO + 0.6;
@@ -1210,6 +1223,12 @@ export class Partida3D {
         }
         // Dá um passo para o lado da bola enquanto ela vem.
         const la = b.prever(passa);
+        // Por cima dele: volta correndo para a linha.
+        const cobre = la.z > 2.5;
+        if (cobre) {
+          c.irPara({ x: LINHA - 0.7, y: limita(noGol.y, -TRAVE, TRAVE) }, 1, b.p);
+          return;
+        }
         c.irPara({ x: Math.min(LINHA - 0.6, c.x), y: limita(la.y, -TRAVE, TRAVE) }, 0.75, b.p);
         return;
       }
@@ -1291,17 +1310,26 @@ export class Partida3D {
     const passou = this.t - this.estadoEm;
     if (this.estado === "gol") {
       const autor = this.jogadores[this.autorDoGol]!;
+      // Quem passou da linha volta para o campo por fora da trave, sem atravessar a rede.
+      if (c.x > LINHA - 0.6 && j.atleta.papel !== "goleiro") {
+        const porFora = Math.abs(c.y) > TRAVE;
+        c.irPara(
+          { x: LINHA - 4, y: porFora ? Math.sign(c.y) * Math.max(5, Math.abs(c.y)) : c.y },
+          0.7,
+        );
+        return;
+      }
       if (j === autor) {
-        if (passou > 0.35 && c.velocidade > 4.5 && passou < 2.2) {
+        if (passou > 0.35 && c.velocidade > 4.5 && passou < 2.2 && c.x < LINHA - 3) {
           const festa = clipesDoTipo("comemoracao").find((q) => /extreme/.test(q.nome))!;
           c.agir(festa, rumoDe(c.vx, c.vy));
           return;
         }
-        c.irPara({ x: LINHA - 3, y: Math.sign(c.y || 1) * 30 }, 0.95);
+        c.irPara({ x: LINHA - 7, y: Math.sign(c.y || 1) * 30 }, 0.95);
       } else if (j.time === 0) {
         if (dist(c, autor.corpo) < 3.2 || passou > 2.6) {
           c.agir(clipesDoTipo("comemoracao").find((q) => /happy_normal/.test(q.nome))!);
-        } else c.irPara(autor.corpo, 0.9);
+        } else c.irPara({ x: Math.min(LINHA - 2, autor.corpo.x), y: autor.corpo.y }, 0.9);
       } else if (passou > 0.5 + (j.i % 4) * 0.25) {
         if (c.velocidade < 1) c.agir(clipesDoTipo("comemoracao").find((q) => /sad/.test(q.nome))!);
         else c.parar();
