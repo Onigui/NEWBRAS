@@ -4264,3 +4264,22 @@ A liga profissional da Oceania segue sem fase, por decisão de 10/12: cabe num p
 **Rede do gol:** malha completa (fundo, teto e os dois lados), traves roliças, e a rede estica onde a bola bate (`gol25d.ts`).
 
 **Arte nova do estádio, da torcida e do gramado (pedido do dono): em espera.** O dono perguntou, no mesmo dia, se o jogo não deveria passar para bonecos em 3D e partida jogável com controle. Se for por aí, o estádio é refeito em 3D, e a arte 2D iria para o lixo. A decisão vem primeiro.
+
+## Partida em 3D: teste, identidade e editor de aparência (24/12/2026)
+
+**Decisões do dono.**
+
+- **Teste em 3D aprovado, só com a CPU jogando.** Controlar os jogadores fica para DLC ou conteúdo extra, depois.
+- **Primeiro boneco recusado.** O jogador esculpido por código (`ferramentas/3d/jogador.py`) ficou feio e foi descartado. Arte de personagem não se faz por código: primeiro a imagem, que o dono aprova, e depois o 3D numa ferramenta própria.
+- **Identidade:** o jogo não pode virar mais um que copia os outros. Os jogadores ficam sem rosto e cabelo definidos: existem, mas só sugeridos.
+- **Quatro estilos para escolher:** realista, semirrealista, estilizado e a evolução do que se via no Super Nintendo e no PS1 (simples, bem feito e com charme).
+- **Editor de aparência completo**, no mesmo nível do resto do editor, para a comunidade personalizar os jogadores como quiser. O personagem em 3D já nasce pensado para isso.
+
+**O que o editor de aparência pede do personagem em 3D** (a detalhar quando o estilo for escolhido):
+
+- um esqueleto só, com altura, peso e proporções ajustáveis;
+- peças separadas e trocáveis: volume de cabelo, barba, camisa, mangas, meias, chuteiras, luvas e acessórios;
+- cores livres para pele, cabelo e cada peça, sem gravar a cor na textura;
+- a aparência guardada em poucos números na ficha do jogador, para ir e voltar nas planilhas e nos pacotes da comunidade.
+
+**O que o teste já provou, sem depender da arte:** os 292 movimentos do Gameplay Football (domínio público, Unlicense) funcionam no nosso motor, e a CPU joga contra a CPU com bola solta e contato decidindo o lance (`packages/engine/src/futebol3d`). O pacote pago de animações não é necessário.
