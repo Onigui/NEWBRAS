@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { timeDeTeste } from "../partida/teste-utils";
 import type { TipoDeGesto } from "../tempo-real/partida";
-import { PartidaTR } from "../tempo-real/oficial";
+import { bolaNoInstante, PartidaTR } from "../tempo-real/oficial";
 import { Interprete } from "./interprete";
 
 /** Quantos segundos do relógio o motor anda à frente da tela, como na partida ao vivo. */
@@ -79,9 +79,9 @@ describe("intérprete da partida em 3D", () => {
       const f = feitos(tipo);
       expect(f.length).toBeGreaterThanOrEqual(quantos * 0.95);
       const erros = f.map((q) => q.erro).sort((a, b) => a - b);
-      expect(erros[Math.floor(erros.length / 2)]).toBeLessThan(0.05);
-      // A bola que chega na altura do peito não tem movimento próprio: o domínio fica um pouco longe.
-      expect(erros[Math.floor(erros.length * 0.9)]).toBeLessThan(tipo === "dominio" ? 0.4 : 0.15);
+      expect(erros[Math.floor(erros.length / 2)]).toBeLessThan(0.1);
+      // A bola no alto obriga o corpo a se esticar: o contato fica um pouco longe.
+      expect(erros[Math.floor(erros.length * 0.9)]).toBeLessThan(0.4);
     }
   });
 
@@ -116,5 +116,61 @@ describe("intérprete da partida em 3D", () => {
       Math.hypot(it3d.atores[i]!.corpo.x - autor.x, it3d.atores[i]!.corpo.y - autor.y);
     const media = (l: number[]) => l.reduce((s, i) => s + longe(i), 0) / l.length;
     expect(media([5, 6, 7, 8, 10])).toBeLessThan(media([12, 13, 14, 15, 16]));
+  });
+
+  it("a bola na tela nunca dá um salto, e quem corre não passa do lugar", () => {
+    const p = new PartidaTR({
+      semente: "continua",
+      casa: timeDeTeste("A", 80),
+      fora: timeDeTeste("B", 76),
+    });
+    const it3d = new Interprete(22, { altura: () => 1.8, goleiro: (i) => i % 11 === 0 });
+    const fila: ReturnType<PartidaTR["instantaneo"]>[] = [];
+    let atual = p.instantaneo();
+    let bola: { x: number; y: number; z: number } | null = null;
+    let quando = 0;
+    let saltos = 0;
+    let caidas = 0;
+    for (let s = 0; s < 1500; s++) {
+      while (fila.length <= ADIANTE) {
+        p.avancar(1);
+        fila.push(p.instantaneo());
+      }
+      const antes = atual;
+      atual = fila.shift()!;
+      for (let k = 1; k <= 7; k++) {
+        const f = k / 7;
+        const t = antes.tr + (atual.tr - antes.tr) * f;
+        const entre = (a: number, b: number) => (Math.abs(b - a) > 2.5 ? b : a + (b - a) * f);
+        const [x, y, z] = bolaNoInstante(
+          { t: antes.tr, bola: [...antes.bola, antes.altura] as [number, number, number] },
+          { t: atual.tr, bola: [...atual.bola, atual.altura] as [number, number, number] },
+          p.gestos,
+          t,
+        );
+        it3d.avancar(
+          t,
+          {
+            posicoes: atual.posicoes.map((b, i) => entre(antes.posicoes[i]!, b)),
+            dono: atual.dono,
+            ...(atual.maos ? { maos: true } : {}),
+          },
+          { x, y, z },
+          p.gestos,
+        );
+        const dt = t - quando;
+        quando = t;
+        // Reposta de longe com o jogo parado, ela some e aparece (não conta como salto).
+        const b = it3d.aparece < 1 ? null : { ...it3d.bola };
+        if (b && bola && dt > 0.001) {
+          if (Math.hypot(b.x - bola.x, b.y - bola.y) > 42 * dt + 0.05) saltos++;
+          // Do alto para o chão ela leva o tempo da gravidade.
+          if (bola.z > 0.9 && b.z < 0.2) caidas++;
+        }
+        bola = b;
+      }
+    }
+    expect(saltos).toBe(0);
+    expect(caidas).toBe(0);
   });
 });

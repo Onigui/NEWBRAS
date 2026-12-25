@@ -164,9 +164,9 @@ describe("motor em tempo real: táticas especiais com a bola", () => {
   }, 300000);
 
   it("bola nas costas procura mais a profundidade; cruzar cedo cruza mais", () => {
-    const base = jogos(tatica(), "esp-base2", 16);
-    const costas = jogos(tatica(["bola-nas-costas"]), "esp-base2", 16);
-    const cedo = jogos(tatica(["cruzar-cedo"]), "esp-base2", 16);
+    const base = jogos(tatica(), "esp-base2", 30);
+    const costas = jogos(tatica(["bola-nas-costas"]), "esp-base2", 30);
+    const cedo = jogos(tatica(["cruzar-cedo"]), "esp-base2", 30);
     // (O efeito esbarra no espaço: sem espaço nas costas, não há o que procurar.)
     expect(costas.prof).toBeGreaterThan(base.prof * 1.05);
     expect(cedo.cruzamentos).toBeGreaterThan(base.cruzamentos * 1.1);

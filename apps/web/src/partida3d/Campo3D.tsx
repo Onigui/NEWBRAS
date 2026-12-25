@@ -25,6 +25,8 @@ export interface PropsDoCampo3D {
   perigo: boolean;
   /** O lance com placa na tela. */
   destaque: Evento | null;
+  /** O tempo morto está passando rápido por baixo do mini-campo: o 3D espera o próximo lance. */
+  esperando?: boolean;
   /** Sem placa de vídeo que rode 3D: a tela volta para a 2.5D. */
   onSemSuporte: () => void;
 }
@@ -93,6 +95,7 @@ export default function Campo3D(props: PropsDoCampo3D) {
   const escalados = useRef("");
   const roupa = useRef(uniformes(props.cores));
   const etiqueta = useRef<HTMLDivElement>(null);
+  const escuro = useRef<HTMLDivElement>(null);
   const falta = useRef({ x: 0, y: 0, ate: 0, n: props.eventos.length });
   const [pronta, setPronta] = useState(false);
   const { casa, fora } = props.cores;
@@ -102,6 +105,7 @@ export default function Campo3D(props: PropsDoCampo3D) {
     const c = cena.current;
     if (!c?.pronta) return;
     const p = atuais.current;
+    if (p.esperando && escalados.current) return;
     const agora = performance.now();
     // Quem está em campo mudou (troca, expulsão): refaz só esses corpos.
     const chave = p.emCampo.join();
@@ -150,6 +154,7 @@ export default function Campo3D(props: PropsDoCampo3D) {
       },
       agora,
     );
+    if (escuro.current) escuro.current.style.opacity = c.corte.toFixed(2);
     // "Falta" em cima do lance, para ninguém se perguntar por que o jogo parou.
     const el = etiqueta.current;
     if (!el) return;
@@ -215,6 +220,7 @@ export default function Campo3D(props: PropsDoCampo3D) {
   return (
     <div className="relative h-full w-full overflow-hidden rounded-md bg-[#20242c]">
       <canvas ref={canvas} key={chaveDasCores} className="block h-full w-full" />
+      <div ref={escuro} className="pointer-events-none absolute inset-0 bg-[#14181f] opacity-0" />
       <div
         ref={etiqueta}
         className="pointer-events-none absolute -translate-x-1/2 -translate-y-full rounded bg-placar px-2 py-0.5 text-xs font-bold text-canarinho opacity-0 transition-opacity"

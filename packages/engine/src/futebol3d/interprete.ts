@@ -36,6 +36,16 @@ export interface Ator {
   /** Até quando ele fica no chão. */
   chaoAte: number;
   caiuEm: number;
+  /**
+   * O passo a mais para chegar no contato: o motor decide a dividida a um metro e pouco de
+   * distância, e o corpo precisa encostar de verdade na bola ou no adversário.
+   */
+  desvio: V2;
+  quer: V2;
+  /** Devagar, olha a bola; correndo, olha para onde corre (com folga entre os dois). */
+  encara: boolean;
+  /** Acabou de ser posto no lugar: o próximo quadro diz se ele já estava correndo. */
+  recem: boolean;
 }
 
 const MEIO_X = 52.5;
@@ -85,6 +95,17 @@ const DO_GOLEIRO: ReadonlySet<TipoDeGesto> = new Set([
   "saida",
 ]);
 
+/** Os toques em que a bola vai embora. */
+const SOLTAM: ReadonlySet<TipoDeGesto> = new Set([
+  "passe",
+  "chute",
+  "chutao",
+  "lateral",
+  "reposicao",
+  "cabeceio",
+  "espalma",
+]);
+
 let arremessos: Clipe[] | null = null;
 
 /** O movimento escolhido e daqui a quanto tempo ele deve começar (s). */
@@ -96,7 +117,16 @@ export class Interprete {
   bola: V3 = { x: 0, y: 0, z: RAIO };
   /** Quem está com a bola nas mãos na tela. */
   naMao = -1;
+  /**
+   * Quanto da bola aparece (de 0 a 1): na reposição de longe ela some onde morreu e aparece no lugar
+   * da cobrança, em vez de atravessar o campo num quadro.
+   */
+  aparece = 1;
+  /** Quantas vezes alguém foi posto em outro lugar (a tela corta a cena, como na TV). */
+  cortes = 0;
   t = -1;
+  /** As faltas que vêm aí: quem sofre e quando. */
+  private faltas = new Set<string>();
   private vistos = -1;
   private pendentes: GestoTR[] = [];
   /** A condução: quem leva, quando tocou por último e quando toca de novo. */
@@ -120,6 +150,10 @@ export class Interprete {
         gesto: null,
         chaoAte: 0,
         caiuEm: 0,
+        desvio: { x: 0, y: 0 },
+        quer: { x: 0, y: 0 },
+        encara: true,
+        recem: false,
       });
   }
 
@@ -133,7 +167,8 @@ export class Interprete {
    * Leva os corpos até o instante `t` do motor. `q` diz onde cada um está nesse instante; `bola` é a
    * do motor; `gestos`, o que ele já sabe que vai acontecer.
    */
-  avancar(t: number, q: QuadroDoMotor, bola: V3, gestos: readonly GestoTR[]): void {
+  avancar(t: number, quadro: QuadroDoMotor, bola: V3, gestos: readonly GestoTR[]): void {
+    const q = this.comQuem(t, quadro, gestos);
     const b: V3 = { x: bola.x - MEIO_X, y: bola.y - MEIO_Y, z: Math.max(RAIO, bola.z + RAIO) };
     const dt = t - this.t;
     if (this.t < 0 || dt < 0 || dt > 1.2) {
@@ -153,11 +188,24 @@ export class Interprete {
     for (const g of gestos)
       if (g.n > this.vistos) {
         this.vistos = g.n;
+        if (g.tipo === "derrubado") {
+          if (this.faltas.size > 20) this.faltas.clear();
+          this.faltas.add(`${g.i}|${g.t}`);
+        }
         if (g.t > t - 0.12) this.pendentes.push(g);
       }
     const n = Math.max(1, Math.round(dt / PASSO));
-    const de = this.atores.map((a) => ({ ...a.alvo }));
+    const de = this.atores.map((a) => ({ x: a.alvo.x - a.desvio.x, y: a.alvo.y - a.desvio.y }));
     const novo = this.atores.map((a) => this.lugar(q, a.i));
+    for (const a of this.atores) {
+      const p = novo[a.i];
+      if (!a.recem || !p) continue;
+      a.recem = false;
+      const v = { x: (p.x - de[a.i]!.x) / dt, y: (p.y - de[a.i]!.y) / dt };
+      if (Math.hypot(v.x, v.y) > 11) continue;
+      a.vel = v;
+      a.corpo.embalar(v);
+    }
     for (let k = 1; k <= n; k++) {
       const f = k / n;
       this.t += dt / n;
@@ -171,20 +219,71 @@ export class Interprete {
           if (k === 1) this.surgir(a, p, b);
           continue;
         }
-        const x = de[a.i]!.x + (p.x - de[a.i]!.x) * f;
-        const y = de[a.i]!.y + (p.y - de[a.i]!.y) * f;
         const passo = dt / n;
-        a.vel.x += ((x - a.alvo.x) / passo - a.vel.x) * 0.14;
-        a.vel.y += ((y - a.alvo.y) / passo - a.vel.y) * 0.14;
+        this.desviar(a, passo);
+        const x = de[a.i]!.x + (p.x - de[a.i]!.x) * f + a.desvio.x;
+        const y = de[a.i]!.y + (p.y - de[a.i]!.y) * f + a.desvio.y;
+        const segue = 1 - 0.86 ** (passo / PASSO);
+        a.vel.x += ((x - a.alvo.x) / passo - a.vel.x) * segue;
+        a.vel.y += ((y - a.alvo.y) / passo - a.vel.y) * segue;
         a.alvo = { x, y };
       }
       if (k % 2 === 1) this.ensaiar(q, b);
-      for (const a of this.atores) if (a.presente) this.mover(a, b, q);
+      for (const a of this.atores) if (a.presente) this.mover(a, b, q, dt / n);
       if (k % 2 === 0) this.separar();
     }
     this.t = t;
     this.pendentes = this.pendentes.filter((g) => g.t > t - 0.05);
-    this.porBola(q, b);
+    this.porBola(q, b, dt);
+  }
+
+  /**
+   * Com quem a bola está neste instante. O quadro diz só de décimo em décimo; o toque diz a hora
+   * certa: antes do domínio ela ainda está solta, e depois do chute já saiu.
+   */
+  private comQuem(t: number, q: QuadroDoMotor, gestos: readonly GestoTR[]): QuadroDoMotor {
+    let { dono } = q;
+    for (let k = gestos.length - 1; k >= 0 && k > gestos.length - 14; k--) {
+      const g = gestos[k]!;
+      if (g.toca === false || g.i !== dono || Math.abs(g.t - t) > 0.16) continue;
+      if (g.t <= t && SOLTAM.has(g.tipo)) dono = null;
+      else if (g.t > t && (g.tipo === "dominio" || g.segura)) dono = null;
+      break;
+    }
+    return dono === q.dono ? q : { posicoes: q.posicoes, dono };
+  }
+
+  /** O desvio vai para onde o contato pede, sem passar de uma passada mais larga. */
+  private desviar(a: Ator, dt: number) {
+    const dx = a.quer.x - a.desvio.x;
+    const dy = a.quer.y - a.desvio.y;
+    const d = Math.hypot(dx, dy);
+    if (d < 1e-4) return;
+    const k = Math.min(1, ((a.quer.x || a.quer.y ? 4.2 : 1.5) * dt) / d);
+    a.desvio.x += dx * k;
+    a.desvio.y += dy * k;
+  }
+
+  /** Onde cada um precisa estar para o contato que vem aí. */
+  private aproximar() {
+    for (const a of this.atores) a.quer = { x: 0, y: 0 };
+    const vindo = [...this.pendentes];
+    for (const a of this.atores)
+      if (a.gesto && a.corpo.tocaEm >= 0 && !vindo.includes(a.gesto)) vindo.push(a.gesto);
+    for (const g of vindo) {
+      const a = this.atores[g.i];
+      const falta = g.t - this.t;
+      if (!a?.presente || falta < 0 || !RECEITA[g.tipo] || DO_GOLEIRO.has(g.tipo)) continue;
+      if (a.quer.x || a.quer.y) continue;
+      const c = this.pontoDoGesto(a, g);
+      const px = a.alvo.x - a.desvio.x + a.vel.x * falta;
+      const py = a.alvo.y - a.desvio.y + a.vel.y * falta;
+      const d = Math.hypot(c.x - px, c.y - py);
+      const perto = this.faltas.has(`${g.outro}|${g.t}`) ? 0.3 : 0.5;
+      if (d <= perto) continue;
+      const k = Math.min(1.7, d - perto) / d;
+      a.quer = { x: (c.x - px) * k, y: (c.y - py) * k };
+    }
   }
 
   /**
@@ -192,23 +291,25 @@ export class Interprete {
    * freia; depois de um gol, um time comemora e o outro lamenta.
    */
   respirar(dt: number, gol?: { autor: number; time: readonly number[] } | null): void {
-    const n = Math.max(1, Math.round(Math.min(0.2, dt) / PASSO));
+    const tempo = Math.min(0.2, dt);
+    const n = Math.max(1, Math.round(tempo / PASSO));
+    const h = tempo / n;
     if (gol && this.festa?.autor !== gol.autor) this.festa = { ...gol, em: 0 };
     if (!gol) this.festa = null;
     for (let k = 0; k < n; k++) {
-      if (this.festa) this.festa.em += PASSO;
+      if (this.festa) this.festa.em += h;
       for (const a of this.atores) {
         if (!a.presente) continue;
         const c = a.corpo;
         if (c.deitado) {
-          a.caiuEm += PASSO;
+          a.caiuEm += h;
           if (a.caiuEm > 0.5) {
             a.caiuEm = 0;
             c.levantar(false);
           }
         } else if (this.festa && c.livre) this.comemorar(a, this.festa);
         else if (c.livre) c.parar({ x: this.bola.x, y: this.bola.y });
-        c.andar();
+        c.andar(h);
       }
       this.separar();
     }
@@ -275,10 +376,14 @@ export class Interprete {
   }
 
   private surgir(a: Ator, p: V2, b: V3) {
+    if (a.presente) this.cortes++;
     a.presente = true;
+    a.desvio = { x: 0, y: 0 };
+    a.quer = { x: 0, y: 0 };
     a.alvo = { ...p };
     a.vel = { x: 0, y: 0 };
     a.gesto = null;
+    a.recem = true;
     a.corpo.colocar(p.x, p.y, rumoDe(b.x - p.x, b.y - p.y));
   }
 
@@ -293,6 +398,11 @@ export class Interprete {
     this.vistos = gestos.reduce((m, g) => Math.max(m, g.n), this.vistos);
     this.leva = null;
     this.bola = { ...b };
+    this.modo = "";
+    this.crua = null;
+    this.resto = { x: 0, y: 0, z: 0, vz: 0, falta: 0 };
+    this.aparece = 1;
+    this.cortes++;
   }
 
   // ---------- os gestos
@@ -314,12 +424,13 @@ export class Interprete {
       if (!this.tentar(a, g, falta)) resta.push(g);
     }
     this.pendentes = resta;
+    this.aproximar();
     this.conduzir(q, b);
   }
 
   /** Devolve `true` quando o gesto já foi resolvido (começou ou não tem o que mostrar). */
   private tentar(a: Ator, g: GestoTR, falta: number): boolean {
-    if (g.tipo === "desarmado" || g.tipo === "driblado") {
+    if (g.tipo === "desarmado" || g.tipo === "driblado" || g.tipo === "derrubado") {
       if (falta > 0.02) return false;
       this.tropecar(a, g);
       return true;
@@ -340,7 +451,11 @@ export class Interprete {
     }
     const r = RECEITA[g.tipo];
     if (!r) return true;
-    const cima = g.tipo !== "carrinho" && g.tipo !== "bloqueio" && g.z > 1.15;
+    // No peito até onde ele alcança; acima disso (e nas outras bolas altas), de cabeça.
+    const cima =
+      g.tipo !== "carrinho" &&
+      g.tipo !== "bloqueio" &&
+      g.z > (g.tipo === "dominio" ? 1.62 : g.tipo === "chute" ? 1.4 : 1.15);
     // Bola no alto fora do goleiro: vai de cabeça, seja qual for o nome do gesto.
     const receita =
       cima && !DO_GOLEIRO.has(g.tipo) && r.filtro !== deCabeca ? RECEITA.cabeceio! : r;
@@ -375,6 +490,21 @@ export class Interprete {
 
   private pontoDoGesto(a: Ator, g: GestoTR): V3 {
     const p = { x: g.x - MEIO_X, y: g.y - MEIO_Y, z: g.z + RAIO };
+    // A falta: o pé (ou o corpo) chega em quem sofre, não na bola.
+    const vitima = g.toca === false && g.outro !== undefined ? this.atores[g.outro] : null;
+    const sofreu =
+      vitima?.presente &&
+      g.tipo !== "disputa" &&
+      this.faltas.has(`${g.outro}|${g.t}`) &&
+      !DO_GOLEIRO.has(g.tipo);
+    if (vitima && sofreu) {
+      const falta = Math.max(0, g.t - this.t);
+      return {
+        x: vitima.corpo.x + vitima.corpo.vx * falta,
+        y: vitima.corpo.y + vitima.corpo.vy * falta,
+        z: RAIO + 0.1,
+      };
+    }
     if (g.toca === false && DO_GOLEIRO.has(g.tipo)) {
       // Não chegou: a mão fica a um palmo da bola.
       const dx = a.corpo.x - p.x;
@@ -437,6 +567,9 @@ export class Interprete {
         );
         const ajuste = { x: alvo.x - x0 - g.x, y: alvo.y - y0 - g.y };
         const folga = Math.hypot(ajuste.x, ajuste.y);
+        // Ninguém desliza até a bola: o que o corpo se ajeita cabe numa passada.
+        // (Na última hora, melhor esticar do que a bola sair sozinha.)
+        if (folga / tempo > (falta < 0.2 ? 11 : 5) && folga > 0.12) continue;
         const saida = c.saida ? volta(rumo + rumoDe(c.saida.x, c.saida.y)) : null;
         let custo =
           folga * 1.5 +
@@ -470,12 +603,16 @@ export class Interprete {
   /** Perdeu a bola ou foi driblado: o corpo sente, e às vezes cai. */
   private tropecar(a: Ator, g: GestoTR) {
     const c = a.corpo;
-    if (!c.livre) return;
+    // A pancada interrompe o que ele fazia; só quem já está no chão não sente.
+    if (c.deitado || (c.acao?.deita ?? null)) return;
     const v = c.velocidade;
     const o = g.outro === undefined ? null : this.atores[g.outro];
     const batida = o ? volta(rumoDe(c.x - o.corpo.x, c.y - o.corpo.y) - c.frente) : 0;
     // Entrada de carrinho derruba; o resto só desequilibra.
-    const derruba = o?.gesto?.tipo === "carrinho" && Math.abs(o.gesto.t - g.t) < 0.3;
+    const derruba =
+      g.tipo === "derrubado"
+        ? g.ate !== undefined
+        : o?.gesto?.tipo === "carrinho" && Math.abs(o.gesto.t - g.t) < 0.3;
     let melhor: Clipe | null = null;
     let menor = Infinity;
     for (const q of clipesDoTipo("tropeco")) {
@@ -494,7 +631,7 @@ export class Interprete {
     const v0 = Math.hypot(melhor.vx0, melhor.vy0);
     c.agir(melhor, undefined, v0 > 1.4 ? limita(v / v0, 0.6, 1.3) : 1);
     a.gesto = g;
-    a.chaoAte = g.t + 1.2;
+    a.chaoAte = g.ate ?? g.t + 1.2;
   }
 
   // ---------- a condução
@@ -541,7 +678,7 @@ export class Interprete {
 
   // ---------- o corpo
 
-  private mover(a: Ator, b: V3, q: QuadroDoMotor) {
+  private mover(a: Ator, b: V3, q: QuadroDoMotor, h: number) {
     const c = a.corpo;
     const ex = a.alvo.x - c.x;
     const ey = a.alvo.y - c.y;
@@ -553,7 +690,7 @@ export class Interprete {
     c.comBola = q.maos === true && q.dono === a.i;
     const v = Math.hypot(a.vel.x, a.vel.y);
     // Vai no passo do motor, mais o que falta para chegar no lugar dele.
-    const puxa = longe > 0.25 ? 2.1 : longe > 0.1 ? 1 : 0;
+    const puxa = 2.1 * limita((longe - 0.06) / 0.25, 0, 1);
     let qx = a.vel.x + ex * puxa;
     let qy = a.vel.y + ey * puxa;
     const quer = Math.hypot(qx, qy);
@@ -561,8 +698,10 @@ export class Interprete {
     c.quer = { x: qx, y: qy };
     // Devagar, olha a bola (anda de lado e de costas); correndo, olha para onde corre.
     const aBola = Math.hypot(b.x - c.x, b.y - c.y);
-    c.olhar = v < 3.4 && q.dono !== a.i && aBola > 0.6 ? rumoDe(b.x - c.x, b.y - c.y) : null;
-    const tocou = c.andar();
+    if (v < 2.8) a.encara = true;
+    else if (v > 4.2) a.encara = false;
+    c.olhar = a.encara && q.dono !== a.i && aBola > 0.6 ? rumoDe(b.x - c.x, b.y - c.y) : null;
+    const tocou = c.andar(h);
     if (tocou && this.guardar && a.gesto && c.clipe.toque) {
       const p = c.pontoDoToque()!;
       const g = this.pontoDoGesto(a, a.gesto);
@@ -574,7 +713,10 @@ export class Interprete {
     }
     // O pouco que sobra ele acerta deslizando, devagar demais para se ver; na ação, só depois do toque.
     if (c.deitado === null && !(c.acao && c.tocaEm >= 0)) {
-      const k = Math.min(longe, 0.012 * (0.35 + 0.16 * v) * (c.acao ? 1.6 : 1) + longe * 0.004);
+      const k = Math.min(
+        longe,
+        (h / PASSO) * (0.012 * (0.35 + 0.16 * v) * (c.acao ? 1.6 : 1) + longe * 0.004),
+      );
       if (longe > 0.02) {
         c.x += (ex / longe) * k;
         c.y += (ey / longe) * k;
@@ -593,51 +735,132 @@ export class Interprete {
 
   // ---------- a bola na tela
 
-  private porBola(q: QuadroDoMotor, b: V3) {
-    // Nas mãos: do goleiro que segurou e de quem arma o arremesso.
+  /** Com quem a bola está na tela (nas mãos, no pé, solta), para emendar sem salto. */
+  private modo = "";
+  private crua: V3 | null = null;
+  /** O que falta para a bola da tela chegar na do motor depois de uma emenda, e em quanto tempo. */
+  private resto = { x: 0, y: 0, z: 0, vz: 0, falta: 0 };
+  /** A bola trocada de lugar com o jogo parado: some e aparece. */
+  private troca: { de: V3; em: number } | null = null;
+
+  /** O próximo toque na bola (s): até lá a bola da tela precisa estar na do motor. */
+  private proximoToque(): number {
+    let em = Infinity;
+    const ver = (g: GestoTR | null) => {
+      if (g && g.toca !== false && g.t > this.t) em = Math.min(em, g.t - this.t);
+    };
+    this.pendentes.forEach(ver);
+    for (const a of this.atores) ver(a.gesto);
+    return em;
+  }
+
+  private nasMaos(c: Corpo): V3 {
+    const e = c.junta(MAO_ESQUERDA, 0, 0, -0.33);
+    const d = c.junta(MAO_DIREITA, 0, 0, -0.33);
+    return { x: (e.x + d.x) / 2, y: (e.y + d.y) / 2, z: Math.max(RAIO, (e.z + d.z) / 2) };
+  }
+
+  private porBola(q: QuadroDoMotor, b: V3, dt: number) {
+    // Nas mãos: do goleiro que segurou (desde o toque) e de quem arma o arremesso.
     let dono = q.maos && q.dono !== null ? q.dono : -1;
-    for (const a of this.atores)
-      if (
-        a.gesto &&
-        (a.gesto.tipo === "lateral" || a.gesto.tipo === "reposicao") &&
-        a.corpo.tocaEm >= 0
-      )
-        dono = a.i;
-    const c = this.atores[dono]?.presente ? this.atores[dono]!.corpo : null;
-    this.naMao = c ? dono : -1;
-    if (c) {
-      const e = c.junta(MAO_ESQUERDA, 0, 0, -0.33);
-      const d = c.junta(MAO_DIREITA, 0, 0, -0.33);
-      const alvo = {
-        x: (e.x + d.x) / 2,
-        y: (e.y + d.y) / 2,
-        z: Math.max(RAIO, (e.z + d.z) / 2),
-      };
-      const k = Math.hypot(alvo.x - this.bola.x, alvo.y - this.bola.y) > 3 ? 1 : 0.5;
-      this.bola = {
-        x: this.bola.x + (alvo.x - this.bola.x) * k,
-        y: this.bola.y + (alvo.y - this.bola.y) * k,
-        z: this.bola.z + (alvo.z - this.bola.z) * k,
-      };
-      return;
+    for (const a of this.atores) {
+      const g = a.gesto;
+      if (!g) continue;
+      const arma = (g.tipo === "lateral" || g.tipo === "reposicao") && a.corpo.tocaEm >= 0;
+      const segurou = g.segura === true && this.t >= g.t && this.t < g.t + 0.35;
+      if (arma || segurou) dono = a.i;
     }
+    // O arremesso: ele pega a bola antes de armar o braço.
+    if (dono < 0)
+      for (const g of this.pendentes)
+        if (g.tipo === "lateral" && g.t - this.t < 0.52 && q.dono === g.i) dono = g.i;
+    const a = this.atores[dono]?.presente ? this.atores[dono]! : null;
+    this.naMao = a ? dono : -1;
+    let modo: string;
+    let p: V3;
     const l = this.leva;
-    let [x, y] = [b.x, b.y];
-    if (l) {
-      const a = this.atores[l.i]!;
-      const v = Math.hypot(a.vel.x, a.vel.y);
+    if (a) {
+      modo = `mao${dono}`;
+      p = this.nasMaos(a.corpo);
+      const g = a.gesto;
+      const falta = g?.tipo === "chutao" ? g.t - this.t : Infinity;
+      if (g && falta < 0.32 && falta > 0) {
+        // O chutão: ele solta a bola, e ela cai até o pé.
+        const u = 1 - falta / 0.32;
+        const c = this.pontoDoGesto(a, g);
+        p = {
+          x: p.x + (c.x - p.x) * u,
+          y: p.y + (c.y - p.y) * u,
+          z: p.z + (c.z - p.z) * u * u,
+        };
+      }
+    } else if (l && this.atores[l.i]) {
+      modo = `pe${l.i}`;
+      p = { ...b };
+      const c = this.atores[l.i]!;
+      const v = Math.hypot(c.vel.x, c.vel.y);
       if (v > 1) {
         // Cada toque solta a bola na frente, e ele chega nela de novo.
         const u = limita((this.t - l.de) / Math.max(0.1, l.ate - l.de), 0, 1);
-        const solta = SOLTA * limita(v / 6, 0, 1.2) * limita((l.ate - l.de) / 0.5, 0, 1);
+        const solta = SOLTA * limita((v - 1) / 5, 0, 1.2) * limita((l.ate - l.de) / 0.5, 0, 1);
         const extra = Math.sin(Math.PI * u) * solta;
-        // Sai do corpo da tela, que pode estar um pouco fora do lugar do motor.
-        const k = limita((l.ate - this.t) / 0.25, 0, 1);
-        x += (a.vel.x / v) * extra + (a.corpo.x - a.alvo.x) * k * 0.8;
-        y += (a.vel.y / v) * extra + (a.corpo.y - a.alvo.y) * k * 0.8;
+        p.x += (c.vel.x / v) * extra;
+        p.y += (c.vel.y / v) * extra;
+      }
+      // Sai do corpo da tela, que pode estar um pouco fora do lugar do motor.
+      const k = limita((l.ate - this.t) / 0.25, 0, 1) * limita((this.t - l.de) / 0.2, 0, 1) * 0.8;
+      p.x += (c.corpo.x - c.alvo.x) * k;
+      p.y += (c.corpo.y - c.alvo.y) * k;
+    } else {
+      modo = "solta";
+      p = { ...b };
+    }
+
+    const r = this.resto;
+    const salto = this.crua ? Math.hypot(b.x - this.crua.x, b.y - this.crua.y) : 0;
+    const pulou = salto > 42 * dt + 0.2;
+    if (this.crua && pulou && salto > 12) {
+      // A bola foi reposta longe: some aqui e aparece lá.
+      this.troca = { de: { ...this.bola }, em: 0 };
+      Object.assign(r, { x: 0, y: 0, z: 0, vz: 0, falta: 0 });
+    } else if (this.crua && !this.troca && (modo !== this.modo || pulou)) {
+      // Trocar de estado (sair das mãos, chegar no pé) não dá salto: o que falta ela anda.
+      r.x = this.bola.x - p.x;
+      r.y = this.bola.y - p.y;
+      r.z = this.bola.z - p.z;
+      if (modo !== this.modo && !this.modo.startsWith("solta")) r.vz = 0;
+      const d = Math.hypot(r.x, r.y);
+      r.falta = Math.min(this.proximoToque(), limita(d / (d > 2 ? 9 : 5), a ? 0.25 : 0.1, 1.5));
+    }
+    this.modo = modo;
+    this.crua = { ...b };
+    if (r.falta > 0) {
+      const k = Math.max(0, 1 - dt / r.falta);
+      r.x *= k;
+      r.y *= k;
+      // Descer é com a gravidade; subir (para as mãos) é com o braço.
+      if (r.z > 0 && !a) {
+        r.vz -= 9.81 * dt;
+        r.z = Math.max(0, r.z + r.vz * dt);
+      } else r.z *= k;
+      r.falta -= dt;
+      if (r.falta <= 0) {
+        r.x = r.y = 0;
+        if (r.z > 0 && !a) r.falta = 0.001;
+        else r.z = 0;
       }
     }
-    // Trocar de estado (sair das mãos, começar a conduzir) não pode dar salto na bola.
-    this.bola = { x, y, z: b.z };
+    if (r.z <= 0) r.vz = 0;
+    this.bola = { x: p.x + r.x, y: p.y + r.y, z: Math.max(RAIO, p.z + r.z) };
+    if (this.troca) {
+      const m = this.troca;
+      m.em += dt;
+      this.aparece = Math.abs(1 - m.em / 0.16);
+      if (m.em < 0.16) this.bola = { ...m.de };
+      if (m.em >= 0.32) {
+        this.troca = null;
+        this.aparece = 1;
+      }
+    } else this.aparece = 1;
   }
 }

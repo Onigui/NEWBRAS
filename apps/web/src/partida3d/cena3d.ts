@@ -99,6 +99,11 @@ export class Cena3D {
   private descartada = false;
   private readonly antesDaBola = new THREE.Vector3();
   private noGol = 0;
+  private cortes = 0;
+  private mostrou = false;
+  private antesDaCamera = true;
+  /** O escuro do corte de cena, de 1 a 0 (a tela põe por cima). */
+  corte = 0;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -253,6 +258,19 @@ export class Cena3D {
       const c = at.corpo;
       if (at.presente) boneco.posar(c.pose, c.x, c.y, c.rumo);
     });
+    // Alguém foi posto em outro lugar (a saída depois do gol, o cobrador que vem de longe): corta a cena.
+    if (it.cortes !== this.cortes) {
+      const novos = it.cortes - this.cortes;
+      this.cortes = it.cortes;
+      if (this.mostrou && novos > 0) {
+        this.corte = 1;
+        this.estado = estadoInicial();
+        this.antesDaCamera = false;
+      }
+    }
+    this.mostrou = true;
+    this.corte = Math.max(0, this.corte - dt / 0.4);
+    this.bola.scale.setScalar(Math.max(0.001, it.aparece));
     this.porBola(it.bola, Number.isNaN(bx));
     for (const r of this.redes) balancarRede(r, it.bola, dt);
     vida.t.value += dt;
@@ -294,6 +312,12 @@ export class Cena3D {
     if (autor?.presente) {
       foco = [autor.corpo.x + 52.5, autor.corpo.y + 34];
       zoom = 3;
+    }
+    if (!this.antesDaCamera) {
+      // Depois do corte, a câmera já está no lance.
+      this.antesDaCamera = true;
+      for (let k = 0; k < 60; k++)
+        this.estado = seguir(this.estado, foco, q.perigo, 60, zoom, gol !== null);
     }
     this.estado = seguir(this.estado, foco, q.perigo, dt * 1000, zoom, gol !== null);
     const e = this.estado;

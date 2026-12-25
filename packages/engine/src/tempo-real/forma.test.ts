@@ -101,9 +101,14 @@ describe("motor em tempo real: movimento sem a bola pela tática", () => {
   });
 
   it("ritmo: ajusta andando, vai trotando e só dispara na transição", () => {
-    expect(ritmoAte(2, false)).toBe("andar");
-    expect(ritmoAte(8, false)).toBe("trote");
-    expect(ritmoAte(20, false)).toBe("correr");
-    expect(ritmoAte(20, true)).toBe("pique");
+    expect(ritmoAte(0.3, false)).toBe(0);
+    expect(ritmoAte(2, false)).toBeLessThan(2);
+    expect(ritmoAte(8, false)).toBeGreaterThan(3);
+    expect(ritmoAte(20, false)).toBe(6);
+    expect(ritmoAte(20, true)).toBeGreaterThan(9);
+    // Sem degraus: 10 cm a mais nunca muda a passada de repente.
+    for (const transicao of [false, true])
+      for (let d = 0; d < 20; d += 0.1)
+        expect(ritmoAte(d + 0.1, transicao) - ritmoAte(d, transicao)).toBeLessThan(0.3);
   });
 });

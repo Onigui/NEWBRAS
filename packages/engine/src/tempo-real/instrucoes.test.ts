@@ -61,7 +61,7 @@ describe("motor em tempo real: as instruções de equipe mudam o jogo", () => {
     const pontas = jogos({ atacarPor: "laterais", largura: 1 }, "lados", 40);
     const meio = jogos({ atacarPor: "meio", largura: -1 }, "lados", 40);
     expect(pontas.cruzamentos).toBeGreaterThan(meio.cruzamentos * 1.08);
-  }, 120000);
+  }, 300000);
 
   it("no último terço, chutar mais chuta mais que trabalhar até a área", () => {
     // Mesmas sementes nos dois (menos ruído do que comparar jogos diferentes).

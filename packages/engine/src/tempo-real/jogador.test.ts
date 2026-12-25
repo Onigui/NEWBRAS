@@ -92,8 +92,20 @@ describe("motor em tempo real: atributos do jogador que faltavam", () => {
 
   it("frieza: cara a cara, o frio acerta mais que o nervoso", () => {
     const ponto = { x: 95, y: MEIO_Y + 3 };
-    const frio = noAlvo((j) => (j.d = { ...j.d, frieza: 95 }), ponto);
-    const nervoso = noAlvo((j) => (j.d = { ...j.d, frieza: 10 }), ponto);
+    const frio = noAlvo(
+      (j) => (j.d = { ...j.d, frieza: 95 }),
+      ponto,
+      "jogo",
+      () => {},
+      3000,
+    );
+    const nervoso = noAlvo(
+      (j) => (j.d = { ...j.d, frieza: 10 }),
+      ponto,
+      "jogo",
+      () => {},
+      3000,
+    );
     expect(frio).toBeGreaterThan(nervoso + 0.03);
   });
 

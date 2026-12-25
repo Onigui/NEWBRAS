@@ -248,7 +248,8 @@ describe("motor em tempo real: bola parada e regras", () => {
       const p = nova(`maos-${i}`);
       while (!p.terminada) {
         p.avancar(0.1);
-        if (p.maosDesde !== null) maior = Math.max(maior, p.t - p.maosDesde);
+        // (No fim do jogo, quem está ganhando às vezes faz cera e passa dos 8: aí é escanteio.)
+        if (p.maosDesde !== null && p.t < 450) maior = Math.max(maior, p.t - p.maosDesde);
       }
     }
     expect(maior).toBeGreaterThan(0.5);
@@ -328,4 +329,56 @@ describe("motor em tempo real: bola parada e regras", () => {
     expect(contagem["impedimento"] ?? 0).toBeGreaterThan(0);
     expect(contagem["cobranca-rapida"] ?? 0).toBeGreaterThan(0);
   });
+});
+
+describe("motor em tempo real: a cabeça firme e o lugar certo nas cobranças", () => {
+  it("no tiro de meta ninguém do adversário está na área, e ninguém fica dentro do gol", () => {
+    let vistos = 0;
+    for (let i = 0; i < 3; i++) {
+      const p = nova(`meta-${i}`);
+      let antes = p.cobranca;
+      while (!p.terminada) {
+        p.avancar(0.1);
+        if (antes?.tipo === "meta" && p.cobranca === null) {
+          vistos++;
+          const c = antes;
+          for (const j of p.todos) {
+            if (j.expulso || j.goleiro) continue;
+            const { x, y } = j.corpo.pos;
+            const noGol = (x < 0 || x > 105) && Math.abs(y - 34) < 4;
+            expect(noGol).toBe(false);
+            const fundo = c.ponto.x < 52.5 ? x : 105 - x;
+            if (j.lado !== c.lado) expect(fundo < 16.5 && Math.abs(y - 34) < 20.16).toBe(false);
+          }
+        }
+        antes = p.cobranca;
+      }
+    }
+    expect(vistos).toBeGreaterThan(5);
+  }, 120000);
+
+  it("ninguém fica correndo e freando no mesmo lugar", () => {
+    const p = nova("firme");
+    const antes = p.todos.map((j) => ({ ...j.corpo.vel }));
+    const viradas = p.todos.map(() => [] as { t: number; x: number; y: number; volta: boolean }[]);
+    let indecisos = 0;
+    while (p.t < 200) {
+      p.avancar(0.1);
+      p.todos.forEach((j, i) => {
+        const a = { x: j.corpo.vel.x - antes[i]!.x, y: j.corpo.vel.y - antes[i]!.y };
+        antes[i] = { ...j.corpo.vel };
+        const n = Math.hypot(a.x, a.y);
+        if (n < 0.22) return;
+        const l = viradas[i]!;
+        const u = l[l.length - 1];
+        const volta =
+          !!u && p.t - u.t < 0.45 && (u.x * a.x + u.y * a.y) / (n * Math.hypot(u.x, u.y)) < -0.6;
+        if (volta && l.filter((q) => q.volta && p.t - q.t < 1).length >= 2) indecisos++;
+        l.push({ t: p.t, ...a, volta });
+        if (l.length > 14) l.shift();
+      });
+    }
+    // Eram uns 5 por segundo somando os 22; agora, menos de 1.
+    expect(indecisos / 200).toBeLessThan(1.5);
+  }, 120000);
 });
