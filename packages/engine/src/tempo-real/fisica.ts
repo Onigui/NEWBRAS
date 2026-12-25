@@ -121,10 +121,7 @@ export function moverCorpo(
   const desejada =
     ritmo === "pique"
       ? maxima
-      : Math.min(
-          maxima,
-          (typeof ritmo === "number" ? ritmo : VELOCIDADE_DO_RITMO[ritmo]) / escala,
-        );
+      : Math.min(maxima, (typeof ritmo === "number" ? ritmo : VELOCIDADE_DO_RITMO[ritmo]) / escala);
   // Para chegar sem passar: não vai mais rápido do que dá para frear no que falta.
   const frear = Math.sqrt(2 * aceleracao * d);
   const v = d < 0.05 ? 0 : Math.min(desejada, frear);
