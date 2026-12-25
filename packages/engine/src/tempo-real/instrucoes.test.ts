@@ -49,13 +49,13 @@ function jogos(mudar: Partial<Instrucoes>, semente: string, n = 5) {
 }
 
 describe("motor em tempo real: as instruções de equipe mudam o jogo", () => {
-  // (Mesmas sementes e dez jogos para os dois lados: comparar jogos diferentes dava muito ruído.)
+  // (Mesmas sementes e 24 jogos para os dois lados: comparar jogos diferentes dava muito ruído.)
   it("passe longo lança mais e mais longe que o passe curto", () => {
-    const longo = jogos({ passe: 1 }, "passe", 10);
-    const curto = jogos({ passe: -1 }, "passe", 10);
+    const longo = jogos({ passe: 1 }, "passe", 24);
+    const curto = jogos({ passe: -1 }, "passe", 24);
     expect(longo.longos / longo.passes).toBeGreaterThan((curto.longos / curto.passes) * 1.3);
     expect(longo.metros / longo.passes).toBeGreaterThan(curto.metros / curto.passes);
-  }, 120000);
+  }, 300000);
 
   it("atacar pelas laterais cruza mais que atacar pelo meio", () => {
     const pontas = jogos({ atacarPor: "laterais", largura: 1 }, "lados", 40);
