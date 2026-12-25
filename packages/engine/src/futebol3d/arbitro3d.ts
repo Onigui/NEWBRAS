@@ -25,6 +25,8 @@ export interface Parada {
   /** Escanteio e falta para cruzar: quem sobe, em que lugar, e quem marca quem. */
   naArea: Map<number, V2>;
   marcam: Map<number, number>;
+  /** Quem vem buscar a cobrança curta (-1: ninguém). */
+  curto: number;
 }
 
 /** Cada tempo tem 5 minutos de jogo corrido (o relógio da tela anda 9 vezes mais rápido). */
@@ -195,6 +197,7 @@ export class Arbitro {
       apito: null,
       barreira: [],
       naArea: new Map(),
+      curto: -1,
       marcam: new Map(),
     };
     this.parada = p;
@@ -239,9 +242,10 @@ export class Arbitro {
     const P = g.q(p.time, p.ponto);
     const aoGol = Math.hypot(LINHA - P.x, P.y);
     const defesa = g.doTime(outro(p.time)).filter((j) => !j.goleiro);
-    const cruza =
-      p.tipo === "escanteio" ||
-      ((p.tipo === "falta" || p.tipo === "indireto") && P.x > 18 && Math.abs(P.y) > 13);
+    const ataque = g.times[p.time].plano.tatica.bolaParada;
+    const contra = g.times[outro(p.time)].plano.tatica.bolaParada;
+    const lateral = (p.tipo === "falta" || p.tipo === "indireto") && P.x > 18 && Math.abs(P.y) > 13;
+    const cruza = p.tipo === "escanteio" || (lateral && ataque.faltaLateral === "cruzar");
     if ((p.tipo === "falta" || p.tipo === "indireto") && aoGol < 32) {
       const n = Math.abs(P.y) > 18 ? 2 : aoGol < 21 ? 5 : aoGol < 26 ? 4 : 3;
       const meio = this.centroDaBarreira(p);
@@ -250,68 +254,120 @@ export class Arbitro {
         .slice(0, n)
         .map((j) => j.i);
     }
-    if (!cruza) return;
     const perto = P.y < 0 ? -1 : 1;
+    /** Um companheiro vem buscar a bola curta, do lado de dentro do campo. */
+    const buscar = (time: Jogador3[]) => {
+      const j = [...time].sort((a, b) => dist(a.corpo, p.ponto) - dist(b.corpo, p.ponto))[0];
+      if (!j) return;
+      const d = Math.hypot(P.x, P.y - perto * 8) || 1;
+      p.curto = j.i;
+      p.naArea.set(
+        j.i,
+        g.q(p.time, { x: P.x - (P.x / d) * 7, y: P.y - ((P.y - perto * 8) / d) * 7 }),
+      );
+    };
+    const daLinha = g.doTime(p.time).filter((j) => !j.goleiro && j.i !== p.cobrador);
+    if (lateral && !cruza) buscar(daLinha);
+    if (!cruza) return;
     const recuo = p.tipo === "escanteio" ? 0 : limita(LINHA - P.x - 8, 0, 9);
-    const lugares: V2[] = [
-      { x: 47.5, y: perto * 3.2 },
-      { x: 46.5, y: -perto * 3 },
-      { x: 43, y: perto * 0.5 },
-      { x: 44.5, y: -perto * 6.5 },
-      { x: 41, y: perto * 5 },
-    ];
+    // Quem sobe se espalha conforme a batida: a primeira ou a segunda trave ganha mais gente.
+    const { batida } = ataque;
+    const lugares: V2[] =
+      batida === "primeiro-pau"
+        ? [
+            { x: 47.5, y: perto * 4.6 },
+            { x: 45.5, y: perto * 2 },
+            { x: 48, y: perto * 1 },
+            { x: 45, y: -perto * 3.5 },
+            { x: 41, y: perto * 6 },
+            { x: 41.5, y: -perto * 1 },
+          ]
+        : batida === "segundo-pau"
+          ? [
+              { x: 46.5, y: -perto * 5.5 },
+              { x: 44.5, y: -perto * 8 },
+              { x: 47.5, y: -perto * 2.5 },
+              { x: 47, y: perto * 3 },
+              { x: 42, y: -perto * 4 },
+              { x: 41, y: perto * 4 },
+            ]
+          : [
+              { x: 47.5, y: perto * 3.2 },
+              { x: 46.5, y: -perto * 3 },
+              { x: 43, y: perto * 0.5 },
+              { x: 44.5, y: -perto * 6.5 },
+              { x: 41, y: perto * 5 },
+              { x: 41, y: -perto * 4 },
+            ];
     const alto = (j: Jogador3) =>
       j.notas.cabeca + j.notas.impulsao * 0.6 + (j.corpo.fisico.altura - 1.8) * 3;
     const chega = (j: Jogador3) =>
       alto(j) - limita((dist(j.corpo, g.golDe(p.time)) - 45) / 25, 0, 1.5);
-    const sobem = g
-      .doTime(p.time)
-      .filter((j) => !j.goleiro && j.i !== p.cobrador)
-      .sort((a, b) => chega(b) - chega(a));
-    sobem.slice(0, 5).forEach((j, k) => {
+    const sobem = daLinha.sort((a, b) => chega(b) - chega(a));
+    const quantos = lateral ? Math.min(ataque.naArea, 4) : ataque.naArea;
+    const cabeceiam = sobem.slice(0, quantos);
+    cabeceiam.forEach((j, k) => {
       const l = lugares[k]!;
       p.naArea.set(j.i, g.q(p.time, { x: l.x - recuo, y: l.y }));
     });
     // Mais dois na entrada da área, para a sobra; os outros guardam o contra-ataque.
-    const resto = sobem.slice(5).sort((a, b) => b.notas.longe - a.notas.longe);
+    let resto = sobem.slice(quantos).sort((a, b) => b.notas.longe - a.notas.longe);
+    if (batida === "curta" && p.tipo === "escanteio") {
+      buscar(resto);
+      resto = resto.filter((j) => j.i !== p.curto);
+    }
     resto.slice(0, 2).forEach((j, k) => {
       p.naArea.set(j.i, g.q(p.time, { x: 32 - recuo * 0.5, y: k ? -7 : 7 }));
     });
     resto.slice(2).forEach((j, k, l) => {
       p.naArea.set(j.i, g.q(p.time, { x: 2, y: (k - (l.length - 1) / 2) * 15 }));
     });
-    // Defesa: um na primeira trave, um na frente para o contra-ataque, e cada um pega o seu.
-    const livres = defesa
+    // Defesa: quem o técnico mandou fica na frente; os outros marcam o homem, a zona ou os dois.
+    const naFrente = defesa
       .filter((j) => !p.barreira.includes(j.i))
+      .sort((a, b) => b.vaga.x - a.vaga.x || b.notas.velocidade - a.notas.velocidade)
+      .slice(0, contra.naFrente);
+    naFrente.forEach((j, k) => {
+      p.naArea.set(j.i, g.q(p.time, { x: 4 - k * 5, y: (k ? 1 : -1) * perto * 6 }));
+    });
+    const livres = defesa
+      .filter((j) => !p.barreira.includes(j.i) && !naFrente.includes(j))
       .sort((a, b) => alto(b) - alto(a));
-    const naFrente = livres.reduce(
-      (m, j) =>
-        j.vaga.x > m.vaga.x || (j.vaga.x === m.vaga.x && j.notas.velocidade > m.notas.velocidade)
-          ? j
-          : m,
-      livres[0]!,
-    );
-    if (livres.length > 6) {
-      livres.splice(livres.indexOf(naFrente), 1);
-      p.naArea.set(naFrente.i, g.q(p.time, { x: 4, y: -perto * 5 }));
-    }
-    for (const j of sobem.slice(0, 5)) {
+    const homens = { individual: quantos, mista: Math.min(3, quantos), zona: 0 }[contra.marcacao];
+    for (const j of cabeceiam.slice(0, homens)) {
       const l = p.naArea.get(j.i)!;
       let m: Jogador3 | null = null;
-      for (const d of livres.slice(0, 6 - p.marcam.size))
+      for (const d of livres.slice(0, 7 - p.marcam.size))
         if (!m || dist(d.corpo, l) - alto(d) * 4 < dist(m.corpo, l) - alto(m) * 4) m = d;
       if (!m) break;
       p.marcam.set(m.i, j.i);
       livres.splice(livres.indexOf(m), 1);
     }
+    // Alguém sai para não deixar a cobrança curta livre.
+    if (p.curto >= 0 && livres.length > 4) {
+      const m = livres.reduce((a, b) => (dist(b.corpo, p.ponto) < dist(a.corpo, p.ponto) ? b : a));
+      p.marcam.set(m.i, p.curto);
+      livres.splice(livres.indexOf(m), 1);
+    }
+    // A zona guarda a primeira trave, a pequena área, a segunda trave e a entrada da área.
     const zona: V2[] = [
       { x: 51.4, y: perto * 3.1 },
-      { x: 47.8, y: perto * 6 },
+      { x: 48, y: 0 },
+      { x: 47.8, y: perto * 5.5 },
+      { x: 47.5, y: -perto * 5 },
+      { x: 43, y: perto * 2 },
+      { x: 43, y: -perto * 3 },
       { x: 37, y: 0 },
       { x: 34, y: perto * 9 },
     ];
-    livres.slice(0, 4).forEach((j, k) => {
-      const l = zona[k]!;
+    const ordem =
+      contra.marcacao === "zona"
+        ? [0, 1, 2, 3, 4, 5, 6, 7]
+        : contra.marcacao === "mista"
+          ? [0, 1, 2, 6, 7]
+          : [0, 6, 7, 2, 1];
+    livres.slice(0, ordem.length).forEach((j, k) => {
+      const l = zona[ordem[k]!]!;
       p.naArea.set(j.i, g.q(p.time, { x: l.x - recuo * 0.7, y: l.y }));
     });
   }
@@ -803,6 +859,8 @@ export class Arbitro {
       (jeito.porTras ? 0.12 : 0) +
       0.1 * de.notas.agressividade +
       0.05 * limita(de.corpo.velocidade / 7, 0, 1) +
+      // Quem entra duro porque o técnico mandou machuca mais; quem entra com cuidado, menos.
+      0.05 * (g.times[de.time].inst.bote + (de.ind.bote ?? 0)) +
       (Q.x > 10 && comABola ? 0.07 : 0);
     let cartao: "amarelo" | "vermelho" | null = null;
     if (chanceClara)

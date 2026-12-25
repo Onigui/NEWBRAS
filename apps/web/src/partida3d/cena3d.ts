@@ -57,7 +57,7 @@ export interface CenaPronta {
   festa: boolean;
   /** Quem a câmera procura depois do gol. */
   autor: CorpoNaTela | null;
-  camera: "tv" | "alto";
+  camera: "tv" | "alto" | "campo";
   /** Os jogadores foram postos em outro lugar: corta a cena. */
   corta: boolean;
 }
@@ -386,6 +386,16 @@ export class Cena3D {
     const d = (alto ? 92 : 64) / e.zoom;
     const inclina = alto ? 1.02 : 0.4 - 0.05 * Math.max(0, e.zoom - 1.65);
     const c = this.camera;
+    if (q.camera === "campo") {
+      // O campo inteiro, parado, para ver o desenho dos times.
+      const abre = Math.tan((c.fov * Math.PI) / 360);
+      const longe = Math.max(56 / (abre * c.aspect), 38 / abre);
+      c.position.set(0, -Math.cos(1.2) * longe - 1, Math.sin(1.2) * longe);
+      c.lookAt(0, -1, 0);
+      this.sol.target.position.set(0, 0, 0);
+      this.sol.position.set(-46, -34, 36);
+      return;
+    }
     c.position.set(cx, cy - Math.cos(inclina) * d, Math.sin(inclina) * d);
     c.lookAt(cx, cy, 0.5);
     this.sol.target.position.set(cx, cy + 3, 0);

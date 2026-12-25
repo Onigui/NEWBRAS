@@ -3,7 +3,9 @@
  * cada etapa antes de o motor entrar no jogo. Não aparece em nenhum menu.
  */
 import { Jogo3D, timeDeExibicao, type EventoDoJogo } from "@newbras/engine/futebol3d";
+import { ESTILOS_PRONTOS, taticaDoEstilo, type EstiloPronto } from "@newbras/engine";
 import { t } from "@newbras/textos";
+import { IDEIA_DO_ESTILO, NOME_DO_ESTILO } from "../components/PainelDeTatica";
 import { alturaDe, aparenciaDe } from "../partida3d/aparencia3d";
 import { aquecer3D, Cena3D } from "../partida3d/cena3d";
 import { JogoNaTela } from "../partida3d/jogoNaTela";
@@ -42,6 +44,11 @@ estilo.textContent = `
   .botoes{bottom:14px;display:flex;gap:8px;flex-wrap:wrap;max-width:calc(100vw - 52px)}
   button{font:inherit;color:inherit;background:#2c3442;border:0;border-radius:5px;padding:8px 12px;cursor:pointer}
   button[aria-pressed=true]{background:#f0c33c;color:#14181f}
+  .taticas{position:fixed;right:14px;top:14px;display:grid;gap:8px;width:min(250px,44vw)}
+  .taticas label{display:grid;gap:4px;background:#14181fd9;padding:8px 12px;border-radius:6px}
+  .taticas small{font-weight:400;font-size:12px;line-height:1.35;color:#c9ccd3}
+  select{font:inherit;color:inherit;background:#2c3442;border:0;border-radius:5px;padding:7px 8px;width:100%}
+  @media (max-width:700px),(max-height:480px){.taticas small{display:none}}
   .escuro{position:fixed;inset:0;background:#14181f;opacity:0;pointer-events:none}`;
 document.head.append(estilo);
 const el = (classe: string, tag = "div") => {
@@ -77,11 +84,16 @@ const TEXTOS: Partial<Record<EventoDoJogo["tipo"], string>> = {
   fim: t("Fim de jogo"),
 };
 
+/** O estilo de cada time: dá para trocar com a bola rolando. */
+const doEndereco = (chave: string): EstiloPronto =>
+  ESTILOS_PRONTOS.find((e) => e === url.get(chave)) ?? "equilibrado";
+const estilos: [EstiloPronto, EstiloPronto] = [doEndereco("casa"), doEndereco("fora")];
+
 const novoJogo = (semente: string) =>
   new Jogo3D({
     semente,
-    casa: timeDeExibicao(NOMES[0], 80, "4-3-3"),
-    fora: timeDeExibicao(NOMES[1], 80, "4-4-2"),
+    casa: timeDeExibicao(NOMES[0], 80, "4-3-3", taticaDoEstilo(estilos[0])),
+    fora: timeDeExibicao(NOMES[1], 80, "4-4-2", taticaDoEstilo(estilos[1])),
     altura: (id) => alturaDe(undefined, id),
   });
 
@@ -93,7 +105,7 @@ caber();
 
 let jogo = novoJogo(url.get("semente") ?? "natal");
 let tela = new JogoNaTela(jogo);
-let camera: "tv" | "alto" = "tv";
+let camera: "tv" | "alto" | "campo" = "tv";
 let velocidade = 1;
 let visto = 0;
 let mostraAte = 0;
@@ -135,6 +147,11 @@ botao(
   () => camera === "alto",
 );
 botao(
+  t("Campo inteiro"),
+  () => (camera = "campo"),
+  () => camera === "campo",
+);
+botao(
   t("Tempo real"),
   () => (velocidade = 1),
   () => velocidade === 1,
@@ -155,6 +172,24 @@ botao(t("Outra partida"), () => {
   tela = new JogoNaTela(jogo);
   visto = 0;
   Object.assign(window, { __jogo: jogo });
+});
+
+const taticas = el("taticas");
+([0, 1] as const).forEach((time) => {
+  const rotulo = document.createElement("label");
+  const lista = document.createElement("select");
+  const ideia = document.createElement("small");
+  for (const e of ESTILOS_PRONTOS) lista.add(new Option(NOME_DO_ESTILO[e], e));
+  lista.value = estilos[time];
+  const mostrar = () => (ideia.textContent = IDEIA_DO_ESTILO[estilos[time]]);
+  lista.onchange = () => {
+    estilos[time] = lista.value as EstiloPronto;
+    jogo.times[time].plano.mudar(taticaDoEstilo(estilos[time]));
+    mostrar();
+  };
+  mostrar();
+  rotulo.append(NOMES[time], lista, ideia);
+  taticas.append(rotulo);
 });
 
 function quadro(dt: number) {

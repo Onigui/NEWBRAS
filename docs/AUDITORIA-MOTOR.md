@@ -80,3 +80,5 @@ Legenda: **funciona** (com teste que prova), **parcial** (usado, falta prova ou 
 | Bola contínua na tela e queda com gravidade no domínio                            | funciona (`interprete.test.ts`)                                |
 | Tiro de meta com a área livre; ninguém dentro do gol; sem correr e frear no lugar | funciona (`regras.test.ts`)                                    |
 | Motor com corpo: regras e cobranças do 11 contra 11                               | funciona fora do jogo (`jogo3d.test.ts`), etapa 1 de 6         |
+| Motor com corpo: instruções, estilos, especiais e bola parada mudam o jogo        | funciona fora do jogo (`tatica3d.test.ts`), etapa 2 de 6       |
+| Motor com corpo: equilíbrio entre os estilos                                      | falta (cansaço na etapa 3, medição na etapa 5)                 |

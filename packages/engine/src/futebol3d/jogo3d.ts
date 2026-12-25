@@ -11,7 +11,10 @@ import { detalhesDosAtributos, type Detalhes, type PapelEmCampo } from "@newbras
 import { Rng } from "../rng";
 import { COMPORTAMENTO, type Comportamento } from "../partida/funcoes";
 import { papelNaVaga, vagasDaEscalacao } from "../partida/escalacao";
-import { normalizarTatica, type Instrucoes } from "../partida/tatica";
+import type { InstrucoesIndividuais } from "../partida/individuais";
+import type { Instrucoes } from "../partida/tatica";
+import { comportamentoComIndividuais } from "../tempo-real/individuais";
+import { personalidade, type Personalidade } from "../tempo-real/personalidade";
 import type { Vaga } from "../partida/formacoes";
 import type { TimePartida } from "../partida/tipos";
 import { Arbitro } from "./arbitro3d";
@@ -19,6 +22,7 @@ import { Bola, forcaDoPasse, LINHA, mirar, PASSO, RAIO } from "./bola";
 import { Cabeca } from "./cabeca3d";
 import { clipesDoTipo, type Clipe } from "./clipes";
 import { Corpo, type JeitoDeTocar } from "./corpo";
+import { Plano } from "./tatica3d";
 import { MAO_DIREITA, MAO_ESQUERDA, PE_DIREITO, PE_ESQUERDO } from "./esqueleto";
 import { dist, doRumo, gira, limita, mistura, rumoDe, volta, type V2, type V3 } from "./vetor";
 
@@ -63,6 +67,10 @@ export interface Jogador3 {
   vaga: Vaga;
   papel: PapelEmCampo;
   comp: Comportamento;
+  /** O jeito dele e o que o técnico pediu só para ele. */
+  p: Personalidade;
+  ind: InstrucoesIndividuais;
+  forca: number;
   notas: NotasDoCorpo;
   corpo: Corpo;
   intencao: Intencao | null;
@@ -87,7 +95,8 @@ export interface Jogador3 {
 export interface Time3 {
   lado: Lado;
   nome: string;
-  inst: Instrucoes;
+  readonly inst: Instrucoes;
+  plano: Plano;
   dados: TimePartida;
 }
 
@@ -232,6 +241,8 @@ export class Jogo3D {
           j.detalhes ?? {},
         );
         const notas = notasDe({ ...d, frieza: d.frieza ?? j.frieza ?? 60 }, goleiro);
+        const n = (k: string) => (d as Record<string, number>)[k] ?? 50;
+        const ind = dados.individuais?.[j.id] ?? {};
         const papel = papelNaVaga(j, vaga, dados.escalacao.papeis?.[k] ?? null);
         this.jogadores.push({
           i: this.jogadores.length,
@@ -241,7 +252,22 @@ export class Jogo3D {
           goleiro,
           vaga,
           papel,
-          comp: COMPORTAMENTO[papel.funcao],
+          comp: comportamentoComIndividuais(COMPORTAMENTO[papel.funcao], ind),
+          p: personalidade(j.id, {
+            drible: n("drible"),
+            agilidade: n("agilidade"),
+            finalizacao: n("finalizacao"),
+            chuteLonge: n("chuteLonge"),
+            visao: n("visao"),
+            passeLongo: n("passeLongo"),
+            marcacao: n("marcacao"),
+            folego: n("folego"),
+            pique: n("pique"),
+            posicionamento: n("posicionamento"),
+            reacao: n("reacao"),
+          }),
+          ind,
+          forca: j.forca,
           notas,
           corpo: new Corpo({
             maxima: 7 + 2.3 * notas.velocidade,
@@ -262,7 +288,16 @@ export class Jogo3D {
           fora: false,
         });
       });
-      return { lado, nome: dados.nome, inst: normalizarTatica(dados.tatica).instrucoes, dados };
+      const plano = new Plano(this, lado, dados.tatica);
+      return {
+        lado,
+        nome: dados.nome,
+        plano,
+        dados,
+        get inst() {
+          return plano.tatica.instrucoes;
+        },
+      };
     };
     this.times = [montar(o.casa, 0), montar(o.fora, 1)];
     this.cabeca = new Cabeca(this);
@@ -635,14 +670,18 @@ export class Jogo3D {
     const dRival = dist(deles.corpo, b.p);
     const exposta = limita((dRival - 0.55) / 0.8, 0, 1);
     const s = this.ataca[deles.time];
-    const agride = this.cabeca.valor(this.q(deles.time, b.p)) > 0.13 ? 1.7 : 1;
+    const plano = this.times[j.time].plano;
+    const agride = (this.cabeca.valor(this.q(deles.time, b.p)) > 0.13 ? 1.7 : 1) * plano.bote(j);
     const naArea = this.naAreaDe(j.time, b.p);
+    if (this.faltaTatica(j, deles)) return;
     // Na própria área ele só dá o bote com a bola exposta: pênalti custa caro.
     const calma = naArea ? 0.1 + 0.6 * exposta : 1;
     if (d < 2.3 && r.chance((0.012 + 0.05 * exposta) * (0.55 + 0.75 * des) * agride * calma)) {
+      // O bote duro vai de mais longe (e acerta mais canela).
+      const duro = plano.tatica.instrucoes.bote + (j.ind.bote ?? 0);
       const jeito = c.jeitoDeTocar(b, {
         tipos: ["bote"],
-        alcance: 0.4 + 0.3 * des,
+        alcance: 0.4 + 0.3 * des + 0.1 * duro,
         ritmos: [1, 1.2],
         filtro: (q) => q.toque!.z < 0.5,
         esticado: true,
@@ -671,6 +710,35 @@ export class Jogo3D {
         this.evento("carrinho", j.i, { outro: deles.i });
       }
     }
+  }
+
+  /**
+   * Falta tática (especial): logo depois de perder a bola, no meio do campo, quem chega junto
+   * derruba para parar o contra-ataque. Com amarelo ele não arrisca, e o time não abusa.
+   */
+  private faltaTatica(j: Jogador3, deles: Jogador3): boolean {
+    const { plano } = this.times[j.time];
+    if (!plano.tem("falta-tatica") || j.amarelos || this.t < plano.podeFaltaTatica) return false;
+    if (this.t - this.posseEm > 6 || this.naMao >= 0) return false;
+    const v = deles.corpo;
+    const q = this.q(j.time, v);
+    if (q.x < -26 || q.x > 28 || dist(j.corpo, v) > 2.6) return false;
+    // Vai na perna de apoio, não na bola.
+    const pe = v.junta(PE_DIREITO);
+    const perna = {
+      v: { x: v.vx, y: v.vy, z: 0 },
+      prever: (t: number) => ({ x: pe.x + v.vx * t, y: pe.y + v.vy * t, z: 0.15 }),
+    };
+    const jeito = j.corpo.jeitoDeTocar(perna, {
+      tipos: ["bote", "carrinho"],
+      alcance: 0.8,
+      ritmos: [1, 1.2, 1.35],
+      esticado: true,
+    });
+    if (!jeito) return false;
+    plano.podeFaltaTatica = this.t + 70;
+    j.corpo.executar(jeito);
+    return true;
   }
 
   // ---------- com as mãos
@@ -882,7 +950,19 @@ export class Jogo3D {
     const k = dist(b.p, ponto);
     const rumo = rumoDe(ponto.x - b.p.x, ponto.y - b.p.y);
     const torto = Math.abs(volta(natural - rumo));
-    const erro = r.normal(0, 0.012 + 0.055 * (1 - p) + 0.018 * aperto + 0.05 * torto + 0.05 * d);
+    const { plano } = this.times[j.time];
+    const erro =
+      plano.capricho(this.q(j.time, b.p), k) *
+      r.normal(
+        0,
+        0.012 +
+          0.055 * (1 - p) +
+          0.018 * aperto +
+          0.05 * torto +
+          0.05 * d +
+          // O lançamento longo sai menos certo que o passe perto.
+          0.02 * limita((k - 24) / 20, 0, 1),
+      );
     const forca = 1 + r.normal(0, 0.03 + 0.07 * (1 - p));
     if (i.alto) {
       const z = i.cruza ? r.float(1.45, 1.95) : 0.5;

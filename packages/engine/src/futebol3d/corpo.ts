@@ -201,7 +201,7 @@ export class Corpo {
   }
 
   /** O melhor jeito de tocar na bola agora, ou `null` se nenhum chega nela. */
-  jeitoDeTocar(bola: Bola, pedido: PedidoDeToque): JeitoDeTocar | null {
+  jeitoDeTocar(bola: Pick<Bola, "v" | "prever">, pedido: PedidoDeToque): JeitoDeTocar | null {
     const {
       tipos,
       direcao,
