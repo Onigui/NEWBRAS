@@ -569,7 +569,11 @@ export class Arbitro {
       const minimo = p.tipo === "lateral" ? 1.4 : p.tipo === "saida" ? 1.5 : 2;
       if (!p.reposta || !chegou || passou < minimo) return;
       if (passou < PACIENCIA[p.tipo]) {
-        if (g.jogadores.some((o) => this.irregular(o) || this.irregular(o, 0.45))) return;
+        // Nem agora nem daqui a pouco: quem ainda vem andando não para no mesmo instante.
+        if (g.jogadores.some((o) => [0, 0.25, 0.45, 0.7].some((t) => this.irregular(o, t)))) return;
+        // No pênalti, o goleiro espera parado em cima da linha.
+        const gol = p.tipo === "penalti" ? g.goleiroDe(outro(p.time)) : undefined;
+        if (gol && (gol.corpo.velocidade > 0.6 || Math.abs(gol.corpo.x) < LINHA - 0.45)) return;
         const faltam = [...p.naArea.keys(), ...p.barreira].some((i) => {
           const o = g.jogadores[i]!;
           const l = this.lugar(o);
@@ -636,7 +640,8 @@ export class Arbitro {
     const d = dist(c, l);
     const irregular = this.irregular(j);
     // Apitou: quem já está no lugar espera a bola sair, sem ir chegando.
-    if (d < 0.35 || (p.apito !== null && !irregular && d < 4)) return c.parar(g.bola.p);
+    if (d < 0.35 || (p.apito !== null && !irregular && (d < 4 || j.time !== p.time)))
+      return c.parar(g.bola.p);
     // Longe, corre; perto, anda e se ajeita. Quem está em lugar proibido sai logo.
     const cobra = j.i === p.cobrador;
     const armado = p.naArea.has(j.i) || p.barreira.includes(j.i) || p.marcam.has(j.i);

@@ -22,6 +22,7 @@ import { Bola, forcaDoPasse, LINHA, mirar, PASSO, RAIO } from "./bola";
 import { Cabeca } from "./cabeca3d";
 import { clipesDoTipo, type Clipe } from "./clipes";
 import { Corpo, type JeitoDeTocar } from "./corpo";
+import { passePeloAlto, passeRasteiro, type Leitura } from "./passe3d";
 import { Plano } from "./tatica3d";
 import { MAO_DIREITA, MAO_ESQUERDA, PE_DIREITO, PE_ESQUERDO } from "./esqueleto";
 import { dist, doRumo, gira, limita, mistura, rumoDe, volta, type V2, type V3 } from "./vetor";
@@ -54,8 +55,17 @@ export interface NotasDoCorpo {
 
 export type Intencao =
   | { tipo: "chute"; alvo: V3 }
-  | { tipo: "passe"; para: number; ponto: V2; alto: boolean; cruza: boolean }
-  | { tipo: "conduzir"; rumo: number; rapidez: number }
+  | {
+      tipo: "passe";
+      para: number;
+      ponto: V2;
+      alto: boolean;
+      cruza: boolean;
+      /** Quanto adiante do companheiro ele quer a bola (no campo). */
+      frente?: V2;
+      rapidez?: number;
+    }
+  | { tipo: "conduzir"; rumo: number; rapidez: number; mantem?: number }
   | { tipo: "afastar"; rumo: number };
 
 export interface Jogador3 {
@@ -72,6 +82,13 @@ export interface Jogador3 {
   ind: InstrucoesIndividuais;
   forca: number;
   notas: NotasDoCorpo;
+  /** O que ele acha de cada opção agora, e até quando acha isso. */
+  palpites: Map<string, number>;
+  palpiteAte: number;
+  /** Quando ele procura outro lugar para receber. */
+  pensaLugar: number;
+  /** Já está no lugar que queria. */
+  chegou: boolean;
   corpo: Corpo;
   intencao: Intencao | null;
   decideEm: number;
@@ -206,6 +223,8 @@ export class Jogo3D {
   /** De quem é a bola, e desde quando. */
   posse: Lado = 0;
   posseEm = 0;
+  /** Desde quando a bola está com quem tocou por último. */
+  donoDesde = 0;
   /** Quem tocou por último, quando e como. */
   ultimo = -1;
   ultimoEm = -9;
@@ -268,6 +287,10 @@ export class Jogo3D {
           }),
           ind,
           forca: j.forca,
+          palpites: new Map(),
+          palpiteAte: 0,
+          pensaLugar: 0,
+          chegou: false,
           notas,
           corpo: new Corpo({
             maxima: 7 + 2.3 * notas.velocidade,
@@ -483,6 +506,7 @@ export class Jogo3D {
       this.posse = j.time;
       this.posseEm = this.t;
     }
+    if (this.ultimo !== j.i) this.donoDesde = this.t;
     this.ultimo = j.i;
     this.ultimoEm = this.t;
     this.ultimoToque = tipo;
@@ -571,6 +595,8 @@ export class Jogo3D {
     if (i.tipo === "passe") {
       const direcao = rumoDe(i.ponto.x - b.p.x, i.ponto.y - b.p.y);
       const d = dist(b.p, i.ponto);
+      // Apertado, ele se livra logo da bola, mesmo sem estar bem colocado.
+      const pressa = solta || limita((this.pressao(c, j.time) - 0.45) * 0.6, 0, 0.3);
       jeito = c.jeitoDeTocar(b, {
         tipos: i.alto && d > 15 ? ["lancamento", "passe"] : ["passe"],
         direcao,
@@ -580,9 +606,9 @@ export class Jogo3D {
         filtro: (q) =>
           !/throw/.test(q.nome) && (q.toque!.z < 0.6 || (alta && /header/.test(q.nome) && d < 16)),
       });
-      if (jeito && jeito.saida !== null && Math.abs(volta(jeito.saida - direcao)) > 0.62 + solta)
+      if (jeito && jeito.saida !== null && Math.abs(volta(jeito.saida - direcao)) > 0.85 + pressa)
         jeito = null;
-      if (jeito && jeito.custo < 1.8 + solta * 2) c.executar(jeito);
+      if (jeito && jeito.custo < 1.8 + pressa * 2) c.executar(jeito);
       else if (!solta) this.conduzirSePrecisar(j, direcao, 3.4, relativa, alta, alcance);
       return;
     }
@@ -841,7 +867,8 @@ export class Jogo3D {
     if (tipo === "bote" || tipo === "carrinho") {
       const roubou = antes && antes.time !== j.time;
       const f = doRumo(c.velocidade > 1 ? rumoDe(c.vx, c.vy) : c.frente);
-      const v = tipo === "carrinho" ? r.float(6, 11) : r.float(2.4, 6) * (1.15 - 0.4 * n.desarme);
+      // Em pé, quem desarma bem já sai com a bola perto; de carrinho, ela vai para longe.
+      const v = tipo === "carrinho" ? r.float(6, 11) : r.float(1.6, 4.6) * (1.2 - 0.5 * n.desarme);
       const g = gira(f.x * v, f.y * v, r.float(-0.7, 0.7));
       b.tocar({
         x: g.x + this.ataca[j.time] * 1.5,
@@ -916,12 +943,16 @@ export class Jogo3D {
     // Com gente em cima, ele encurta o toque.
     const cerco = limita((aperto - 0.25) * 1.6, 0, 1);
     const quer = Math.min(
-      i.tipo === "conduzir" ? i.rapidez : Math.min(vaiA, 4.2),
+      i.tipo === "conduzir" ? i.rapidez : 2.2,
       mistura(9, 3.6 + 1.6 * tec, cerco),
     );
-    const depois = Math.max(1, mistura(vaiA, quer, 0.55));
+    // Ela sai no ritmo que o corpo consegue acompanhar logo depois do toque, não no que ele queria:
+    // quem domina parado deixa a bola perto do pé.
+    const vai = Math.min(vaiA, c.velocidade + 1.6);
+    const depois = limita(quer, Math.max(0.3, vai * 0.75), vai + 0.6 + 0.7 * c.fisico.agil);
+    // A bola sai um pouco mais rápido que ele: o bastante para dois ou três passos, sem fugir.
     const solta =
-      (1.05 + 0.75 * (1 - tec) + 0.13 * depois - (0.35 + 0.35 * tec) * cerco) * r.float(0.88, 1.14);
+      (0.55 + 0.55 * (1 - tec) + 0.09 * depois - (0.15 + 0.25 * tec) * cerco) * r.float(0.88, 1.14);
     const v = depois * 1.02 + solta;
     const f = doRumo(rumo);
     if (b.p.z > 0.5) b.tocar({ x: s.x * 0.7 + f.x, y: s.y * 0.7 + f.y, z: 0.4 });
@@ -943,14 +974,23 @@ export class Jogo3D {
     // Mira de novo: o companheiro andou enquanto ele armava o passe.
     const longe = dist(b.p, i.ponto);
     const p = i.cruza ? n.cruzamento : longe > 24 ? n.lancamento : n.passe;
+    const l = i.frente ? this.mirarPasse(i, m) : null;
     const t = i.alto ? longe / 15 : longe / 14;
     const agora = { x: m.corpo.x + m.corpo.vx * t, y: m.corpo.y + m.corpo.vy * t };
-    const ponto = { x: mistura(i.ponto.x, agora.x, 0.55), y: mistura(i.ponto.y, agora.y, 0.55) };
+    const ponto = l
+      ? { ...l.ponto }
+      : { x: mistura(i.ponto.x, agora.x, 0.55), y: mistura(i.ponto.y, agora.y, 0.55) };
     ponto.x = limita(ponto.x, -LINHA + 3, LINHA - 3);
     const k = dist(b.p, ponto);
     const rumo = rumoDe(ponto.x - b.p.x, ponto.y - b.p.y);
     const torto = Math.abs(volta(natural - rumo));
     const { plano } = this.times[j.time];
+    // De primeira, com a bola vindo forte, o pé acerta menos.
+    const vindo =
+      this.ultimo === j.i
+        ? 0
+        : limita(Math.hypot(b.v.x - j.corpo.vx, b.v.y - j.corpo.vy) / 14, 0, 1) *
+          (1.1 - 0.8 * n.tecnica);
     const erro =
       plano.capricho(this.q(j.time, b.p), k) *
       r.normal(
@@ -960,6 +1000,7 @@ export class Jogo3D {
           0.018 * aperto +
           0.05 * torto +
           0.05 * d +
+          0.05 * vindo +
           // O lançamento longo sai menos certo que o passe perto.
           0.02 * limita((k - 24) / 20, 0, 1),
       );
@@ -970,8 +1011,7 @@ export class Jogo3D {
       const g = gira(v.x * forca, v.y * forca, erro);
       b.tocar({ x: g.x, y: g.y, z: v.z });
     } else {
-      const naFrente = dist(i.ponto, m.corpo) > 2.5;
-      const v = forcaDoPasse(k, naFrente ? 3.6 : 5.6) * forca;
+      const v = (l?.rapidez ?? forcaDoPasse(k, 6.2)) * forca;
       const g = gira(doRumo(rumo).x * v, doRumo(rumo).y * v, erro);
       b.tocar({ x: g.x, y: g.y, z: r.float(0, 0.5) });
     }
@@ -979,6 +1019,17 @@ export class Jogo3D {
     j.intencao = null;
     // Tocou e se mexeu.
     if (r.chance(0.35)) j.infiltra = this.t + 1.3;
+  }
+
+  /** Na hora do toque, olha de novo: o companheiro e os rivais andaram enquanto ele armava o passe. */
+  private mirarPasse(i: Extract<Intencao, { tipo: "passe" }>, m: Jogador3): Leitura {
+    const deles = this.doTime(outro(m.time));
+    const { p } = this.bola;
+    const frente = i.frente!;
+    if (i.alto) return passePeloAlto(p, m, deles, frente);
+    const suave = passeRasteiro(p, m, deles, frente, false);
+    const firme = passeRasteiro(p, m, deles, frente, true);
+    return firme.chance > suave.chance + 0.04 ? firme : suave;
   }
 
   // ---------- contato entre os corpos

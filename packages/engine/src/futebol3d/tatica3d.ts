@@ -146,7 +146,7 @@ export class Plano {
     const { bloco, pressao } = this.tatica.instrucoes;
     if (this.perdeu === 1 || this.tem("pressionar-goleiro")) return 60;
     if (bloco === 1) return 60;
-    const base = bloco === -1 ? 6 : 30;
+    const base = bloco === -1 ? 8 : 52;
     return base + (pressao === "leve" ? 0 : pressao === "pesada" ? 9 : 18);
   }
 
