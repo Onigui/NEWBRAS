@@ -10,6 +10,8 @@ export default defineConfig({
   base,
   // O banco mundial é montado num Web Worker em módulo (ver src/editor/banco.worker.ts).
   worker: { format: "es" },
+  // Além do jogo, a página de teste do motor com corpo (fora dos menus).
+  build: { rollupOptions: { input: { jogo: "index.html", teste: "teste-motor.html" } } },
   plugins: [
     react(),
     tailwindcss(),

@@ -79,3 +79,4 @@ Legenda: **funciona** (com teste que prova), **parcial** (usado, falta prova ou 
 | Bicicleta, voleio e peixinho com movimento e decisão próprios                     | falta (registrado em DECISOES, 24/12/2026)                     |
 | Bola contínua na tela e queda com gravidade no domínio                            | funciona (`interprete.test.ts`)                                |
 | Tiro de meta com a área livre; ninguém dentro do gol; sem correr e frear no lugar | funciona (`regras.test.ts`)                                    |
+| Motor com corpo: regras e cobranças do 11 contra 11                               | funciona fora do jogo (`jogo3d.test.ts`), etapa 1 de 6         |

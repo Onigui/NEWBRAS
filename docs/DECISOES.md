@@ -4345,6 +4345,26 @@ O dono testou a opção "3D (novo)" e apontou: jogadores indecisos, bola que se 
 - **Cobranças.** O lugar pedido pela tática também respeita a distância e a área; ninguém fica dentro do gol; o impedimento também guarda os 9,15 m; na saída, cada time no seu campo.
 - **Por lances.** O tempo morto passa no mini-campo, e o 3D volta no próximo lance como um corte de TV.
 
-### Um motor só, com corpo (proposta de 24/12/2026, esperando o sim do dono)
+### Um motor só, com corpo (aprovado pelo dono em 24/12/2026)
 
-O dono notou que o vídeo do motor de teste é mais fluido e diverso do que o jogo real. A diferença é de projeto: no teste, o corpo e a bola são a partida (o pé encosta ou não encosta); no motor em tempo real, os jogadores são pontos que decidem dez vezes por segundo, e o intérprete veste um corpo neles depois. Proposta: o motor com corpo vira a partida assistida, e a parte boa do motor em tempo real (tática, funções, atributos, personalidade, regras, cartões, trocas, estatísticas) passa para cima dele. Os jogos que ninguém assiste continuam no motor rápido. O motor atual segue como padrão até o novo ser melhor nas medições.
+O dono notou que o vídeo do motor de teste é mais fluido e diverso do que o jogo real. A diferença é de projeto: no teste, o corpo e a bola são a partida (o pé encosta ou não encosta); no motor em tempo real, os jogadores são pontos que decidem dez vezes por segundo, e o intérprete veste um corpo neles depois. O motor com corpo vira a partida assistida, e a parte boa do motor em tempo real passa para cima dele. Os jogos que ninguém assiste continuam no motor rápido. O motor atual segue até o novo ser melhor nas medições.
+
+| Etapa | O que entra                                                                                               | Situação           |
+| ----- | --------------------------------------------------------------------------------------------------------- | ------------------ |
+| 1     | 11 contra 11 no campo inteiro, com todas as regras e cobranças                                            | feita (25/12/2026) |
+| 2     | A inteligência tática do motor atual (instruções, estilos, especiais, personalidade) comandando os corpos | próxima            |
+| 3     | Atributos e especialidades valendo no corpo; cansaço; bicicleta, voleio e peixinho                        |                    |
+| 4     | Placar, estatísticas, notas, cartões, trocas e lesões, já na tela cheia nova                              |                    |
+| 5     | Calibração com números de futebol de verdade e o peso da diferença de força                               |                    |
+| 6     | Substitui o motor atual; saem os outros modos                                                             |                    |
+
+Como ficou (`packages/engine/src/futebol3d`): `jogo3d.ts` é a física e o contato (passo fixo de 10 ms), `cabeca3d.ts` é o que cada um decide (o lugar tático já sai de `alvoSemBola`, do motor em tempo real) e `arbitro3d.ts` é o juiz, que só vê o que aconteceu: bola que passou inteira da linha, impedimento na hora do passe, a perna que acertou o adversário. A página `teste-motor.html` mostra o motor sozinho, fora dos menus. Um jogo inteiro custa cerca de 1,3% do tempo real.
+
+Falta para as próximas etapas: mão na bola, disputa de pênaltis, prorrogação, árbitro e assistentes em campo, trocas e lesões.
+
+### Só o 3D, em tela cheia (pedido do dono, 25/12/2026)
+
+- **Só o 3D.** Saem o mini-campo como modo, a 2.5D, o modo texto e a escolha entre eles. Entra na etapa 6, quando o motor novo assumir (antes disso, o dono ficaria só com o 3D antigo).
+- **Uma velocidade, a real,** mais o botão de pular a partida (no meio do jogo, continua do placar em que estava).
+- **Tela cheia desde o começo,** com placar e opções por cima do campo. Entra na etapa 4, junto com a ligação das telas, para não ligar tudo na tela atual e refazer depois. Sempre visível: placar, minuto e quem está com a bola. Aparece ao mexer e some sozinho: câmera, pausa e sair. Abre por cima do campo: tática, trocas e estatísticas. No celular, deitado.
+- **Em aberto:** um terceiro botão, "melhores momentos", porque uma partida em tempo real dura uns 10 minutos.

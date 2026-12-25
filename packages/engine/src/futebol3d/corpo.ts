@@ -116,6 +116,7 @@ export class Corpo {
   empurrao: V2 = { x: 0, y: 0 };
   /** Anda com a bola nas mãos (o goleiro): os braços abraçam a bola. */
   comBola = false;
+  private encara = true;
 
   constructor(readonly fisico: Fisico) {
     this.clipe = clipe("templates/idleD000");
@@ -237,7 +238,7 @@ export class Corpo {
         const ajuste = { x: b.x - this.x - g.x, y: b.y - this.y - g.y };
         const folga = Math.hypot(ajuste.x, ajuste.y);
         const limite = alcance * limita(tempo / 0.16, 0.35, 1.4) * (0.75 + 0.5 * this.fisico.agil);
-        if (folga > limite) continue;
+        if (folga > limite || folga > 0.12 + 4.2 * tempo) continue;
         let custo =
           folga * 1.6 + dz * 1.2 + Math.abs(v0 - v) * 0.22 + torto * 0.7 + Math.abs(taxa - 1) * 0.8;
         if (c.chegada && c.tipo === "dominio") {
@@ -463,6 +464,14 @@ export class Corpo {
     const v = Math.min(this.fisico.maxima * rapidez, d < 0.35 ? 0 : 1.6 + d * 1.5);
     this.quer = d > 0 ? { x: (dx / d) * v, y: (dy / d) * v } : { x: 0, y: 0 };
     this.olhar = olhar ? rumoDe(olhar.x - this.x, olhar.y - this.y) : null;
+    // Para o lado contrário de onde olha, ele se vira e anda (de costas, ficava parado no lugar).
+    if (this.olhar !== null && d > 0.5 && Math.abs(volta(rumoDe(dx, dy) - this.olhar)) > 1.9)
+      this.olhar = null;
+    // Correndo, olha para onde corre; devagar, para a bola. Com folga entre os dois, para o corpo não
+    // ficar virando de um lado para o outro no meio do caminho.
+    if (this.velocidade > 4.4) this.encara = false;
+    else if (this.velocidade < 2.6) this.encara = true;
+    if (!this.encara) this.olhar = null;
     return d;
   }
 
