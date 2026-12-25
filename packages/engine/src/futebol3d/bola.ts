@@ -3,8 +3,11 @@ import { type V3 } from "./vetor";
 
 export const PASSO = 0.01;
 export const RAIO = 0.11;
-/** O gol: linha em x = 52,5, com o centro em y = 0. */
+/** Os gols: linhas em x = 52,5 e x = -52,5, com o centro em y = 0. As laterais ficam em y = ±34. */
 export const LINHA = 52.5;
+export const LATERAL = 34;
+/** As placas de publicidade, a esta distância das linhas: a bola que sai bate nelas. */
+export const PLACAS = 4;
 export const TRAVE = 3.66;
 export const TRAVESSAO = 2.44;
 const G = 9.81;
@@ -66,10 +69,40 @@ export function andarBola(b: EstadoDaBola, dt = PASSO): "trave" | "rede" | null 
   return bater(b, antes);
 }
 
-/** Trave, travessão e rede. */
+/** Trave, travessão, rede e placas. As contas são do gol da direita; o da esquerda é o espelho. */
 function bater(b: EstadoDaBola, antes: V3): "trave" | "rede" | null {
+  if (Math.abs(b.p.x) < LINHA - 1) {
+    naPlaca(b, antes);
+    return null;
+  }
+  if (b.p.x > 0) return noGol(b, antes);
+  const lado = (q: V3) => (q.x = -q.x);
+  [b.p, b.v].forEach(lado);
+  const r = noGol(b, { ...antes, x: -antes.x });
+  [b.p, b.v].forEach(lado);
+  return r;
+}
+
+/** A bola que saiu de campo bate na placa e morre por ali. */
+function naPlaca({ p, v }: EstadoDaBola, antes: V3) {
+  if (p.z > 1) return;
+  const y = LATERAL + PLACAS;
+  if (Math.abs(p.y) > y && Math.abs(antes.y) <= y) {
+    p.y = Math.sign(p.y) * y;
+    v.y *= -0.3;
+    v.x *= 0.6;
+  }
+}
+
+function noGol(b: EstadoDaBola, antes: V3): "trave" | "rede" | null {
   const { p, v } = b;
-  if (p.x < LINHA - 1 || p.x > LINHA + 3.2) return null;
+  naPlaca(b, antes);
+  if (p.x > LINHA + PLACAS && antes.x <= LINHA + PLACAS && p.z < 1) {
+    p.x = LINHA + PLACAS;
+    v.x *= -0.3;
+    v.y *= 0.6;
+  }
+  if (p.x > LINHA + 3.2) return null;
   const alcance = RAIO + RAIO_DA_TRAVE;
   const rebate = (nx: number, ny: number, nz: number) => {
     const n = Math.hypot(nx, ny, nz) || 1;
@@ -99,8 +132,31 @@ function bater(b: EstadoDaBola, antes: V3): "trave" | "rede" | null {
   }
   // A rede: segura a bola por dentro (e por fora também, para quem erra por pouco).
   const fundo = 2.1 - 1.15 * Math.min(1, Math.max(0, p.z / TRAVESSAO));
-  const dentroAntes = antes.x > LINHA + 0.02 && Math.abs(antes.y) < TRAVE && antes.z < TRAVESSAO;
-  if (!dentroAntes) return null;
+  const dentroAntes =
+    antes.x > LINHA + 0.02 &&
+    antes.x < LINHA + fundo + 0.6 &&
+    Math.abs(antes.y) < TRAVE &&
+    antes.z < TRAVESSAO;
+  if (!dentroAntes) {
+    // Por fora: a rede segura quem erra por pouco, sem deixar a bola entrar pelo lado nem por trás.
+    const naCaixa =
+      p.x > LINHA + 0.05 && p.x - LINHA < fundo && Math.abs(p.y) < TRAVE && p.z < TRAVESSAO;
+    const pelaBoca = antes.x <= LINHA + 0.02 && Math.abs(antes.y) < TRAVE && antes.z < TRAVESSAO;
+    if (!naCaixa || pelaBoca) return null;
+    if (Math.abs(antes.y) >= TRAVE) {
+      p.y = Math.sign(antes.y) * (TRAVE + 0.02);
+      v.y *= -0.15;
+      v.x *= 0.6;
+    } else if (antes.z >= TRAVESSAO) {
+      p.z = TRAVESSAO + 0.02;
+      v.z *= -0.15;
+      v.x *= 0.8;
+    } else {
+      p.x = LINHA + fundo + 0.02;
+      v.x *= -0.15;
+    }
+    return "rede";
+  }
   let bateu = false;
   if (p.x - LINHA > fundo) {
     p.x = LINHA + fundo + Math.min(0.55, (p.x - LINHA - fundo) * 0.8);

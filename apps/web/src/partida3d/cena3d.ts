@@ -35,6 +35,33 @@ export interface Quadro3D {
   gol: { autor: number; time: readonly number[] } | null;
 }
 
+/** Um corpo pronto para pôr na tela. */
+export interface CorpoNaTela {
+  presente: boolean;
+  x: number;
+  y: number;
+  rumo: number;
+  pose: Float32Array;
+}
+
+/** Tudo o que a cena desenha num quadro (o campo com a origem no centro). */
+export interface CenaPronta {
+  corpos: readonly CorpoNaTela[];
+  bola: { x: number; y: number; z: number };
+  /** Quanto da bola aparece (some e aparece quando é reposta longe). */
+  aparece: number;
+  velocidade: readonly [number, number];
+  /** O chute indo para o gol: o ponto do gol. */
+  chute: readonly [number, number] | null;
+  perigo: boolean;
+  festa: boolean;
+  /** Quem a câmera procura depois do gol. */
+  autor: CorpoNaTela | null;
+  camera: "tv" | "alto";
+  /** Os jogadores foram postos em outro lugar: corta a cena. */
+  corta: boolean;
+}
+
 let modelo: Promise<Modelo> | null = null;
 /** Começa a baixar o corpo dos jogadores antes de a partida abrir. */
 export function aquecer3D(): Promise<Modelo> {
@@ -97,6 +124,7 @@ export class Cena3D {
   private lentos = 0;
   private medidos = 0;
   private descartada = false;
+  private readonly semInterprete: boolean;
   private readonly antesDaBola = new THREE.Vector3();
   private noGol = 0;
   private cortes = 0;
@@ -108,8 +136,13 @@ export class Cena3D {
   constructor(
     canvas: HTMLCanvasElement,
     cores: { casa: readonly [string, string]; fora: readonly [string, string] },
-    { leve = false, filme = false }: { leve?: boolean; filme?: boolean } = {},
+    {
+      leve = false,
+      filme = false,
+      semInterprete = false,
+    }: { leve?: boolean; filme?: boolean; semInterprete?: boolean } = {},
   ) {
+    this.semInterprete = semInterprete;
     this.r = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
@@ -189,7 +222,10 @@ export class Cena3D {
   /** Quem está em campo, na ordem das vagas (troca e expulsão mudam só quem mudou). */
   escalar(lista: readonly (QuemJoga | null)[]) {
     if (!this.corpos) return;
-    if (!this.interprete || this.interprete.atores.length !== lista.length) {
+    if (
+      !this.semInterprete &&
+      (!this.interprete || this.interprete.atores.length !== lista.length)
+    ) {
       this.interprete = new Interprete(lista.length, {
         altura: (i) => lista[i]?.altura ?? 1.8,
         goleiro: (i) => lista[i]?.goleiro ?? false,
@@ -208,7 +244,8 @@ export class Cena3D {
         goleiro: j.goleiro,
         altura: j.altura,
       });
-      this.interprete!.atores[i]!.corpo.fisico.altura = j.altura;
+      const ator = this.interprete?.atores[i];
+      if (ator) ator.corpo.fisico.altura = j.altura;
       this.cena.add(b.grupo);
       this.bonecos[i] = b;
     });
@@ -251,32 +288,61 @@ export class Cena3D {
       it.respirar(dt, q.gol);
       if (q.gol) this.noGol += dt;
     }
-    it.atores.forEach((at, i) => {
+    // Alguém foi posto em outro lugar (a saída depois do gol, o cobrador que vem de longe): corta a cena.
+    const corta = it.cortes !== this.cortes;
+    this.cortes = it.cortes;
+    const passo = Math.max(0.03, (b.tr ?? 0) - (a.tr ?? 0));
+    const [dx, dy] = [b.bola[0] - a.bola[0], b.bola[1] - a.bola[1]];
+    const ponto = golNoLance(q.gestos, tr);
+    const naTela = it.atores.map((at): CorpoNaTela => {
+      const { x, y, rumo, pose } = at.corpo;
+      return { presente: at.presente, x, y, rumo, pose };
+    });
+    // Depois do gol, a câmera chega em quem marcou.
+    const autor = q.gol && this.noGol > 0.7 ? naTela[q.gol.autor] : null;
+    this.some = Number.isNaN(bx);
+    this.pintar(
+      {
+        corpos: naTela,
+        bola: it.bola,
+        aparece: it.aparece,
+        velocidade: Math.hypot(dx, dy) > 7 ? [0, 0] : [dx / passo, dy / passo],
+        chute: ponto && [ponto[0] - 52.5, ponto[1] - 34],
+        perigo: q.perigo,
+        festa: !!q.gol,
+        autor: autor?.presente ? autor : null,
+        camera: q.camera,
+        corta,
+      },
+      dt,
+      this.some ? null : [bx, by],
+    );
+  }
+  private some = false;
+
+  /** Põe um quadro pronto na tela. `noMotor`: onde a câmera procura a bola (0 a 105 por 0 a 68). */
+  pintar(q: CenaPronta, dt: number, noMotor?: [number, number] | null) {
+    if (this.descartada || !this.corpos) return;
+    q.corpos.forEach((c, i) => {
       const boneco = this.bonecos[i];
       if (!boneco) return;
-      boneco.grupo.visible = at.presente;
-      const c = at.corpo;
-      if (at.presente) boneco.posar(c.pose, c.x, c.y, c.rumo);
+      boneco.grupo.visible = c.presente;
+      if (c.presente) boneco.posar(c.pose, c.x, c.y, c.rumo);
     });
-    // Alguém foi posto em outro lugar (a saída depois do gol, o cobrador que vem de longe): corta a cena.
-    if (it.cortes !== this.cortes) {
-      const novos = it.cortes - this.cortes;
-      this.cortes = it.cortes;
-      if (this.mostrou && novos > 0) {
-        this.corte = 1;
-        this.estado = estadoInicial();
-        this.antesDaCamera = false;
-      }
+    if (q.corta && this.mostrou) {
+      this.corte = 1;
+      this.estado = estadoInicial();
+      this.antesDaCamera = false;
     }
     this.mostrou = true;
     this.corte = Math.max(0, this.corte - dt / 0.4);
-    this.bola.scale.setScalar(Math.max(0.001, it.aparece));
-    this.porBola(it.bola, Number.isNaN(bx));
-    for (const r of this.redes) balancarRede(r, it.bola, dt);
+    this.bola.scale.setScalar(Math.max(0.001, q.aparece));
+    this.porBola(q.bola, noMotor === null);
+    for (const r of this.redes) balancarRede(r, q.bola, dt);
     vida.t.value += dt;
-    const festa = q.gol ? 1 : q.perigo ? 0.4 : 0.16;
+    const festa = q.festa ? 1 : q.perigo ? 0.4 : 0.16;
     vida.festa.value += (festa - vida.festa.value) * (1 - Math.exp(-dt * 3));
-    this.enquadrar(q, [bx, by], tr, dt);
+    this.enquadrar(q, noMotor ?? [q.bola.x + 52.5, q.bola.y + 34], dt);
     this.r.render(this.cena, this.camera);
     this.medir(dt);
   }
@@ -298,19 +364,12 @@ export class Cena3D {
     this.antesDaBola.set(p.x, p.y, p.z);
   }
 
-  private enquadrar(q: Quadro3D, bola: [number, number], tr: number, dt: number) {
-    const { anterior: a, atual: b } = q;
-    const passo = Math.max(0.03, (b.tr ?? 0) - (a.tr ?? 0));
-    const vx = b.bola[0] - a.bola[0];
-    const vy = b.bola[1] - a.bola[1];
-    const v: [number, number] = Math.hypot(vx, vy) > 7 ? [0, 0] : [vx / passo, vy / passo];
-    const gol = golNoLance(q.gestos, tr);
-    let foco = focoDaCamera(bola, v, gol);
+  private enquadrar(q: CenaPronta, bola: [number, number], dt: number) {
+    const gol: [number, number] | null = q.chute && [q.chute[0] + 52.5, q.chute[1] + 34];
+    let foco = focoDaCamera(bola, q.velocidade, gol);
     let zoom: number | undefined;
-    // Depois do gol, a câmera chega em quem marcou.
-    const autor = q.gol && this.noGol > 0.7 ? this.interprete!.atores[q.gol.autor] : null;
-    if (autor?.presente) {
-      foco = [autor.corpo.x + 52.5, autor.corpo.y + 34];
+    if (q.autor) {
+      foco = [q.autor.x + 52.5, q.autor.y + 34];
       zoom = 3;
     }
     if (!this.antesDaCamera) {
