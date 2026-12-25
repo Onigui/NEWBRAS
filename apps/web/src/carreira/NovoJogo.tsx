@@ -2,15 +2,18 @@
  * Novo jogo: o nome do técnico e o clube. A carreira começa na pré-temporada do país do clube,
  * com o banco oficial e as edições do editor que valem agora.
  */
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
+  conferirNome,
   DIAS_PRE_TEMPORADA,
+  NOME_MAXIMO,
   dataPorExtenso,
   inicioDaCarreira,
   mundoDoBanco,
   nomeTemporada,
   novaCarreira,
   type Carreira,
+  type ProblemaNoNome,
 } from "@newbras/engine";
 import type { Clube } from "@newbras/data";
 import { Escudo } from "../components/Escudo";
@@ -25,6 +28,14 @@ import { t, locale } from "@newbras/textos";
 
 const ESTRELAS = ["", t("Municipal"), t("Estadual"), t("Nacional"), t("Continental"), t("Mundial")];
 
+const AVISO_DO_NOME: Readonly<Record<ProblemaNoNome, string>> = {
+  vazio: t("Escreva seu nome para começar."),
+  curto: t("O nome precisa de pelo menos 2 letras."),
+  longo: t("O nome é longo demais."),
+  caracteres: t("Use só letras, espaços, hífen e apóstrofo."),
+  ofensivo: t("Esse nome não pode ser usado. Escolha outro, sem ofensas nem palavrões."),
+};
+
 export function NovoJogo({
   onBack,
   onComecar,
@@ -34,6 +45,9 @@ export function NovoJogo({
 }) {
   const ed = useEditor();
   const [tecnico, setTecnico] = useState("");
+  // Tentou começar sem nome: o aviso aparece no campo (o de nome ofensivo aparece ao digitar).
+  const [tentou, setTentou] = useState(false);
+  const campoDoNome = useRef<HTMLInputElement>(null);
   const [pais, setPais] = useState("BRA");
   // Liga escolhida no país ("" = todas); começa na 1ª divisão.
   const [liga, setLiga] = useState<string | null>(null);
@@ -89,8 +103,20 @@ export function NovoJogo({
       )
     : 0;
 
+  const problema = conferirNome(tecnico);
+  const aviso =
+    problema && (tentou || problema === "ofensivo" || problema === "caracteres")
+      ? AVISO_DO_NOME[problema]
+      : null;
+
   const comecar = () => {
     if (!clube || preparando) return;
+    if (problema) {
+      setTentou(true);
+      campoDoNome.current?.focus();
+      campoDoNome.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+      return;
+    }
     setPreparando(true);
     // Montar as competições do mundo inteiro leva um ou dois segundos: a tela avisa antes.
     setTimeout(() => {
@@ -99,7 +125,7 @@ export function NovoJogo({
         novaCarreira(mundoDoBanco(banco), {
           id,
           semente: id,
-          tecnico: tecnico.trim() || t("Técnico"),
+          tecnico: tecnico.trim(),
           clube: clube.id,
           referencia: ed.dataReferencia,
           versaoBanco: banco.meta.versao,
@@ -134,13 +160,20 @@ export function NovoJogo({
           <div className="flex flex-col gap-1.5">
             <h2 className="font-placar text-2xl font-bold">{t("Seu nome")}</h2>
             <input
-              className={estiloCampo}
+              ref={campoDoNome}
+              className={`${estiloCampo} ${aviso ? "border-red-400!" : ""}`}
               value={tecnico}
-              maxLength={40}
+              maxLength={NOME_MAXIMO}
+              required
+              aria-invalid={!!aviso}
+              aria-describedby="aviso-do-nome"
               aria-label={t("Seu nome (técnico)")}
               placeholder={t("Ex.: Guilherme")}
               onChange={(e) => setTecnico(e.target.value)}
             />
+            <p id="aviso-do-nome" role="alert" className="text-sm text-red-300 empty:hidden">
+              {aviso}
+            </p>
           </div>
           <div className="flex flex-col gap-2">
             <h2 className="font-placar text-2xl font-bold">{t("Seu clube")}</h2>
@@ -277,13 +310,15 @@ export function NovoJogo({
                 </p>
               )}
               <Botao
-                variante="primario"
+                variante={problema ? "secundario" : "primario"}
                 className="relative mt-auto py-3! text-lg!"
                 onClick={comecar}
               >
                 {preparando
                   ? t("Preparando as ligas do mundo inteiro…")
-                  : t("Começar a carreira no {nomeCurto}", { nomeCurto: clube.nomeCurto })}
+                  : problema
+                    ? t("Escreva seu nome para começar")
+                    : t("Começar a carreira no {nomeCurto}", { nomeCurto: clube.nomeCurto })}
               </Botao>
             </>
           ) : (
