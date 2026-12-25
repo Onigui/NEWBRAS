@@ -104,7 +104,14 @@ export function cansar(
  * pela máxima dele), freia para chegar sem passar do ponto e muda de direção com a aceleração que
  * tem (quem é mais lento para arrancar também demora mais para virar).
  */
-export function moverCorpo(c: Corpo, alvo: Vetor, ritmo: Ritmo, dt = PASSO, escala = 1): void {
+export function moverCorpo(
+  c: Corpo,
+  alvo: Vetor,
+  /** O ritmo, ou a velocidade pedida (m/s de verdade). */
+  ritmo: Ritmo | number,
+  dt = PASSO,
+  escala = 1,
+): void {
   const dx = alvo.x - c.pos.x;
   const dy = alvo.y - c.pos.y;
   const d = Math.hypot(dx, dy);
@@ -112,7 +119,9 @@ export function moverCorpo(c: Corpo, alvo: Vetor, ritmo: Ritmo, dt = PASSO, esca
   const maxima = c.maxima * cansaco.velocidade;
   const aceleracao = c.aceleracao * cansaco.aceleracao;
   const desejada =
-    ritmo === "pique" ? maxima : Math.min(maxima, VELOCIDADE_DO_RITMO[ritmo] / escala);
+    ritmo === "pique"
+      ? maxima
+      : Math.min(maxima, (typeof ritmo === "number" ? ritmo : VELOCIDADE_DO_RITMO[ritmo]) / escala);
   // Para chegar sem passar: não vai mais rápido do que dá para frear no que falta.
   const frear = Math.sqrt(2 * aceleracao * d);
   const v = d < 0.05 ? 0 : Math.min(desejada, frear);

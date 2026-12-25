@@ -146,6 +146,18 @@ export class Corpo {
     amostrar(this.clipe, 0, this.pose);
   }
 
+  /** Posto no lugar já correndo: começa no meio da passada, não parado. */
+  embalar(v: V2) {
+    this.vx = v.x;
+    this.vy = v.y;
+    if (Math.hypot(v.x, v.y) < 1) return;
+    this.rumo = rumoDe(v.x, v.y);
+    this.quer = { ...v };
+    this.escolherPasso();
+    this.fundir = 0;
+    amostrar(this.clipe, 0, this.pose);
+  }
+
   /** Um ponto do espaço do corpo no campo. */
   noCampo(p: V3): V3 {
     const k = this.fisico.altura / 1.83;
@@ -166,6 +178,8 @@ export class Corpo {
     this.deAntes[4] = k * y + s * x;
     this.deAntes[5] = k * z + s * w;
     this.deAntes[6] = k * w - s * z;
+    // A pose da tela troca de espaço junto: senão o corpo aparece um quadro virado no rumo antigo.
+    this.pose.set(this.deAntes);
     this.clipe = c;
     this.rumo = rumo;
     this.quadro = 0;
@@ -328,11 +342,15 @@ export class Corpo {
     this.comecar(c, rumoDoMelhor, Math.sqrt(escala), Math.sqrt(escala), 0.1);
   }
 
-  /** Um passo de 10 ms. Devolve `true` no instante do toque. */
-  andar(): boolean {
+  /**
+   * Um passo de `h` segundos (perto de 10 ms). Devolve `true` no instante do toque. O tempo do passo
+   * é o da tela: arredondado para 10 ms, o corpo corria mais do que devia, passava do lugar e voltava.
+   */
+  andar(h = PASSO): boolean {
+    const n = h / PASSO;
     const f0 = this.quadro;
     const c = this.clipe;
-    const f1 = Math.min(c.fim, f0 + this.taxa);
+    const f1 = Math.min(c.fim, f0 + this.taxa * n);
     const o = (f: number, k: number) => {
       const a = Math.min(c.fim - 1, Math.floor(f));
       const t = f - a;
@@ -344,24 +362,25 @@ export class Corpo {
       this.rumo,
     );
     // O último passo do clipe pode ser menor que um quadro inteiro: o corpo não freia por isso.
-    const inteiro = f1 > f0 ? this.taxa / (f1 - f0) : 1;
+    const inteiro = f1 > f0 ? (this.taxa * n) / (f1 - f0) : 1;
     d.x *= inteiro;
     d.y *= inteiro;
     let toque = false;
     if (this.ateOToque > 0) {
-      const parte = Math.min(1, PASSO / this.ateOToque);
+      const parte = Math.min(1, h / this.ateOToque);
       d.x += this.ajuste.x * parte;
       d.y += this.ajuste.y * parte;
       this.ajuste.x *= 1 - parte;
       this.ajuste.y *= 1 - parte;
-      this.ateOToque -= PASSO;
+      this.ateOToque -= h;
     }
-    this.vx += (d.x / PASSO - this.vx) * 0.35;
-    this.vy += (d.y / PASSO - this.vy) * 0.35;
-    this.x += d.x + this.empurrao.x;
-    this.y += d.y + this.empurrao.y;
-    this.empurrao.x *= 0.8;
-    this.empurrao.y *= 0.8;
+    const segue = 1 - 0.65 ** n;
+    this.vx += (d.x / h - this.vx) * segue;
+    this.vy += (d.y / h - this.vy) * segue;
+    this.x += d.x + this.empurrao.x * n;
+    this.y += d.y + this.empurrao.y * n;
+    this.empurrao.x *= 0.8 ** n;
+    this.empurrao.y *= 0.8 ** n;
     this.quadro = f1;
     if (this.tocaEm >= 0 && f1 >= this.tocaEm) {
       this.tocaEm = -1;
@@ -373,16 +392,16 @@ export class Corpo {
       const querV = Math.hypot(this.quer.x, this.quer.y);
       if (v > 1.5 && querV > 1) {
         const erro = volta(rumoDe(this.quer.x, this.quer.y) - rumoDe(d.x, d.y));
-        const giro = (1.5 + 1.3 * this.fisico.agil) * limita(6 / v, 0.75, 1.6) * PASSO;
+        const giro = (1.5 + 1.3 * this.fisico.agil) * limita(6 / v, 0.75, 1.6) * h;
         if (Math.abs(erro) < 1.2) this.rumo += limita(erro, -giro, giro);
       } else if (v < 0.8 && querV < 0.4 && this.olhar !== null) {
         const erro = volta(this.olhar - this.frente);
-        if (Math.abs(erro) < 0.9) this.rumo += limita(erro, -2.2 * PASSO, 2.2 * PASSO);
+        if (Math.abs(erro) < 0.9) this.rumo += limita(erro, -2.2 * h, 2.2 * h);
       }
     }
     amostrar(c, f1, this.pose);
     if (this.fundir > 0) {
-      this.fundir = Math.max(0, this.fundir - PASSO / this.duracaoDaFusao);
+      this.fundir = Math.max(0, this.fundir - h / this.duracaoDaFusao);
       if (this.fundir > 0) {
         const t = 1 - this.fundir;
         misturarPose(this.deAntes, this.pose, t * t * (3 - 2 * t));
@@ -396,7 +415,10 @@ export class Corpo {
   private mudouDeIdeia(): boolean {
     const c = this.clipe;
     const s = gira(c.vx1 * this.escala * this.taxa, c.vy1 * this.escala * this.taxa, this.rumo);
-    return Math.hypot(s.x - this.quer.x, s.y - this.quer.y) > 3.6 && this.quadro > 13;
+    if (this.quadro <= 13 || Math.hypot(s.x - this.quer.x, s.y - this.quer.y) <= 3.6) return false;
+    // Só quer ir mais rápido para o mesmo lado: termina a passada (trocar no meio dela não acelera).
+    const [v, q] = [Math.hypot(s.x, s.y), Math.hypot(this.quer.x, this.quer.y)];
+    return !(q > v && v > 0.5 && (s.x * this.quer.x + s.y * this.quer.y) / (v * q) > 0.75);
   }
 
   private acabou() {

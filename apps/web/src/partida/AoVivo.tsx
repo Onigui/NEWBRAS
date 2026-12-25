@@ -559,6 +559,7 @@ export function AoVivo({
                       emCampo={emCampo}
                       jogadores={porId}
                       onSemSuporte={() => setSem3D(true)}
+                      acelerando={!fim && ao.rodando && estado.acelerando}
                     />
                   ) : visao === "25d" ? (
                     <Vista25D
@@ -1108,6 +1109,7 @@ function perigoNaTela(e: ReturnType<ControleAoVivo["exibicao"]>): boolean {
 function Vista3D({
   exibicao,
   camera,
+  acelerando,
   ...resto
 }: Pick<
   PropsDoCampo3D,
@@ -1115,9 +1117,24 @@ function Vista3D({
 > & {
   exibicao: ReturnType<ControleAoVivo["exibicao"]>;
   camera: CameraDa25D;
+  /** Por lances, o tempo morto passa no mini-campo; o 3D volta no próximo lance, como um corte. */
+  acelerando: boolean;
 }) {
   return (
     <div className="relative h-full">
+      {acelerando && (
+        <div className="absolute inset-0 z-10">
+          <MiniCampo
+            anterior={exibicao.anterior}
+            atual={exibicao.atual}
+            fracao={exibicao.fracao}
+            cores={resto.cores}
+            numeros={resto.numeros}
+            destaque={null}
+            preencher
+          />
+        </div>
+      )}
       <Suspense
         fallback={
           <p className="flex h-full items-center justify-center text-sm font-bold">
@@ -1130,6 +1147,7 @@ function Vista3D({
           atual={exibicao.atual}
           fracao={exibicao.fracao}
           altura={exibicao.altura}
+          esperando={acelerando}
           {...(exibicao.bola ? { bola: exibicao.bola } : {})}
           gestos={exibicao.gestos ?? []}
           perigo={perigoNaTela(exibicao)}

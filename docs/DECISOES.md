@@ -4334,3 +4334,17 @@ A liga profissional da Oceania segue sem fase, por decisão de 10/12: cabe num p
 - **Comando do técnico:** instrução individual "Arriscar jogadas de efeito" (evitar, normal, à vontade). É preferência, não ordem.
 - **No modo com controle (extra):** um botão para tentar, com os mesmos atributos decidindo.
 - Muda o resultado de uma mesma semente: sobe `ENGINE_VERSION` e pede medição dos números por jogo.
+
+## Bugs da partida em 3D vistos pelo dono (24/12/2026)
+
+O dono testou a opção "3D (novo)" e apontou: jogadores indecisos, bola que se teletransporta ao voltar para o chão, contato ruim, faltas que não se veem, regras de cobrança desrespeitadas. Causas achadas por medição e corrigidas (motor 1.9.0):
+
+- **Indecisão.** O motor escolhia passada e lugar do zero a cada décimo de segundo, com degraus (andar, trotar, correr): 12.414 vaivéns de aceleração em 40 minutos de ação, agora uns 1.700. A passada cresce aos poucos com a distância e quem já ia na bola, pressionava ou marcava continua, se não aparece alguém bem melhor. No 3D, o corpo andava em passos fixos de 10 ms (corria uns 20% a mais do que devia e voltava) e, a cada troca de passada, aparecia um quadro virado no rumo antigo.
+- **Bola.** O domínio punha a bola no pé no mesmo instante. Agora ela cai com a gravidade, rola até o pé e só então ele joga. De cabeça e no arremesso ela sai de onde está. Na reposição de longe, some e aparece.
+- **Faltas.** Quem comete chega em quem sofre, e quem sofre cai (ou desequilibra, na vantagem): gesto `derrubado`.
+- **Cobranças.** O lugar pedido pela tática também respeita a distância e a área; ninguém fica dentro do gol; o impedimento também guarda os 9,15 m; na saída, cada time no seu campo.
+- **Por lances.** O tempo morto passa no mini-campo, e o 3D volta no próximo lance como um corte de TV.
+
+### Um motor só, com corpo (proposta de 24/12/2026, esperando o sim do dono)
+
+O dono notou que o vídeo do motor de teste é mais fluido e diverso do que o jogo real. A diferença é de projeto: no teste, o corpo e a bola são a partida (o pé encosta ou não encosta); no motor em tempo real, os jogadores são pontos que decidem dez vezes por segundo, e o intérprete veste um corpo neles depois. Proposta: o motor com corpo vira a partida assistida, e a parte boa do motor em tempo real (tática, funções, atributos, personalidade, regras, cartões, trocas, estatísticas) passa para cima dele. Os jogos que ninguém assiste continuam no motor rápido. O motor atual segue como padrão até o novo ser melhor nas medições.

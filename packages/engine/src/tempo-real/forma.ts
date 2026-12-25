@@ -8,7 +8,7 @@
 import type { Comportamento } from "../partida/funcoes";
 import type { Vaga } from "../partida/formacoes";
 import type { Especiais, Instrucoes } from "../partida/tatica";
-import type { Ritmo, Vetor } from "./fisica";
+import type { Vetor } from "./fisica";
 import { desvioPessoal, type Personalidade } from "./personalidade";
 
 export const COMPRIMENTO = 105;
@@ -177,14 +177,35 @@ export function alvoSemBola(
   return { x: limitar(x, 3, COMPRIMENTO - 3), y: limitar(y, 2, LARGURA - 2) };
 }
 
+/** Velocidade (m/s) pela distância até o lugar, com o jogo correndo e na transição. */
+const PASSADA: readonly (readonly [number, number])[] = [
+  [0.5, 0],
+  [2, 1.4],
+  [4, 2.2],
+  [7, 3.5],
+  [11, 4.3],
+  [14, 6],
+];
+const NA_TRANSICAO: readonly (readonly [number, number])[] = [
+  [0.5, 0],
+  [2, 2],
+  [4.5, 4.2],
+  [7, 10],
+];
+
 /**
- * O ritmo de quem vai para o lugar: perto, ajusta andando; um pouco longe, trota; longe, corre.
- * Na transição (o time acabou de ganhar ou perder a bola) quem precisa chegar vai no pique.
+ * A velocidade de quem vai para o lugar (m/s): perto, ajusta andando; um pouco longe, trota; longe,
+ * corre. Na transição (o time acabou de ganhar ou perder a bola) quem precisa chegar vai no pique.
+ * Cresce aos poucos com a distância: com degraus (andar, trotar, correr), quem ficava em cima de um
+ * deles corria, freava e corria de novo, várias vezes por segundo.
  */
-export function ritmoAte(distancia: number, transicao: boolean): Ritmo {
-  if (distancia < 0.8) return "parado";
-  if (transicao && distancia > 6) return "pique";
-  if (distancia < 4) return "andar";
-  if (distancia < 12) return "trote";
-  return "correr";
+export function ritmoAte(distancia: number, transicao: boolean): number {
+  const curva = transicao ? NA_TRANSICAO : PASSADA;
+  let [d0, v0] = curva[0]!;
+  if (distancia <= d0) return 0;
+  for (const [d, v] of curva) {
+    if (distancia <= d) return v0 + ((v - v0) * (distancia - d0)) / Math.max(0.01, d - d0);
+    [d0, v0] = [d, v];
+  }
+  return v0;
 }
