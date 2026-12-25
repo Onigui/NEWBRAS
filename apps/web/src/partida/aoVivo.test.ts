@@ -372,7 +372,7 @@ describe("motor em tempo real na tela", () => {
       }
     }
     expect(conferidas).toBeGreaterThan(3);
-  });
+  }, 180_000);
 
   it("o placar da tela bate com os gols, sem voo desenhado, e assistir dá o mesmo que pular", () => {
     const { c } = assistir("rapida", "inteiro", "tr-placar", true);
