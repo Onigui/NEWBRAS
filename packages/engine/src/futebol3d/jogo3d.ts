@@ -388,7 +388,9 @@ export class Jogo3D {
         }
         if ((this.passo + j.i) % 2 === 0) this.tentarTocar(j);
       }
-      if (c.deitado && this.t > j.caidoAte) {
+      // Quem sofreu a falta fica no chão até a cena cortar.
+      const sente = this.arbitro.fase === "parada" && !this.arbitro.parada!.arrumada;
+      if (c.deitado && this.t > j.caidoAte && !sente) {
         const comEle = this.naMao === j.i;
         if (j.caidoAte === 0) j.caidoAte = this.t + (comEle ? 0.7 : 0.25);
         else {
@@ -500,7 +502,7 @@ export class Jogo3D {
   }
 
   /** Registra o toque: quem, como, e de quem é a bola agora. */
-  private tocou(j: Jogador3, tipo: TipoDoToque, para?: number) {
+  tocou(j: Jogador3, tipo: TipoDoToque, para?: number) {
     const mudou = j.time !== this.posse && tipo !== "bloqueio" && tipo !== "defesa";
     if (mudou) {
       this.posse = j.time;

@@ -44,6 +44,16 @@ export interface CorpoNaTela {
   pose: Float32Array;
 }
 
+/** Uma câmera posta num lugar (replay, cobrança), em vez da que segue a bola. */
+export interface Tomada {
+  /** Quando muda, a imagem corta. */
+  chave: string;
+  olho: readonly [number, number, number];
+  alvo: readonly [number, number, number];
+  /** Continua por mais este tempo depois da cobrança (s). */
+  segura?: number;
+}
+
 /** Tudo o que a cena desenha num quadro (o campo com a origem no centro). */
 export interface CenaPronta {
   corpos: readonly CorpoNaTela[];
@@ -60,6 +70,9 @@ export interface CenaPronta {
   camera: "tv" | "alto" | "campo";
   /** Os jogadores foram postos em outro lugar: corta a cena. */
   corta: boolean;
+  tomada?: Tomada | null;
+  /** A tela apagada (0 a 1), quando quem manda a cena cuida disso. */
+  preto?: number;
 }
 
 let modelo: Promise<Modelo> | null = null;
@@ -319,6 +332,9 @@ export class Cena3D {
     );
   }
   private some = false;
+  private tomadaAtual = "";
+  private readonly alvo = new THREE.Vector3();
+  private readonly rascunho = new THREE.Vector3();
 
   /** Põe um quadro pronto na tela. `noMotor`: onde a câmera procura a bola (0 a 105 por 0 a 68). */
   pintar(q: CenaPronta, dt: number, noMotor?: [number, number] | null) {
@@ -326,7 +342,10 @@ export class Cena3D {
     q.corpos.forEach((c, i) => {
       const boneco = this.bonecos[i];
       if (!boneco) return;
-      boneco.grupo.visible = c.presente;
+      // Quem passa colado na lente do replay não tapa o lance.
+      const olho = q.tomada?.chave === "replay" ? q.tomada.olho : null;
+      const naLente = !!olho && Math.hypot(c.x - olho[0], c.y - olho[1]) < 3.6;
+      boneco.grupo.visible = c.presente && !naLente;
       if (c.presente) boneco.posar(c.pose, c.x, c.y, c.rumo);
     });
     if (q.corta && this.mostrou) {
@@ -335,7 +354,7 @@ export class Cena3D {
       this.antesDaCamera = false;
     }
     this.mostrou = true;
-    this.corte = Math.max(0, this.corte - dt / 0.4);
+    this.corte = q.preto ?? Math.max(0, this.corte - dt / 0.4);
     this.bola.scale.setScalar(Math.max(0.001, q.aparece));
     this.porBola(q.bola, noMotor === null);
     for (const r of this.redes) balancarRede(r, q.bola, dt);
@@ -365,6 +384,22 @@ export class Cena3D {
   }
 
   private enquadrar(q: CenaPronta, bola: [number, number], dt: number) {
+    const chave = q.tomada?.chave ?? "";
+    if (chave !== this.tomadaAtual) {
+      this.tomadaAtual = chave;
+      this.antesDaCamera = false;
+      if (q.tomada) this.alvo.set(...q.tomada.alvo);
+    }
+    if (q.tomada) {
+      const { olho, alvo } = q.tomada;
+      const k = 1 - Math.exp(-dt * 9);
+      this.alvo.lerp(this.rascunho.set(...alvo), k);
+      this.camera.position.set(...olho);
+      this.camera.lookAt(this.alvo);
+      this.sol.target.position.set(this.alvo.x, this.alvo.y, 0);
+      this.sol.position.set(this.alvo.x - 46, this.alvo.y - 34, 36);
+      return;
+    }
     const gol: [number, number] | null = q.chute && [q.chute[0] + 52.5, q.chute[1] + 34];
     let foco = focoDaCamera(bola, q.velocidade, gol);
     let zoom: number | undefined;

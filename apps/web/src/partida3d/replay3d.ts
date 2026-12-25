@@ -1,0 +1,171 @@
+/**
+ * O replay e as câmeras da bola parada na partida com corpo. A tela guarda os últimos segundos do
+ * jogo (cada corpo e a bola) e, quando a cena corta, mostra de novo o que valeu a pena, de perto e
+ * mais devagar, enquanto o motor já deixou todo mundo no lugar da cobrança.
+ */
+import {
+  LATERAL,
+  LINHA,
+  misturarPose,
+  POR_QUADRO,
+  type Jogo3D,
+  type Repeticao,
+} from "@newbras/engine/futebol3d";
+import type { CorpoNaTela, Tomada } from "./cena3d";
+
+/** Um quadro guardado a cada 20 ms, por 10 segundos. */
+const PASSOS = 2;
+const GUARDA = 10 / (PASSOS * 0.01);
+
+interface Quadro {
+  t: number;
+  bola: { x: number; y: number; z: number };
+  /** Por jogador: x, y, rumo e a pose. */
+  dados: Float32Array;
+  clipes: unknown[];
+  presentes: boolean[];
+}
+
+const POR_CORPO = 3 + POR_QUADRO;
+
+export class Gravador {
+  private readonly quadros: Quadro[] = [];
+
+  gravar(g: Jogo3D) {
+    if (g.passo % PASSOS !== 0) return;
+    // Reaproveita o quadro mais velho, para não encher a memória.
+    const q: Quadro =
+      this.quadros.length >= GUARDA
+        ? this.quadros.shift()!
+        : {
+            t: 0,
+            bola: { x: 0, y: 0, z: 0 },
+            dados: new Float32Array(g.jogadores.length * POR_CORPO),
+            clipes: [],
+            presentes: [],
+          };
+    q.t = g.t;
+    q.bola.x = g.bola.p.x;
+    q.bola.y = g.bola.p.y;
+    q.bola.z = g.bola.p.z;
+    g.jogadores.forEach((j, i) => {
+      const o = i * POR_CORPO;
+      q.dados[o] = j.corpo.x;
+      q.dados[o + 1] = j.corpo.y;
+      q.dados[o + 2] = j.corpo.rumo;
+      q.dados.set(j.corpo.pose, o + 3);
+      q.clipes[i] = j.corpo.clipe;
+      q.presentes[i] = !j.fora;
+    });
+    this.quadros.push(q);
+  }
+
+  get vazio(): boolean {
+    return this.quadros.length === 0;
+  }
+
+  esquecer() {
+    this.quadros.length = 0;
+  }
+
+  /** O pedaço que dá para mostrar, dentro do que foi pedido (null: não gravou o bastante). */
+  trecho(r: Repeticao): { de: number; ate: number } | null {
+    const [a, b] = [this.quadros[0], this.quadros.at(-1)];
+    if (!a || !b) return null;
+    const de = Math.max(r.de, a.t);
+    const ate = Math.min(r.ate, b.t);
+    return ate - de > 0.8 ? { de, ate } : null;
+  }
+
+  /** Põe em `corpos` e devolve a bola como estavam no instante `t`. */
+  mostrar(t: number, corpos: CorpoNaTela[]): { x: number; y: number; z: number } {
+    const l = this.quadros;
+    let k = l.findIndex((q) => q.t >= t);
+    if (k < 0) k = l.length - 1;
+    const b = l[k]!;
+    const a = l[Math.max(0, k - 1)]!;
+    const f = b.t > a.t ? Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t))) : 1;
+    corpos.forEach((c, i) => {
+      const o = i * POR_CORPO;
+      c.presente = b.presentes[i]!;
+      c.x = a.dados[o]! + (b.dados[o]! - a.dados[o]!) * f;
+      c.y = a.dados[o + 1]! + (b.dados[o + 1]! - a.dados[o + 1]!) * f;
+      c.rumo = b.dados[o + 2]!;
+      c.pose.set(b.dados.subarray(o + 3, o + POR_CORPO));
+      // Na troca de movimento, a pose de antes está em outro giro: vale a de depois.
+      if (a.clipes[i] === b.clipes[i] && a.dados[o + 2] === b.dados[o + 2])
+        misturarPose(a.dados.subarray(o + 3, o + POR_CORPO), c.pose, f);
+    });
+    return {
+      x: a.bola.x + (b.bola.x - a.bola.x) * f,
+      y: a.bola.y + (b.bola.y - a.bola.y) * f,
+      z: a.bola.z + (b.bola.z - a.bola.z) * f,
+    };
+  }
+}
+
+const limita = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+
+/** Quanto o replay desacelera: quase parado no contato, mais solto no resto. */
+export function andamento(r: Repeticao, t: number, fim: number): number {
+  if (r.tipo === "falta") return Math.abs(t - (r.de + 1.5)) < 0.35 ? 0.3 : 0.65;
+  if (r.tipo === "gol") return fim - t < 1 ? 0.45 : 0.7;
+  return 0.55;
+}
+
+/** De onde a câmera vê o replay. */
+export function tomadaDoReplay(
+  r: Repeticao,
+  corpos: readonly CorpoNaTela[],
+  bola: { x: number; y: number; z: number },
+): Tomada {
+  const quem = corpos[r.quem];
+  const p = quem ?? r.ponto;
+  if (r.tipo === "falta") {
+    // De perto, na altura do joelho, sempre do lado de dentro do campo.
+    const lado = r.ponto.y > -24 ? -1 : 1;
+    return {
+      chave: "replay",
+      olho: [r.ponto.x - Math.sign(r.ponto.x || 1) * 4, r.ponto.y + lado * 9, 2.1],
+      alvo: [p.x, p.y, 0.8],
+    };
+  }
+  if (r.tipo === "impedimento")
+    return { chave: "replay", olho: [p.x, -LATERAL - 2, 13], alvo: [p.x, p.y * 0.4 + 4, 0] };
+  // Chute e gol: da lateral da pequena área, acompanhando a bola.
+  const s = Math.sign(r.tipo === "gol" ? r.ponto.x : bola.x) || 1;
+  const lado = r.tipo === "gol" ? -1 : -Math.sign(r.ponto.y || 1);
+  return {
+    chave: "replay",
+    olho: [s * 47, lado * 18, 3.2],
+    alvo: [limita(bola.x, -LINHA, LINHA), bola.y, limita(bola.z, 0.8, 3)],
+  };
+}
+
+/** A câmera da cobrança: perto de quem bate, até a bola sair. */
+export function tomadaDaCobranca(g: Jogo3D): Tomada | null {
+  const p = g.arbitro.parada;
+  if (!p?.arrumada || p.tipo === "saida") return null;
+  const { x, y } = p.ponto;
+  const s = g.ataca[p.time];
+  const sy = Math.sign(y) || 1;
+  const chave = `cobranca-${p.desde.toFixed(2)}`;
+  if (p.tipo === "penalti")
+    return { chave, olho: [x - s * 10, 1.4, 2.3], alvo: [s * LINHA, 0, 1], segura: 1.4 };
+  if (p.tipo === "meta")
+    return { chave, olho: [x - s * 8.5, y * 2.1, 4.8], alvo: [x + s * 6, y * 0.5, 0.3] };
+  const gol = { x: s * LINHA, y: 0 };
+  const d = Math.hypot(gol.x - x, gol.y - y);
+  if (p.tipo === "falta" && d < 32)
+    return {
+      chave,
+      olho: [x - ((gol.x - x) / d) * 8, y - ((gol.y - y) / d) * 8, 2.7],
+      alvo: [gol.x, gol.y, 1.2],
+      segura: 1.2,
+    };
+  const c = g.jogadores[p.cobrador]!.corpo;
+  if (p.tipo === "escanteio")
+    return { chave, olho: [s * (LINHA - 5.5), y - sy * 6, 1.9], alvo: [c.x, c.y, 1.05] };
+  const lado = p.tipo === "lateral" ? -sy : y > -24 ? -1 : 1;
+  return { chave, olho: [c.x + s * 4.5, c.y + lado * 8, 2], alvo: [c.x, c.y, 1.05] };
+}

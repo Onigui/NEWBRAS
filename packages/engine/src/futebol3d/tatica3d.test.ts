@@ -179,23 +179,25 @@ describe("partida com corpo: a tática manda nos corpos", () => {
     const fechado = Math.abs(lugar(com({ posicao: -1 }), "ataque", { x: 10, y: 0 }).y);
     expect(largo).toBeGreaterThan(fechado + 8);
 
+    // A distância mais comum entre os dois: a média se deixa levar pelas voltas de contra-ataque.
     const distancia = (marcar: boolean) => {
       const alvo = base.jogadores.find((j) => j.time === 1 && j.vaga.posicao === "M")!;
       const marcador = base.jogadores.find((j) => j.time === 0 && j.vaga.posicao === "M")!;
-      const g = novo("sombra", undefined, undefined, {
-        ...(marcar && { marcacaoIndividual: { alvo: alvo.id, marcador: marcador.id } }),
-      });
-      let soma = 0;
-      let n = 0;
-      while (g.t < 90) {
-        g.umPasso();
-        if (g.arbitro.fase !== "jogo" || g.posse !== 1 || g.passo % 20 || g.t - g.posseEm < 2)
-          continue;
-        soma += dist(g.jogadores[alvo.i]!.corpo, g.jogadores[marcador.i]!.corpo);
-        n++;
+      const visto: number[] = [];
+      for (const semente of ["sombra", "a", "b"]) {
+        const g = novo(semente, undefined, undefined, {
+          ...(marcar && { marcacaoIndividual: { alvo: alvo.id, marcador: marcador.id } }),
+        });
+        while (g.t < 120) {
+          g.umPasso();
+          if (g.arbitro.fase !== "jogo" || g.posse !== 1 || g.passo % 20 || g.t - g.posseEm < 2)
+            continue;
+          visto.push(dist(g.jogadores[alvo.i]!.corpo, g.jogadores[marcador.i]!.corpo));
+        }
       }
-      return soma / n;
+      return visto.sort((a, b) => a - b)[visto.length >> 1]!;
     };
-    expect(distancia(true)).toBeLessThan(distancia(false) * 0.6);
+    expect(distancia(true)).toBeLessThan(5);
+    expect(distancia(false)).toBeGreaterThan(9);
   }, 60000);
 });
