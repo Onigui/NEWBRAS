@@ -4352,8 +4352,8 @@ O dono notou que o vídeo do motor de teste é mais fluido e diverso do que o jo
 | Etapa | O que entra                                                                                               | Situação           |
 | ----- | --------------------------------------------------------------------------------------------------------- | ------------------ |
 | 1     | 11 contra 11 no campo inteiro, com todas as regras e cobranças                                            | feita (25/12/2026) |
-| 2     | A inteligência tática do motor atual (instruções, estilos, especiais, personalidade) comandando os corpos | próxima            |
-| 3     | Atributos e especialidades valendo no corpo; cansaço; bicicleta, voleio e peixinho                        |                    |
+| 2     | A inteligência tática do motor atual (instruções, estilos, especiais, personalidade) comandando os corpos | feita (25/12/2026) |
+| 3     | Atributos e especialidades valendo no corpo; cansaço; bicicleta, voleio e peixinho                        | próxima            |
 | 4     | Placar, estatísticas, notas, cartões, trocas e lesões, já na tela cheia nova                              |                    |
 | 5     | Calibração com números de futebol de verdade e o peso da diferença de força                               |                    |
 | 6     | Substitui o motor atual; saem os outros modos                                                             |                    |
@@ -4361,6 +4361,34 @@ O dono notou que o vídeo do motor de teste é mais fluido e diverso do que o jo
 Como ficou (`packages/engine/src/futebol3d`): `jogo3d.ts` é a física e o contato (passo fixo de 10 ms), `cabeca3d.ts` é o que cada um decide (o lugar tático já sai de `alvoSemBola`, do motor em tempo real) e `arbitro3d.ts` é o juiz, que só vê o que aconteceu: bola que passou inteira da linha, impedimento na hora do passe, a perna que acertou o adversário. A página `teste-motor.html` mostra o motor sozinho, fora dos menus. Um jogo inteiro custa cerca de 1,3% do tempo real.
 
 Falta para as próximas etapas: mão na bola, disputa de pênaltis, prorrogação, árbitro e assistentes em campo, trocas e lesões.
+
+### Motor com corpo, etapa 2: a tática manda nos corpos (25/12/2026)
+
+`futebol3d/tatica3d.ts` guarda o plano de cada time (`Plano`) e traduz tudo o que o técnico pede para o que os jogadores consultam a cada decisão. O perfil numérico (`perfilDaTatica`), o lugar sem a bola (`alvoSemBola`), as funções, as ordens individuais e a personalidade são os mesmos do motor atual: uma regra só, dois motores. A tática pode mudar com a bola rolando (`plano.mudar`).
+
+- **Com a bola:** saída, ritmo, passe, setor e lado, último terço, cruzamento, profundidade e os especiais mudam o quanto cada passe, condução ou chute vale. Comando é preferência: o jogador ainda olha o campo. Quem gosta da bola roda no meio do campo, mas todo time quer sair de perto do próprio gol e, depois de um tempo sem achar espaço, acelera.
+- **Sem a bola:** bloco, linha, pressão (um, dois ou três na bola), até onde alguém sai para apertar, contrapressão, dobra nas pontas, pressão no goleiro, três na frente, marcação individual, formação sem a bola e falta tática (o corpo vai na perna de verdade; no máximo uma a cada 70 s, e nunca de quem já tem amarelo).
+- **Bola parada:** batida fechada, aberta, curta, na primeira ou na segunda trave; de 3 a 6 na área; zona, mista ou homem a homem; de 0 a 2 na frente; falta lateral cruzada ou rolada.
+- **Cada um do seu jeito:** ousadia, egoísmo, gosto pelo risco, leitura da linha e o passeio em volta do lugar.
+- **Correções no caminho:** perder a bola perto do próprio gol custava pouco na conta dos jogadores, e mais de 80% dos chutes nasciam assim. Agora o zagueiro apertado tira dali. O bloco médio também deixou de correr atrás da zaga deles o campo todo.
+
+Médias de 10 partidas contra um time equilibrado de mesma força (o time do estilo em 4-3-3, o outro em 4-4-2):
+
+| Estilo         | Posse | Passes (certos) | Bola longa | Altura sem a bola | Largura sem a bola | Chutes (contra) | Gols (contra) |
+| -------------- | ----- | --------------- | ---------- | ----------------- | ------------------ | --------------- | ------------- |
+| Equilibrado    | 54%   | 101 (74%)       | 11%        | -5 m              | 41 m               | 6,9 (6,7)       | 1,9 (1,8)     |
+| Posse de bola  | 62%   | 151 (82%)       | 4%         | -9 m              | 41 m               | 3,0 (9,3)       | 1,0 (1,6)     |
+| Contra-ataque  | 35%   | 61 (59%)        | 24%        | -8 m              | 40 m               | 5,8 (5,1)       | 1,8 (0,7)     |
+| Pressão alta   | 55%   | 82 (71%)        | 10%        | +1 m              | 40 m               | 7,7 (4,9)       | 2,1 (0,9)     |
+| Pelas pontas   | 54%   | 107 (74%)       | 9%         | -7 m              | 44 m               | 4,4 (7,8)       | 1,1 (1,8)     |
+| Ligação direta | 44%   | 70 (60%)        | 21%        | 0 m               | 41 m               | 10,7 (4,6)      | 2,2 (1,3)     |
+| Retranca       | 42%   | 82 (68%)        | 11%        | -10 m             | 33 m               | 6,7 (7,3)       | 1,4 (1,4)     |
+| Ataque total   | 49%   | 63 (61%)        | 15%        | +7 m              | 41 m               | 10,5 (3,6)      | 3,0 (0,6)     |
+| Segurar        | 52%   | 123 (78%)       | 8%         | -14 m             | 39 m               | 2,9 (11,1)      | 0,6 (1,8)     |
+
+(Altura: a média dos dez de linha, em metros a partir do meio do campo.)
+
+**Ainda desequilibrado, de propósito:** ataque total, pressão alta e ligação direta rendem mais do que deviam, porque ninguém cansa ainda. O preço deles é o fôlego (etapa 3), e o equilíbrio entre estilos é medido na etapa 5. Também ficam para lá os impedimentos (poucos) e a posse, que chuta pouco.
 
 ### Só o 3D, em tela cheia (pedido do dono, 25/12/2026)
 

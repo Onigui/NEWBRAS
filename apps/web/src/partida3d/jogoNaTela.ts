@@ -60,7 +60,7 @@ export class JogoNaTela {
   }
 
   /** Anda `dt` segundos e devolve a cena pronta para desenhar. */
-  avancar(dt: number, camera: "tv" | "alto"): CenaPronta {
+  avancar(dt: number, camera: CenaPronta["camera"]): CenaPronta {
     const g = this.jogo;
     this.acumulado += dt;
     while (this.acumulado >= PASSO && !g.arbitro.acabou) {

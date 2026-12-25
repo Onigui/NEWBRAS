@@ -1,4 +1,5 @@
 /** Times inventados para ver e medir a partida com corpo sem abrir uma carreira. */
+import type { Tatica } from "../partida/tatica";
 import { gerarAtributos, type Lado, type Posicao } from "@newbras/data";
 import { escalacaoAutomatica } from "../partida/escalacao";
 import type { Formacao } from "../partida/formacoes";
@@ -26,6 +27,7 @@ export function timeDeExibicao(
   nome: string,
   forca: number,
   formacao: Formacao = "4-4-2",
+  tatica?: Tatica,
 ): TimePartida {
   const jogadores = ELENCO.map(([posicao, lado], i): JogadorPartida => {
     const id = `${nome}-${i}`;
@@ -38,5 +40,6 @@ export function timeDeExibicao(
     jogadores,
     escalacao: escalacaoAutomatica(jogadores, formacao),
     cpu: true,
+    ...(tatica && { tatica }),
   };
 }
