@@ -1,3 +1,4 @@
+export * from "./nome";
 export * from "./datas";
 export * from "./calendario";
 export * from "./carreira";

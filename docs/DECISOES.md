@@ -1776,7 +1776,7 @@ O "time fraco de fictícios" (que já estava para depois da Fase 16) vira o **mo
 - **Objetivos na tela:** a lista do capítulo atual (o que falta para o próximo) e as conquistas que liberam a carreira livre e as seleções.
 - **O que o motor precisa:** clube e menino fixos no banco (o clube também pode aparecer no modo normal, a definir), a trava de convites, o percentual de revenda nas vendas, o pedido de saída do menino pelo nível e pela ambição, e os capítulos guardados na carreira (como as conquistas da Steam).
 - **Respostas do dono (03/12/2026):**
-  - **Nomes**, criados por nós: o clube é a **Associação Atlética Pedra Serena** ("Serena", sigla PSE, apelido "as Garças"), da cidade fictícia de **Pedra Serena**, com as cores azul-petróleo e branco e o Estádio Municipal Seu Bento, o "Bentão", para 4 mil pessoas. O menino é **Téo Valadares**, o "Teozinho". O estado sai do estadual mais fraco do banco que dê vaga para a Série D (a definir na 17i).
+  - **Nomes**, criados por nós: o clube é a **Associação Atlética Pedra Serena** ("Serena", sigla PSE, apelido "as Garças"), da cidade fictícia de **Pedra Serena**, com as cores azul-petróleo e branco e o Estádio Municipal Seu Bento, o "Bentão", para 4 mil pessoas. O menino é **Téo Valadares**, o "Teozinho" (nome provisório: ver "Nomes do dono e dos amigos no modo história", 25/12/2026). O estado sai do estadual mais fraco do banco que dê vaga para a Série D (a definir na 17i).
   - **Seleções:** sem degraus próprios. Valem os convites pela reputação do técnico, como no modo normal: conforme ele sobe, chegam seleções mais fortes. A trava do modo história vale só para os clubes.
   - **Modo normal:** a Serena também aparece no modo normal, com o mesmo elenco e o Teozinho, para quem quiser tentar sem a história.
 
@@ -4411,6 +4411,20 @@ Pedido do dono depois de testar a etapa 2: "os jogadores estão super perdidos e
 | Bola livre, sem ninguém perto, no campo de ataque | 33%   | 14%   |
 
 Ainda fraco: bola alta (37% chegam) e disputa pelo alto, que dependem dos atributos no corpo (etapa 3).
+
+### Nome do técnico obrigatório e sem ofensa (pedido do dono, 25/12/2026)
+
+- Não dá mais para começar um jogo sem nome: a tela avisa e leva ao campo, e o motor recusa criar a carreira.
+- Nomes ofensivos e obscenos são barrados em português, inglês e espanhol, com os disfarces comuns (número no lugar da letra, acento, letras separadas, letra repetida, "Oscar Alho"). Vale desde já por causa do online (v1.2).
+- Para não barrar nome de verdade, cada palavra proibida vale só inteira, e só as mais claras valem dentro de outra. Sobrenomes de duplo sentido passam (Pinto, Dick, Rola). As listas ficam em `packages/engine/src/carreira/nome.ts`.
+- **No online:** conferir de novo no servidor, com a mesma função, e ter denúncia de nome. Vale também para o nome do time e do estádio, que a pessoa edita.
+
+### Nomes do dono e dos amigos no modo história (pedido do dono, 25/12/2026, para a 17i)
+
+- O prodígio da base (o "Teozinho" no plano) passa a ter o **nome do dono**.
+- Outros garotos da base, de **outros clubes**, terão nomes de amigos dele, como easter egg do grupo.
+- Muda só o nome: nada na história nem nas habilidades.
+- A combinar com ele quando a 17i chegar: a lista de nomes, como o do prodígio aparece na camisa e em que clubes ficam os amigos.
 
 ### Só o 3D, em tela cheia (pedido do dono, 25/12/2026)
 

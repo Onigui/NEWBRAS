@@ -4,6 +4,7 @@
  * a condição física e o humor de cada jogador, a moral do time, a escalação e as notícias.
  * Tudo é determinístico: o mesmo salvamento, avançado do mesmo jeito, dá o mesmo resultado.
  */
+import { conferirNome } from "./nome";
 import { diaDosJogosDoTreino, type TreinoEmJogo } from "./coletivo";
 import type {
   Especialidade,
@@ -545,6 +546,11 @@ export interface OpcoesNovaCarreira {
 
 /** Começa uma carreira na pré-temporada do país do clube, com amistosos já marcados. */
 export function novaCarreira(mundo: Mundo, o: OpcoesNovaCarreira): Carreira {
+  // A tela já confere; aqui é a trava, para nenhum caminho criar carreira sem nome ou com ofensa.
+  const tecnico = o.tecnico.trim();
+  const problema = conferirNome(tecnico);
+  if (problema === "vazio" || problema === "ofensivo")
+    throw new Error(`nome do técnico: ${problema}`);
   const clube = mundo.clube(o.clube);
   if (!clube) throw new Error(`clube "${o.clube}" não existe`);
   const pais = mundo.pais(clube.pais);
@@ -582,7 +588,7 @@ export function novaCarreira(mundo: Mundo, o: OpcoesNovaCarreira): Carreira {
     formato: FORMATO_CARREIRA,
     id: o.id,
     semente: o.semente,
-    tecnico: o.tecnico.trim() || "Técnico",
+    tecnico,
     clube: clube.id,
     inicio,
     data: inicio,
@@ -608,7 +614,7 @@ export function novaCarreira(mundo: Mundo, o: OpcoesNovaCarreira): Carreira {
         ...marcar(
           "{tecnico} assume o {clube}. A pré-temporada começa hoje, com {amistosos} amistosos marcados.",
           {
-            tecnico: o.tecnico.trim() || "Técnico",
+            tecnico,
             clube: clube.nomeCurto,
             amistosos: agenda.length,
           },
