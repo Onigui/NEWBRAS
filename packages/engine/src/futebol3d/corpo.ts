@@ -147,6 +147,12 @@ export class Corpo {
     amostrar(this.clipe, 0, this.pose);
   }
 
+  /** Parado, começa num ponto qualquer do movimento (0 a 1): sem isso o time respira junto. */
+  respirar(quanto: number) {
+    this.quadro = Math.floor(quanto * Math.max(0, this.clipe.fim - 2));
+    amostrar(this.clipe, this.quadro, this.pose);
+  }
+
   /** Posto no lugar já correndo: começa no meio da passada, não parado. */
   embalar(v: V2) {
     this.vx = v.x;

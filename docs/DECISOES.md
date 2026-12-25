@@ -4426,6 +4426,21 @@ Ainda fraco: bola alta (37% chegam) e disputa pelo alto, que dependem dos atribu
 - Muda só o nome: nada na história nem nas habilidades.
 - A combinar com ele quando a 17i chegar: a lista de nomes, como o do prodígio aparece na camisa e em que clubes ficam os amigos.
 
+### Bola parada com corte, replay e defesa que marca (pedido do dono, 25/12/2026)
+
+O dono viu o motor com corpo sem pausa nenhuma: a bola saía e o tiro de meta vinha com jogadores ainda na área, a falta aparecia sem mostrar o lance, e a defesa recuava até o gol quando o goleiro pegava a bola ou assistia o atacante passar. Pediu as pausas de PES e FIFA: a tela apaga, pisca e volta com todos no lugar, ou volta do replay já com tudo certo, e o relógio não conta enquanto isso.
+
+- **Parada em três tempos** (`arbitro3d.ts`): depois do apito o lance ainda aparece por 1 a 2 segundos (`DEIXA_VER`); a cena corta e `arrumar()` põe a bola e os 22 em lugares permitidos pela regra; a cobrança sai. Ninguém mais cobra com rival na área.
+- **Relógio**: só anda com a bola rolando (240 s por tempo). Os acréscimos ficaram curtos, porque quase não há tempo perdido.
+- **Replay** (`replay3d.ts`): o jogo guarda os últimos 10 segundos e revê falta, gol, chute perigoso e impedimento, com câmera própria e câmera lenta no contato. Um toque pula; o botão Replays desliga.
+- **Câmera**: depois do apito ela fica em quem sofreu a falta, em vez de seguir a bola solta. Lateral, escanteio, falta e pênalti têm câmera própria na cobrança.
+- **Goleiro com a bola**: a linha de defesa abre e sobe para receber. A média dos quatro de trás foi de 44 m para 34 m do centro (o gol fica a 52,5 m), e o time ficou com a bola em 88% das reposições (eram 73%).
+- **Marcação**: quem está para receber na frente do gol é marcado antes dos outros; o marcador acompanha quem arranca desde o começo e ataca a bola que vem para o homem dele; ninguém recua para um goleiro com atacante por perto; o chutão vai para o lado livre.
+
+Medido em 12 a 14 partidas, antes e depois: chutes 14,0 e 11,4 por jogo; gols 2,8 e 2,2; chutes livres (mais de 3 m do defensor) 27% e 21%; de perto, 17% e 15%. O atacante solto dentro da área quase não mudou (37% e 34%).
+
+O que continua fraco: o tiro de meta fica com o time em 64% das vezes (77% na saída curta, 42% na bola longa); há faltas (cerca de 14 por jogo) e pênaltis (0,6) demais para partidas curtas, e cada falta traz um replay; a diferença de velocidade entre os jogadores ainda não se vê. Velocidade e cansaço são da etapa 3; a frequência de faltas e pênaltis, da etapa 5.
+
 ### Só o 3D, em tela cheia (pedido do dono, 25/12/2026)
 
 - **Só o 3D.** Saem o mini-campo como modo, a 2.5D, o modo texto e a escolha entre eles. Entra na etapa 6, quando o motor novo assumir (antes disso, o dono ficaria só com o 3D antigo).

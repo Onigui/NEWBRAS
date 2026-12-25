@@ -83,3 +83,7 @@ Legenda: **funciona** (com teste que prova), **parcial** (usado, falta prova ou 
 | Motor com corpo: instruções, estilos, especiais e bola parada mudam o jogo        | funciona fora do jogo (`tatica3d.test.ts`), etapa 2 de 6       |
 | Motor com corpo: equilíbrio entre os estilos                                      | falta (cansaço na etapa 3, medição na etapa 5)                 |
 | Motor com corpo: passe chega em quem devia, domínio perto do pé                   | funciona fora do jogo (`passe3d.test.ts`)                      |
+| Motor com corpo: bola parada com corte, todos em lugar legal e relógio parado     | funciona fora do jogo (`paradas3d.test.ts`)                    |
+| Motor com corpo: replay de falta, gol, chute perigoso e impedimento               | funciona fora do jogo (`paradas3d.test.ts`, `replay3d.ts`)     |
+| Motor com corpo: defesa sobe com o goleiro e marca na frente do gol               | parcial: atacante ainda solto na área em 34% dos momentos      |
+| Motor com corpo: quantidade de faltas e pênaltis                                  | falta (etapa 5)                                                |

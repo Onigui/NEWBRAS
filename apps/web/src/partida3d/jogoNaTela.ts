@@ -2,11 +2,23 @@
  * A partida com corpo na tela: o motor anda em passos fixos de 10 ms e a tela, no tempo dela. Entre
  * dois passos, cada corpo e a bola ficam no meio do caminho (sem isso, o movimento treme).
  */
-import { LINHA, misturarPose, PASSO, POR_QUADRO, type Jogo3D } from "@newbras/engine/futebol3d";
-import type { CenaPronta, CorpoNaTela } from "./cena3d";
+import {
+  LINHA,
+  misturarPose,
+  PASSO,
+  POR_QUADRO,
+  type Jogo3D,
+  type Repeticao,
+} from "@newbras/engine/futebol3d";
+import type { CenaPronta, CorpoNaTela, Tomada } from "./cena3d";
+import { andamento, Gravador, tomadaDaCobranca, tomadaDoReplay } from "./replay3d";
 
 /** Quanto a bola leva para sumir e aparecer quando é reposta em outro lugar (s). */
 const TROCA = 0.16;
+
+/** A tela apaga, a cena troca no escuro e a tela acende (s). */
+const APAGA = 0.2;
+const ACENDE = 0.28;
 
 interface Antes {
   x: number;
@@ -24,6 +36,26 @@ export class JogoNaTela {
   private cortes: number;
   private reposicoes: number;
   private troca: { de: { x: number; y: number; z: number }; em: number } | null = null;
+
+  private readonly gravador = new Gravador();
+  /** O que falta acontecer antes de o jogo voltar: apagar a tela, o replay, apagar de novo. */
+  private pausa: {
+    fase: "apaga" | "replay" | "apaga-replay";
+    em: number;
+    replay: { r: Repeticao; de: number; ate: number } | null;
+  } | null = null;
+  private acende = 0;
+  private ultimaTomada: { t: Tomada; ate: number } | null = null;
+  /** A pessoa pode desligar os replays. */
+  comReplay = true;
+
+  /** Está passando um replay (a tela mostra o aviso e deixa pular). */
+  get replay(): boolean {
+    return this.pausa !== null && this.pausa.replay !== null && this.pausa.fase !== "apaga";
+  }
+  pularReplay() {
+    if (this.pausa?.fase === "replay") this.pausa = { ...this.pausa, fase: "apaga-replay", em: 0 };
+  }
 
   constructor(readonly jogo: Jogo3D) {
     this.antes = jogo.jogadores.map(() => ({
@@ -61,21 +93,53 @@ export class JogoNaTela {
 
   /** Anda `dt` segundos e devolve a cena pronta para desenhar. */
   avancar(dt: number, camera: CenaPronta["camera"]): CenaPronta {
+    if (this.pausa) return this.pausado(dt, camera);
     const g = this.jogo;
+    // O que passou antes do corte já foi visto.
+    if (this.cortou) this.gravador.esquecer();
+    // O jogo andou sem a tela (pulou um pedaço): começa daqui.
+    if (g.t - this.visto > 0.5) {
+      this.gravador.esquecer();
+      this.cortes = g.cortes;
+      this.cortou = true;
+      this.guardar();
+    }
     this.acumulado += dt;
     while (this.acumulado >= PASSO && !g.arbitro.acabou) {
       this.acumulado -= PASSO;
       this.guardar();
       g.umPasso();
+      if (g.cortes !== this.cortes) {
+        // A cena cortou: o motor já pôs todo mundo no lugar; a tela ainda mostra o fim do lance.
+        this.acumulado = 0;
+        this.cortes = g.cortes;
+        this.guardar();
+        if (this.gravador.vazio) {
+          this.voltar();
+          continue;
+        }
+        const { repetir } = g.arbitro;
+        const trecho = this.comReplay && repetir ? this.gravador.trecho(repetir) : null;
+        this.pausa = {
+          fase: "apaga",
+          em: 0,
+          replay: trecho && repetir ? { r: repetir, ...trecho } : null,
+        };
+        g.arbitro.repetir = null;
+        return this.pausado(0, camera);
+      }
+      this.gravador.gravar(g);
       if (g.reposicoes !== this.reposicoes) {
         this.reposicoes = g.reposicoes;
         this.troca = { de: { ...this.bolaAntes }, em: 0 };
         this.bolaAntes = { ...g.bola.p };
       }
     }
+    this.visto = g.t;
     if (g.arbitro.acabou) this.acumulado = 0;
-    const corta = g.cortes !== this.cortes;
-    this.cortes = g.cortes;
+    const corta = this.cortou;
+    this.cortou = false;
+    this.acende = Math.max(0, this.acende - dt / ACENDE);
     const f = corta ? 1 : Math.min(1, this.acumulado / PASSO);
     g.jogadores.forEach((j, i) => {
       const a = this.antes[i]!;
@@ -114,7 +178,9 @@ export class JogoNaTela {
       (g.ultimoToque === "chute" || g.ultimoToque === "cabeceio") &&
       g.t - g.ultimoEm < 1.3;
     const quem = g.jogadores[g.ultimo];
-    const autor = arbitro.fase === "gol" && g.t - arbitro.faseEm > 0.9 ? arbitro.autorDoGol : -1;
+    const autor =
+      arbitro.fase === "gol" && g.t - arbitro.faseEm > 0.9 ? arbitro.autorDoGol : this.quemCaiu();
+    this.olhando = autor;
     return {
       corpos: this.corpos,
       bola,
@@ -126,6 +192,86 @@ export class JogoNaTela {
       autor: this.corpos[autor] ?? null,
       camera,
       corta,
+      preto: this.acende,
+      tomada: camera === "tv" ? this.tomada() : null,
     };
+  }
+  private cortou = false;
+  private olhando = -1;
+  private visto = 0;
+
+  /** Depois do apito a bola segue rolando à toa: o que interessa é quem sofreu a falta. */
+  private quemCaiu(): number {
+    const { parada } = this.jogo.arbitro;
+    if (!parada || parada.arrumada || (parada.tipo !== "falta" && parada.tipo !== "penalti"))
+      return -1;
+    return this.jogo.eventos.findLast((e) => e.tipo === "falta")?.outro ?? -1;
+  }
+
+  /** A câmera da cobrança; no pênalti e na falta direta ela ainda segura o chute por um instante. */
+  private tomada(): Tomada | null {
+    const g = this.jogo;
+    const t = tomadaDaCobranca(g);
+    if (t) {
+      this.ultimaTomada = { t, ate: g.t + (t.segura ?? 0) };
+      return t;
+    }
+    if (this.ultimaTomada && g.t < this.ultimaTomada.ate) return this.ultimaTomada.t;
+    return (this.ultimaTomada = null);
+  }
+
+  /** Um quadro com o jogo parado: apagando a tela ou passando o replay. */
+  private pausado(dt: number, camera: CenaPronta["camera"]): CenaPronta {
+    const p = this.pausa!;
+    p.em += dt;
+    let preto: number;
+    let bola: { x: number; y: number; z: number };
+    let tomada: Tomada | null;
+    if (p.fase === "apaga") {
+      bola = this.gravador.mostrar(Infinity, this.corpos);
+      tomada = this.ultimaTomada?.t ?? null;
+      preto = Math.min(1, p.em / APAGA);
+      if (p.em >= APAGA) {
+        if (p.replay) Object.assign(p, { fase: "replay", em: p.replay.de });
+        else this.voltar();
+      }
+    } else {
+      const { r, de, ate } = p.replay!;
+      if (p.fase === "replay") {
+        // `em` é o instante do jogo que está na tela.
+        p.em += dt * (andamento(r, p.em, ate) - 1);
+        this.noReplay = p.em;
+        preto = Math.max(0, 1 - (p.em - de) / 0.16);
+        if (p.em >= ate) Object.assign(p, { fase: "apaga-replay", em: 0 });
+      } else {
+        preto = Math.min(1, p.em / APAGA);
+        if (p.em >= APAGA) this.voltar();
+      }
+      bola = this.gravador.mostrar(this.noReplay, this.corpos);
+      tomada = tomadaDoReplay(r, this.corpos, bola);
+    }
+    return {
+      corpos: this.corpos,
+      bola,
+      aparece: 1,
+      velocidade: [0, 0],
+      chute: null,
+      perigo: false,
+      festa: p.replay?.r.tipo === "gol",
+      // Enquanto a tela apaga, a câmera continua em quem ela já olhava.
+      autor: p.fase === "apaga" ? (this.corpos[this.olhando] ?? null) : null,
+      camera,
+      corta: false,
+      preto,
+      tomada,
+    };
+  }
+  private noReplay = 0;
+
+  private voltar() {
+    this.pausa = null;
+    this.ultimaTomada = null;
+    this.acende = 1;
+    this.cortou = true;
   }
 }

@@ -49,6 +49,8 @@ estilo.textContent = `
   .taticas small{font-weight:400;font-size:12px;line-height:1.35;color:#c9ccd3}
   select{font:inherit;color:inherit;background:#2c3442;border:0;border-radius:5px;padding:7px 8px;width:100%}
   @media (max-width:700px),(max-height:480px){.taticas small{display:none}}
+  .replay{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:#f0c33c;color:#14181f;padding:6px 14px;border-radius:6px;cursor:pointer}
+  .replay[hidden]{display:none}
   .escuro{position:fixed;inset:0;background:#14181f;opacity:0;pointer-events:none}`;
 document.head.append(estilo);
 const el = (classe: string, tag = "div") => {
@@ -63,6 +65,9 @@ const escuro = el("escuro");
 const placar = el("placar");
 const lance = el("lance");
 const botoes = el("botoes");
+const replay = el("replay");
+replay.textContent = t("Replay: toque para pular");
+replay.hidden = true;
 
 const TEXTOS: Partial<Record<EventoDoJogo["tipo"], string>> = {
   falta: t("Falta"),
@@ -109,6 +114,7 @@ let camera: "tv" | "alto" | "campo" = "tv";
 let velocidade = 1;
 let visto = 0;
 let mostraAte = 0;
+let replays = true;
 
 function escalar() {
   const porTime = [0, 0];
@@ -166,10 +172,22 @@ botao(
   () => (velocidade = 0),
   () => velocidade === 0,
 );
+botao(
+  t("Replays"),
+  () => (tela.comReplay = replays = !replays),
+  () => replays,
+);
+const pular = () => tela.pularReplay();
+canvas.addEventListener("click", pular);
+replay.addEventListener("click", pular);
+window.addEventListener("keydown", (e: KeyboardEvent) => {
+  if (e.key === " ") pular();
+});
 let partidas = 0;
 botao(t("Outra partida"), () => {
   jogo = novoJogo(`outra-${++partidas}-${Math.floor(performance.now())}`);
   tela = new JogoNaTela(jogo);
+  tela.comReplay = replays;
   visto = 0;
   Object.assign(window, { __jogo: jogo });
 });
@@ -195,14 +213,21 @@ const taticas = el("taticas");
 function quadro(dt: number) {
   cena.pintar(tela.avancar(dt * velocidade, camera), dt);
   escuro.style.opacity = cena.corte.toFixed(2);
+  replay.hidden = !tela.replay;
   for (; visto < jogo.eventos.length; visto++) {
     const e = jogo.eventos[visto]!;
-    const texto = TEXTOS[e.tipo];
+    let texto = TEXTOS[e.tipo];
     if (!texto) continue;
+    const nome = jogo.jogadores[e.jogador]?.nome;
+    const outro = jogo.jogadores[e.outro ?? -1]?.nome;
+    if (e.tipo === "falta" && nome && outro)
+      texto = t("Falta de {nome} em {outro}", { nome, outro });
+    else if (nome && ["amarelo", "vermelho", "gol", "impedimento"].includes(e.tipo))
+      texto += `: ${nome}`;
     lance.textContent = texto;
     mostraAte = jogo.t + (e.tipo === "gol" ? 4 : 2);
   }
-  lance.style.opacity = jogo.t < mostraAte ? "1" : "0";
+  lance.style.opacity = jogo.t < mostraAte || tela.replay ? "1" : "0";
   const m = Math.floor(jogo.arbitro.minuto);
   placar.textContent = `${NOMES[0]} ${jogo.placar[0]} x ${jogo.placar[1]} ${NOMES[1]}   ${m}'`;
 }
