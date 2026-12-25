@@ -9,6 +9,7 @@ import { alvoSemBola } from "../tempo-real/forma";
 import type { Parada } from "./arbitro3d";
 import { LATERAL, LINHA, TRAVE, TRAVESSAO } from "./bola";
 import { outro, type Intencao, type Jogador3, type Jogo3D, type Lado } from "./jogo3d";
+import { chanceNoPonto, passePeloAlto, passeRasteiro, type Leitura } from "./passe3d";
 import { dist, doRumo, limita, mistura, rumoDe, volta, type V2, type V3 } from "./vetor";
 
 const GOL: V2 = { x: LINHA, y: 0 };
@@ -50,9 +51,15 @@ export class Cabeca {
   /** Quem vai junto na bola (a pressão pesada manda dois; a muito pesada, três). */
   private juntos: [number[], number[]] = [[], []];
   private cobre: [number, number] = [-1, -1];
+  private readonly apoio = [0, 1].map(() => ({ ate: 0, dono: -1, quem: [] as number[] })) as [
+    { ate: number; dono: number; quem: number[] },
+    { ate: number; dono: number; quem: number[] },
+  ];
   private pensouMarcacao: [number, number] = [-9, -9];
   /** Quem está na marcação individual, e se os da frente fecham a saída do goleiro deles. */
   private individual: [number, number] = [-1, -1];
+  /** Longe demais para apertar: o mais perto só acompanha, tapando o caminho. */
+  private espreita: [boolean, boolean] = [false, false];
   private fechaSaida: [boolean, boolean] = [false, false];
 
   constructor(private readonly jogo: Jogo3D) {}
@@ -65,7 +72,7 @@ export class Cabeca {
   /** Quanto custa perder a bola ali. */
   private custoDePerder(p: V2): number {
     // Perto do próprio gol, a bola perdida quase sempre vira chute deles.
-    return mistura(0.8, 1.7, limita((-p.x - 10) / 22, 0, 1)) * perigo({ x: -p.x, y: -p.y }) + 0.012;
+    return mistura(0.8, 1.7, limita((-p.x - 10) / 22, 0, 1)) * perigo({ x: -p.x, y: -p.y }) + 0.024;
   }
 
   private visao(time: Lado): Visao {
@@ -243,7 +250,7 @@ export class Cabeca {
     const onde = parada ? g.bola.p : g.chegada[j.i]!.p;
     const p = { x: onde.x * s, y: onde.y * s };
     const aperto = g.pressao(onde, j.time);
-    const erro = (1 - n.visao) * 0.3 + 0.05;
+    const erro = (1 - n.visao) * 0.25 + 0.04;
     // O que o técnico pediu e o jeito dele mudam o quanto cada escolha vale.
     const plano = g.times[j.time].plano;
     const f = plano.perfil;
@@ -262,9 +269,16 @@ export class Cabeca {
     // Daqui, a posse já vale alguma coisa: só troca por algo melhor.
     let melhor: Intencao | null = null;
     let valor = -Infinity;
+    const antes = j.intencao;
     const opcao = (u: number, i: Intencao) => {
+      // O que ele já ia fazer tem vantagem: só muda de ideia por algo bem melhor.
+      const mesma =
+        antes?.tipo === i.tipo &&
+        (i.tipo !== "passe" || (antes.tipo === "passe" && antes.para === i.para)) &&
+        (i.tipo !== "conduzir" ||
+          (antes.tipo === "conduzir" && Math.abs(volta(antes.rumo - i.rumo)) < 0.35));
       const x =
-        u * (1 + r.normal(0, erro)) + (j.intencao?.tipo === i.tipo ? Math.abs(u) * 0.12 : 0);
+        u + Math.abs(u) * erro * this.palpite(j, i.tipo) + (mesma ? 0.003 + Math.abs(u) * 0.2 : 0);
       if (x > valor) {
         valor = x;
         melhor = i;
@@ -286,37 +300,61 @@ export class Cabeca {
       const x = chanceDeGol(p) * (0.55 + 0.75 * ch) * Math.exp(-0.75 * tapado) * ansia;
       opcao(x, { tipo: "chute", alvo: this.ondeChutar(j, p) });
     }
-    // Passar: quanto vale lá, vezes a chance de chegar, menos o preço de perder no caminho.
+    // Passar: quanto vale lá, vezes a chance de chegar, menos o preço de perder no caminho. Ele
+    // imagina a bola rolando e quem chegaria antes (veja `passe3d.ts`).
+    const deles = v.deles.map((o) => o.j);
+    // De primeira, com a bola vindo, sai menos certo do que depois de dominar.
+    const primeira =
+      !parada && g.ultimo !== j.i
+        ? limita(Math.hypot(g.bola.v.x - j.corpo.vx, g.bola.v.y - j.corpo.vy) / 14, 0, 1) *
+          (0.45 - 0.3 * n.tecnica)
+        : 0;
+    const olha = parada ? null : volta(j.corpo.frente);
     for (const m of v.meus) {
-      if (m.j === j || g.arbitro.cobrou === m.j.i) continue;
+      if (m.j === j || g.arbitro.cobrou === m.j.i || m.j.corpo.deitado) continue;
       // Impedido ele não procura; mas quem tem pouca visão às vezes não percebe que o outro passou.
       if (!parada && m.x > 0 && m.x > v.linha + 0.3 + (m.vx > 3 ? 1.8 * (1 - n.visao) : 0))
         continue;
-      for (const [k, ponto] of this.pontosDePasse(p, m).entries()) {
+      const reto = dist(p, m);
+      if (reto < 3.5 || reto > 48) continue;
+      // Quem está de costas para o companheiro precisa virar antes, e nisso o campo muda.
+      const vira =
+        olha === null
+          ? 0
+          : Math.max(0, Math.abs(volta(rumoDe(m.x * s - onde.x, m.y * s - onde.y) - olha)) - 0.7);
+      const leitura = this.palpite(j, `p${m.j.i}`) * (0.05 + 0.3 * (1 - n.visao));
+      for (const l of this.passesPara(onde, m, deles, s)) {
+        const ponto = { x: l.ponto.x * s, y: l.ponto.y * s };
         const dp = dist(p, ponto);
-        if (dp < 4.5 || dp > 46 || Math.abs(ponto.x) > LINHA - 1.5 || Math.abs(ponto.y) > 32)
+        if (dp < 3 || dp > 48 || Math.abs(ponto.x) > LINHA - 1.5 || Math.abs(ponto.y) > 32.5)
           continue;
         const cruza =
           p.x > (plano.tem("cruzar-cedo") ? 12 : 30) &&
           Math.abs(p.y) > 12 &&
           ponto.x > (plano.tem("cruzar-cedo") ? 32 : 38) &&
           Math.abs(ponto.y) < 11;
-        const rasteira = this.passaLimpo(v, p, ponto, false);
-        const alta = dp > 14 ? this.passaLimpo(v, p, ponto, true) * 0.84 : 0;
-        const alto = alta > rasteira + 0.12;
         const qualidade = cruza ? n.cruzamento : dp > 24 ? n.lancamento : n.passe;
-        // O pivô recebe marcado: segura de costas.
-        const livre = Math.max(this.folga(v, ponto, m, dp / 15, s), m.j === pivo ? 0.6 : 0);
-        const espaco = k > 0 && ponto.x > v.linha - 2 && ponto.x > p.x + 6;
-        const chega =
-          Math.max(rasteira, alta) *
-          (0.3 + 0.7 * livre) *
-          (0.62 + 0.38 * qualidade) *
-          (1 - 0.007 * Math.max(0, dp - 18)) *
-          (1.12 - 0.12 * plano.capricho(p, dp));
+        const espaco = l.k > 0 && ponto.x > v.linha - 2 && ponto.x > p.x + 6;
+        // O erro do pé: quanto mais longe, mais a bola se afasta do companheiro.
+        const desvio =
+          (0.02 + 0.055 * (1 - qualidade) + 0.018 * aperto) * plano.capricho(p, dp) * dp;
+        const chega = limita(
+          Math.max(l.chance, m.j === pivo ? 0.62 : 0) *
+            Math.exp(-0.5 * (desvio / (l.alto ? 2.2 : 1.6)) ** 2) *
+            (1 - 0.13 * vira) *
+            (1 - primeira) +
+            leitura * l.chance * (1 - l.chance) * 2,
+          0.01,
+          0.98,
+        );
+        // Longe do gol deles, passe duvidoso não compensa; perto, vale arriscar o último passe.
+        // O time que joga direto aceita mais.
+        const cuida = limita(1.6 * risco - 0.95, 0, 1) * (1 - limita((p.x - 14) / 16, 0, 1));
+        const vale = chega * mistura(1, limita(chega / 0.82, 0, 1), cuida);
         const goleiro = m.j.goleiro ? 0.35 : 1;
-        // A posse segura também vale (e mais, para quem está apertado).
-        const segura = (0.016 + 0.02 * aperto) * giro * (0.4 + 0.6 * livre) * (k === 0 ? 1 : 0.6);
+        // A posse segura também vale (e mais, para quem está apertado); só conta quando é segura.
+        const livre = limita((this.folga(v, ponto, m, l.tempo, s) - 0.3) / 0.6, 0, 1);
+        const segura = (0.02 + 0.02 * aperto) * giro * (0.4 + 0.6 * livre) * (l.k === 0 ? 1 : 0.7);
         const cruzar = cruza
           ? 1.25 * j.comp.cruza * f.cruzamento * (plano.tem("cruzar-cedo") ? 1.3 : 1)
           : 1;
@@ -325,17 +363,21 @@ export class Cabeca {
             costas
           : 1;
         const x =
-          chega *
+          vale *
             (la(ponto) * cruzar * fundo * goleiro +
               segura +
               plano.pesoDoPasse(p, ponto, dp, m.j, pivo, espaco)) -
-          (1 - chega) * risco * this.custoDePerder({ x: mistura(p.x, ponto.x, 0.6), y: ponto.y });
+          (1 - vale) *
+            risco *
+            (0.012 + this.custoDePerder({ x: mistura(p.x, ponto.x, 0.6), y: ponto.y }));
         opcao(x * mistura(1, j.comp.passe, 0.4), {
           tipo: "passe",
           para: m.j.i,
-          ponto: { x: ponto.x * s, y: ponto.y * s },
-          alto: alto || cruza,
+          ponto: l.ponto,
+          alto: l.alto || cruza,
           cruza,
+          rapidez: l.rapidez,
+          frente: l.frente,
         });
       }
     }
@@ -343,50 +385,64 @@ export class Cabeca {
       j.intencao = melhor;
       return;
     }
-    // Conduzir: procura o corredor mais livre na direção do gol.
+    // Conduzir: em cada direção e em cada passo (levar devagar, trotar, disparar), quem chegaria na
+    // bola antes dele? Devagar ele leva a bola colada; correndo, só onde há campo.
     const drible = mistura(1, j.comp.drible * f.drible * (0.55 + 0.9 * j.p.ousadia), 0.45);
     const andamento = plano.recuperou === 1 ? 1.05 : 1 + 0.07 * plano.tatica.instrucoes.ritmo;
     const aoGol = rumoDe(GOL.x - p.x, GOL.y - p.y);
     const c = j.corpo;
     const frente =
       c.velocidade > 1.5 ? rumoDe(c.vx * s, c.vy * s) : volta(c.frente + (s < 0 ? Math.PI : 0));
-    for (let k = -6; k <= 6; k++) {
-      const rumo = aoGol + k * 0.4;
+    // Prender a bola tem preço: a cada segundo os rivais se arrumam e chegam.
+    const prende = g.ultimo === j.i ? limita((g.t - g.donoDesde - 0.7) / 1.6, 0, 1.6) : 0;
+    const passos = [2.6, 5, c.fisico.maxima * 0.94];
+    for (let k = -7; k <= 7; k++) {
+      const rumo = aoGol + k * 0.42;
       const f_ = doRumo(rumo);
-      const q = { x: p.x + f_.x * 5, y: p.y + f_.y * 5 };
-      if (Math.abs(q.y) > 32.5 || Math.abs(q.x) > LINHA - 1.5) continue;
-      let espaco = 9;
-      for (const o of v.deles) {
-        const dx = o.x + o.vx * 0.3 - p.x;
-        const dy = o.y + o.vy * 0.3 - p.y;
-        const ao = dx * f_.x + dy * f_.y;
-        const lado = Math.abs(dx * f_.y - dy * f_.x);
-        if (ao > -1 && ao < 10) espaco = Math.min(espaco, Math.max(0, ao) * 0.6 + lado * 1.5);
-      }
       const vira = Math.abs(volta(rumo - frente));
-      const mantem =
-        limita(espaco / 5.5, 0.05, 1) *
-        (0.66 + 0.34 * n.tecnica) *
-        (1 - 0.1 * vira) *
-        (1 - 0.22 * aperto);
       // Levar para dentro ou ficar aberto é da função (o ponta invertido corta, o ponta vai ao fundo).
       const corta =
         p.x > 5 && Math.abs(p.y) > 9
           ? -Math.sign(p.y) * f_.y * (j.comp.corta[0] + j.comp.corta[1] - 0.3) * 0.03
           : 0;
-      // Partir para cima de quem está na frente: o ousado e o driblador gostam; os outros, não.
-      const encara = espaco < 4 ? drible : 1;
-      const x =
-        (mantem * la(q) * encara + corta - (1 - mantem) * perder) *
-        mistura(1, j.comp.conduz * f.conducao, 0.5);
-      opcao(x, {
-        tipo: "conduzir",
-        rumo: volta(rumo + (s < 0 ? Math.PI : 0)),
-        rapidez: mistura(3.2, c.fisico.maxima * 0.94, limita((espaco - 1.6) / 5, 0, 1)) * andamento,
-      });
+      for (const rapidez of passos) {
+        const longe = 3 + rapidez * 0.5;
+        const q = { x: p.x + f_.x * longe, y: p.y + f_.y * longe };
+        if (Math.abs(q.y) > 32.8 || Math.abs(q.x) > LINHA - 1.2) continue;
+        // Quem já corre para lá chega embalado; quem vira perde tempo.
+        const largada = 0.12 + 0.16 * vira + 0.05 * Math.max(0, rapidez - c.velocidade);
+        let sobra = 9;
+        for (let t = 0.25; t <= 1.2; t += 0.31) {
+          const onde = { x: (p.x + f_.x * rapidez * t) * s, y: (p.y + f_.y * rapidez * t) * s };
+          for (const o of v.deles) {
+            if (Math.abs(o.x - p.x) > 16 || Math.abs(o.y - p.y) > 16 || o.j.corpo.deitado) continue;
+            sobra = Math.min(sobra, o.j.corpo.tempoAte(onde) - (t + largada) * 0.8);
+          }
+        }
+        const mantem =
+          limita(1 / (1 + Math.exp(-(sobra + 0.06) / 0.12)), 0.03, 1) *
+          (0.8 + 0.2 * n.tecnica) *
+          // No pique a bola fica mais solta.
+          (1 - 0.036 * (1.4 - n.tecnica) * Math.max(0, rapidez - 3)) *
+          (1 - 0.05 * vira) *
+          (1 - 0.12 * aperto);
+        // Partir para cima de quem está na frente: o ousado e o driblador gostam; os outros, não.
+        const encara = sobra < 0.15 ? drible : 1;
+        const x =
+          (mantem * (la(q) * encara - 0.01 * prende * limita(1.3 - sobra, 0.15, 1)) +
+            corta * (rapidez > 3 ? 1 : 0.4) -
+            (1 - mantem) * perder) *
+          mistura(1, j.comp.conduz * f.conducao, 0.5);
+        opcao(x, {
+          tipo: "conduzir",
+          rumo: volta(rumo + (s < 0 ? Math.PI : 0)),
+          rapidez: rapidez * andamento,
+          mantem,
+        });
+      }
     }
     // Tirar dali: na frente do próprio gol, apertado e sem passe, é o que resta.
-    if (p.x < -20 || aperto > 0.8) {
+    if ((p.x < -20 && aperto > 0.3) || aperto > 0.8) {
       const abre = limita(p.y / 14, -1, 1) + r.float(-0.35, 0.35);
       const rumo = rumoDe(1, abre);
       // Longe do gol, a bola dividida custa pouco: é por isso que o zagueiro apertado tira dali.
@@ -420,16 +476,47 @@ export class Cabeca {
     return limita((LINHA - v.linha) / 29, 0.55, 1.7);
   }
 
-  /** O pé do companheiro, o espaço na frente dele e o espaço nas costas da zaga. */
-  private pontosDePasse(p: V2, m: Visto): V2[] {
-    const t = limita(dist(p, m) / 16, 0.3, 1.6);
-    const corre = { x: m.x + m.vx * t * 0.85, y: m.y + m.vy * t * 0.85 };
-    if (m.j.goleiro) return [corre];
+  /** O pé do companheiro, o espaço na frente dele e o espaço nas costas da zaga, no chão e no alto. */
+  private passesPara(
+    de: V2,
+    m: Visto,
+    deles: readonly Jogador3[],
+    s: number,
+  ): (Leitura & { k: number; frente: V2 })[] {
+    const nada = { x: 0, y: 0 };
     const a = Math.atan2(-m.y * 0.4, LINHA - m.x);
-    const pontos = [corre, { x: corre.x + Math.cos(a) * 5, y: corre.y + Math.sin(a) * 5 }];
-    // Quem já está arrancando recebe mais na frente.
-    if (m.vx > 4) pontos.push({ x: corre.x + Math.cos(a) * 11, y: corre.y + Math.sin(a) * 11 });
-    return pontos;
+    const adiante = (d: number) => ({ x: Math.cos(a) * d * s, y: Math.sin(a) * d * s });
+    const pontos = [nada];
+    if (!m.j.goleiro) {
+      pontos.push(adiante(4.5));
+      // Quem já está arrancando recebe mais na frente.
+      if (m.vx > 3.5) pontos.push(adiante(10));
+    }
+    const lista: (Leitura & { k: number; frente: V2 })[] = [];
+    pontos.forEach((frente, k) => {
+      const suave = passeRasteiro(de, m.j, deles, frente, false);
+      const firme = suave.chance < 0.85 ? passeRasteiro(de, m.j, deles, frente, true) : suave;
+      const chao = firme.chance > suave.chance + 0.04 ? firme : suave;
+      lista.push({ ...chao, k, frente });
+      if (chao.chance < 0.7 && dist(de, m.j.corpo) > 15)
+        lista.push({ ...passePeloAlto(de, m.j, deles, frente), k, frente });
+    });
+    return lista;
+  }
+
+  /**
+   * O palpite de quem joga sobre uma opção: às vezes ele vê melhor ou pior do que é. Vale por mais de
+   * um segundo; sorteado a cada instante, uma hora o passe ruim parecia bom e ele tocava.
+   */
+  private palpite(j: Jogador3, chave: string): number {
+    const g = this.jogo;
+    if (g.t > j.palpiteAte) {
+      j.palpites.clear();
+      j.palpiteAte = g.t + 1.2 + 0.1 * (j.i % 7);
+    }
+    let x = j.palpites.get(chave);
+    if (x === undefined) j.palpites.set(chave, (x = limita(g.rng.normal(0, 1), -2, 2)));
+    return x;
   }
 
   /** Quanto alguém tapa a linha de `a` a `b` (0 a 1). */
@@ -520,38 +607,58 @@ export class Cabeca {
       j.infiltra = g.t + 1.7;
       return;
     }
+    // Os três mais perto se oferecem para o passe curto, cada um de um lado; os outros abrem espaço
+    // no lugar deles, mas sempre onde a bola possa chegar.
+    const vez = this.apoios(j.time, dono).indexOf(j.i);
+    const apoia = vez >= 0;
+    const rivais = v.deles.map((o) => o.j);
+    const nota = (q: V2, atual: boolean) => {
+      let perto = 9;
+      for (const o of v.deles) perto = Math.min(perto, Math.hypot(o.x - q.x, o.y - q.y));
+      let amigo = 9;
+      for (const o of v.meus)
+        if (o.j !== j && o.j !== dono) {
+          const d = { x: o.j.destino.x * s, y: o.j.destino.y * s };
+          amigo = Math.min(amigo, dist(o, q), dist(d, q));
+        }
+      const d = dist(b, q);
+      return (
+        Math.min(perto, 6) * 0.25 +
+        (d < 36 ? chanceNoPonto(g.bola.p, { x: q.x * s, y: q.y * s }, rivais) : 0.2) *
+          (apoia ? 4 : 2.6) +
+        perigo(q) * 5 -
+        dist(q, base) * (apoia ? 0.06 : 0.13) -
+        (apoia ? Math.abs(d - 12) * 0.12 : Math.max(0, 7 - d) * 0.4) -
+        Math.max(0, 8 - amigo) * 0.4 -
+        Math.max(0, q.x - v.linha) * 3 -
+        dist(q, eu) * 0.05 +
+        (atual ? 0.9 : 0)
+      );
+    };
     const destino = { x: j.destino.x * s, y: j.destino.y * s };
-    if (r.chance(0.12) || dist(destino, base) > 13 || destino.x > v.linha + 0.3) {
+    if (g.t >= j.pensaLugar || dist(destino, base) > 15 || destino.x > v.linha + 0.3) {
+      j.pensaLugar = g.t + 0.7 + 0.05 * (j.i % 5);
       let melhor = base;
-      let nota = -9;
-      const raio = j.vaga.posicao === "Z" ? 4 : 7;
-      for (let k = 0; k < 9; k++) {
-        const q =
-          k === 0
-            ? base
-            : k === 1
-              ? destino
-              : {
-                  x: Math.min(v.linha - 0.4, base.x + r.float(-raio, raio), LINHA - 5),
-                  y: limita(base.y + r.float(-raio, raio), -LATERAL + 2, LATERAL - 2),
-                };
-        let perto = 9;
-        for (const o of v.deles) perto = Math.min(perto, Math.hypot(o.x - q.x, o.y - q.y));
-        let amigo = 9;
-        for (const o of v.meus)
-          if (o.j !== j) amigo = Math.min(amigo, Math.hypot(o.x - q.x, o.y - q.y));
-        const x =
-          Math.min(perto, 6) * 0.3 +
-          (dist(b, q) < 38 ? this.passaLimpo(v, b, q, false) * 1.5 : 0) +
-          perigo(q) * 5 -
-          dist(q, base) * 0.13 -
-          Math.max(0, 8 - amigo) * 0.4 -
-          Math.max(0, q.x - v.linha) * 3 -
-          dist(q, eu) * 0.03 +
-          (k === 1 ? 0.7 : 0);
-        if (x > nota) {
-          nota = x;
+      let maior = nota(base, false);
+      const tentar = (q: V2, atual = false) => {
+        q.x = limita(Math.min(q.x, v.linha - 0.4), -LINHA + 4, LINHA - 5);
+        q.y = limita(q.y, -LATERAL + 2, LATERAL - 2);
+        const x = nota(q, atual);
+        if (x > maior) {
+          maior = x;
           melhor = q;
+        }
+      };
+      tentar({ ...destino }, true);
+      const raio = j.vaga.posicao === "Z" ? 5 : 7;
+      for (let k = 0; k < 6; k++)
+        tentar({ x: base.x + r.float(-raio, raio), y: base.y + r.float(-raio, raio) });
+      if (apoia) {
+        const daqui = rumoDe(eu.x - b.x, eu.y - b.y);
+        for (let k = 0; k < 8; k++) {
+          const f = doRumo(daqui + r.float(-0.9, 0.9));
+          const d = r.float(8, 16);
+          tentar({ x: b.x + f.x * d, y: b.y + f.y * d });
         }
       }
       j.destino = { x: melhor.x * s, y: melhor.y * s };
@@ -559,14 +666,35 @@ export class Cabeca {
     this.andarAte(j, j.destino, g.t - g.posseEm < 4);
   }
 
+  /** Os três companheiros mais perto da bola (quem já apoiava continua, se não ficou longe). */
+  private apoios(time: Lado, dono: Jogador3 | null): readonly number[] {
+    const g = this.jogo;
+    const a = this.apoio[time];
+    if (g.t < a.ate && a.dono === (dono?.i ?? -1)) return a.quem;
+    const custo = (q: Jogador3) =>
+      dist(q.corpo, g.bola.p) - (a.quem.includes(q.i) ? 2.5 : 0) + (q.vaga.posicao === "Z" ? 3 : 0);
+    a.quem = g
+      .doTime(time)
+      .filter((q) => !q.goleiro && q !== dono && !q.corpo.deitado)
+      .sort((x, y) => custo(x) - custo(y))
+      .slice(0, 3)
+      .map((q) => q.i);
+    a.ate = g.t + 0.6;
+    a.dono = dono?.i ?? -1;
+    return a.quem;
+  }
+
   /** Vai para o lugar no passo que a distância pede, de olho na bola quando está perto. */
   private andarAte(j: Jogador3, p: V2, transicao: boolean) {
     const c = j.corpo;
     const falta = dist(c, p);
-    if (falta < 0.6) {
+    // Chegou: só sai de novo se o lugar mudou de verdade, sem ficar indo e voltando um passo.
+    if (falta < (j.chegou ? (transicao ? 1.2 : 2) : 0.6)) {
+      j.chegou = true;
       c.parar(this.jogo.bola.p);
       return;
     }
+    j.chegou = false;
     const rapidez = limita(0.16 + falta * (transicao ? 0.11 : 0.06), 0.2, transicao ? 0.95 : 0.78);
     c.irPara(p, rapidez, this.jogo.bola.p);
   }
@@ -606,6 +734,15 @@ export class Cabeca {
       // Aperta: fecha o caminho do gol e chega perto, sem se atirar. Quem cobre fica atrás dele.
       const colado = 1.35 - 0.6 * plano.perfil.colado;
       const recuo = primeiro ? (perigoso ? 0.75 : (1.5 - 0.5 * j.notas.desarme) * colado) : 4.5;
+      if (primeiro && this.espreita[time]) {
+        const longe = plano.perfil.esperaNoCampo ? 8 : 4.5;
+        const p = {
+          x: alvo.x + alvo.vx * 0.4 + Math.cos(aoGol) * longe,
+          y: alvo.y + alvo.vy * 0.4 + Math.sin(aoGol) * longe,
+        };
+        c.irPara(p, d > longe + 6 ? 0.7 : 0.5, b);
+        return;
+      }
       const abre = primeiro ? 0 : (Math.sign(-alvo.y) || 1) * 1.6;
       const p = {
         x: alvo.x + alvo.vx * 0.28 + Math.cos(aoGol) * recuo,
@@ -685,24 +822,28 @@ export class Cabeca {
           3 * (q.ind.pressao ?? 0) + (par?.marcador === q.i ? (par.alvo === dono.i ? 9 : -9) : 0);
         const espera = plano.ficaNaFrente(q) ? 6 : 0;
         return (
-          dist(q.corpo, d) + atras + espera - ordem - (q.i === antes ? 2 : 0) - (q === meu ? 1 : 0)
+          dist(q.corpo, d) + atras + espera - ordem - (q.i === antes ? 3 : 0) - (q === meu ? 1 : 0)
         );
       };
       const ordem = [...linha].sort((a, b) => custo(a) - custo(b));
       const bola = { x: d.x * g.ataca[time], y: d.y * g.ataca[time] };
       const quantos = plano.quantosNaBola(bola, goleiroCom);
-      // Longe do próprio gol, só sobe para apertar quem o técnico manda: o bloco baixo espera no
-      // campo dele e o médio deixa a zaga deles tocar.
-      this.aperta[time] = bola.x < plano.ateOndeAperta() ? (ordem[0]?.i ?? -1) : -1;
-      if (this.aperta[time] >= 0)
+      // Longe do próprio gol, só sobe para apertar quem o técnico manda. Os outros não ficam olhando:
+      // o mais perto acompanha a alguns metros, tapando o passe para o meio.
+      this.aperta[time] = ordem[0]?.i ?? -1;
+      this.espreita[time] = bola.x > plano.ateOndeAperta();
+      if (!this.espreita[time])
         this.juntos[time] = ordem
           .slice(1, quantos)
           .filter((q) => dist(q.corpo, d) < (plano.perdeu === 1 ? 16 : 12))
           .map((q) => q.i);
-      const resto = ordem.find(
+      const sobram = ordem.filter(
         (q) => q.i !== this.aperta[time] && !this.juntos[time].includes(q.i),
       );
-      this.cobre[time] = bola.x < 5 && resto && dist(resto.corpo, d) < 14 ? resto.i : -1;
+      const cobria = sobram.find((q) => q.i === this.cobre[time]);
+      const resto =
+        cobria && custo(cobria) < custo(sobram[0]!) + 3 ? cobria : (sobram[0] ?? undefined);
+      this.cobre[time] = bola.x < 25 && resto && dist(resto.corpo, d) < 14 ? resto.i : -1;
     }
     const livres = linha.filter(
       (q) =>
@@ -733,6 +874,16 @@ export class Cabeca {
         eles.findIndex((q) => q.i === par.alvo),
         1,
       );
+    }
+    // Quem já marcava alguém continua com ele, enquanto fizer sentido: trocar toda hora deixava
+    // todo mundo perdido.
+    for (const q of [...livres]) {
+      const k = eles.findIndex((a) => a.i === tinha.get(q.i));
+      const a = eles[k];
+      if (!a || dist(q.corpo, a.corpo) > 10 || dist(L.get(q.i)!, a.corpo) > 15) continue;
+      q.marca = a.i;
+      livres.splice(livres.indexOf(q), 1);
+      eles.splice(k, 1);
     }
     for (const a of eles) {
       let m: Jogador3 | null = null;
@@ -902,12 +1053,17 @@ export class Cabeca {
     const eu = { x: c.x * s, y: c.y * s };
     if (tem > 1.6 && g.passo % 10 === j.i % 10) {
       let melhor: { x: number; m: Visto; p: V2 } | null = null;
+      const rivais = v.deles.map((o) => o.j);
       for (const m of v.meus) {
         if (m.j === j || m.x > Math.max(0, v.linha) + 0.2) continue;
         const d = dist(eu, m);
         if (d < 8 || d > 34) continue;
         const p = { x: m.x + m.vx * 0.6 + 1.5, y: m.y + m.vy * 0.6 };
-        const livre = this.folga(v, p, m, d / 13, s) * this.passaLimpo(v, eu, p, d > 16);
+        const livre =
+          this.folga(v, p, m, d / 13, s) *
+          (d > 16
+            ? passePeloAlto(c, m.j, rivais, { x: 0, y: 0 }).chance / 0.7
+            : chanceNoPonto(c, { x: p.x * s, y: p.y * s }, rivais));
         const x = livre + 0.004 * (m.x + LINHA);
         if (livre > 0.62 && (!melhor || x > melhor.x)) melhor = { x, m, p };
       }

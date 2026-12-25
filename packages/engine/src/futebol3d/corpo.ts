@@ -408,9 +408,20 @@ export class Corpo {
         misturarPose(this.deAntes, this.pose, t * t * (3 - 2 * t));
       }
     }
-    if (f1 >= c.fim) this.acabou();
+    if (f1 >= c.fim || this.jaTocou(f1)) this.acabou();
     else if (!this.acao && !this.deitado && f1 >= 9 && this.mudouDeIdeia()) this.escolherPasso();
     return toque;
+  }
+
+  /** Depois do toque, com o pé já voltando ao chão, ele não espera o resto do gesto para correr. */
+  private jaTocou(f: number): boolean {
+    const c = this.acao;
+    if (!c?.toque || c.deita || this.tocaEm >= 0) return false;
+    const resto =
+      c.tipo === "conducao" ? 8 : c.tipo === "dominio" ? 12 : c.tipo === "passe" ? 20 : 999;
+    if (f < c.toque.quadro + resto) return false;
+    const s = gira(c.vx1 * this.escala, c.vy1 * this.escala, this.rumo);
+    return Math.hypot(s.x - this.quer.x, s.y - this.quer.y) > 1.2;
   }
 
   private mudouDeIdeia(): boolean {

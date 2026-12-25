@@ -82,3 +82,4 @@ Legenda: **funciona** (com teste que prova), **parcial** (usado, falta prova ou 
 | Motor com corpo: regras e cobranças do 11 contra 11                               | funciona fora do jogo (`jogo3d.test.ts`), etapa 1 de 6         |
 | Motor com corpo: instruções, estilos, especiais e bola parada mudam o jogo        | funciona fora do jogo (`tatica3d.test.ts`), etapa 2 de 6       |
 | Motor com corpo: equilíbrio entre os estilos                                      | falta (cansaço na etapa 3, medição na etapa 5)                 |
+| Motor com corpo: passe chega em quem devia, domínio perto do pé                   | funciona fora do jogo (`passe3d.test.ts`)                      |

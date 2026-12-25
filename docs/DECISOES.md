@@ -4390,6 +4390,28 @@ Médias de 10 partidas contra um time equilibrado de mesma força (o time do est
 
 **Ainda desequilibrado, de propósito:** ataque total, pressão alta e ligação direta rendem mais do que deviam, porque ninguém cansa ainda. O preço deles é o fôlego (etapa 3), e o equilíbrio entre estilos é medido na etapa 5. Também ficam para lá os impedimentos (poucos) e a posse, que chuta pouco.
 
+### Motor com corpo, etapa 2b: jogadores que sabem o que fazem (25/12/2026)
+
+Pedido do dono depois de testar a etapa 2: "os jogadores estão super perdidos em campo, toques errados, decisões erradas, jogadores que não pressionam, que tocam para o nada". Entrou antes da etapa 3, porque corrige o que já existe. As causas, medidas lance a lance:
+
+- **O jogador imaginava uma bola que não existia.** Ele achava que o passe ia a 14 m/s; saía a uns 10, e o adversário chegava antes. Agora (`passe3d.ts`) ele imagina a bola com o atrito de verdade, compara com o tempo de cada rival até cada ponto do caminho, e o passe sai com a força e o ponto que ele imaginou. A chance prevista bate com o que acontece (previsto 92%, real 92%).
+- **O toque fugia do pé.** O domínio soltava a bola na velocidade que ele queria ter, não na que o corpo tinha. Agora ela sai no ritmo que o corpo acompanha.
+- **Mudava de ideia por sorteio.** O palpite sobre cada opção era sorteado dez vezes por segundo; uma hora o passe ruim parecia bom. Agora o palpite dura mais de um segundo, e quem lê melhor o jogo erra menos nele.
+- **Conduzia sempre no pique.** Agora escolhe entre levar devagar, trotar e disparar, conforme quem chegaria na bola.
+- **Ninguém se oferecia.** Os três companheiros mais perto dão apoio, cada um de um lado, onde o passe chega.
+- **Ninguém apertava longe do gol.** O mais perto sai para apertar em quase todo o campo; quem espera (bloco baixo) acompanha tapando o caminho. Quem marca alguém continua com ele.
+
+| Média de 10 partidas (as mesmas sementes)         | Antes | Agora |
+| ------------------------------------------------- | ----- | ----- |
+| Passes que chegam no companheiro certo            | 69%   | 83%   |
+| Passes no chão certos                             | 76%   | 85%   |
+| Vezes que a bola troca de time por jogo           | 152   | 111   |
+| Jogadas com 4 passes ou mais por jogo             | 14    | 24    |
+| Tempo com a bola solta, sem dono                  | 101 s | 62 s  |
+| Bola livre, sem ninguém perto, no campo de ataque | 33%   | 14%   |
+
+Ainda fraco: bola alta (37% chegam) e disputa pelo alto, que dependem dos atributos no corpo (etapa 3).
+
 ### Só o 3D, em tela cheia (pedido do dono, 25/12/2026)
 
 - **Só o 3D.** Saem o mini-campo como modo, a 2.5D, o modo texto e a escolha entre eles. Entra na etapa 6, quando o motor novo assumir (antes disso, o dono ficaria só com o 3D antigo).
