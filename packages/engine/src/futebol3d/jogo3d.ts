@@ -7,27 +7,29 @@
  * O campo tem a origem no centro: x no comprimento (os gols em ±52,5), y na largura (±34), z para
  * cima. O time da casa começa atacando para x positivo.
  */
-import { detalhesDosAtributos, type Especialidades, type PapelEmCampo } from "@newbras/data";
+import type { Especialidades, PapelEmCampo } from "@newbras/data";
 import { Rng } from "../rng";
-import { COMPORTAMENTO, type Comportamento } from "../partida/funcoes";
-import { papelNaVaga, vagasDaEscalacao } from "../partida/escalacao";
+import type { Comportamento } from "../partida/funcoes";
+import { vagasDaEscalacao } from "../partida/escalacao";
 import type { InstrucoesIndividuais } from "../partida/individuais";
 import type { Instrucoes } from "../partida/tatica";
-import { comportamentoComIndividuais } from "../tempo-real/individuais";
-import { personalidade, type Personalidade } from "../tempo-real/personalidade";
+import type { Personalidade } from "../tempo-real/personalidade";
 import type { Vaga } from "../partida/formacoes";
-import { especialidadesDoJogador } from "../partida/motor";
-import type { TimePartida } from "../partida/tipos";
+import type { Desempate, Humor, JogadorPartida, TimePartida } from "../partida/tipos";
 import { alcanceNoLance, perdeNoAlto, saltando, verDisputa, type Disputa } from "./alto3d";
 import { Arbitro } from "./arbitro3d";
-import { cansar, comEsp, maximaDe, nivel, notasDe, type NotasDoCorpo } from "./atributos3d";
+import { cansar, comEsp, nivel, type NotasDoCorpo } from "./atributos3d";
 import { Bola, forcaDoPasse, LATERAL, LINHA, mirar, PASSO, RAIO } from "./bola";
 import { Cabeca } from "./cabeca3d";
 import { talentoParaEfeito, tentarEfeito, type Efeito } from "./efeito3d";
 import { clipesDoTipo, type Clipe } from "./clipes";
-import { Corpo, type JeitoDeTocar } from "./corpo";
+import type { Corpo } from "./corpo";
+import { type JeitoDeTocar } from "./corpo";
+import { criarJogador, formaDoTime, verDestaques } from "./montar3d";
 import { passePeloAlto, passeRasteiro, type Leitura } from "./passe3d";
+import { Sumula } from "./sumula3d";
 import { Plano } from "./tatica3d";
+import { Banco } from "./trocas3d";
 import { MAO_DIREITA, MAO_ESQUERDA, PE_DIREITO, PE_ESQUERDO } from "./esqueleto";
 import { dist, doRumo, gira, limita, mistura, rumoDe, volta, type V2, type V3 } from "./vetor";
 
@@ -109,7 +111,18 @@ export interface Jogador3 {
   faltouEm: number;
   amarelos: number;
   expulso: boolean;
-  /** Já saiu de campo. */
+  /** Está machucado e segue no sacrifício (até trocarem). */
+  lesionado: boolean;
+  /** Humor do dia. */
+  humor: Humor;
+  /** Os dados dele na carreira. */
+  readonly dados: JogadorPartida;
+  /** Minuto do relógio em que entrou e em que saiu (null: ainda joga). */
+  entrou: number;
+  saiu: number | null;
+  /** Conta para o jogo: nem expulso nem trocado. */
+  ativo: boolean;
+  /** Já saiu de campo (o expulso ainda aparece andando para fora). */
   fora: boolean;
 }
 
@@ -119,6 +132,11 @@ export interface Time3 {
   readonly inst: Instrucoes;
   plano: Plano;
   dados: TimePartida;
+  /** O dia do time: multiplica as notas de quem joga (e de quem entra). */
+  readonly forma: number;
+  readonly banco: Banco;
+  /** O grito do técnico valendo: multiplica o rendimento e as faltas. */
+  grito: { fator: number; faltas: number } | null;
 }
 
 export type TipoDoToque =
@@ -157,7 +175,13 @@ export type TipoDeEventoDoJogo =
   | "saida"
   | "cobranca"
   | "acrescimo"
+  | "comeco"
   | "intervalo"
+  | "fim-do-tempo-normal"
+  | "lesao"
+  | "substituicao"
+  | "disputa-de-penaltis"
+  | "penalti-da-disputa"
   | "fim";
 
 export interface EventoDoJogo {
@@ -176,7 +200,20 @@ export interface OpcoesDoJogo3D {
   fora: TimePartida;
   /** A altura de cada jogador (m), quando se sabe. */
   altura?: (id: string) => number;
+  /** Todo mundo no dia normal: para comparar times e táticas sem a sorte do dia. */
+  diaNormal?: boolean;
+  /** Campo neutro: ninguém joga em casa. */
+  neutro?: boolean;
+  /** Mata-mata: pênaltis direto ou prorrogação e depois pênaltis, se empatar. */
+  desempate?: Desempate;
+  /** Jogo de volta: os gols da ida, na ordem [casa, fora] deste jogo. */
+  agregado?: readonly [number, number];
+  /** Trocas de cada time (5, em até 3 paradas fora do intervalo). */
+  substituicoes?: number;
 }
+
+/** A chance de o músculo ceder a cada décimo de segundo de bola rolando, em quem não tem mais gás. */
+const MUSCULO = 9e-6;
 
 const ARREMESSOS = () =>
   clipesDoTipo("lancamento", "passe").filter((c) => c.toque && /throw/.test(c.nome));
@@ -189,8 +226,13 @@ export class Jogo3D {
   readonly eventos: EventoDoJogo[] = [];
   readonly placar: [number, number] = [0, 0];
   readonly rng: Rng;
+  /** A sorte do dia e a das lesões correm à parte: não mexem nos lances. */
+  readonly rngDoDia: Rng | null;
+  readonly rngDoCorpo: Rng;
   readonly arbitro: Arbitro;
   readonly cabeca: Cabeca;
+  /** Tudo o que cada um fez: os números da partida. */
+  readonly sumula: Sumula;
   t = 0;
   passo = 0;
   /** Para que lado cada time ataca (o sinal do x do gol adversário). */
@@ -218,105 +260,59 @@ export class Jogo3D {
   /** Quando e onde cada um alcança a bola. */
   readonly chegada: { t: number; p: V3 }[] = [];
 
+  private readonly altura: ((id: string) => number) | undefined;
+
   constructor(o: OpcoesDoJogo3D) {
+    this.altura = o.altura;
     this.rng = new Rng(`jogo3d-${o.semente}`);
+    this.rngDoDia = o.diaNormal ? null : new Rng(`dia-${o.semente}`);
+    this.rngDoCorpo = new Rng(`corpo-${o.semente}`);
     const montar = (dados: TimePartida, lado: Lado): Time3 => {
       const vagas = vagasDaEscalacao(dados.escalacao);
       const porId = new Map(dados.jogadores.map((j) => [j.id, j]));
+      const forma = formaDoTime(dados, lado === 0 && !o.neutro, this.rngDoDia);
       dados.escalacao.titulares.forEach((id, k) => {
         const j = porId.get(id);
         const vaga = vagas[k];
         if (!j || !vaga) return;
-        const goleiro = vaga.posicao === "G";
-        const d = detalhesDosAtributos(
-          j.id,
-          j.posicao,
-          j.atributos,
-          undefined,
-          undefined,
-          j.detalhes ?? {},
+        const escolhido = dados.escalacao.papeis?.[k] ?? null;
+        this.jogadores.push(
+          criarJogador(
+            j,
+            {
+              i: this.jogadores.length,
+              time: lado,
+              vaga,
+              escolhido,
+              ind: dados.individuais?.[id] ?? {},
+              forma,
+              altura: o.altura?.(id),
+              minuto: 0,
+            },
+            this.rngDoDia,
+          ),
         );
-        const esp = j.especialidades ?? especialidadesDoJogador(j);
-        const base = notasDe({ ...d, frieza: d.frieza ?? j.frieza ?? 60 }, goleiro, esp);
-        const n = (k: string) => (d as Record<string, number>)[k] ?? 50;
-        const ind = dados.individuais?.[j.id] ?? {};
-        const papel = papelNaVaga(j, vaga, dados.escalacao.papeis?.[k] ?? null);
-        this.jogadores.push({
-          i: this.jogadores.length,
-          id: j.id,
-          nome: j.nome,
-          time: lado,
-          goleiro,
-          vaga,
-          papel,
-          comp: comportamentoComIndividuais(COMPORTAMENTO[papel.funcao], ind),
-          p: personalidade(j.id, {
-            drible: n("drible"),
-            agilidade: n("agilidade"),
-            finalizacao: n("finalizacao"),
-            chuteLonge: n("chuteLonge"),
-            visao: n("visao"),
-            passeLongo: n("passeLongo"),
-            marcacao: n("marcacao"),
-            folego: n("folego"),
-            pique: n("pique"),
-            posicionamento: n("posicionamento"),
-            reacao: n("reacao"),
-          }),
-          ind,
-          forca: j.forca,
-          palpites: new Map(),
-          palpiteAte: 0,
-          pensaLugar: 0,
-          chegou: false,
-          notas: { ...base },
-          base,
-          esp,
-          gas: limita((j.condicao ?? 100) / 100, 0.3, 1),
-          arranco: 1,
-          enganadoAte: 0,
-          driblouEm: -9,
-          destaque: 0,
-          efeito: { bola: -1, gesto: null, em: 0, ponto: { x: 0, y: 0 }, de: { x: 0, y: 0 } },
-          corpo: new Corpo({
-            maxima: maximaDe(base.velocidade),
-            agil: base.agilidade,
-            arranque: base.arranque,
-            altura:
-              o.altura?.(j.id) ?? (goleiro ? 1.9 : 1.74 + 0.012 * (this.jogadores.length % 12)),
-          }),
-          intencao: null,
-          decideEm: 0,
-          prontoEm: 0,
-          marca: -1,
-          destino: { x: 0, y: 0 },
-          infiltra: 0,
-          caidoAte: 0,
-          faltouEm: -9,
-          amarelos: 0,
-          expulso: false,
-          fora: false,
-        });
       });
+      verDestaques(this.jogadores.filter((j) => j.time === lado));
       const plano = new Plano(this, lado, dados.tatica);
+      const reservas = dados.escalacao.reservas.flatMap((id) => porId.get(id) ?? []);
       return {
         lado,
         nome: dados.nome,
         plano,
         dados,
+        forma,
+        banco: new Banco(this, lado, reservas, o.substituicoes ?? 5, !!dados.cpu),
+        grito: null,
         get inst() {
           return plano.tatica.instrucoes;
         },
       };
     };
     this.times = [montar(o.casa, 0), montar(o.fora, 1)];
-    for (const j of this.jogadores) {
-      const time = this.jogadores.filter((o) => o.time === j.time && !o.goleiro);
-      const media = time.reduce((s, o) => s + o.forca, 0) / Math.max(1, time.length);
-      if (!j.goleiro) j.destaque = limita((j.forca - media - 3) / 8, 0, 1.5);
-    }
     this.cabeca = new Cabeca(this);
-    this.arbitro = new Arbitro(this);
+    this.arbitro = new Arbitro(this, o.desempate ?? "nenhum", o.agregado ?? [0, 0]);
+    this.sumula = new Sumula(this);
     this.arbitro.comecar();
   }
 
@@ -324,14 +320,16 @@ export class Jogo3D {
 
   evento(tipo: TipoDeEventoDoJogo, jogador: number, extra: Partial<EventoDoJogo> = {}) {
     const p = this.bola.p;
-    this.eventos.push({ t: this.t, tipo, jogador, x: p.x, y: p.y, ...extra });
+    const e: EventoDoJogo = { t: this.t, tipo, jogador, x: p.x, y: p.y, ...extra };
+    this.eventos.push(e);
+    this.sumula.anotar(e);
   }
-  /** Quem do time está em campo (o expulso já não conta). */
+  /** Quem do time está em campo (o expulso e quem foi trocado já não contam). */
   doTime(time: Lado): Jogador3[] {
-    return this.jogadores.filter((j) => j.time === time && !j.expulso);
+    return this.jogadores.filter((j) => j.time === time && j.ativo);
   }
   goleiroDe(time: Lado): Jogador3 | undefined {
-    return this.jogadores.find((j) => j.time === time && j.goleiro && !j.expulso);
+    return this.jogadores.find((j) => j.time === time && j.goleiro && j.ativo);
   }
   /** O centro do gol que o time ataca. */
   golDe(time: Lado): V2 {
@@ -351,7 +349,7 @@ export class Jogo3D {
   pressao(p: V2, time: Lado): number {
     let s = 0;
     for (const q of this.jogadores)
-      if (q.time !== time && !q.goleiro && !q.expulso) s += limita(1 - dist(q.corpo, p) / 4, 0, 1);
+      if (q.time !== time && !q.goleiro && q.ativo) s += limita(1 - dist(q.corpo, p) / 4, 0, 1);
     return Math.min(1.5, s);
   }
 
@@ -371,13 +369,12 @@ export class Jogo3D {
       this.disputa = verDisputa(this);
     }
     if (this.passo % 10 === 0 && this.arbitro.fase !== "intervalo")
-      for (const j of this.jogadores)
-        if (!j.fora) cansar(j, 10 * PASSO, this.times[j.time].plano.esforco);
+      for (const j of this.jogadores) if (!j.fora) this.passar10(j);
     const jogando = this.arbitro.fase === "jogo";
     for (const j of this.jogadores) {
       if (j.fora) continue;
       const c = j.corpo;
-      if (j.expulso || !jogando) this.arbitro.mover(j);
+      if (!j.ativo || !jogando || this.arbitro.assiste(j)) this.arbitro.mover(j);
       else if (j.goleiro) this.cabeca.pensarGoleiro(j);
       else if (c.livre) {
         if (this.t >= j.decideEm) {
@@ -407,6 +404,78 @@ export class Jogo3D {
     this.afastarCorpos();
     if (this.passo % 3 === 0) this.ajustarSaltos();
     this.moverBola();
+    const minuto = Math.floor(this.arbitro.minuto);
+    if (minuto !== this.minutoVisto) {
+      this.minutoVisto = minuto;
+      this.aoMinuto?.(minuto);
+    }
+  }
+  private minutoVisto = 0;
+  /** Chamado a cada minuto do relógio: é quando os técnicos olham o jogo. */
+  aoMinuto: ((minuto: number) => void) | null = null;
+
+  /** O que muda devagar: o cansaço, a lesão e os números de cada um (dez vezes por segundo). */
+  private passar10(j: Jogador3) {
+    const { arbitro } = this;
+    const time = this.times[j.time];
+    const dt = 10 * PASSO;
+    cansar(j, dt, time.plano.esforco * j.comp.desgaste, time.grito?.fator ?? 1);
+    if (!j.ativo) return;
+    this.sumula.passou(j, dt);
+    // O músculo cede mais em quem está cansado e em quem tem risco (idade, físico, recaída).
+    const risco = MUSCULO * (j.dados.risco ?? 1) * (1.15 - j.gas) ** 2;
+    if (
+      arbitro.fase === "jogo" &&
+      !arbitro.disputa &&
+      !j.lesionado &&
+      this.rngDoCorpo.chance(risco)
+    )
+      this.lesionar(j, true);
+  }
+
+  /** Machucou: segue no sacrifício até trocarem. Sem falta, o juiz para o jogo. */
+  lesionar(j: Jogador3, sozinho = false) {
+    if (j.lesionado || !j.ativo) return;
+    j.lesionado = true;
+    j.gas = Math.max(0.05, j.gas - 0.25);
+    this.evento("lesao", j.i);
+    if (!sozinho) return;
+    const a = doRumo(j.corpo.frente);
+    if (j.corpo.livre) this.derrubar(j, { x: -a.x, y: -a.y }, 2);
+    this.arbitro.pararPorLesao();
+  }
+
+  /**
+   * Quem entra pega a vaga e a função de quem sai. Ele é outro jogador na lista: os lances de quem
+   * saiu continuam sendo de quem saiu.
+   */
+  trocar(sai: Jogador3, dados: JogadorPartida): Jogador3 {
+    const time = this.times[sai.time];
+    const minuto = this.arbitro.minuto;
+    const novo = criarJogador(
+      dados,
+      {
+        i: this.jogadores.length,
+        time: sai.time,
+        vaga: sai.vaga,
+        escolhido: null,
+        ind: time.dados.individuais?.[dados.id] ?? {},
+        forma: time.forma,
+        altura: this.altura?.(dados.id),
+        minuto,
+      },
+      this.rngDoDia,
+    );
+    novo.goleiro = sai.goleiro;
+    this.jogadores.push(novo);
+    sai.ativo = false;
+    sai.fora = true;
+    sai.saiu = minuto;
+    this.chegada[novo.i] = { t: 9, p: { ...this.bola.p } };
+    verDestaques(this.doTime(sai.time));
+    time.plano.mudar(time.plano.tatica);
+    this.evento("substituicao", sai.i, { outro: novo.i });
+    return novo;
   }
 
   // ---------- a bola
@@ -462,7 +531,7 @@ export class Jogo3D {
     const rapidez = Math.hypot(v.x, v.y);
     if (rapidez < 5 || Math.abs(p.x) > LINHA + 0.1) return;
     for (const j of this.jogadores) {
-      if (j.fora || j.expulso || (j.i === this.ultimo && this.t - this.ultimoEm < 0.45)) continue;
+      if (j.fora || !j.ativo || (j.i === this.ultimo && this.t - this.ultimoEm < 0.45)) continue;
       const c = j.corpo;
       if (c.deitado || (c.tocaEm >= 0 && c.faltaParaTocar < 0.12)) continue;
       if (p.z > c.fisico.altura - 0.12) continue;
@@ -533,7 +602,7 @@ export class Jogo3D {
     const b = this.bola;
     for (const j of this.jogadores) {
       let r = { t: 9, p: b.prever(2.5) };
-      if (!j.fora && !j.expulso) {
+      if (!j.fora && j.ativo) {
         const longe = dist(j.corpo, b.p);
         // Quem lê o passe sai um instante antes.
         const passou = this.jogadores[this.ultimo];
@@ -770,7 +839,10 @@ export class Jogo3D {
     const exposta = limita((dRival - 0.55) / 0.8, 0, 1);
     const s = this.ataca[deles.time];
     const plano = this.times[j.time].plano;
-    const agride = (this.cabeca.valor(this.q(deles.time, b.p)) > 0.13 ? 1.7 : 1) * plano.bote(j);
+    const agride =
+      (this.cabeca.valor(this.q(deles.time, b.p)) > 0.13 ? 1.7 : 1) *
+      plano.bote(j) *
+      (this.times[j.time].grito?.faltas ?? 1);
     const naArea = this.naAreaDe(j.time, b.p);
     if (this.faltaTatica(j, deles)) return;
     // Na própria área ele só dá o bote com a bola exposta: pênalti custa caro.
@@ -1053,11 +1125,11 @@ export class Jogo3D {
     const f = doRumo(usa + r.normal(0, 0.16));
     // Chutão de verdade: alto e longe. Muito apertado ou torto, sai mais fraco.
     const limpo = 1 - 0.16 * Math.min(1, aperto) - 0.25 * limita(d / 0.4, 0, 1);
-    const v = cabeca ? r.float(9, 12) + 3 * n.cabeca : (r.float(16, 20) + 5 * n.potencia) * limpo;
+    const v = cabeca ? r.float(9, 12) + 3 * n.cabeca : (r.float(17, 21) + 5 * n.potencia) * limpo;
     b.tocar({
       x: f.x * v,
       y: f.y * v,
-      z: cabeca ? r.float(2.5, 5) + 1.5 * n.forca : r.float(6.5, 10.5) * limpo,
+      z: cabeca ? r.float(2.5, 5) + 1.5 * n.forca : r.float(8, 12) * limpo,
     });
     this.tocou(j, "afastou");
   }
@@ -1067,7 +1139,7 @@ export class Jogo3D {
     let m: Jogador3 | null = null;
     let menor = 4;
     for (const o of this.jogadores) {
-      if (o.time === j.time || o.fora || o.expulso || o.goleiro) continue;
+      if (o.time === j.time || o.fora || !o.ativo || o.goleiro) continue;
       const d = dist(o.corpo, j.corpo);
       if (d < menor) {
         menor = d;
@@ -1119,7 +1191,7 @@ export class Jogo3D {
       let nossos = 9;
       let deles = 9;
       for (const o of this.jogadores) {
-        if (o.fora || o.expulso || o.corpo.deitado || dist(o.corpo, q) > 14) continue;
+        if (o.fora || !o.ativo || o.corpo.deitado || dist(o.corpo, q) > 14) continue;
         const t = o.corpo.tempoAte(q);
         if (o.time === j.time) nossos = Math.min(nossos, o === j ? t : t + 0.25);
         else deles = Math.min(deles, t);
@@ -1157,7 +1229,10 @@ export class Jogo3D {
       rival.enganadoAte = this.t + this.rng.float(0.55, 0.85);
       rival.prontoEm = Math.max(rival.prontoEm, rival.enganadoAte);
       this.evento("drible", j.i, { outro: rival.i });
-    } else j.prontoEm = Math.max(j.prontoEm, this.t + 0.16);
+    } else {
+      j.prontoEm = Math.max(j.prontoEm, this.t + 0.16);
+      this.sumula.dribleErrado(j);
+    }
   }
 
   /** O toque da condução: a bola sai na frente, mais perto do pé quanto melhor a técnica. */

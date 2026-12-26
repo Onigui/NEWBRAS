@@ -116,7 +116,7 @@ export class Plano {
   marcacaoIndividual(): { marcador: number; alvo: number } | null {
     const g = this.jogo;
     const nossos = g.doTime(this.lado).filter((j) => !j.goleiro);
-    const deles = g.jogadores.filter((j) => j.time !== this.lado && !j.goleiro && !j.expulso);
+    const deles = g.jogadores.filter((j) => j.time !== this.lado && !j.goleiro && j.ativo);
     const pedida = g.times[this.lado].dados.marcacaoIndividual;
     if (pedida) {
       const marcador = nossos.find((j) => j.id === pedida.marcador);

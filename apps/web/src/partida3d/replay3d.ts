@@ -44,6 +44,9 @@ export class Gravador {
             clipes: [],
             presentes: [],
           };
+    // Entrou alguém do banco: o quadro reaproveitado não tem lugar para ele.
+    if (q.dados.length < g.jogadores.length * POR_CORPO)
+      q.dados = new Float32Array(g.jogadores.length * POR_CORPO);
     q.t = g.t;
     q.bola.x = g.bola.p.x;
     q.bola.y = g.bola.p.y;
@@ -87,7 +90,9 @@ export class Gravador {
     const f = b.t > a.t ? Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t))) : 1;
     corpos.forEach((c, i) => {
       const o = i * POR_CORPO;
-      c.presente = b.presentes[i]!;
+      // Quem ainda não tinha entrado não aparece no que passou.
+      c.presente = !!b.presentes[i] && a.presentes[i] !== undefined;
+      if (!c.presente) return;
       c.x = a.dados[o]! + (b.dados[o]! - a.dados[o]!) * f;
       c.y = a.dados[o + 1]! + (b.dados[o + 1]! - a.dados[o + 1]!) * f;
       c.rumo = b.dados[o + 2]!;

@@ -30,9 +30,9 @@ interface Antes {
 
 export class JogoNaTela {
   private acumulado = 0;
-  private readonly antes: Antes[];
+  private readonly antes: Antes[] = [];
   private bolaAntes: { x: number; y: number; z: number };
-  private readonly corpos: CorpoNaTela[];
+  private readonly corpos: CorpoNaTela[] = [];
   private cortes: number;
   private reposicoes: number;
   private troca: { de: { x: number; y: number; z: number }; em: number } | null = null;
@@ -58,20 +58,6 @@ export class JogoNaTela {
   }
 
   constructor(readonly jogo: Jogo3D) {
-    this.antes = jogo.jogadores.map(() => ({
-      x: 0,
-      y: 0,
-      rumo: 0,
-      clipe: null,
-      pose: new Float32Array(POR_QUADRO),
-    }));
-    this.corpos = jogo.jogadores.map(() => ({
-      presente: true,
-      x: 0,
-      y: 0,
-      rumo: 0,
-      pose: new Float32Array(POR_QUADRO),
-    }));
     this.bolaAntes = { ...jogo.bola.p };
     this.cortes = jogo.cortes;
     this.reposicoes = jogo.reposicoes;
@@ -80,7 +66,21 @@ export class JogoNaTela {
 
   private guardar() {
     this.jogo.jogadores.forEach((j, i) => {
-      const a = this.antes[i]!;
+      // Quem entra do banco ganha um lugar no fim da lista.
+      const a = (this.antes[i] ??= {
+        x: 0,
+        y: 0,
+        rumo: 0,
+        clipe: null,
+        pose: new Float32Array(POR_QUADRO),
+      });
+      this.corpos[i] ??= {
+        presente: false,
+        x: 0,
+        y: 0,
+        rumo: 0,
+        pose: new Float32Array(POR_QUADRO),
+      };
       const c = j.corpo;
       a.x = c.x;
       a.y = c.y;

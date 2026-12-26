@@ -7,6 +7,8 @@ import { dist, type V2 } from "./vetor";
 
 const novo = (semente: string) =>
   new Jogo3D({
+    diaNormal: true,
+    neutro: true,
     semente,
     casa: timeDeExibicao("Rubro", 80, "4-3-3"),
     fora: timeDeExibicao("Celeste", 80, "4-4-2"),
@@ -67,7 +69,7 @@ describe("partida com corpo: 11 contra 11", () => {
         if (g.reposicoes === reposicoes && g.cortes === cortes)
           salto = Math.max(salto, Math.hypot(b.x - bola.x, b.y - bola.y, b.z - bola.z));
         g.jogadores.forEach((j, i) => {
-          const a = antes[i]!;
+          const a = (antes[i] ??= { x: j.corpo.x, y: j.corpo.y });
           if (g.cortes === cortes) maior = Math.max(maior, dist(a, j.corpo));
           a.x = j.corpo.x;
           a.y = j.corpo.y;

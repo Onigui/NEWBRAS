@@ -89,6 +89,15 @@ export const PESOS_TEMPO_REAL: PesosDaNota = {
   familia: { L: 0.5, Z: 0.3, A: -0.2 },
 };
 
+/**
+ * Os pesos da partida com corpo (25/12/2026), medidos em 28 jogos entre times de 74 a 86: os do tempo
+ * real, com o ajuste de cada posição refeito para todas ficarem perto de 6,4.
+ */
+export const PESOS_COM_CORPO: PesosDaNota = {
+  ...PESOS_TEMPO_REAL,
+  familia: { Z: 0.2, L: -0.05, V: -0.2, M: -0.15, A: 0 },
+};
+
 /** `familia`: a posição de base da função (G, Z, L, V, M, A). */
 export function notaDoJogador(
   familia: string,

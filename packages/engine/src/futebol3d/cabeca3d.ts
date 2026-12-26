@@ -250,7 +250,7 @@ export class Cabeca {
     let m: Jogador3 | null = null;
     let menor = Infinity;
     for (const j of g.jogadores) {
-      if (j.time !== time || j.goleiro || j.expulso) continue;
+      if (j.time !== time || j.goleiro || !j.ativo) continue;
       let v = g.chegada[j.i]!.t;
       if (j.i === g.destinatario) v -= 0.8;
       if (j.i === g.ultimo && dist(j.corpo, g.bola.p) < 2) v -= 0.5;
@@ -1279,7 +1279,7 @@ export class Cabeca {
     let deles = 9;
     let nossos = 9;
     for (const q of g.jogadores) {
-      if (q === j || q.expulso) continue;
+      if (q === j || !q.ativo) continue;
       if (q.time === j.time) nossos = Math.min(nossos, g.chegada[q.i]!.t);
       else deles = Math.min(deles, g.chegada[q.i]!.t);
     }
@@ -1421,7 +1421,7 @@ export class Cabeca {
       let nosso = 20;
       let deles = 20;
       for (const o of g.jogadores) {
-        if (o === j || o.goleiro || o.expulso || o.fora) continue;
+        if (o === j || o.goleiro || !o.ativo || o.fora) continue;
         const d = dist(o.corpo, cai);
         if (o.time === j.time) nosso = Math.min(nosso, d);
         else {
@@ -1434,10 +1434,17 @@ export class Cabeca {
         }
       }
       const fora = Math.max(0, Math.abs(cai.y) - LATERAL + 2);
+      // Para fora, nunca para o meio: o que passa na frente da área volta como chute.
+      const passa = p.y + u.y * longe * 0.45;
+      const fundo = limita((-(p.x + u.x * longe * 0.45) * s) / 20, 0, 1);
+      const meio = fundo * limita(1.35 - Math.abs(passa) / 15, 0, 1);
+      const cruza = Math.sign(p.y) !== Math.sign(u.y) && Math.abs(p.y) > 6 ? Math.abs(u.y) : 0;
       const x =
         limita(deles - nosso, -8, 8) * 0.12 -
         1.6 * abafa -
-        0.07 * fora +
+        0.8 * meio -
+        1.4 * cruza -
+        0.04 * fora +
         0.4 * Math.cos(a) +
         // Rebote no meio, na frente da área, volta como chute.
         (Math.abs(cai.y) > 12 ? 0.25 : 0);

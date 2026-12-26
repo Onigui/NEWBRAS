@@ -7,6 +7,8 @@ import { dist } from "./vetor";
 
 const novo = (semente: string) =>
   new Jogo3D({
+    diaNormal: true,
+    neutro: true,
     semente,
     casa: timeDeExibicao("Rubro", 80, "4-3-3"),
     fora: timeDeExibicao("Celeste", 80, "4-4-2"),
@@ -49,7 +51,9 @@ describe("partida com corpo: quem joga sabe para quem toca", () => {
     let certos = 0;
     let toques = 0;
     let fugiu = 0;
-    for (const semente of ["sentido-1", "sentido-2", "sentido-3"]) {
+    // Com poucos jogos, meia dúzia de toques muda a conta.
+    for (let k = 1; k <= 8; k++) {
+      const semente = `sentido-${k}`;
       const g = novo(semente);
       let visto = 0;
       let para = -1;

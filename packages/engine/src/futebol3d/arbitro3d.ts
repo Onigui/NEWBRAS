@@ -6,6 +6,7 @@
 import { nivel } from "./atributos3d";
 import { LATERAL, LINHA, PASSO, RAIO, TRAVE, TRAVESSAO } from "./bola";
 import { clipesDoTipo } from "./clipes";
+import type { Desempate } from "../partida/tipos";
 import { outro, type Jogador3, type Jogo3D, type Lado, type TipoDoToque } from "./jogo3d";
 import { dist, limita, rumoDe, type V2 } from "./vetor";
 
@@ -40,6 +41,25 @@ export interface Parada {
  * falta, o replay e a comemoração não gastam tempo (como nos jogos de futebol que todo mundo conhece).
  */
 export const SEGUNDOS_DO_TEMPO = 240;
+/** Cada tempo da prorrogação: 15 minutos do relógio. */
+const SEGUNDOS_DA_PRORROGACAO = 80;
+const SEGUNDOS_POR_MINUTO = SEGUNDOS_DO_TEMPO / 45;
+export type PeriodoDoJogo = 1 | 2 | 3 | 4 | 5;
+/** O minuto em que cada período começa. */
+const COMECA: Readonly<Record<PeriodoDoJogo, number>> = { 1: 0, 2: 45, 3: 90, 4: 105, 5: 120 };
+
+/** A disputa de pênaltis: uma cobrança por vez, os dois times no mesmo gol. */
+export interface DisputaDePenaltis {
+  /** Cada cobrança de cada time: entrou ou não. */
+  cobrancas: [boolean[], boolean[]];
+  /** Quem já bateu nesta volta. */
+  bateram: [Set<number>, Set<number>];
+  comeca: Lado;
+  /** Quem bate agora. */
+  batedor: number;
+  /** Quando a cobrança se resolveu (null: ainda não). */
+  resolvida: number | null;
+}
 const RAIO_LIVRE = 9.15;
 /** Quanto o lance ainda corre depois do apito, para a pessoa ver o que houve (s). */
 const DEIXA_VER: Readonly<Record<TipoDeParada, number>> = {
@@ -50,7 +70,7 @@ const DEIXA_VER: Readonly<Record<TipoDeParada, number>> = {
   falta: 2,
   indireto: 1.7,
   penalti: 2.2,
-  "bola-ao-chao": 1.2,
+  "bola-ao-chao": 2,
 };
 /** Quanto a cena da cobrança fica armada antes do apito (s). */
 const ARMADA: Readonly<Record<TipoDeParada, number>> = {
@@ -77,7 +97,7 @@ export interface Repeticao {
 export class Arbitro {
   fase: "jogo" | "parada" | "gol" | "intervalo" | "fim" = "parada";
   parada: Parada | null = null;
-  periodo: 1 | 2 = 1;
+  periodo: PeriodoDoJogo = 1;
   inicioDoPeriodo = 0;
   /** Segundos de bola rolando neste tempo. */
   relogio = 0;
@@ -104,18 +124,36 @@ export class Arbitro {
     em: Jogador3;
     cartao: "amarelo" | "vermelho" | null;
   } | null = null;
+  /** A disputa de pênaltis, se o jogo chegou nela. */
+  disputa: DisputaDePenaltis | null = null;
   private cartoes: { j: Jogador3; tipo: "amarelo" | "vermelho" }[] = [];
   private quemComecou: Lado = 0;
 
-  constructor(private readonly jogo: Jogo3D) {}
+  constructor(
+    private readonly jogo: Jogo3D,
+    private readonly desempate: Desempate = "nenhum",
+    private readonly agregado: readonly [number, number] = [0, 0],
+  ) {}
 
   get acabou(): boolean {
     return this.fase === "fim";
   }
-  /** O relógio da tela: minuto de 0 a 90 (e os acréscimos). */
+  /** Quantos segundos de bola rolando tem este tempo, sem os acréscimos. */
+  private get duracao(): number {
+    return this.periodo > 2 ? SEGUNDOS_DA_PRORROGACAO : SEGUNDOS_DO_TEMPO;
+  }
+  /** O relógio da tela: minuto de 0 a 90 (120 na prorrogação), sem passar do fim do tempo. */
   get minuto(): number {
-    const passou = Math.min(this.relogio, SEGUNDOS_DO_TEMPO + this.acrescimo);
-    return (this.periodo - 1) * 45 + (passou * 45) / SEGUNDOS_DO_TEMPO;
+    if (this.periodo === 5) return 120;
+    return COMECA[this.periodo] + Math.min(this.relogio, this.duracao) / SEGUNDOS_POR_MINUTO;
+  }
+  /** Minutos depois do tempo normal (0 antes dele). */
+  get minutoDoAcrescimo(): number {
+    return Math.max(0, Math.min(this.relogio - this.duracao, this.acrescimo)) / SEGUNDOS_POR_MINUTO;
+  }
+  /** Segundos do relógio desde o começo do período. */
+  get segundo(): number {
+    return Math.round((this.relogio * 60) / SEGUNDOS_POR_MINUTO);
   }
 
   // ---------- os tempos
@@ -126,31 +164,38 @@ export class Arbitro {
     this.novoPeriodo(1);
   }
 
-  private novoPeriodo(p: 1 | 2) {
+  private novoPeriodo(p: 1 | 2 | 3 | 4) {
     const g = this.jogo;
     this.periodo = p;
     this.inicioDoPeriodo = g.t;
     this.relogio = 0;
     this.repetir = null;
     this.acrescimo = 0;
-    if (p === 2) {
-      g.ataca = [-1, 1];
+    g.ataca = p % 2 ? [1, -1] : [-1, 1];
+    if (p > 1) {
       // O descanso devolve parte do gás, e o fôlego inteiro.
+      const curto = p === 2 ? 1 : 0.4;
       for (const j of g.jogadores) {
-        j.gas = Math.min(1, j.gas + 0.06 + 0.1 * j.base.recuperacao);
+        j.gas = Math.min(1, j.gas + curto * (0.06 + 0.1 * j.base.recuperacao));
         j.arranco = 1;
       }
     }
-    const time = p === 1 ? this.quemComecou : outro(this.quemComecou);
+    g.evento("comeco", -1, { valor: p });
+    const time = p % 2 ? this.quemComecou : outro(this.quemComecou);
     g.naMao = -1;
     this.parar("saida", time, { x: 0, y: 0 });
-    this.arrumar();
+    this.arrumar(p > 1);
   }
 
   /** Corta a cena: a bola na marca da cobrança e cada um no lugar dele. */
-  private arrumar() {
+  private arrumar(noIntervalo = false) {
     const g = this.jogo;
     const p = this.parada!;
+    if (!this.disputa) {
+      // As trocas entram com o jogo parado; se quem ia cobrar saiu, cobra outro.
+      for (const { banco } of g.times) banco.fazer(noIntervalo);
+      if (!g.jogadores[p.cobrador]!.ativo) p.cobrador = this.quemCobra(p).i;
+    }
     p.arrumada = true;
     p.desde = g.t;
     g.bola.p = { x: p.ponto.x, y: p.ponto.y, z: RAIO };
@@ -225,7 +270,8 @@ export class Arbitro {
 
   andar() {
     const g = this.jogo;
-    if (this.fase === "jogo") {
+    if (this.disputa) this.andarDisputa();
+    else if (this.fase === "jogo") {
       this.relogio += PASSO;
       this.verVantagem();
       if (g.naMao >= 0 && g.t - g.maosDesde > 8) {
@@ -239,25 +285,32 @@ export class Arbitro {
     } else if (this.fase === "parada") this.andarParada();
     else if (this.fase === "gol") {
       if (g.t - this.faseEm > 4) this.parar("saida", outro(this.timeDoGol), { x: 0, y: 0 });
-    } else if (this.fase === "intervalo" && g.t - this.faseEm > 3) this.novoPeriodo(2);
+    } else if (this.fase === "intervalo" && g.t - this.faseEm > 3) {
+      if (this.periodo === 1 || this.periodo === 3) this.novoPeriodo(this.periodo === 1 ? 2 : 4);
+      else if (this.periodo === 2 && this.desempate === "prorrogacao") this.novoPeriodo(3);
+      else this.comecarDisputa();
+    }
   }
 
   private verTempo() {
     const g = this.jogo;
     const passou = this.relogio;
-    if (passou < SEGUNDOS_DO_TEMPO) return;
+    if (passou < this.duracao) return;
     if (!this.acrescimo) {
       // Gols, cartões e faltas do tempo.
       const eventos = g.eventos.filter((e) => e.t >= this.inicioDoPeriodo);
       const quantos = (tipo: string) => eventos.filter((e) => e.tipo === tipo).length;
       this.acrescimo = limita(
-        4 + 1.8 * quantos("gol") + 1.2 * (quantos("amarelo") + quantos("vermelho")),
+        (this.periodo > 2 ? 0 : 4) +
+          1.8 * quantos("gol") +
+          1.2 * (quantos("amarelo") + quantos("vermelho") + quantos("lesao")) +
+          0.8 * quantos("substituicao"),
         5,
         26,
       );
-      g.evento("acrescimo", -1, { valor: Math.round((this.acrescimo * 45) / SEGUNDOS_DO_TEMPO) });
+      g.evento("acrescimo", -1, { valor: Math.round(this.acrescimo / SEGUNDOS_POR_MINUTO) });
     }
-    const sobra = passou - SEGUNDOS_DO_TEMPO - this.acrescimo;
+    const sobra = passou - this.duracao - this.acrescimo;
     if (sobra < 0 || this.vantagem) return;
     // Não corta um ataque no meio, mas também não espera para sempre.
     if (this.fase === "jogo" && Math.abs(g.bola.p.x) > 26 && sobra < 9) return;
@@ -268,10 +321,108 @@ export class Arbitro {
     const g = this.jogo;
     this.parada = null;
     this.vantagem = null;
-    this.fase = this.periodo === 1 ? "intervalo" : "fim";
+    const empate = g.placar[0] + this.agregado[0] === g.placar[1] + this.agregado[1];
+    const segue = this.periodo % 2 === 1 || (this.desempate !== "nenhum" && empate);
+    this.fase = segue ? "intervalo" : "fim";
     this.faseEm = g.t;
-    g.evento(this.periodo === 1 ? "intervalo" : "fim", -1);
+    if (this.periodo === 2 && segue) g.evento("fim-do-tempo-normal", -1);
+    else if (this.periodo !== 4 || !segue) g.evento(segue ? "intervalo" : "fim", -1);
     for (const j of g.jogadores) j.intencao = null;
+  }
+
+  // ---------- a disputa de pênaltis
+
+  /** Os dois times batem no mesmo gol, um de cada vez; os outros esperam no meio do campo. */
+  private comecarDisputa() {
+    const g = this.jogo;
+    this.periodo = 5;
+    this.relogio = 0;
+    this.acrescimo = 0;
+    this.disputa = {
+      cobrancas: [[], []],
+      bateram: [new Set(), new Set()],
+      comeca: g.rng.chance(0.5) ? 1 : 0,
+      batedor: -1,
+      resolvida: null,
+    };
+    g.evento("disputa-de-penaltis", -1);
+    this.proximaCobranca();
+  }
+
+  private proximaCobranca() {
+    const g = this.jogo;
+    const d = this.disputa!;
+    const n = d.cobrancas[0].length + d.cobrancas[1].length;
+    const time = n % 2 ? outro(d.comeca) : d.comeca;
+    d.resolvida = null;
+    this.penalti = null;
+    this.repetir = null;
+    g.ataca = time === 0 ? [1, -1] : [-1, 1];
+    g.naMao = -1;
+    this.parar("penalti", time, { x: LINHA - 11, y: 0 });
+    this.repetir = null;
+    d.batedor = this.parada!.cobrador;
+    this.arrumar();
+  }
+
+  /** Já tem dono: ninguém alcança mais (cinco para cada um, e depois uma a uma). */
+  private acabouADisputa(): boolean {
+    const [a, b] = this.disputa!.cobrancas;
+    const fez = (l: boolean[]) => l.filter(Boolean).length;
+    const falta = (l: boolean[]) => Math.max(0, 5 - l.length);
+    if (a.length >= 5 && b.length >= 5) return a.length === b.length && fez(a) !== fez(b);
+    return fez(a) > fez(b) + falta(b) || fez(b) > fez(a) + falta(a);
+  }
+
+  private andarDisputa() {
+    const g = this.jogo;
+    const d = this.disputa!;
+    if (this.fase === "parada") return this.andarParada();
+    if (d.resolvida !== null) {
+      if (g.t - d.resolvida < 2.4) return;
+      if (!this.acabouADisputa()) return this.proximaCobranca();
+      this.fase = "fim";
+      this.faseEm = g.t;
+      g.evento("fim", -1);
+      return;
+    }
+    const parou = Math.hypot(g.bola.v.x, g.bola.v.y) < 0.6;
+    if (g.naMao >= 0 || g.t - this.faseEm > 4 || (parou && g.t - this.faseEm > 0.6))
+      this.resolverCobranca(false);
+  }
+
+  private resolverCobranca(entrou: boolean) {
+    const g = this.jogo;
+    const d = this.disputa!;
+    if (d.resolvida !== null) return;
+    const j = g.jogadores[d.batedor]!;
+    d.resolvida = g.t;
+    d.cobrancas[j.time].push(entrou);
+    d.bateram[j.time].add(j.i);
+    // Todos já bateram: a fila recomeça.
+    if (d.bateram[j.time].size >= g.doTime(j.time).length) d.bateram[j.time].clear();
+    this.timeDoGol = entrou ? j.time : outro(j.time);
+    this.autorDoGol = entrou ? j.i : (g.goleiroDe(outro(j.time))?.i ?? -1);
+    this.fase = "gol";
+    this.faseEm = g.t;
+    g.evento("penalti-da-disputa", j.i, { valor: entrou ? 1 : 0 });
+    for (const o of g.jogadores) o.intencao = null;
+  }
+
+  /** Na disputa, só o goleiro joga depois da batida; os outros olham. */
+  assiste(j: Jogador3): boolean {
+    const d = this.disputa;
+    return !!d && !(j.goleiro && j.time !== this.jogo.jogadores[d.batedor]?.time);
+  }
+
+  /** Lesão sem falta: bola ao chão para quem estava com ela. */
+  pararPorLesao() {
+    const g = this.jogo;
+    if (this.fase !== "jogo") return;
+    const ponto = this.noCampo(g.bola.p);
+    const time = g.posse;
+    const naArea = g.naAreaDe(outro(time), ponto);
+    this.parar("bola-ao-chao", naArea ? outro(time) : time, ponto);
   }
 
   // ---------- o jogo para
@@ -343,6 +494,7 @@ export class Arbitro {
     const time = g.doTime(p.time);
     const linha = time.filter((j) => !j.goleiro);
     const goleiro = time.find((j) => j.goleiro);
+    if (this.disputa) return this.quemBateAgora(p.time);
     if (!linha.length) return time[0]!;
     if (p.tipo === "meta" && goleiro) return goleiro;
     if (p.tipo === "bola-ao-chao" && goleiro && g.naAreaDe(p.time, p.ponto)) return goleiro;
@@ -361,6 +513,20 @@ export class Arbitro {
     if (p.tipo === "falta" && aoGol < 33)
       return melhor(cobradores?.faltas, (j) => j.notas.longe * 0.7 + j.notas.cruzamento * 0.3);
     return linha.reduce((a, b) => (dist(b.corpo, p.ponto) < dist(a.corpo, p.ponto) ? b : a));
+  }
+
+  /** A fila da disputa: primeiro os escolhidos do técnico, depois quem bate melhor. */
+  private quemBateAgora(time: Lado): Jogador3 {
+    const g = this.jogo;
+    const ordem = g.times[time].dados.cobradores?.penaltis ?? [];
+    const vez = (j: Jogador3) => {
+      const k = ordem.indexOf(j.id);
+      return k >= 0 ? 100 - k : (j.goleiro ? -10 : 0) + j.notas.chute * 0.6 + j.notas.frieza * 0.4;
+    };
+    return g
+      .doTime(time)
+      .filter((j) => !this.disputa!.bateram[time].has(j.i))
+      .reduce((a, b) => (vez(b) > vez(a) ? b : a));
   }
 
   /** Quem sobe para a área, quem marca quem e quem forma a barreira. */
@@ -610,7 +776,7 @@ export class Arbitro {
   irregular(j: Jogador3, daquiA = 0): boolean {
     const g = this.jogo;
     const p = this.parada;
-    if (!p || j.i === p.cobrador || j.expulso || j.fora) return false;
+    if (!p || j.i === p.cobrador || !j.ativo || j.fora) return false;
     // `daquiA`: conta para onde ele ainda está indo (parar leva um passo).
     const c = { x: j.corpo.x + j.corpo.vx * daquiA, y: j.corpo.y + j.corpo.vy * daquiA };
     if (!j.goleiro && Math.abs(c.x) > LINHA && Math.abs(c.y) < 5) return true;
@@ -638,6 +804,15 @@ export class Arbitro {
     if (!p) return null;
     if (j.i === p.cobrador) return this.partida(p);
     const ataca = j.time === p.time;
+    if (this.disputa && !(j.goleiro && !ataca)) {
+      // Abraçados na linha do meio; o goleiro de quem bate espera ao lado da área.
+      if (j.goleiro) return { x: LINHA - 17.5, y: -24 };
+      const k = g
+        .doTime(j.time)
+        .filter((o) => !o.goleiro)
+        .indexOf(j);
+      return { x: 0.4, y: (j.time ? 1 : -1) * (2.2 + k * 0.95) };
+    }
     if (p.tipo === "saida") {
       const v = j.vaga;
       const q = { x: Math.min(v.x * 0.5, 51.4) - 52.5, y: (v.y - 34) * 0.92 };
@@ -706,11 +881,7 @@ export class Arbitro {
     }
     if (p.apito === null) {
       // Terminou o tempo com o jogo parado: só o pênalti ainda é cobrado.
-      if (
-        p.tipo !== "penalti" &&
-        this.acrescimo &&
-        this.relogio >= SEGUNDOS_DO_TEMPO + this.acrescimo
-      )
+      if (p.tipo !== "penalti" && this.acrescimo && this.relogio >= this.duracao + this.acrescimo)
         return this.encerrar();
       if (!chegou || passou < ARMADA[p.tipo]) return;
       // Todo mundo já está no lugar; se alguém escapou, ele espera um pouco.
@@ -759,7 +930,8 @@ export class Arbitro {
       c.irPara({ x: c.x * 0.5, y: Math.min(LATERAL - 1, c.y + 6) }, 0.28);
       return;
     }
-    const p = this.parada!;
+    const p = this.parada;
+    if (!p) return c.parar(g.bola.p);
     if (!p.arrumada) {
       // O apito acabou de soar: quem vinha correndo diminui e olha o lance.
       if (c.velocidade > 1.6)
@@ -867,6 +1039,7 @@ export class Arbitro {
     const g = this.jogo;
     if (this.fase === "parada") return this.parada!.cobrador === j.i && this.parada!.apito !== null;
     if (this.fase !== "jogo") return false;
+    if (this.disputa) return j.goleiro && j.i !== this.disputa.batedor;
     if (this.cobrou === j.i && g.ultimo === j.i && tipo !== "bloqueio") {
       g.evento("dois-toques", j.i);
       this.parar("indireto", outro(j.time), this.noCampo(g.bola.p));
@@ -964,6 +1137,10 @@ export class Arbitro {
     const { p } = g.bola;
     const foraX = Math.abs(p.x) > LINHA + RAIO;
     if (!foraX && Math.abs(p.y) <= LATERAL + RAIO) return;
+    if (this.disputa) {
+      const dentro = foraX && p.x > 0 && Math.abs(p.y) < TRAVE && p.z < TRAVESSAO;
+      return this.resolverCobranca(dentro);
+    }
     const quem = g.jogadores[g.ultimo];
     const time: Lado = quem?.time ?? 0;
     if (!foraX) {
@@ -1035,10 +1212,13 @@ export class Arbitro {
   /** A perna acertou o adversário (ou foi um tranco por trás). Ele espera a vantagem ou apita. */
   falta(de: Jogador3, em: Jogador3, jeito: { carrinho: boolean; porTras: boolean }) {
     const g = this.jogo;
-    if (this.fase !== "jogo" || this.vantagem) return;
+    if (this.fase !== "jogo" || this.vantagem || this.disputa) return;
     const r = g.rng;
     const ponto = this.noCampo(em.corpo);
     g.evento("falta", de.i, { outro: em.i, x: ponto.x, y: ponto.y });
+    // A pancada machuca mais quem já tem risco.
+    const pancada = 0.012 * (1 + (jeito.carrinho ? 1.5 : 0) + (jeito.porTras ? 0.5 : 0));
+    if (g.rngDoCorpo.chance(pancada * Math.sqrt(em.dados.risco ?? 1))) g.lesionar(em);
     const Q = g.q(em.time, em.corpo);
     const atras = g
       .doTime(de.time)
@@ -1059,7 +1239,8 @@ export class Arbitro {
       cartao = !jeito.porTras && this.jogo.naAreaDe(de.time, ponto) ? "amarelo" : "vermelho";
     else if (jeito.carrinho && jeito.porTras && r.chance(0.03 + 0.05 * de.notas.agressividade))
       cartao = "vermelho";
-    else if (r.chance(gravidade)) cartao = "amarelo";
+    // O grito de acalmar segura a mão de todo mundo.
+    else if (r.chance(gravidade * (g.times[de.time].grito?.faltas ?? 1))) cartao = "amarelo";
     this.vantagem = { ate: g.t + 0.9, ponto, de, em, cartao };
   }
 
@@ -1089,6 +1270,23 @@ export class Arbitro {
     } else this.parar("falta", v.em.time, v.ponto);
   }
 
+  /** O goleiro foi expulso: sai alguém da linha para o reserva entrar, ou um da linha vai para o gol. */
+  private semGoleiro(expulso: Jogador3) {
+    const g = this.jogo;
+    const { banco } = g.times[expulso.time];
+    const linha = g.doTime(expulso.time);
+    const reserva = banco.reservas.find((r) => r.posicao === "G");
+    const troca = !!reserva && banco.restantes > 0;
+    const sai = linha.reduce((a, b) =>
+      (troca ? b.forca + b.gas * 10 < a.forca + a.gas * 10 : b.notas.chute < a.notas.chute) ? b : a,
+    );
+    sai.goleiro = true;
+    sai.vaga = expulso.vaga;
+    sai.comp = expulso.comp;
+    sai.papel = expulso.papel;
+    if (reserva && troca) banco.pedir(sai.id, reserva.id);
+  }
+
   private aplicarCartoes() {
     const g = this.jogo;
     for (const { j, tipo } of this.cartoes.splice(0)) {
@@ -1099,13 +1297,10 @@ export class Arbitro {
       }
       if (tipo === "vermelho" || j.amarelos > 1) {
         j.expulso = true;
+        j.ativo = false;
+        j.saiu = this.minuto;
         g.evento("vermelho", j.i);
-        if (!j.goleiro) continue;
-        // Sem goleiro, alguém da linha vai para o gol (as trocas entram numa etapa seguinte).
-        const novo = g.doTime(j.time).reduce((a, b) => (b.notas.chute < a.notas.chute ? b : a));
-        novo.goleiro = true;
-        novo.vaga = j.vaga;
-        novo.comp = j.comp;
+        if (j.goleiro) this.semGoleiro(j);
       }
     }
   }

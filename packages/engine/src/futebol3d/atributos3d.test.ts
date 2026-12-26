@@ -8,6 +8,8 @@ import { dist } from "./vetor";
 
 const novo = (semente: string) =>
   new Jogo3D({
+    diaNormal: true,
+    neutro: true,
     semente,
     casa: timeDeExibicao("Rubro", 80, "4-3-3"),
     fora: timeDeExibicao("Celeste", 80, "4-4-2"),
@@ -171,6 +173,8 @@ describe("partida com corpo: os atributos valem", () => {
     const conta = { craque: { recebe: 0, dribla: 0 }, outros: { recebe: 0, dribla: 0 } };
     for (let k = 0; k < 4; k++) {
       const g = new Jogo3D({
+        diaNormal: true,
+        neutro: true,
         semente: `craque-${k}`,
         casa: timeDeExibicao("Rubro", 78, "4-3-3", undefined, 11),
         fora: timeDeExibicao("Celeste", 78, "4-4-2", undefined, 11),

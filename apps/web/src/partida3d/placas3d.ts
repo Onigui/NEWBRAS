@@ -1,0 +1,105 @@
+/** As placas que aparecem por cima do campo: o que aconteceu, em uma linha, e some sozinho. */
+import { rotuloMinuto, type Evento, type LadoCampo } from "@newbras/engine";
+import { t } from "@newbras/textos";
+
+export type TipoDePlaca = "gol" | "amarelo" | "vermelho" | "troca" | "lesao" | "aviso";
+
+export interface Placa {
+  n: number;
+  tipo: TipoDePlaca;
+  lado: LadoCampo | null;
+  titulo: string;
+  texto?: string;
+  /** Segundos na tela. */
+  dura: number;
+}
+
+/** A placa do lance (null: o lance já se explica no campo). */
+export function placaDoLance(
+  e: Evento,
+  nome: (id: string | undefined) => string,
+  time: Record<LadoCampo, string>,
+): Omit<Placa, "n"> | null {
+  const lado = e.time ?? null;
+  const jogador = nome(e.jogador);
+  const outro = nome(e.outro);
+  switch (e.tipo) {
+    case "gol":
+      return {
+        tipo: "gol",
+        lado,
+        titulo: e.penalti ? t("Gol de pênalti") : t("Gol"),
+        texto: outro
+          ? t("{nome}, {minuto}. Passe de {outro}", {
+              nome: jogador,
+              minuto: rotuloMinuto(e),
+              outro,
+            })
+          : t("{nome}, {minuto}", { nome: jogador, minuto: rotuloMinuto(e) }),
+        dura: 6,
+      };
+    case "gol-contra":
+      return {
+        tipo: "gol",
+        lado,
+        titulo: t("Gol contra"),
+        texto: t("{nome}, {minuto}", { nome: jogador, minuto: rotuloMinuto(e) }),
+        dura: 6,
+      };
+    case "cartao-amarelo":
+      return { tipo: "amarelo", lado, titulo: t("Cartão amarelo"), texto: jogador, dura: 4 };
+    case "cartao-vermelho":
+      return { tipo: "vermelho", lado, titulo: t("Expulso"), texto: jogador, dura: 5 };
+    case "substituicao":
+      return {
+        tipo: "troca",
+        lado,
+        titulo: t("Entra {nome}", { nome: outro }),
+        texto: t("Sai {nome}", { nome: jogador }),
+        dura: 4.5,
+      };
+    case "lesao":
+      return { tipo: "lesao", lado, titulo: t("Machucado"), texto: jogador, dura: 4 };
+    case "penalti":
+      return {
+        tipo: "aviso",
+        lado,
+        titulo: t("Pênalti"),
+        texto: lado ? t("Para o {time}", { time: time[lado] }) : "",
+        dura: 4,
+      };
+    case "penalti-perdido":
+      return { tipo: "aviso", lado, titulo: t("Perdeu o pênalti"), texto: jogador, dura: 4 };
+    case "impedimento":
+      return { tipo: "aviso", lado, titulo: t("Impedimento"), texto: jogador, dura: 3 };
+    case "falta":
+      return {
+        tipo: "aviso",
+        lado,
+        titulo: e.vantagem ? t("Falta, com vantagem") : t("Falta"),
+        texto: t("{nome} em {outro}", { nome: jogador, outro }),
+        dura: 2.6,
+      };
+    case "acrescimo":
+      return {
+        tipo: "aviso",
+        lado: null,
+        titulo: t("Mais {n} de acréscimo", { n: e.valor ?? 0 }),
+        dura: 4,
+      };
+    case "mudanca-tatica":
+      return lado && e.detalhe
+        ? { tipo: "aviso", lado, titulo: time[lado], texto: t(e.detalhe), dura: 4.5 }
+        : null;
+    case "disputa-penaltis":
+      return {
+        tipo: "aviso",
+        lado,
+        titulo: e.valor ? t("Converteu") : t("Perdeu o pênalti"),
+        texto: jogador,
+        dura: 2.4,
+      };
+    default:
+      return null;
+  }
+}
