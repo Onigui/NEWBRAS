@@ -21,6 +21,8 @@ export interface InstrucoesIndividuais {
   pressao?: Nivel;
   /** Bote: cuidadoso, normal, duro. */
   bote?: Nivel;
+  /** Jogadas de efeito (bicicleta, voleio, peixinho): evitar (-1), normal, à vontade (1). */
+  efeito?: Nivel;
   /** Voltar para marcar: false = fica na frente esperando o contra-ataque. */
   voltar?: boolean;
 }
@@ -34,6 +36,7 @@ export const CHAVES_INDIVIDUAIS: readonly ChaveIndividual[] = [
   "avanco",
   "pressao",
   "bote",
+  "efeito",
   "voltar",
 ];
 export const MAXIMO_DE_INDIVIDUAIS = 3;

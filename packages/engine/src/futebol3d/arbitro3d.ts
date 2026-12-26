@@ -3,6 +3,7 @@
  * impedido na hora do passe, se a perna acertou o adversário. Com o jogo parado, manda cada um para
  * o lugar que a regra permite, espera a distância ser respeitada e apita a cobrança.
  */
+import { nivel } from "./atributos3d";
 import { LATERAL, LINHA, PASSO, RAIO, TRAVE, TRAVESSAO } from "./bola";
 import { clipesDoTipo } from "./clipes";
 import { outro, type Jogador3, type Jogo3D, type Lado, type TipoDoToque } from "./jogo3d";
@@ -28,6 +29,8 @@ export interface Parada {
   /** Escanteio e falta para cruzar: quem sobe, em que lugar, e quem marca quem. */
   naArea: Map<number, V2>;
   marcam: Map<number, number>;
+  /** Para onde cada um arranca quando ele vai bater, para sair da marcação. */
+  corre: Map<number, V2>;
   /** Quem vem buscar a cobrança curta (-1: ninguém). */
   curto: number;
 }
@@ -83,6 +86,8 @@ export class Arbitro {
   repetir: Repeticao | null = null;
   /** Quem cobrou e ainda não pode tocar de novo (outro precisa tocar antes). */
   cobrou = -1;
+  /** O pênalti que acabou de ser batido, e o que o goleiro adivinhou. */
+  penalti: { em: number; time: Lado; palpite: "certo" | "errado" | "meio" } | null = null;
   autorDoGol = -1;
   /** O time que fez o último gol. */
   timeDoGol: Lado = 0;
@@ -128,7 +133,14 @@ export class Arbitro {
     this.relogio = 0;
     this.repetir = null;
     this.acrescimo = 0;
-    if (p === 2) g.ataca = [-1, 1];
+    if (p === 2) {
+      g.ataca = [-1, 1];
+      // O descanso devolve parte do gás, e o fôlego inteiro.
+      for (const j of g.jogadores) {
+        j.gas = Math.min(1, j.gas + 0.06 + 0.1 * j.base.recuperacao);
+        j.arranco = 1;
+      }
+    }
     const time = p === 1 ? this.quemComecou : outro(this.quemComecou);
     g.naMao = -1;
     this.parar("saida", time, { x: 0, y: 0 });
@@ -292,6 +304,7 @@ export class Arbitro {
       apito: null,
       barreira: [],
       naArea: new Map(),
+      corre: new Map(),
       curto: -1,
       marcam: new Map(),
     };
@@ -418,9 +431,33 @@ export class Arbitro {
     const sobem = daLinha.sort((a, b) => alto(b) - alto(a));
     const quantos = lateral ? Math.min(ataque.naArea, 4) : ataque.naArea;
     const cabeceiam = sobem.slice(0, quantos);
+    // Nunca é igual: quem fica em qual lugar muda, e na hora da batida cada um arranca para um canto.
+    const { rng } = g;
+    const vagas = lugares.slice(0, Math.max(4, quantos));
+    for (let k = vagas.length - 1; k > 0; k--) {
+      const i = Math.floor(rng.float(0, k + 1));
+      [vagas[k], vagas[i]] = [vagas[i]!, vagas[k]!];
+    }
     cabeceiam.forEach((j, k) => {
-      const l = lugares[k]!;
-      p.naArea.set(j.i, g.q(p.time, { x: l.x - recuo, y: l.y }));
+      const l = vagas[k]!;
+      const x = Math.min(48.5, l.x + rng.float(-1.3, 1.3)) - recuo;
+      const y = l.y + rng.float(-1.4, 1.4);
+      p.naArea.set(j.i, g.q(p.time, { x, y }));
+      // Ataca a primeira trave, foge para a segunda, volta para a marca do pênalti ou fica.
+      const vai = rng.pick([
+        { x: 48.2, y: perto * 4 },
+        { x: 47.4, y: -perto * 5.5 },
+        { x: 42.5, y: perto * 0.5 },
+        { x: 46.5, y: 0 },
+        { x, y },
+      ]);
+      const alvo = {
+        x: Math.min(49, vai.x + rng.float(-1, 1)) - recuo * 0.5,
+        y: vai.y + rng.float(-1, 1),
+      };
+      const n = Math.hypot(alvo.x - x, alvo.y - y) || 1;
+      const anda = Math.min(n, 6.5) / n;
+      p.corre.set(j.i, g.q(p.time, { x: x + (alvo.x - x) * anda, y: y + (alvo.y - y) * anda }));
     });
     // Mais dois na entrada da área, para a sobra; os outros guardam o contra-ataque.
     let resto = sobem.slice(quantos).sort((a, b) => b.notas.longe - a.notas.longe);
@@ -634,7 +671,7 @@ export class Arbitro {
         y: m.y + ((gol.y - m.y) / d) * 0.75,
       });
     }
-    const l = p.naArea.get(j.i);
+    const l = (p.apito !== null && p.corre.get(j.i)) || p.naArea.get(j.i);
     if (l) return this.respeitar(j, l);
     let base = g.cabeca.lugarTatico(j, ataca ? "ataque" : "defesa", p.ponto);
     if (p.tipo === "lateral") {
@@ -738,23 +775,39 @@ export class Arbitro {
     }
     // Refaz a conta do lugar umas dez vezes por segundo (cada um na sua hora).
     if ((g.passo + j.i) % 10 !== 0) return;
+    if (
+      j.time === p.time &&
+      !j.goleiro &&
+      j.i !== p.cobrador &&
+      !p.naArea.has(j.i) &&
+      (p.tipo === "falta" || p.tipo === "indireto" || p.tipo === "lateral")
+    ) {
+      // Quem pode receber não espera parado: sai da marcação e pede a bola.
+      const q = this.respeitar(j, g.cabeca.pedirACobranca(j, p));
+      const falta = dist(c, q);
+      if (falta < 0.6) c.parar(g.bola.p);
+      else c.irPara(q, limita(0.22 + falta * 0.07, 0.25, 0.8), g.bola.p);
+      return;
+    }
     const l = this.lugar(j);
     if (!l) return c.parar(g.bola.p);
     const d = dist(c, l);
     const irregular = this.irregular(j);
     // Apitou: quem já está no lugar espera a bola sair, sem ir chegando.
-    if (d < 0.35 || (p.apito !== null && !irregular && (d < 4 || j.time !== p.time)))
+    const arranca = p.apito !== null && (p.corre.has(j.i) || p.marcam.has(j.i));
+    if (d < 0.35 || (p.apito !== null && !irregular && !arranca && (d < 4 || j.time !== p.time)))
       return c.parar(g.bola.p);
     // Longe, corre; perto, anda e se ajeita. Quem está em lugar proibido sai logo.
     const cobra = j.i === p.cobrador;
     const armado = p.naArea.has(j.i) || p.barreira.includes(j.i) || p.marcam.has(j.i);
-    const rapidez = irregular
-      ? 0.85
-      : cobra
-        ? d > 6
-          ? 0.72
-          : 0.36
-        : (d > 14 ? 0.7 : d > 5 ? 0.5 : 0.24) + (armado ? 0.16 : 0);
+    const rapidez =
+      irregular || arranca
+        ? 0.85
+        : cobra
+          ? d > 6
+            ? 0.72
+            : 0.36
+          : (d > 14 ? 0.7 : d > 5 ? 0.5 : 0.24) + (armado ? 0.16 : 0);
     c.irPara(this.contornar(j, l), rapidez, d > 5 ? null : g.bola.p);
   }
 
@@ -839,6 +892,27 @@ export class Arbitro {
     y: limita(p.y, -LATERAL + 0.6, LATERAL - 0.6),
   });
 
+  /**
+   * O goleiro não espera para ver: escolhe o lado na hora da batida. Quem tem reflexo (e quem é pegador
+   * de pênalti) lê melhor o corpo do batedor; o batedor frio esconde o canto.
+   */
+  private adivinhar(j: Jogador3) {
+    const g = this.jogo;
+    const gol = g.goleiroDe(outro(j.time));
+    if (!gol) return;
+    const certo = limita(
+      0.34 +
+        0.2 * gol.notas.reflexo +
+        0.05 * nivel(gol, "pegadorDePenalti") -
+        0.16 * j.notas.frieza,
+      0.15,
+      0.75,
+    );
+    const x = g.rng.float(0, 1);
+    const palpite = x < certo ? "certo" : x > 0.93 ? "meio" : "errado";
+    this.penalti = { em: g.t, time: j.time, palpite };
+  }
+
   /** Depois de cada toque: a cobrança vale, quem está impedido agora, e se o gol direto conta. */
   aoTocar(j: Jogador3, tipo: TipoDoToque) {
     const g = this.jogo;
@@ -853,6 +927,7 @@ export class Arbitro {
         p.tipo === "lateral" || p.tipo === "indireto" || p.tipo === "bola-ao-chao";
       g.posse = j.time;
       g.evento("cobranca", j.i);
+      if (p.tipo === "penalti") this.adivinhar(j);
     } else if (this.cobrou !== j.i) {
       this.cobrou = -1;
       this.semGolDireto = false;

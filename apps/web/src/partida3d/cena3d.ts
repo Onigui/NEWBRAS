@@ -126,6 +126,8 @@ export class Cena3D {
   private readonly sol = new THREE.DirectionalLight("#ffe3bb", 3.1);
   private readonly bola = fazerBola();
   private readonly redes: Rede[];
+  /** A arquibancada do lado da câmera da TV: some quando a câmera está atrás dela. */
+  private readonly perto: THREE.Group;
   private bonecos: (Jogador3D | null)[] = [];
   private quem: (string | null)[] = [];
   private interprete: Interprete | null = null;
@@ -181,11 +183,13 @@ export class Cena3D {
     sol.shadow.normalBias = 0.03;
     sol.shadow.bias = -0.0004;
     this.cena.add(sol, sol.target, this.bola);
-    this.redes = montarEstadio(this.cena, {
+    const estadio = montarEstadio(this.cena, {
       mandante: cores.casa,
       visitante: cores.fora,
       densidade: leve ? 0.55 : 1,
     });
+    this.redes = estadio.redes;
+    this.perto = estadio.perto;
     this.camera.up.set(0, 0, 1);
     this.aplicarQualidade();
     void aquecer3D().then((m) => (this.corpos = m));
@@ -362,6 +366,7 @@ export class Cena3D {
     const festa = q.festa ? 1 : q.perigo ? 0.4 : 0.16;
     vida.festa.value += (festa - vida.festa.value) * (1 - Math.exp(-dt * 3));
     this.enquadrar(q, noMotor ?? [q.bola.x + 52.5, q.bola.y + 34], dt);
+    this.perto.visible = this.camera.position.y > -36.5;
     this.r.render(this.cena, this.camera);
     this.medir(dt);
   }

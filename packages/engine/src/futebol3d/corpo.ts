@@ -24,6 +24,8 @@ export interface Fisico {
   maxima: number;
   /** Agilidade de 0 a 1: curvas, arranque e quanto ele se ajeita para o toque. */
   agil: number;
+  /** Os primeiros metros, de 0 a 1. */
+  arranque?: number;
   altura: number;
 }
 
@@ -68,6 +70,8 @@ export interface JeitoDeTocar {
   /** Direção em que a bola sai naturalmente (rad), se o clipe tem uma. */
   saida: number | null;
   folga: number;
+  /** Quanto o salto passa do gesto (m), para alcançar a bola mais em cima. */
+  salto?: number;
 }
 
 export interface PedidoDeToque {
@@ -85,6 +89,8 @@ export interface PedidoDeToque {
   filtro?: (c: Clipe) => boolean;
   /** Diferença de altura aceita (m). */
   altura?: number;
+  /** Até que altura ele alcança saltando (m): o corpo sobe a diferença. */
+  alcancaAte?: number;
 }
 
 export class Corpo {
@@ -105,6 +111,8 @@ export class Corpo {
   /** Ajuste que falta para o toque. */
   private ajuste: V2 = { x: 0, y: 0 };
   private ateOToque = 0;
+  /** Quanto o salto deste gesto sobe além do normal (m). */
+  private salto = 0;
   /** O que ele quer: velocidade e para onde olhar. */
   quer: V2 = { x: 0, y: 0 };
   olhar: number | null = null;
@@ -196,6 +204,7 @@ export class Corpo {
     this.duracaoDaFusao = fusao;
     this.ajuste = { x: 0, y: 0 };
     this.ateOToque = 0;
+    this.salto = 0;
     this.deitado = null;
   }
 
@@ -218,6 +227,7 @@ export class Corpo {
       ritmos = [1],
       filtro,
       altura = 0.3,
+      alcancaAte = 0,
     } = pedido;
     let melhor: JeitoDeTocar | null = null;
     const v = this.velocidade;
@@ -239,8 +249,14 @@ export class Corpo {
       for (const taxa of ritmos) {
         const tempo = toque.quadro / 100 / taxa;
         const b = bola.prever(tempo);
-        const dz = Math.abs(b.z - toque.z);
-        if (dz > altura) continue;
+        let dz = Math.abs(b.z - toque.z);
+        let salto = 0;
+        if (alcancaAte) {
+          // Saltando, ele leva a testa até a bola: mais alto do que o gesto, até onde alcança.
+          if (b.z > alcancaAte || b.z < toque.z - 0.22) continue;
+          salto = Math.max(-0.05, b.z - toque.z);
+          dz = Math.abs(b.z - toque.z - salto);
+        } else if (dz > altura) continue;
         const ajuste = { x: b.x - this.x - g.x, y: b.y - this.y - g.y };
         const folga = Math.hypot(ajuste.x, ajuste.y);
         const limite = alcance * limita(tempo / 0.16, 0.35, 1.4) * (0.75 + 0.5 * this.fisico.agil);
@@ -267,7 +283,7 @@ export class Corpo {
         if (c.esticado) custo += 0.7;
         custo += tempo * 0.35;
         if (!melhor || custo < melhor.custo)
-          melhor = { clipe: c, rumo, escala, taxa, ajuste, tempo, custo, saida, folga };
+          melhor = { clipe: c, rumo, escala, taxa, ajuste, tempo, custo, saida, folga, salto };
       }
     }
     return melhor;
@@ -279,6 +295,7 @@ export class Corpo {
     this.tocaEm = j.clipe.toque!.quadro;
     this.ajuste = { ...j.ajuste };
     this.ateOToque = j.tempo;
+    this.salto = j.salto ?? 0;
   }
 
   /** Faz um movimento sem bola (comemorar, cair, levantar). */
@@ -305,7 +322,7 @@ export class Corpo {
     const frente = this.frente;
     const querV = Math.hypot(this.quer.x, this.quer.y);
     // Ninguém chega à velocidade máxima em dois passos.
-    const teto = v + 1.9 + 1.5 * this.fisico.agil;
+    const teto = v + 0.75 + 1.75 * (this.fisico.arranque ?? this.fisico.agil);
     const freio = v > 2.5 && querV > teto ? teto / querV : 1;
     const quer = { x: this.quer.x * freio, y: this.quer.y * freio };
     const olhar = this.olhar ?? (querV > 0.4 ? rumoDe(this.quer.x, this.quer.y) : frente);
@@ -407,6 +424,7 @@ export class Corpo {
       }
     }
     amostrar(c, f1, this.pose);
+    if (this.salto) this.pose[2]! += this.salto * this.noAr(f1);
     if (this.fundir > 0) {
       this.fundir = Math.max(0, this.fundir - h / this.duracaoDaFusao);
       if (this.fundir > 0) {
@@ -419,12 +437,18 @@ export class Corpo {
     return toque;
   }
 
+  /** A curva do salto: sobe até o toque e cai (0 no chão, 1 no ponto mais alto). */
+  private noAr(f: number): number {
+    const t = this.clipe.toque?.quadro ?? 0;
+    if (f <= t) return Math.max(0, 1 - ((t - f) / Math.min(t, 26)) ** 2);
+    return Math.max(0, 1 - ((f - t) / Math.max(6, Math.min(this.clipe.fim - t, 24))) ** 2);
+  }
+
   /** Depois do toque, com o pé já voltando ao chão, ele não espera o resto do gesto para correr. */
   private jaTocou(f: number): boolean {
     const c = this.acao;
     if (!c?.toque || c.deita || this.tocaEm >= 0) return false;
-    const resto =
-      c.tipo === "conducao" ? 8 : c.tipo === "dominio" ? 12 : c.tipo === "passe" ? 20 : 999;
+    const resto = { conducao: 8, dominio: 12, bote: 14, passe: 20 }[c.tipo as "passe"] ?? 999;
     if (f < c.toque.quadro + resto) return false;
     const s = gira(c.vx1 * this.escala, c.vy1 * this.escala, this.rumo);
     return Math.hypot(s.x - this.quer.x, s.y - this.quer.y) > 1.2;
@@ -501,7 +525,9 @@ export class Corpo {
     const n = Math.hypot(dx, dy);
     const aFavor = (this.vx * dx + this.vy * dy) / n;
     const vmax = this.fisico.maxima;
-    const atraso = Math.max(0, (vmax - aFavor) / vmax) * (0.62 - 0.25 * this.fisico.agil);
+    const atraso =
+      Math.max(0, (vmax - aFavor) / vmax) *
+      (0.8 - 0.34 * (this.fisico.arranque ?? this.fisico.agil));
     return d / vmax + atraso;
   }
 
@@ -511,7 +537,21 @@ export class Corpo {
     if (!toque) return null;
     const q = toque.quadro * POR_QUADRO;
     const g = gira(toque.x - this.clipe.poses[q]!, toque.y - this.clipe.poses[q + 1]!, this.rumo);
-    return { x: this.x + g.x, y: this.y + g.y, z: toque.z };
+    return { x: this.x + g.x, y: this.y + g.y, z: toque.z + this.salto };
+  }
+
+  /** Onde o toque deste gesto vai acontecer, contando o caminho que o corpo ainda faz sozinho. */
+  ondeTocara(): V3 | null {
+    const { toque, poses } = this.clipe;
+    if (!toque || this.tocaEm < 0) return null;
+    const q = toque.quadro * POR_QUADRO;
+    const f = Math.min(this.clipe.fim, Math.floor(this.quadro)) * POR_QUADRO;
+    const g = gira(
+      (poses[q]! - poses[f]!) * this.escala + toque.x - poses[q]!,
+      (poses[q + 1]! - poses[f + 1]!) * this.escala + toque.y - poses[q + 1]!,
+      this.rumo,
+    );
+    return { x: this.x + g.x, y: this.y + g.y, z: toque.z + this.salto };
   }
 
   direcao(): V2 {

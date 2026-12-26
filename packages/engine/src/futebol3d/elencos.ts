@@ -28,11 +28,15 @@ export function timeDeExibicao(
   forca: number,
   formacao: Formacao = "4-4-2",
   tatica?: Tatica,
+  /** Quem do elenco é o craque (o índice): bem acima dos outros. Sem ele, todos têm a mesma força. */
+  craque?: number,
 ): TimePartida {
   const jogadores = ELENCO.map(([posicao, lado], i): JogadorPartida => {
     const id = `${nome}-${i}`;
-    const atributos = gerarAtributos({ semente: id, posicao, forca });
-    return { id, nome: `${nome} ${i + 1}`, posicao, lado, forca, atributos };
+    const dele = i === craque ? Math.min(97, forca + 16) : forca;
+    const atributos = gerarAtributos({ semente: id, posicao, forca: dele });
+    const chama = i === craque ? `Craque do ${nome}` : `${nome} ${i + 1}`;
+    return { id, nome: chama, posicao, lado, forca: dele, atributos };
   });
   return {
     id: nome,

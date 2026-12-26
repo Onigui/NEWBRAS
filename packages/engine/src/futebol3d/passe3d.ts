@@ -52,10 +52,22 @@ export interface Leitura {
 
 /** Tempo até alguém reagir a um passe que não era para ele (s). */
 const REACAO = 0.14;
+/** Quanto do tempo de armar o passe o marcador aproveita: ele fecha a linha, mas não adivinha tudo. */
+const ADIANTA = 0.55;
 const curva = (x: number) => 1 / (1 + Math.exp(-x));
 
-/** O quanto a bola rasteira de `de` até `p` escapa dos adversários (s de folga no pior ponto). */
-function escapa(de: V2, p: V2, v0: number, fim: number, deles: readonly Jogador3[]): number {
+/**
+ * O quanto a bola rasteira de `de` até `p` escapa dos adversários (s de folga no pior ponto).
+ * `demora`: quanto falta para o pé bater nela; nesse tempo o marcador já anda.
+ */
+function escapa(
+  de: V2,
+  p: V2,
+  v0: number,
+  fim: number,
+  deles: readonly Jogador3[],
+  demora = 0,
+): number {
   const d = dist(de, p);
   const n = Math.max(3, Math.ceil(d / 1.4));
   const u = { x: (p.x - de.x) / d, y: (p.y - de.y) / d };
@@ -67,12 +79,22 @@ function escapa(de: V2, p: V2, v0: number, fim: number, deles: readonly Jogador3
     const c = o.corpo;
     const ao = limita((c.x - de.x) * u.x + (c.y - de.y) * u.y, 0, d);
     const longe = Math.hypot(c.x - de.x - u.x * ao, c.y - de.y - u.y * ao);
+    // Quem vem apertar chega colado antes de o pé bater: a bola precisa passar ao lado dele.
+    const vem = Math.hypot(c.x - de.x, c.y - de.y);
+    if (vem < 5.5 && !c.deitado) {
+      const anda = Math.max(0, Math.min(vem - 0.75, 0.3 + demora * 5.5)) / vem;
+      const x = (c.x - de.x) * (1 - anda);
+      const y = (c.y - de.y) * (1 - anda);
+      const naFrente = x * u.x + y * u.y;
+      const lado = Math.abs(x * u.y - y * u.x);
+      if (naFrente > 0.15 && naFrente < d) pior = Math.min(pior, (lado - 0.62) * 0.45);
+    }
     // Nem no pique ele chega perto do caminho.
     if (longe - 1 > (fim + 0.6) * 8) continue;
     const caido = c.deitado ? 1.2 : 0;
     for (let k = 1; k <= n; k++) {
       const q = { x: de.x + (u.x * d * k) / n, y: de.y + (u.y * d * k) / n };
-      const f = c.tempoAte(q) + REACAO + caido - tempos[k - 1]!;
+      const f = c.tempoAte(q) + REACAO + caido - tempos[k - 1]! - ADIANTA * demora;
       if (f < pior) pior = f;
     }
   }
@@ -95,13 +117,14 @@ export function passeRasteiro(
   deles: readonly Jogador3[],
   frente: V2,
   firme: boolean,
+  demora = 0,
 ): Leitura {
   const c = m.corpo;
   let tempo = limita(dist(de, c) / 13, 0.25, 1.8);
   let ponto: V2 = c;
   let rapidez = 10;
   for (let k = 0; k < 3; k++) {
-    const t = Math.min(tempo, 1.1);
+    const t = Math.min(tempo + demora, 1.2);
     ponto = { x: c.x + c.vx * t * 0.85 + frente.x, y: c.y + c.vy * t * 0.85 + frente.y };
     const d = dist(de, ponto);
     // De perto, redonda; de longe, firme, para ninguém chegar antes.
@@ -109,9 +132,9 @@ export function passeRasteiro(
     rapidez = Math.min(FORTE - 1, forcaDoPasse(d, chegada));
     tempo = tempoRolando(rapidez, d);
   }
-  const meu = c.tempoAte(ponto);
+  const meu = Math.max(0, c.tempoAte(ponto) - demora);
   const fim = Math.max(tempo, meu);
-  const sobra = escapa(de, ponto, rapidez, fim, deles);
+  const sobra = escapa(de, ponto, rapidez, fim, deles, demora);
   // Se ele chega bem depois da bola, ela passa e foge.
   const atraso = Math.max(0, meu - tempo - 0.25);
   const chance = curva((sobra + 0.07) / 0.17) * Math.exp(-1.6 * atraso) * (firme ? 0.97 : 1);
