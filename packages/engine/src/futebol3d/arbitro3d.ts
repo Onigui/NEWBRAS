@@ -113,6 +113,8 @@ export class Arbitro {
   timeDoGol: Lado = 0;
   faseEm = 0;
   private semImpedimento = false;
+  /** O time do arremesso de lateral que ainda não entrou no campo. */
+  private arremesso: Lado | null = null;
   private semGolDireto = false;
   private impedidos = new Set<number>();
   private impedidosDe: Lado = 0;
@@ -1107,6 +1109,7 @@ export class Arbitro {
       this.faseEm = g.t;
       this.parada = null;
       this.cobrou = j.i;
+      this.arremesso = p.tipo === "lateral" ? j.time : null;
       this.semImpedimento = p.tipo === "lateral" || p.tipo === "meta" || p.tipo === "escanteio";
       this.semGolDireto =
         p.tipo === "lateral" || p.tipo === "indireto" || p.tipo === "bola-ao-chao";
@@ -1150,6 +1153,22 @@ export class Arbitro {
   verLinhas() {
     const g = this.jogo;
     const { p } = g.bola;
+    if (this.arremesso !== null) {
+      // O arremesso sai das mãos de fora do campo: a bola só pode sair depois de ter entrado.
+      if (Math.abs(p.y) <= LATERAL) this.arremesso = null;
+      else if (g.t - this.faseEm < 0.7 && p.z > RAIO * 1.5) return;
+      else {
+        // Caiu do lado de fora sem entrar: repete, com o mesmo time.
+        const time = this.arremesso;
+        this.arremesso = null;
+        g.evento("lateral", -1, { valor: time });
+        this.parar("lateral", time, {
+          x: limita(p.x, -LINHA + 0.5, LINHA - 0.5),
+          y: Math.sign(p.y) * (LATERAL - RAIO),
+        });
+        return;
+      }
+    }
     const foraX = Math.abs(p.x) > LINHA + RAIO;
     if (!foraX && Math.abs(p.y) <= LATERAL + RAIO) return;
     if (this.disputa) {

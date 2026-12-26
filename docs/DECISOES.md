@@ -4514,6 +4514,19 @@ O dono pediu a etapa 3 e definiu a regra que passa a valer para todo o motor: **
 - **Câmera das cobranças:** falta direta de trás e do alto, com barreira e gol na frente; escanteio do alto, com a área inteira; nas outras, a câmera de sempre. Saiu o close no batedor.
 - **Opções na partida:** tirar o som (botão e tecla M), volume, torcida, replay e câmera.
 
+### Estudo dos motores de futebol e o plano da etapa 5 (pedido do dono, 26/12/2026)
+
+- **O pedido:** parar de remendar, estudar como os jogos de futebol são feitos, dos antigos aos modernos, e só então mudar o nosso. O estudo está em [ESTUDO-MOTORES.md](ESTUDO-MOTORES.md).
+- **O diagnóstico:** o passe é bem calculado (87% chegam), mas o time joga espalhado (56 m de comprimento contra 32 m do motor aberto medido) e com pressa (0,6 s com a bola contra 2,2 s). Em 63% dos passes não há nenhum companheiro em posição segura, mesmo com tudo no máximo.
+- **O plano proposto (à espera do sim do dono):** a etapa 5 passa a ter seis partes, com o time como bloco, os papéis sem a bola, o tempo com a bola, as cobranças, a identidade e, por último, a calibração.
+- **Corrigido já: o lateral que virava do outro time.** O arremesso sai das mãos de fora do campo, e o juiz marcava a bola fora na mesma hora, umas 9 vezes por jogo. Agora a linha só vale depois que a bola entra; se ela cair fora sem entrar, o mesmo time repete. A bola do lateral que chega no companheiro foi de 47% para 69%.
+
+### Plantel, formação e menus com o 3D (pedido do dono, 26/12/2026, para conversar depois)
+
+- **O jogo inteiro reflete a partida em 3D:** plantel, formação e menus mudam de visual, agora que os jogadores existem em 3D.
+- **O rosto dos jogadores aparece** no plantel como na imagem do FC que o dono mandou quando o banco de reservas virou fileiras (veja "Reservas e fora da lista em grade", 13/12/2026).
+- **A combinar com o dono antes de fazer:** como fica o rosto, já que até aqui a decisão era não ter rosto definido. A ideia vem como imagem para ele aprovar.
+
 ### Só o 3D, em tela cheia (pedido do dono, 25/12/2026)
 
 - **Só o 3D.** Saem o mini-campo como modo, a 2.5D, o modo texto e a escolha entre eles. Entra na etapa 6, quando o motor novo assumir (antes disso, o dono ficaria só com o 3D antigo).
