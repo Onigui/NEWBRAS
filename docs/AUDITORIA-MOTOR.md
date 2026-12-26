@@ -91,4 +91,7 @@ Legenda: **funciona** (com teste que prova), **parcial** (usado, falta prova ou 
 | Motor com corpo: disputa pelo alto decidida pelos atributos                       | funciona fora do jogo (`atributos3d.test.ts`)                       |
 | Motor com corpo: pênalti e escanteio com peso de batedor, goleiro e zaga          | funciona fora do jogo (`atributos3d.test.ts`)                       |
 | Motor com corpo: bicicleta, voleio e peixinho                                     | funciona fora do jogo; a ordem individual ainda sem botão (etapa 6) |
-| Motor com corpo: rebote do chutão da defesa                                       | fraco: volta como chute 4 vezes por jogo                            |
+| Motor com corpo: rebote do chutão da defesa                                       | resolvido: volta como chute 0,5 vez por jogo                        |
+| Motor com corpo: números, notas, trocas, lesões, prorrogação e pênaltis           | funciona fora do jogo (`oficial3d.test.ts`), etapa 4 de 6           |
+| Motor com corpo: tela cheia, pausa nas decisões e pular a partida                 | funciona na página de teste (`regente.test.ts`)                     |
+| Motor com corpo: quantidade de gols e de faltas                                   | fraco: 1,3 gol e 5 faltas por jogo; é a etapa 5                     |

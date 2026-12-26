@@ -4354,7 +4354,7 @@ O dono notou que o vídeo do motor de teste é mais fluido e diverso do que o jo
 | 1     | 11 contra 11 no campo inteiro, com todas as regras e cobranças                                            | feita (25/12/2026) |
 | 2     | A inteligência tática do motor atual (instruções, estilos, especiais, personalidade) comandando os corpos | feita (25/12/2026) |
 | 3     | Atributos e especialidades valendo no corpo; cansaço; bicicleta, voleio e peixinho                        | feita (25/12/2026) |
-| 4     | Placar, estatísticas, notas, cartões, trocas e lesões, já na tela cheia nova                              |                    |
+| 4     | Placar, estatísticas, notas, cartões, trocas e lesões, já na tela cheia nova                              | feita (25/12/2026) |
 | 5     | Calibração com números de futebol de verdade e o peso da diferença de força                               |                    |
 | 6     | Substitui o motor atual; saem os outros modos                                                             |                    |
 
@@ -4484,6 +4484,23 @@ O dono pediu a etapa 3 e definiu a regra que passa a valer para todo o motor: **
 | Craque             |               | 81%           | 69%     |
 
 **Ainda fraco:** o chutão da defesa volta rápido demais (4 chutes do rival por jogo nascem do rebote), então o total de chutes sofridos depois de perder a bola atrás não caiu; o escanteio vira gol mais do que devia (cerca de 9%, contra uns 3% na vida real); o 4-4-2 rende mais que o 4-3-3. Os dois últimos são da etapa 5.
+
+### Partida inteira na tela cheia (etapa 4 do motor com corpo, 25/12/2026)
+
+- **A súmula** (`futebol3d/sumula3d.ts`) lê cada toque e cada apito e escreve os números de cada um e os lances no formato que a narração e a carreira já conhecem. Ela só observa: não muda nem sorteia nada. Lançamento disputado no alto é duelo, não passe errado (regra do dono).
+- **Os números de volume** (passes, desarmes, dribles, cruzamentos, distância) contam 8 minutos de bola rolando e aparecem no tamanho de um jogo de 90 (`VOLUME`, em `oficial3d.ts`). Chutes, gols, faltas, cartões e escanteios já saem do tamanho certo.
+- **As notas** usam a mesma conta de sempre, com o ajuste de cada posição refeito: em 28 jogos, todas as posições ficaram entre 6,1 e 6,8.
+- **O dia do jogador** (humor, dia do time, jogar em casa, moral) agora vale no motor novo, multiplicando as notas. Para comparar times e táticas, `diaNormal` desliga a sorte do dia.
+- **Trocas:** cinco, em até três paradas; no intervalo, à vontade. Quem entra é outro jogador na lista: os lances de quem saiu continuam sendo dele. O time do computador troca machucado na hora e cansado do minuto 58 em diante, e guarda trocas para a última parada.
+- **Lesão:** pela pancada (mais no carrinho e por trás) ou pelo músculo, em quem está cansado e tem risco. O machucado que fica rende 60% do corpo. Sem falta, o juiz para o jogo e dá bola ao chão.
+- **Goleiro expulso:** sai alguém da linha para o reserva entrar; sem troca, alguém da linha vai para o gol.
+- **Prorrogação e pênaltis** acontecem no campo. Na disputa, os dois times batem no mesmo gol, a fila começa pelos cobradores escolhidos, e só o goleiro joga depois da batida.
+- **O técnico** (planos B e C, gatilhos, gritos, técnico da CPU) olha o jogo a cada minuto do relógio. `Partida3D` responde às mesmas perguntas e ordens do motor que sai, para a etapa 6 trocar um pelo outro.
+- **A tela** (`partida3d/TelaCheia.tsx`): sempre visíveis o placar, o minuto e quem está com a bola (com o fôlego dele, do lado do time). Somem sozinhos: câmera, replay, pausa, tela cheia e sair. Por cima do campo, com o jogo parado: trocas em lista (um toque em quem sai, um em quem entra), formação, instruções, números, notas e lances; no fim, os mapas. A lesão de um jogador do técnico e o gatilho de um plano param o jogo e perguntam.
+- **Pular a partida** joga o resto sem mostrar, do placar de agora, com o relógio correndo. Os dois times se viram sozinhos, com as trocas e os planos.
+- **Na página de teste** já dá para comandar um dos times. O jogo de verdade só recebe a tela na etapa 6.
+- **O chutão da defesa** agora sai para o lado, alto e longe: os chutes logo depois dele caíram de 2,0 para 0,5 por jogo.
+- **Fica para a etapa 5:** saem poucos gols (1,3 por jogo em 28 partidas, com o técnico da CPU e o dia dos jogadores valendo) e poucas faltas (5 por jogo).
 
 ### Só o 3D, em tela cheia (pedido do dono, 25/12/2026)
 
