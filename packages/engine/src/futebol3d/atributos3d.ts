@@ -96,6 +96,9 @@ export function comEsp(j: Jogador3, nota: number, e: Especialidade, rival?: Joga
 /** Velocidade máxima inteiro (m/s): de 25 km/h, o mais lento, a mais de 35 km/h, o mais rápido. */
 export const maximaDe = (velocidade: number) => 6.9 + 2.9 * velocidade;
 
+/** Quanto rende o corpo de quem segue machucado. */
+const NO_SACRIFICIO = 0.6;
+
 /** As notas que o cansaço derruba. */
 const CANSAM = [
   "tecnica",
@@ -113,9 +116,10 @@ const CANSAM = [
 
 /**
  * O fôlego em dois tempos: o `arranco` (os piques seguidos, que volta em alguns segundos) e o `gas`
- * (a partida inteira, que quase não volta). Chamado dez vezes por segundo de jogo.
+ * (a partida inteira, que quase não volta). Chamado dez vezes por segundo de jogo. `animo`: o grito do
+ * técnico. Machucado, ele joga no sacrifício.
  */
-export function cansar(j: Jogador3, dt: number, esforco: number) {
+export function cansar(j: Jogador3, dt: number, esforco: number, animo = 1) {
   const c = j.corpo;
   const v = c.velocidade;
   const inteiro = maximaDe(j.base.velocidade);
@@ -136,9 +140,10 @@ export function cansar(j: Jogador3, dt: number, esforco: number) {
   // Até uns 55% de gás a queda é suave; esgotado, cai de vez.
   const esgotado = limita(1 - j.gas / 0.5, 0, 1);
   const corre = 0.87 + 0.13 * j.gas - 0.1 * esgotado;
-  c.fisico.maxima = inteiro * corre * (0.86 + 0.14 * limita(j.arranco / 0.45, 0, 1));
+  const dor = j.lesionado ? NO_SACRIFICIO : 1;
+  c.fisico.maxima = dor * inteiro * corre * (0.86 + 0.14 * limita(j.arranco / 0.45, 0, 1));
   const pesa = 0.82 + 0.18 * limita(j.gas / 0.7, 0, 1);
-  for (const k of CANSAM) j.notas[k] = j.base[k] * pesa;
-  c.fisico.agil = j.notas.agilidade;
-  c.fisico.arranque = j.notas.arranque * (0.7 + 0.3 * j.arranco);
+  for (const k of CANSAM) j.notas[k] = j.base[k] * pesa * animo;
+  c.fisico.agil = j.notas.agilidade * dor;
+  c.fisico.arranque = j.notas.arranque * (0.7 + 0.3 * j.arranco) * dor;
 }

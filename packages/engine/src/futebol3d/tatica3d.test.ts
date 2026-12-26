@@ -18,6 +18,8 @@ import { dist, type V2 } from "./vetor";
 
 const novo = (semente: string, casa?: Tatica, fora?: Tatica, mais: Partial<TimePartida> = {}) =>
   new Jogo3D({
+    diaNormal: true,
+    neutro: true,
     semente,
     casa: { ...timeDeExibicao("Rubro", 80, "4-3-3", casa), ...mais },
     fora: timeDeExibicao("Celeste", 80, "4-4-2", fora),

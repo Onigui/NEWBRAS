@@ -7,6 +7,8 @@ import { dist } from "./vetor";
 
 const novo = (semente: string) => {
   const g = new Jogo3D({
+    diaNormal: true,
+    neutro: true,
     semente,
     casa: timeDeExibicao("Rubro", 80, "4-3-3"),
     fora: timeDeExibicao("Celeste", 80, "4-4-2"),

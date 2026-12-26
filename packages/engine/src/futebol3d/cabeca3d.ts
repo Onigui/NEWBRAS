@@ -250,7 +250,7 @@ export class Cabeca {
     let m: Jogador3 | null = null;
     let menor = Infinity;
     for (const j of g.jogadores) {
-      if (j.time !== time || j.goleiro || j.expulso) continue;
+      if (j.time !== time || j.goleiro || !j.ativo) continue;
       let v = g.chegada[j.i]!.t;
       if (j.i === g.destinatario) v -= 0.8;
       if (j.i === g.ultimo && dist(j.corpo, g.bola.p) < 2) v -= 0.5;
@@ -1279,7 +1279,7 @@ export class Cabeca {
     let deles = 9;
     let nossos = 9;
     for (const q of g.jogadores) {
-      if (q === j || q.expulso) continue;
+      if (q === j || !q.ativo) continue;
       if (q.time === j.time) nossos = Math.min(nossos, g.chegada[q.i]!.t);
       else deles = Math.min(deles, g.chegada[q.i]!.t);
     }
@@ -1421,7 +1421,7 @@ export class Cabeca {
       let nosso = 20;
       let deles = 20;
       for (const o of g.jogadores) {
-        if (o === j || o.goleiro || o.expulso || o.fora) continue;
+        if (o === j || o.goleiro || !o.ativo || o.fora) continue;
         const d = dist(o.corpo, cai);
         if (o.time === j.time) nosso = Math.min(nosso, d);
         else {

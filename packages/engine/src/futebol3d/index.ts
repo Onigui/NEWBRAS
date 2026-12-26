@@ -7,3 +7,5 @@ export * from "./elencos";
 export * from "./interprete";
 export * from "./jogo3d";
 export * from "./arbitro3d";
+export * from "./oficial3d";
+export { NOME_DO_LADO, Sumula, type Feitos } from "./sumula3d";
