@@ -61,11 +61,12 @@ describe("partida com corpo: a bola parada", () => {
       const g = novo(`arremesso-${k % 3}`);
       const time = k % 2 ? 1 : 0;
       g.arbitro.parar("lateral", time, { x: -36 + k * 6, y: k % 4 < 2 ? 33.8 : -33.8 });
-      while (g.arbitro.fase === "parada") g.umPasso();
-      const cobrou = g.eventos.length;
+      const antes = g.eventos.length;
+      const saiu = () => g.eventos.slice(antes).findIndex((e) => e.tipo === "cobranca");
+      while (saiu() < 0) g.umPasso();
       g.avancar(0.3);
-      const depois = g.eventos.slice(cobrou).filter((e) => e.tipo === "lateral");
-      expect([k, depois.filter((e) => e.valor !== time)]).toEqual([k, []]);
+      const depois = g.eventos.slice(antes + saiu());
+      expect([k, depois.filter((e) => e.tipo === "lateral" && e.valor !== time)]).toEqual([k, []]);
       expect(g.arbitro.fase).toBe("jogo");
     }
   });
