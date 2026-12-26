@@ -6,6 +6,7 @@
  */
 import { useEffect, useRef } from "react";
 import type { Evento, LadoCampo } from "@newbras/engine";
+import { usePreferencias } from "../opcoes/preferencias";
 import { sons } from "./sons";
 
 /** O "GOL!" aparece depois que a bola voa (a mesma espera da tela). */
@@ -93,8 +94,10 @@ export function useSonsDaPartida(
   }, [eventos, placar, terminada, torcedor, atrasoDoGol]);
 
   // Barulho de fundo: liga com a bola rolando, desliga na pausa, no fim e ao sair da tela.
+  const { sons: ligado, torcida, volume } = usePreferencias();
+  useEffect(() => sons.ajustar(), [ligado, volume]);
   useEffect(() => {
-    sons.ambiente(rodando && !terminada);
+    sons.ambiente(rodando && !terminada && ligado && torcida);
     return () => sons.ambiente(false);
-  }, [rodando, terminada]);
+  }, [rodando, terminada, ligado, torcida]);
 }

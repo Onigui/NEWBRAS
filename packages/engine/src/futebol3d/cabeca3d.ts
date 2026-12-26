@@ -79,7 +79,7 @@ export class Cabeca {
     const andou = limita((p.x + LINHA) / (2 * LINHA), 0, 1);
     // Com a bola no fundo do próprio campo o time não ganhou nada: quanto mais perto do gol, pior.
     const fundo = limita((-p.x - 18) / 30, 0, 1);
-    return perigo(p) + 0.012 + 0.06 * andou ** 1.3 - 0.03 * fundo ** 1.4;
+    return perigo(p) + 0.012 + 0.095 * andou ** 1.3 - 0.03 * fundo ** 1.4;
   }
   /** Quanto custa perder a bola ali. */
   private custoDePerder(p: V2): number {
@@ -295,9 +295,7 @@ export class Cabeca {
       // pé; com a bola do lado ou atrás, freia e volta nela, em vez de seguir correndo.
       const corre = Math.hypot(b.v.x, b.v.y);
       const vai = c.velocidade > 1 ? { x: c.vx / c.velocidade, y: c.vy / c.velocidade } : null;
-      const naFrente = vai
-        ? (b.p.x - c.x) * vai.x + (b.p.y - c.y) * vai.y
-        : dist(c, b.p);
+      const naFrente = vai ? (b.p.x - c.x) * vai.x + (b.p.y - c.y) * vai.y : dist(c, b.p);
       const alvo = b.prever(naFrente > 0.25 ? 0.3 : 0.12);
       const dx = alvo.x - c.x;
       const dy = alvo.y - c.y;
@@ -888,7 +886,11 @@ export class Cabeca {
       );
     };
     const destino = { x: j.destino.x * s, y: j.destino.y * s };
-    if (g.t >= j.pensaLugar || dist(destino, base) > (apoia ? 13 : 6) || destino.x > v.linha + 0.3) {
+    if (
+      g.t >= j.pensaLugar ||
+      dist(destino, base) > (apoia ? 13 : 6) ||
+      destino.x > v.linha + 0.3
+    ) {
       j.pensaLugar = g.t + 0.7 + 0.05 * (j.i % 5);
       let melhor = base;
       let maior = nota(base, false);

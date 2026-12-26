@@ -100,6 +100,7 @@ export class Partida3D {
       fora: opcoes.fora,
       ...(altura ? { altura } : {}),
       ...(opcoes.neutro ? { neutro: true } : {}),
+      ...(opcoes.diaNormal ? { diaNormal: true } : {}),
       ...(opcoes.desempate ? { desempate: opcoes.desempate } : {}),
       ...(opcoes.agregado ? { agregado: opcoes.agregado } : {}),
       ...(opcoes.substituicoes !== undefined ? { substituicoes: opcoes.substituicoes } : {}),

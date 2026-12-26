@@ -1289,8 +1289,7 @@ export class Jogo3D {
     const la = c.daquiA(HORIZONTE);
     const corre = dist(la, c) / HORIZONTE;
     const adiante =
-      (0.45 + 0.35 * (1 - tec) + 0.075 * corre - (0.08 + 0.12 * tec) * cerco) *
-      r.float(0.9, 1.12);
+      (0.34 + 0.35 * (1 - tec) + 0.055 * corre - (0.08 + 0.12 * tec) * cerco) * r.float(0.9, 1.12);
     const vai = {
       x: (la.x + f.x * adiante - b.p.x) / HORIZONTE,
       y: (la.y + f.y * adiante - b.p.y) / HORIZONTE,

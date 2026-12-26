@@ -429,6 +429,11 @@ function gritoDeGol(forca = 1): void {
 }
 
 export const sons = {
+  /** O volume (ou o silêncio) escolhido nas opções vale na hora, até para o que já está tocando. */
+  ajustar() {
+    const p = preferencias();
+    if (mestre) mestre.gain.value = p.sons ? (p.volume / 100) * 0.9 : 0;
+  },
   /** Início e reinício de cada tempo: um apito. */
   apito: () => apitar(0, 0.55),
   /** Fim do primeiro tempo (e do tempo normal): dois apitos. */

@@ -156,6 +156,8 @@ export interface OpcoesPartida {
   gravarMapas?: boolean;
   /** Campo neutro: ninguém tem a vantagem de jogar em casa (finais, por exemplo). */
   neutro?: boolean;
+  /** Todo mundo no dia normal, sem a sorte do dia (testes; só na partida com corpo). */
+  diaNormal?: boolean;
   /** Máximo de substituições por time (padrão 5, em até 3 paradas fora do intervalo). */
   substituicoes?: number;
   /**
