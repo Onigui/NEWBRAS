@@ -559,6 +559,16 @@ export class Corpo {
     return d;
   }
 
+  /** Sobe no lugar, sem bola (a barreira). `alto`: quanto a cabeça sobe (m). */
+  saltar(rumo: number, alto: number) {
+    this.agir(clipe("interfere/idle/000_header_jump"), rumo);
+    this.salto = alto;
+  }
+  /** Quanto o salto tirou os pés do chão agora (m). */
+  get noSalto(): number {
+    return this.salto > 0 && this.acao ? this.salto * this.noAr(this.quadro) : 0;
+  }
+
   /** Vai até um ponto sem tirar os olhos da bola: de lado ou de costas, no passo que isso permite. */
   recuar(p: V2, rapidez: number, olhar: V2) {
     const d = Math.hypot(p.x - this.x, p.y - this.y);

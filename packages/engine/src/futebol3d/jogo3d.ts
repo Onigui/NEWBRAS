@@ -19,7 +19,7 @@ import type { Desempate, Humor, JogadorPartida, TimePartida } from "../partida/t
 import { alcanceNoLance, perdeNoAlto, saltando, verDisputa, type Disputa } from "./alto3d";
 import { Arbitro } from "./arbitro3d";
 import { cansar, comEsp, nivel, type NotasDoCorpo } from "./atributos3d";
-import { Bola, forcaDoPasse, LATERAL, LINHA, mirar, PASSO, RAIO } from "./bola";
+import { alturaEm, Bola, forcaDoPasse, LATERAL, LINHA, mirar, PASSO, RAIO } from "./bola";
 import { Cabeca } from "./cabeca3d";
 import { talentoParaEfeito, tentarEfeito, type Efeito } from "./efeito3d";
 import { clipesDoTipo, type Clipe } from "./clipes";
@@ -95,6 +95,8 @@ export interface Jogador3 {
   pensaLugar: number;
   /** Já está no lugar que queria. */
   chegou: boolean;
+  /** Desde quando está nele. */
+  chegouEm: number;
   corpo: Corpo;
   intencao: Intencao | null;
   decideEm: number;
@@ -534,7 +536,9 @@ export class Jogo3D {
       if (j.fora || !j.ativo || (j.i === this.ultimo && this.t - this.ultimoEm < 0.45)) continue;
       const c = j.corpo;
       if (c.deitado || (c.tocaEm >= 0 && c.faltaParaTocar < 0.12)) continue;
-      if (p.z > c.fisico.altura - 0.12) continue;
+      // Quem salta alcança mais alto, e deixa a bola rasteira passar por baixo.
+      const pes = c.noSalto;
+      if (p.z > c.fisico.altura - 0.12 + pes || p.z < pes - 0.1) continue;
       const dx = p.x - c.x;
       const dy = p.y - c.y;
       const d = Math.hypot(dx, dy);
@@ -1105,12 +1109,21 @@ export class Jogo3D {
           r.float(0.86, 1.02) *
           (c.velocidade < 1.5 ? 0.9 : 1);
       const curva = cabeca ? 0 : r.normal(0, 14) * ch;
-      const v = mirar(b.p, alvo, forca, curva, cabeca ? 0 : 6 * ch);
+      let mergulho = cabeca ? 0 : 6 * ch;
+      let v = mirar(b.p, alvo, forca, curva, mergulho);
+      if (cobra === "falta" && alvo.z > 1.3) {
+        // Por cima da barreira: tira da força o que falta para passar dela, e a bola cai depois.
+        mergulho = 6 + 14 * ch;
+        for (let f = forca; f > 15; f -= 1) {
+          v = mirar(b.p, alvo, f, curva, mergulho);
+          if (alturaEm(b.p, v, curva, mergulho, 9.8) > 2.5) break;
+        }
+      }
       const g = gira(v.x, v.y, r.normal(0, sigma));
       b.tocar(
         { x: g.x, y: g.y, z: Math.max(-1, v.z + forca * r.normal(0.004, sigma * 0.62)) },
         curva,
-        cabeca ? 0 : 6 * ch,
+        mergulho,
       );
       this.tocou(j, cabeca ? "cabeceio" : "chute");
       return;

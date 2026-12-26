@@ -883,11 +883,12 @@ export class Cabeca {
         Math.max(0, 8 - amigo) * 0.4 -
         Math.max(0, q.x - v.linha) * 3 -
         dist(q, eu) * 0.05 +
-        (atual ? 0.9 : 0)
+        // Ficar onde está vale, mas não para sempre: parado há tempo, ele procura outro lugar.
+        (atual ? limita(0.9 - 0.5 * Math.max(0, g.t - j.chegouEm - 0.8), -1.4, 0.9) : 0)
       );
     };
     const destino = { x: j.destino.x * s, y: j.destino.y * s };
-    if (g.t >= j.pensaLugar || dist(destino, base) > 15 || destino.x > v.linha + 0.3) {
+    if (g.t >= j.pensaLugar || dist(destino, base) > (apoia ? 13 : 6) || destino.x > v.linha + 0.3) {
       j.pensaLugar = g.t + 0.7 + 0.05 * (j.i % 5);
       let melhor = base;
       let maior = nota(base, false);
@@ -943,7 +944,8 @@ export class Cabeca {
     const c = j.corpo;
     const falta = dist(c, p);
     // Chegou: só sai de novo se o lugar mudou de verdade, sem ficar indo e voltando um passo.
-    if (falta < (j.chegou ? 1.1 : 0.45)) {
+    if (falta < (j.chegou ? 0.9 : 0.45)) {
+      if (!j.chegou) j.chegouEm = this.jogo.t;
       j.chegou = true;
       c.parar(this.jogo.bola.p);
       return;
@@ -1292,13 +1294,20 @@ export class Cabeca {
         const passa = Math.max(0, (eu.x - b.p.x * s) / v.x);
         const la = noQuadro(b.prever(passa));
         if (this.comAMao(j, b.prever(passa)) || t < 0.6) {
-          const jeito = c.jeitoDeTocar(b, {
-            tipos: ["defesa"],
+          const pedido = {
+            tipos: ["defesa"] as const,
             alcance: 0.55 + 0.5 * ref,
             ritmos: [0.85, 1, 1.15, 1.3, 1.45, 1.6],
             altura: 0.5,
             esticado: true,
-          });
+          };
+          // Se dá para agarrar, agarra; espalmar é para a bola forte demais ou longe demais.
+          const agarra =
+            Math.hypot(b.v.x, b.v.y) < 17 + 12 * ref
+              ? c.jeitoDeTocar(b, { ...pedido, altura: 0.32, filtro: (q) => q.segura })
+              : null;
+          const jeito =
+            agarra && agarra.folga < 0.35 + 0.45 * ref ? agarra : c.jeitoDeTocar(b, pedido);
           if (jeito && (jeito.folga < 0.22 || passa < 0.36 || jeito.tempo > passa - 0.05))
             return c.executar(jeito);
         }
@@ -1359,7 +1368,9 @@ export class Cabeca {
       return;
     }
     j.intencao = null;
-    const p = this.lugarDoGoleiro(j, b.p);
+    // Com a bola no alto, ele se põe para onde ela vai cair, não para onde ela está passando.
+    const cai = b.p.z > 1.6 && g.naMao < 0 ? queda(g, 2.2, 2.6) : null;
+    const p = this.lugarDoGoleiro(j, cai && g.naAreaDe(j.time, cai.p, 6) ? cai.p : b.p);
     const longe = dist(c, p);
     // Volta para o lugar de frente para a bola; só vira as costas se estiver muito longe do gol.
     if (longe < 0.45) c.parar(b.p);
@@ -1434,16 +1445,25 @@ export class Cabeca {
       this.saiu[j.time] = { bola, vai };
     }
     if (!this.saiu[j.time].vai) return false;
-    const jeito = c.jeitoDeTocar(b, {
-      tipos: ["defesa"],
+    const pedido = {
+      tipos: ["defesa"] as const,
       alcance: 0.75,
       ritmos: [0.9, 1, 1.2, 1.4],
       alcancaAte: alcance,
       esticado: true,
-      filtro: (k) => k.toque!.z > 1.9 && !k.deita,
+    };
+    // Segura no alto; se não alcança bem, soca.
+    const agarra = c.jeitoDeTocar(b, {
+      ...pedido,
+      alcance: 0.7,
+      filtro: (k) => k.segura && k.toque!.z > 1.5 && !k.deita,
     });
+    const jeito =
+      agarra ?? c.jeitoDeTocar(b, { ...pedido, filtro: (k) => k.toque!.z > 1.9 && !k.deita });
+    // Espera um passo atrás do ponto, para a bola cair na frente do peito e não em cima da cabeça.
+    const n = Math.hypot(b.v.x, b.v.y) || 1;
     if (jeito) c.executar(jeito);
-    else c.irPara(q.p, 1, b.p);
+    else c.irPara({ x: q.p.x + (b.v.x / n) * 0.4, y: q.p.y + (b.v.y / n) * 0.4 }, 1, b.p);
     return true;
   }
 
