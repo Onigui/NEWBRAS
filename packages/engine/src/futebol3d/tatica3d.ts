@@ -61,6 +61,11 @@ export class Plano {
     return g.posse !== this.lado && g.t - g.posseEm < CONTRAPRESSAO ? this.perfil.aoPerder : 0;
   }
 
+  /** O quanto a tática cansa: pressionar e jogar adiantado custam fôlego. */
+  get esforco(): number {
+    return this.perfil.desgaste * (this.tatica.formacaoSemBola ? 1.1 : 1);
+  }
+
   // ---------- quem faz o quê
 
   /**

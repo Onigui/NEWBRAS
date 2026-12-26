@@ -97,8 +97,8 @@ const estilos: [EstiloPronto, EstiloPronto] = [doEndereco("casa"), doEndereco("f
 const novoJogo = (semente: string) =>
   new Jogo3D({
     semente,
-    casa: timeDeExibicao(NOMES[0], 80, "4-3-3", taticaDoEstilo(estilos[0])),
-    fora: timeDeExibicao(NOMES[1], 80, "4-4-2", taticaDoEstilo(estilos[1])),
+    casa: timeDeExibicao(NOMES[0], 78, "4-3-3", taticaDoEstilo(estilos[0]), 11),
+    fora: timeDeExibicao(NOMES[1], 78, "4-4-2", taticaDoEstilo(estilos[1]), 9),
     altura: (id) => alturaDe(undefined, id),
   });
 
@@ -216,14 +216,21 @@ function quadro(dt: number) {
   replay.hidden = !tela.replay;
   for (; visto < jogo.eventos.length; visto++) {
     const e = jogo.eventos[visto]!;
-    let texto = TEXTOS[e.tipo];
-    if (!texto) continue;
     const nome = jogo.jogadores[e.jogador]?.nome;
+    let texto = TEXTOS[e.tipo];
+    if (e.tipo === "drible" && nome) texto = t("Drible: {nome}", { nome });
+    if (e.tipo === "efeito" && nome)
+      texto = [
+        t("Bicicleta: {nome}", { nome }),
+        t("Voleio: {nome}", { nome }),
+        t("Peixinho: {nome}", { nome }),
+      ][e.valor ?? 0];
+    if (!texto) continue;
     const outro = jogo.jogadores[e.outro ?? -1]?.nome;
     if (e.tipo === "falta" && nome && outro)
       texto = t("Falta de {nome} em {outro}", { nome, outro });
-    else if (nome && ["amarelo", "vermelho", "gol", "impedimento"].includes(e.tipo))
-      texto += `: ${nome}`;
+    else if (e.tipo === "gol" && nome) texto = t("GOL de {nome}!", { nome });
+    else if (nome && ["amarelo", "vermelho", "impedimento"].includes(e.tipo)) texto += `: ${nome}`;
     lance.textContent = texto;
     mostraAte = jogo.t + (e.tipo === "gol" ? 4 : 2);
   }

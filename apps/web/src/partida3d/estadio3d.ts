@@ -218,16 +218,16 @@ function mexer(m: THREE.Material, corpo: string): THREE.Material {
   return m;
 }
 
-/** Os três lados que a câmera vê: o lado de lá e atrás dos gols. */
+/** O lado de lá e atrás dos gols; `soLado`: só o lado comprido (o de cá é o mesmo, virado). */
 type Lugar = { x: number; y: number; z: number; vira: number };
-function lugares(r: () => number): Lugar[] {
+function lugares(r: () => number, soLado: boolean): Lugar[] {
   const l: Lugar[] = [];
   for (let f = 0; f < FILAS; f++) {
     const z = BASE + f * DEGRAU;
     const d = f * FUNDO + 0.35;
     for (let x = -58; x < 58 + d; x += 0.6)
       if ((((x + 64) % 16) + 16) % 16 > 1.5 && r() > 0.05) l.push({ x, y: 40.5 + d, z, vira: 0 });
-    for (const s of [1, -1])
+    for (const s of soLado ? [] : [1, -1])
       for (let y = -38; y < 40; y += 0.6)
         if ((((y + 40) % 16) + 16) % 16 > 1.5 && r() > 0.05)
           l.push({ x: s * (60.5 + d), y, z, vira: (-s * Math.PI) / 2 });
@@ -242,10 +242,11 @@ function torcida(
   cores: readonly string[],
   deFora: readonly string[],
   densidade: number,
+  soLado = false,
 ): THREE.Group {
   const g = new THREE.Group();
-  const r = sorteio(5);
-  const todos = lugares(r).filter(() => r() < densidade);
+  const r = sorteio(soLado ? 9 : 5);
+  const todos = lugares(r, soLado).filter(() => r() < densidade);
   const peles = ["#d2a482", "#a5734f", "#6d4b39", "#e2bd9d"];
   const corpo = new THREE.BoxGeometry(0.42, 0.27, 0.72).translate(0, 0, 0.36);
   const cabeca = new THREE.BoxGeometry(0.2, 0.2, 0.24).translate(0, 0, 0.84);
@@ -287,14 +288,14 @@ function torcida(
   return g;
 }
 
-function arquibancada(): THREE.Group {
+function arquibancada(soLado = false): THREE.Group {
   const g = new THREE.Group();
   const l: Caixa[] = [];
   for (let f = 0; f < FILAS; f++) {
     const d = f * FUNDO + FUNDO / 2;
     const z = BASE + f * DEGRAU;
     l.push([0, 40.5 + d, 0, 2 * (60.5 + d) + FUNDO, FUNDO, z]);
-    for (const s of [1, -1]) l.push([s * (60.5 + d), 0, 0, FUNDO, 81, z]);
+    if (!soLado) for (const s of [1, -1]) l.push([s * (60.5 + d), 0, 0, FUNDO, 81, z]);
   }
   const alto = BASE + FILAS * DEGRAU;
   const fim = FILAS * FUNDO;
@@ -331,7 +332,18 @@ function arquibancada(): THREE.Group {
   return g;
 }
 
-function placas(): THREE.Group {
+/** Os bancos de reservas, no lado de cá (desenhados no lado de lá; o grupo inteiro é virado). */
+function bancos(): THREE.Mesh {
+  const l: Caixa[] = [];
+  for (const x of [-14, 14]) {
+    l.push([x, 39.9, 0, 9, 0.12, 2.1, "#39404f"], [x, 39.2, 2.05, 9, 1.6, 0.1, "#cfd6de"]);
+    for (const s of [-4.5, 4.5]) l.push([x + s, 39.2, 0, 0.1, 1.6, 2.1, "#39404f"]);
+    for (let k = -4; k <= 4; k++) l.push([x + k * 0.92, 39.5, 0.35, 0.6, 0.5, 0.12, "#8a2f2c"]);
+  }
+  return caixas(l, fosco("#ffffff", { vertexColors: true }));
+}
+
+function placas(soLado = false): THREE.Group {
   const g = new THREE.Group();
   const escrita = (texto: string, fundo: string, cor: string) => {
     const c = document.createElement("canvas");
@@ -362,7 +374,7 @@ function placas(): THREE.Group {
     p.position.set(-51 + i * 6, 37.6, 0);
     g.add(p);
   }
-  for (const s of [1, -1])
+  for (const s of soLado ? [] : [1, -1])
     for (let i = 0; i < 12; i++) {
       const p = new THREE.Mesh(geo, tipos[(i + 1) % 4]!);
       p.position.set(s * 57.6, -33 + i * 6, 0);
@@ -372,9 +384,14 @@ function placas(): THREE.Group {
   return g;
 }
 
-function bandeiras(a: string, b: string, fora: readonly [string, string]): THREE.Group {
+function bandeiras(
+  a: string,
+  b: string,
+  fora: readonly [string, string],
+  soLado = false,
+): THREE.Group {
   const g = new THREE.Group();
-  const r = sorteio(23);
+  const r = sorteio(soLado ? 31 : 23);
   const onda = `
     float f = position.x * 1.9 + tempo * 5.2 + modelMatrix[3].x;
     float solto = uv.x;
@@ -398,7 +415,8 @@ function bandeiras(a: string, b: string, fora: readonly [string, string]): THREE
   const mastro = fosco("#4a4038");
   for (let i = 0; i < 56; i++) {
     const fila = 1 + Math.floor(r() * (FILAS - 5));
-    const lado = i % 4;
+    const lado = soLado ? 0 : i % 4;
+    if (soLado && i % 2) continue;
     const l = 1.9 + r() * 1.7;
     const h = l * 0.66;
     const tubo = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, h + 1.6), mastro);
@@ -446,7 +464,7 @@ export function montarEstadio(
     /** Quantos lugares ocupados (0 a 1): menos gente em aparelho fraco. */
     densidade?: number;
   },
-): Rede[] {
+): { redes: Rede[]; perto: THREE.Group } {
   const [a, b] = mandante;
   const claro = (cor: string, k: number) =>
     `#${new THREE.Color(cor).lerp(new THREE.Color("#8d857d"), k).getHexString()}`;
@@ -465,5 +483,17 @@ export function montarEstadio(
   );
   vara.castShadow = true;
   cena.add(vara);
-  return gols.map((g) => g.rede);
+  // O lado de cá, onde a câmera da TV fica: só aparece quando ela está dentro do campo.
+  const perto = new THREE.Group();
+  perto.add(
+    arquibancada(true),
+    placas(true),
+    bancos(),
+    bandeiras(a, b, visitante, true),
+    torcida(povo(a, b), povo(...visitante), densidade, true),
+  );
+  perto.rotation.z = Math.PI;
+  perto.visible = false;
+  cena.add(perto);
+  return { redes: gols.map((g) => g.rede), perto };
 }

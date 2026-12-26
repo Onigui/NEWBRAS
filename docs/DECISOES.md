@@ -4353,7 +4353,7 @@ O dono notou que o vídeo do motor de teste é mais fluido e diverso do que o jo
 | ----- | --------------------------------------------------------------------------------------------------------- | ------------------ |
 | 1     | 11 contra 11 no campo inteiro, com todas as regras e cobranças                                            | feita (25/12/2026) |
 | 2     | A inteligência tática do motor atual (instruções, estilos, especiais, personalidade) comandando os corpos | feita (25/12/2026) |
-| 3     | Atributos e especialidades valendo no corpo; cansaço; bicicleta, voleio e peixinho                        | próxima            |
+| 3     | Atributos e especialidades valendo no corpo; cansaço; bicicleta, voleio e peixinho                        | feita (25/12/2026) |
 | 4     | Placar, estatísticas, notas, cartões, trocas e lesões, já na tela cheia nova                              |                    |
 | 5     | Calibração com números de futebol de verdade e o peso da diferença de força                               |                    |
 | 6     | Substitui o motor atual; saem os outros modos                                                             |                    |
@@ -4440,6 +4440,50 @@ O dono viu o motor com corpo sem pausa nenhuma: a bola saía e o tiro de meta vi
 Medido em 12 a 14 partidas, antes e depois: chutes 14,0 e 11,4 por jogo; gols 2,8 e 2,2; chutes livres (mais de 3 m do defensor) 27% e 21%; de perto, 17% e 15%. O atacante solto dentro da área quase não mudou (37% e 34%).
 
 O que continua fraco: o tiro de meta fica com o time em 64% das vezes (77% na saída curta, 42% na bola longa); há faltas (cerca de 14 por jogo) e pênaltis (0,6) demais para partidas curtas, e cada falta traz um replay; a diferença de velocidade entre os jogadores ainda não se vê. Velocidade e cansaço são da etapa 3; a frequência de faltas e pênaltis, da etapa 5.
+
+### Etapa 3: os atributos valem no corpo, e ninguém é burro (25/12/2026)
+
+O dono pediu a etapa 3 e definiu a regra que passa a valer para todo o motor: **mesmo o pior jogador do mundo não é burro, só é menos habilidoso**. A nota muda a execução (força, mira, alcance, velocidade), nunca o juízo. E tudo o que é disputa sai dos atributos de quem disputa e das condições do lance, sem estatística de comparação.
+
+**Por que pareciam burros.** A bola trocava de time a cada 4,2 s. Medido lance a lance:
+
+- O desarme empurrava a bola para um lado qualquer, e ela voltava para quem tinha perdido. Agora vai para onde o time chega antes, e quem perdeu a bola perde também o passo.
+- A visão baixa errava a conta de cada opção em até 58%. Agora erra pouco; o limitado escolhe o simples porque sabe o que não sabe fazer.
+- O passador não contava o tempo de armar a perna nem quem vinha apertar. Agora conta, olha de novo antes de bater e pode trocar de companheiro no meio do gesto.
+- Viradas bruscas correndo (26% dos toques), tabela inútil no lado cheio e gente parada. O passe passou a valorizar quem recebe com tempo e espaço.
+- O bote saía com o corpo do outro no meio do caminho: virava falta.
+
+**Noção de perigo** (`zonaDePerigo`, `alarme`): o lugar e o tempo até o rival chegar. Apertado perto do próprio gol e sem passe certo, tira dali (`ladoDoChutao` mira onde um companheiro pode brigar).
+
+**Bola no alto** (`alto3d.ts`): tiro de meta, lançamento, cruzamento e escanteio são a mesma disputa. A bola é de quem está mais alto no ponto dela: altura, impulsão, embalo da corrida, tempo de bola, corpo a corpo e cansaço. A bola longa disputada não conta como passe errado. O goleiro sai e disputa com as mãos (`sairNoCruzamento`).
+
+**Escanteio e falta**: quem sobe troca de lugar e arranca na hora da batida; o batedor procura quem está solto ou ganha no alto do marcador (`quemProcurar`), e o pé dele decide se a bola chega. Na falta e no lateral, os companheiros saem da marcação para pedir a bola (`pedirACobranca`).
+
+**Pênalti**: o goleiro escolhe o lado na hora da batida e pode errar; o batedor escolhe canto, altura e força conforme frieza, finalização e potência.
+
+**Craque** (`destaque`): quem está bem acima do time é procurado, chama o jogo e parte para cima. O drible (`chanceDoDrible`) opõe drible e arranque a marcação, desarme e agilidade; quem leva fica no contrapé. Os times de exibição ganharam um craque cada.
+
+**Atributos e especialidades** (`atributos3d.ts`): velocidade máxima de 6,9 a 9,8 m/s, arranque à parte, as 31 especialidades valendo no lance (com quem as anula), fôlego em dois tempos (piques seguidos e o jogo inteiro). O cansado corre, salta e acerta menos.
+
+**Jogadas de efeito** (`efeito3d.ts`): bicicleta, voleio e peixinho. Ele decide, toma distância e se prepara para o gesto. A ordem individual `efeito` (evitar, normal, à vontade) já existe no motor; aparece na tela quando o motor novo entrar no jogo (etapa 6), porque o atual não a obedece.
+
+**Arquibancada do lado da câmera**: o replay mostrava um vazio. Agora há torcida, placas e bancos ali, visíveis só quando a câmera está dentro do campo.
+
+| Por jogo, antes e depois                       | Antes | Agora |
+| ---------------------------------------------- | ----- | ----- |
+| Trocas de posse                                | 118   | 90    |
+| Passes errados                                 | 13,2% | 8,9%  |
+| Faltas                                         | 14    | 7     |
+| Bola entregue na defesa que vira chute         | 4,7   | 1,2   |
+| Faltas cobradas para trás (de 87 e 81 medidas) | 35    | 11    |
+
+| Pênalti convertido | Goleiro fraco | Goleiro médio | Paredão |
+| ------------------ | ------------- | ------------- | ------- |
+| Batedor ruim       | 63%           | 45%           |         |
+| Batedor médio      | 84%           | 61%           | 48%     |
+| Craque             |               | 81%           | 69%     |
+
+**Ainda fraco:** o chutão da defesa volta rápido demais (4 chutes do rival por jogo nascem do rebote), então o total de chutes sofridos depois de perder a bola atrás não caiu; o escanteio vira gol mais do que devia (cerca de 9%, contra uns 3% na vida real); o 4-4-2 rende mais que o 4-3-3. Os dois últimos são da etapa 5.
 
 ### Só o 3D, em tela cheia (pedido do dono, 25/12/2026)
 

@@ -1,0 +1,144 @@
+/**
+ * O que cada um é, no corpo: as notas de 0 a 1 que saem dos atributos, as especialidades e o fôlego.
+ * Regra do projeto: a nota muda a execução (força, mira, alcance, velocidade), nunca o juízo. O pior
+ * jogador do mundo sabe para quem deve tocar; só que a bola dele sai pior.
+ */
+import type { Detalhes, Especialidade, Especialidades } from "@newbras/data";
+import { DADOS_ESPECIALIDADE } from "@newbras/data";
+import type { Jogador3 } from "./jogo3d";
+import { limita } from "./vetor";
+
+/** Notas de 0 a 1 (0 é o fraco para um profissional; 1, o melhor do mundo). */
+export interface NotasDoCorpo {
+  velocidade: number;
+  /** Os primeiros metros. */
+  arranque: number;
+  agilidade: number;
+  tecnica: number;
+  drible: number;
+  passe: number;
+  lancamento: number;
+  cruzamento: number;
+  chute: number;
+  longe: number;
+  potencia: number;
+  voleio: number;
+  forca: number;
+  cabeca: number;
+  impulsao: number;
+  visao: number;
+  desarme: number;
+  marcacao: number;
+  posicao: number;
+  agressividade: number;
+  frieza: number;
+  folego: number;
+  recuperacao: number;
+  reflexo: number;
+  saida: number;
+}
+
+/** De um atributo (0 a 100) para 0 a 1, como o motor usa: 40 já é fraco para um profissional. */
+const deNota = (n: number) => limita((n - 40) / 59, 0, 1);
+
+export function notasDe(d: Detalhes, goleiro: boolean, esp: Especialidades): NotasDoCorpo {
+  const n = (k: string, padrao = 50) => (d as Record<string, number>)[k] ?? padrao;
+  const m = (...pares: [string, number][]) =>
+    deNota(pares.reduce((s, [k, p]) => s + n(k) * p, 0) / pares.reduce((s, [, p]) => s + p, 0));
+  // As especialidades que valem o tempo todo entram direto na nota; as de situação, em `nivel`.
+  const mais = (e: Especialidade, x: number) => Math.min(1.12, x + 0.05 * (esp[e] ?? 0));
+  const g = goleiro ? 45 : 50;
+  return {
+    velocidade: goleiro ? 0.35 : mais("velocista", m(["pique", 1])),
+    arranque: goleiro ? 0.5 : mais("explosao", m(["aceleracao", 0.8], ["agilidade", 0.2])),
+    agilidade: goleiro ? deNota(n("elasticidade", 60)) : m(["agilidade", 0.7], ["equilibrio", 0.3]),
+    tecnica: goleiro ? 0.25 : m(["controle", 0.65], ["drible", 0.35]),
+    drible: goleiro ? 0.1 : m(["drible", 0.7], ["agilidade", 0.3]),
+    passe: goleiro ? deNota(n("reposicao", g)) : m(["passeCurto", 1]),
+    lancamento: goleiro ? mais("goleiroArmador", deNota(n("reposicao", g))) : m(["passeLongo", 1]),
+    cruzamento: goleiro ? 0 : m(["cruzamento", 0.7], ["efeito", 0.3]),
+    chute: goleiro ? 0 : m(["finalizacao", 1]),
+    longe: goleiro ? 0 : m(["chuteLonge", 1]),
+    potencia: goleiro ? 0.4 : m(["forcaDoChute", 1]),
+    voleio: goleiro ? 0 : m(["voleio", 1]),
+    forca: goleiro ? 0.5 : m(["forca", 0.6], ["equilibrio", 0.4]),
+    cabeca: goleiro ? 0.1 : m(["precisaoDeCabeca", 0.5], ["tempoDeBola", 0.5]),
+    impulsao: goleiro ? 0.5 : m(["impulsao", 1]),
+    visao: goleiro ? 0.4 : m(["visao", 0.7], ["reacao", 0.3]),
+    desarme: goleiro ? 0.1 : m(["desarme", 1]),
+    marcacao: goleiro ? 0.1 : m(["marcacao", 0.6], ["interceptacao", 0.4]),
+    posicao: goleiro ? deNota(n("colocacao", 60)) : m(["posicionamento", 1]),
+    agressividade: goleiro ? 0.2 : m(["agressividade", 1]),
+    frieza: deNota(n("frieza", 60)),
+    folego: mais("incansavel", m(["folego", 1])),
+    recuperacao: mais("incansavel", m(["recuperacao", 1])),
+    reflexo: goleiro ? mais("paredao", m(["reflexo", 0.8], ["encaixe", 0.2])) : 0.1,
+    saida: goleiro ? mais("goleiroDeSaida", deNota(n("saida", 60))) : 0,
+  };
+}
+
+/** A especialidade no lance (0 a 3), já sem o que o adversário que responde tira dela. */
+export function nivel(j: Jogador3, e: Especialidade, rival?: Jogador3 | null): number {
+  const n = j.esp[e] ?? 0;
+  if (!n || !rival) return n;
+  let tira = 0;
+  for (const a of DADOS_ESPECIALIDADE[e].anuladaPor) tira = Math.max(tira, rival.esp[a] ?? 0);
+  return Math.max(0, n - tira);
+}
+
+/** Uma nota com a especialidade do lance por cima. */
+export function comEsp(j: Jogador3, nota: number, e: Especialidade, rival?: Jogador3 | null) {
+  return nota + 0.08 * nivel(j, e, rival);
+}
+
+// ---------- velocidade e cansaço
+
+/** Velocidade máxima inteiro (m/s): de 25 km/h, o mais lento, a mais de 35 km/h, o mais rápido. */
+export const maximaDe = (velocidade: number) => 6.9 + 2.9 * velocidade;
+
+/** As notas que o cansaço derruba. */
+const CANSAM = [
+  "tecnica",
+  "drible",
+  "passe",
+  "lancamento",
+  "cruzamento",
+  "chute",
+  "longe",
+  "desarme",
+  "marcacao",
+  "agilidade",
+  "arranque",
+] as const;
+
+/**
+ * O fôlego em dois tempos: o `arranco` (os piques seguidos, que volta em alguns segundos) e o `gas`
+ * (a partida inteira, que quase não volta). Chamado dez vezes por segundo de jogo.
+ */
+export function cansar(j: Jogador3, dt: number, esforco: number) {
+  const c = j.corpo;
+  const v = c.velocidade;
+  const inteiro = maximaDe(j.base.velocidade);
+  const pique = limita((v / inteiro - 0.68) / 0.27, 0, 1);
+  const { folego, recuperacao } = j.base;
+  // De um pique de 7 s (sem fôlego) a um de 13 s; recupera andando.
+  j.arranco = limita(
+    j.arranco -
+      (pique * dt) / (7 + 6 * folego) +
+      (v < 4 ? ((1 - v / 4) * dt * (0.6 + 0.8 * recuperacao)) / 13 : 0),
+    0,
+    1,
+  );
+  // O esforço é o quanto ele corre do que pode: o veloz não cansa mais por ser veloz.
+  const ritmo = (v / inteiro) * 8.6;
+  const trabalho = 0.12 * limita(ritmo / 3, 0, 1) + limita((ritmo - 3) / 5, 0, 1.3) ** 2;
+  j.gas = limita(j.gas - trabalho * dt * 0.0037 * (1.5 - 0.95 * folego) * esforco, 0, 1);
+  // Até uns 55% de gás a queda é suave; esgotado, cai de vez.
+  const esgotado = limita(1 - j.gas / 0.5, 0, 1);
+  const corre = 0.87 + 0.13 * j.gas - 0.1 * esgotado;
+  c.fisico.maxima = inteiro * corre * (0.86 + 0.14 * limita(j.arranco / 0.45, 0, 1));
+  const pesa = 0.82 + 0.18 * limita(j.gas / 0.7, 0, 1);
+  for (const k of CANSAM) j.notas[k] = j.base[k] * pesa;
+  c.fisico.agil = j.notas.agilidade;
+  c.fisico.arranque = j.notas.arranque * (0.7 + 0.3 * j.arranco);
+}
