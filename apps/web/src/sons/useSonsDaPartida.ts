@@ -19,6 +19,8 @@ export function useSonsDaPartida(
   rodando: boolean,
   terminada: boolean,
   humano: LadoCampo | null,
+  /** Milissegundos entre o lance do gol e a torcida (na partida com corpo, a bola já entrou). */
+  atrasoDoGol = ATRASO_DO_GOL,
 ): void {
   // Começa do zero: o apito inicial ("inicio") já está nos lances quando a tela abre.
   const vistos = useRef(0);
@@ -81,14 +83,14 @@ export function useSonsDaPartida(
           const lado: LadoCampo =
             placar[0] > antes[0] ? "casa" : placar[1] > antes[1] ? "fora" : (ev.time ?? "casa");
           timers.push(
-            setTimeout(() => (lado === torcedor ? sons.gol() : sons.golSofrido()), ATRASO_DO_GOL),
+            setTimeout(() => (lado === torcedor ? sons.gol() : sons.golSofrido()), atrasoDoGol),
           );
           break;
         }
       }
     }
     return () => timers.forEach(clearTimeout);
-  }, [eventos, placar, terminada, torcedor]);
+  }, [eventos, placar, terminada, torcedor, atrasoDoGol]);
 
   // Barulho de fundo: liga com a bola rolando, desliga na pausa, no fim e ao sair da tela.
   useEffect(() => {

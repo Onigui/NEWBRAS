@@ -26,7 +26,14 @@ export class Banco {
     public sozinho: boolean,
   ) {}
 
+  /** Quantas paradas ainda servem para trocar. */
+  get paradas(): number {
+    return Math.max(0, JANELAS - this.janelas);
+  }
   get restantes(): number {
+    const { arbitro } = this.jogo;
+    // Gastou as três paradas: só o intervalo ainda serve.
+    if (!this.paradas && arbitro.periodo % 2 === 0 && arbitro.fase !== "intervalo") return 0;
     return Math.max(0, this.maximo - this.feitas - this.pedidas.length);
   }
 

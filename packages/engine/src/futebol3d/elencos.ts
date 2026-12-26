@@ -23,6 +23,17 @@ const ELENCO: readonly (readonly [Posicao, Lado])[] = [
   ["A", "E"],
 ];
 
+/** Quem completa o banco: rende um pouco menos que os titulares. */
+const BANCO: readonly (readonly [Posicao, Lado])[] = [
+  ["G", "C"],
+  ["L", "D"],
+  ["L", "E"],
+  ["Z", "C"],
+  ["M", "C"],
+  ["M", "D"],
+  ["A", "C"],
+];
+
 export function timeDeExibicao(
   nome: string,
   forca: number,
@@ -30,12 +41,15 @@ export function timeDeExibicao(
   tatica?: Tatica,
   /** Quem do elenco é o craque (o índice): bem acima dos outros. Sem ele, todos têm a mesma força. */
   craque?: number,
+  /** Os nomes do elenco, na ordem; com eles, o banco vem completo. */
+  nomes?: readonly string[],
 ): TimePartida {
-  const jogadores = ELENCO.map(([posicao, lado], i): JogadorPartida => {
+  const quem = nomes ? [...ELENCO, ...BANCO] : ELENCO;
+  const jogadores = quem.map(([posicao, lado], i): JogadorPartida => {
     const id = `${nome}-${i}`;
-    const dele = i === craque ? Math.min(97, forca + 16) : forca;
+    const dele = i === craque ? Math.min(97, forca + 16) : i < ELENCO.length ? forca : forca - 5;
     const atributos = gerarAtributos({ semente: id, posicao, forca: dele });
-    const chama = i === craque ? `Craque do ${nome}` : `${nome} ${i + 1}`;
+    const chama = nomes?.[i] ?? (i === craque ? `Craque do ${nome}` : `${nome} ${i + 1}`);
     return { id, nome: chama, posicao, lado, forca: dele, atributos };
   });
   return {

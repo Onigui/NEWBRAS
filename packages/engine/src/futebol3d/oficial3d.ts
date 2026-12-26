@@ -200,6 +200,8 @@ export class Partida3D {
   get comABola(): Jogador3 | null {
     const g = this.jogo;
     const { arbitro } = g;
+    // No gol, a tela mostra quem fez.
+    if (arbitro.fase === "gol") return g.jogadores[arbitro.autorDoGol] ?? null;
     if (arbitro.fase === "parada") return g.jogadores[arbitro.parada?.cobrador ?? -1] ?? null;
     if (arbitro.fase !== "jogo") return null;
     return g.jogadores[g.naMao >= 0 ? g.naMao : g.ultimo] ?? null;
@@ -566,6 +568,10 @@ export class Partida3D {
   trocasRestantes(lado: LadoCampo): number {
     return this.banco(lado).restantes;
   }
+  /** Em quantas paradas ele ainda pode trocar (o intervalo não conta). */
+  paradasParaTrocar(lado: LadoCampo): number {
+    return this.banco(lado).paradas;
+  }
   machucadosEmCampo(lado: LadoCampo): readonly string[] {
     return this.doTime(lado)
       .filter((j) => j.ativo && j.lesionado)
@@ -763,6 +769,10 @@ export class Partida3D {
       substituicoes: t.substituicoes,
       ...(t.linhaVezes ? { linhaMedia: Math.round((t.linhaSoma / t.linhaVezes) * 10) / 10 } : {}),
       recuperacoesNoAtaque: t.recuperacoesNoAtaque,
+      // Só os passes que o adversário trocou no campo dele, por bola que perdeu lá.
+      passesPorDesarme:
+        jogo.sumula.passes.filter((p) => p.time !== lado && p.x1 < 52.5).length /
+        Math.max(1, t.recuperacoesNoAtaque),
     };
   }
 
