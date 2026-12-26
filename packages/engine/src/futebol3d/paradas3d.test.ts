@@ -55,6 +55,22 @@ describe("partida com corpo: a bola parada", () => {
     }
   });
 
+  it("o arremesso de lateral entra no campo antes de a linha valer de novo", () => {
+    // A bola sai das mãos de fora do campo: não é lateral para o outro time.
+    for (let k = 0; k < 12; k++) {
+      const g = novo(`arremesso-${k % 3}`);
+      const time = k % 2 ? 1 : 0;
+      g.arbitro.parar("lateral", time, { x: -36 + k * 6, y: k % 4 < 2 ? 33.8 : -33.8 });
+      const antes = g.eventos.length;
+      const saiu = () => g.eventos.slice(antes).findIndex((e) => e.tipo === "cobranca");
+      while (saiu() < 0) g.umPasso();
+      g.avancar(0.3);
+      const depois = g.eventos.slice(antes + saiu());
+      expect([k, depois.filter((e) => e.tipo === "lateral" && e.valor !== time)]).toEqual([k, []]);
+      expect(g.arbitro.fase).toBe("jogo");
+    }
+  });
+
   it("oferece o replay da falta, e não o do lateral", () => {
     const g = novo("replay");
     g.arbitro.parar("lateral", 0, { x: 0, y: 33.8 });
