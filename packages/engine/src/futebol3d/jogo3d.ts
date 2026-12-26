@@ -1268,18 +1268,26 @@ export class Jogo3D {
       i.tipo === "conduzir" ? i.rapidez : 2.2,
       mistura(9, 3.6 + 1.6 * tec, cerco),
     );
-    // Ela sai no ritmo que o corpo consegue acompanhar logo depois do toque, não no que ele queria:
-    // quem domina parado deixa a bola perto do pé.
-    const vai = Math.min(vaiA, c.velocidade + 1.6);
-    const depois = limita(quer, Math.max(0.3, vai * 0.75), vai + 0.6 + 0.7 * c.fisico.agil);
-    // A bola sai um pouco mais rápido que ele: o bastante para dois ou três passos, sem fugir.
-    const solta =
-      (0.55 + 0.55 * (1 - tec) + 0.09 * depois - (0.15 + 0.25 * tec) * cerco) * r.float(0.88, 1.14);
-    const v = depois * 1.02 + solta;
     const f = doRumo(rumo);
+    // Ela sai para onde o corpo vai estar, um passo à frente: quem freia deixa a bola perto, quem
+    // embala joga na frente. Assim ela não foge e ele não passa dela.
+    c.quer = { x: f.x * quer, y: f.y * quer };
+    const HORIZONTE = 0.45;
+    const la = c.daquiA(HORIZONTE);
+    const corre = dist(la, c) / HORIZONTE;
+    const adiante =
+      (0.45 + 0.35 * (1 - tec) + 0.075 * corre - (0.08 + 0.12 * tec) * cerco) *
+      r.float(0.9, 1.12);
+    const vai = {
+      x: (la.x + f.x * adiante - b.p.x) / HORIZONTE,
+      y: (la.y + f.y * adiante - b.p.y) / HORIZONTE,
+    };
+    // A grama segura a bola no caminho.
+    const v = Math.hypot(vai.x, vai.y);
+    const grama = 1 + (0.17 + 0.035 * v + 0.0023 * v * v) / Math.max(1, v);
     if (i.tipo === "conduzir" && i.dribla !== undefined) this.driblar(j, this.jogadores[i.dribla]!);
     if (b.p.z > 0.5) b.tocar({ x: s.x * 0.7 + f.x, y: s.y * 0.7 + f.y, z: 0.4 });
-    else b.tocar({ x: f.x * v, y: f.y * v, z: 0 });
+    else b.tocar({ x: vai.x * grama, y: vai.y * grama, z: 0 });
     this.tocou(j, "toque");
   }
 
