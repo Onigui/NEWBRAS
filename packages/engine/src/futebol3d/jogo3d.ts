@@ -1053,11 +1053,11 @@ export class Jogo3D {
     const f = doRumo(usa + r.normal(0, 0.16));
     // Chutão de verdade: alto e longe. Muito apertado ou torto, sai mais fraco.
     const limpo = 1 - 0.16 * Math.min(1, aperto) - 0.25 * limita(d / 0.4, 0, 1);
-    const v = cabeca ? r.float(9, 12) + 3 * n.cabeca : (r.float(16, 20) + 5 * n.potencia) * limpo;
+    const v = cabeca ? r.float(9, 12) + 3 * n.cabeca : (r.float(17, 21) + 5 * n.potencia) * limpo;
     b.tocar({
       x: f.x * v,
       y: f.y * v,
-      z: cabeca ? r.float(2.5, 5) + 1.5 * n.forca : r.float(6.5, 10.5) * limpo,
+      z: cabeca ? r.float(2.5, 5) + 1.5 * n.forca : r.float(8, 12) * limpo,
     });
     this.tocou(j, "afastou");
   }
