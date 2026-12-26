@@ -91,7 +91,10 @@ export class Regente {
     this.mudou();
   }
   trocarCamera() {
-    this.camera = CAMERAS[(CAMERAS.indexOf(this.camera) + 1) % CAMERAS.length]!;
+    this.porCamera(CAMERAS[(CAMERAS.indexOf(this.camera) + 1) % CAMERAS.length]!);
+  }
+  porCamera(c: Camera) {
+    this.camera = c;
     this.mudou();
   }
   get replays() {

@@ -19,7 +19,7 @@ import type { Desempate, Humor, JogadorPartida, TimePartida } from "../partida/t
 import { alcanceNoLance, perdeNoAlto, saltando, verDisputa, type Disputa } from "./alto3d";
 import { Arbitro } from "./arbitro3d";
 import { cansar, comEsp, nivel, type NotasDoCorpo } from "./atributos3d";
-import { Bola, forcaDoPasse, LATERAL, LINHA, mirar, PASSO, RAIO } from "./bola";
+import { alturaEm, Bola, forcaDoPasse, LATERAL, LINHA, mirar, PASSO, RAIO } from "./bola";
 import { Cabeca } from "./cabeca3d";
 import { talentoParaEfeito, tentarEfeito, type Efeito } from "./efeito3d";
 import { clipesDoTipo, type Clipe } from "./clipes";
@@ -95,6 +95,8 @@ export interface Jogador3 {
   pensaLugar: number;
   /** Já está no lugar que queria. */
   chegou: boolean;
+  /** Desde quando está nele. */
+  chegouEm: number;
   corpo: Corpo;
   intencao: Intencao | null;
   decideEm: number;
@@ -534,7 +536,9 @@ export class Jogo3D {
       if (j.fora || !j.ativo || (j.i === this.ultimo && this.t - this.ultimoEm < 0.45)) continue;
       const c = j.corpo;
       if (c.deitado || (c.tocaEm >= 0 && c.faltaParaTocar < 0.12)) continue;
-      if (p.z > c.fisico.altura - 0.12) continue;
+      // Quem salta alcança mais alto, e deixa a bola rasteira passar por baixo.
+      const pes = c.noSalto;
+      if (p.z > c.fisico.altura - 0.12 + pes || p.z < pes - 0.1) continue;
       const dx = p.x - c.x;
       const dy = p.y - c.y;
       const d = Math.hypot(dx, dy);
@@ -1105,12 +1109,21 @@ export class Jogo3D {
           r.float(0.86, 1.02) *
           (c.velocidade < 1.5 ? 0.9 : 1);
       const curva = cabeca ? 0 : r.normal(0, 14) * ch;
-      const v = mirar(b.p, alvo, forca, curva, cabeca ? 0 : 6 * ch);
+      let mergulho = cabeca ? 0 : 6 * ch;
+      let v = mirar(b.p, alvo, forca, curva, mergulho);
+      if (cobra === "falta" && alvo.z > 1.3) {
+        // Por cima da barreira: tira da força o que falta para passar dela, e a bola cai depois.
+        mergulho = 6 + 14 * ch;
+        for (let f = forca; f > 15; f -= 1) {
+          v = mirar(b.p, alvo, f, curva, mergulho);
+          if (alturaEm(b.p, v, curva, mergulho, 9.8) > 2.5) break;
+        }
+      }
       const g = gira(v.x, v.y, r.normal(0, sigma));
       b.tocar(
         { x: g.x, y: g.y, z: Math.max(-1, v.z + forca * r.normal(0.004, sigma * 0.62)) },
         curva,
-        cabeca ? 0 : 6 * ch,
+        mergulho,
       );
       this.tocou(j, cabeca ? "cabeceio" : "chute");
       return;
@@ -1268,18 +1281,25 @@ export class Jogo3D {
       i.tipo === "conduzir" ? i.rapidez : 2.2,
       mistura(9, 3.6 + 1.6 * tec, cerco),
     );
-    // Ela sai no ritmo que o corpo consegue acompanhar logo depois do toque, não no que ele queria:
-    // quem domina parado deixa a bola perto do pé.
-    const vai = Math.min(vaiA, c.velocidade + 1.6);
-    const depois = limita(quer, Math.max(0.3, vai * 0.75), vai + 0.6 + 0.7 * c.fisico.agil);
-    // A bola sai um pouco mais rápido que ele: o bastante para dois ou três passos, sem fugir.
-    const solta =
-      (0.55 + 0.55 * (1 - tec) + 0.09 * depois - (0.15 + 0.25 * tec) * cerco) * r.float(0.88, 1.14);
-    const v = depois * 1.02 + solta;
     const f = doRumo(rumo);
+    // Ela sai para onde o corpo vai estar, um passo à frente: quem freia deixa a bola perto, quem
+    // embala joga na frente. Assim ela não foge e ele não passa dela.
+    c.quer = { x: f.x * quer, y: f.y * quer };
+    const HORIZONTE = 0.45;
+    const la = c.daquiA(HORIZONTE);
+    const corre = dist(la, c) / HORIZONTE;
+    const adiante =
+      (0.34 + 0.35 * (1 - tec) + 0.055 * corre - (0.08 + 0.12 * tec) * cerco) * r.float(0.9, 1.12);
+    const vai = {
+      x: (la.x + f.x * adiante - b.p.x) / HORIZONTE,
+      y: (la.y + f.y * adiante - b.p.y) / HORIZONTE,
+    };
+    // A grama segura a bola no caminho.
+    const v = Math.hypot(vai.x, vai.y);
+    const grama = 1 + (0.17 + 0.035 * v + 0.0023 * v * v) / Math.max(1, v);
     if (i.tipo === "conduzir" && i.dribla !== undefined) this.driblar(j, this.jogadores[i.dribla]!);
     if (b.p.z > 0.5) b.tocar({ x: s.x * 0.7 + f.x, y: s.y * 0.7 + f.y, z: 0.4 });
-    else b.tocar({ x: f.x * v, y: f.y * v, z: 0 });
+    else b.tocar({ x: vai.x * grama, y: vai.y * grama, z: 0 });
     this.tocou(j, "toque");
   }
 

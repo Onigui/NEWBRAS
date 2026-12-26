@@ -20,6 +20,7 @@ import { Comando } from "../partida/Comando";
 import { Mapas } from "../partida/Mapas";
 import { NotasAoVivo } from "../partida/NotasAoVivo";
 import { Estatisticas, LanceALance } from "../partida/Resumo";
+import { mudarPreferencias, usePreferencias } from "../opcoes/preferencias";
 import { useSonsDaPartida } from "../sons/useSonsDaPartida";
 import { aquecer3D, Cena3D } from "./cena3d";
 import type { Placa } from "./placas3d";
@@ -90,6 +91,8 @@ export function TelaCheia({
   const [pronta, setPronta] = useState(false);
   const [aba, setAba] = useState<Aba | null>(null);
   const [confirma, setConfirma] = useState<"pular" | "sair" | null>(null);
+  const prefs = usePreferencias();
+  const [opcoesAbertas, setOpcoesAbertas] = useState(false);
   const terminada = partida.terminada && regente.momento === "fim";
 
   // ---------- o jogo andando
@@ -192,7 +195,8 @@ export function TelaCheia({
 
   const painel: Aba | null =
     regente.momento !== null ? (aba ?? "numeros") : aba && !regente.pulando ? aba : null;
-  const botoes = pronta && !painel && !regente.pulando && (mexeu || regente.pausado);
+  const botoes =
+    pronta && !painel && !regente.pulando && !opcoesAbertas && (mexeu || regente.pausado);
 
   const abrir = useCallback(
     (qual: Aba) => {
@@ -219,11 +223,12 @@ export function TelaCheia({
       const alvo = e.target as HTMLElement;
       if (/INPUT|SELECT|TEXTAREA/.test(alvo.tagName) || e.ctrlKey || e.altKey || e.metaKey) return;
       if (e.key === "Escape") {
-        if (confirma) setConfirma(null);
+        if (opcoesAbertas) setOpcoesAbertas(false);
+        else if (confirma) setConfirma(null);
         else if (aba && !regente.momento) fechar();
         return;
       }
-      if (regente.pulando || confirma) return;
+      if (regente.pulando || confirma || opcoesAbertas) return;
       if (e.key === " " && alvo.tagName !== "BUTTON") {
         e.preventDefault();
         if (regente.noReplay) regente.pularReplay();
@@ -233,7 +238,9 @@ export function TelaCheia({
       }
       if (regente.momento || regente.decisao) return;
       const k = e.key.toLowerCase();
-      if (k === "c") regente.trocarCamera();
+      if (k === "m") mudarPreferencias({ sons: !prefs.sons });
+      else if (k === "o") setOpcoesAbertas(true);
+      else if (k === "c") regente.trocarCamera();
       else if (k === "f") cheia();
       else if (k === "t" && humano) abrir("trocas");
       else if (k === "i" && humano) abrir("instrucoes");
@@ -248,7 +255,7 @@ export function TelaCheia({
   return (
     <div
       ref={caixa}
-      className={`fixed inset-0 z-40 overflow-hidden bg-fundo select-none ${botoes || painel || confirma || regente.decisao ? "" : "cursor-none"}`}
+      className={`fixed inset-0 z-40 overflow-hidden bg-fundo select-none ${botoes || painel || confirma || opcoesAbertas || regente.decisao ? "" : "cursor-none"}`}
       onPointerMove={(e) => e.pointerType === "mouse" && mostrar()}
     >
       <canvas
@@ -293,14 +300,17 @@ export function TelaCheia({
         className={`transition-opacity duration-200 ${botoes ? "opacity-100" : "pointer-events-none opacity-0 focus-within:pointer-events-auto focus-within:opacity-100"}`}
       >
         <div className="absolute right-[max(0.75rem,env(safe-area-inset-right))] top-3 flex flex-wrap justify-end gap-1.5">
+          <BotaoDoCampo
+            onClick={() => mudarPreferencias({ sons: !prefs.sons })}
+            dica={t("Tecla M")}
+          >
+            {prefs.sons ? t("Tirar o som") : t("Ligar o som")}
+          </BotaoDoCampo>
           <BotaoDoCampo onClick={() => regente.trocarCamera()} dica={t("Tecla C")}>
             {t("Câmera: {nome}", { nome: NOME_DA_CAMERA[regente.camera] })}
           </BotaoDoCampo>
-          <BotaoDoCampo
-            onClick={() => regente.ligarReplays(!regente.replays)}
-            ligado={regente.replays}
-          >
-            {regente.replays ? t("Com replay") : t("Sem replay")}
+          <BotaoDoCampo onClick={() => setOpcoesAbertas(true)} dica={t("Tecla O")}>
+            {t("Opções")}
           </BotaoDoCampo>
           <BotaoDoCampo onClick={() => regente.pausar()} dica={t("Barra de espaço")}>
             {regente.pausado ? t("Continuar") : t("Pausar")}
@@ -409,6 +419,10 @@ export function TelaCheia({
             </>
           )}
         </Pergunta>
+      )}
+
+      {opcoesAbertas && (
+        <OpcoesDaPartida regente={regente} onFechar={() => setOpcoesAbertas(false)} />
       )}
 
       {confirma && (
@@ -633,6 +647,72 @@ function Pergunta({
         <h2 className="font-placar text-2xl font-bold leading-tight">{titulo}</h2>
         <p className="mt-1 text-suave">{texto}</p>
         <div className="mt-4 flex flex-wrap gap-2">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+/** Som, replay e câmera, sem sair da partida (valem também para as próximas). */
+function OpcoesDaPartida({ regente, onFechar }: { regente: Regente; onFechar: () => void }) {
+  const prefs = usePreferencias();
+  const linha = (nome: string, ligado: boolean, mudar: (sim: boolean) => void) => (
+    <label className="flex items-center justify-between gap-6 py-1.5 font-bold">
+      {nome}
+      <input
+        type="checkbox"
+        className="h-5 w-5 accent-canarinho"
+        checked={ligado}
+        onChange={(e) => mudar(e.target.checked)}
+      />
+    </label>
+  );
+  return (
+    <div
+      className="absolute inset-0 z-10 flex items-center justify-center bg-fundo/50 p-4"
+      onClick={(e) => e.target === e.currentTarget && onFechar()}
+    >
+      <div
+        role="dialog"
+        aria-label={t("Opções")}
+        className="max-h-full w-full max-w-sm overflow-y-auto rounded-md bg-placar p-5"
+      >
+        <h2 className="mb-2 font-placar text-2xl font-bold leading-tight">{t("Opções")}</h2>
+        {linha(t("Som"), prefs.sons, (sons) => mudarPreferencias({ sons }))}
+        <label className="flex items-center justify-between gap-6 py-1.5 font-bold">
+          {t("Volume")}
+          <input
+            type="range"
+            min={0}
+            max={100}
+            step={5}
+            className="w-40 accent-canarinho disabled:opacity-40"
+            value={prefs.volume}
+            disabled={!prefs.sons}
+            onChange={(e) => mudarPreferencias({ volume: Number(e.target.value) })}
+          />
+        </label>
+        {linha(t("Barulho da torcida"), prefs.torcida, (torcida) => mudarPreferencias({ torcida }))}
+        {linha(t("Replay dos lances"), regente.replays, (sim) => regente.ligarReplays(sim))}
+        <div className="py-1.5">
+          <p className="mb-1.5 font-bold">{t("Câmera")}</p>
+          <div className="flex gap-1" role="radiogroup">
+            {(Object.keys(NOME_DA_CAMERA) as Camera[]).map((c) => (
+              <button
+                key={c}
+                type="button"
+                role="radio"
+                aria-checked={regente.camera === c}
+                onClick={() => regente.porCamera(c)}
+                className={`rounded-sm px-3 py-1.5 text-sm font-bold ${regente.camera === c ? "bg-canarinho text-placar" : "bg-white/10 hover:bg-white/20"}`}
+              >
+                {NOME_DA_CAMERA[c]}
+              </button>
+            ))}
+          </div>
+        </div>
+        <Botao variante="primario" className="mt-3" onClick={onFechar}>
+          {t("Voltar ao jogo")}
+        </Botao>
       </div>
     </div>
   );

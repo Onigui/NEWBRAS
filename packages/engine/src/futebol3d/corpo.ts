@@ -93,6 +93,17 @@ export interface PedidoDeToque {
   alcancaAte?: number;
 }
 
+/** Quadros que cada gesto ainda pede depois do toque, antes de ele poder sair para outra coisa. */
+const RESTO: Partial<Record<TipoDeClipe, number>> = {
+  conducao: 8,
+  dominio: 12,
+  bote: 14,
+  passe: 20,
+};
+
+/** O pique do clipe mais rápido (m/s). */
+const PIQUE_DOS_CLIPES = 7;
+
 export class Corpo {
   x = 0;
   y = 0;
@@ -208,6 +219,14 @@ export class Corpo {
     this.deitado = null;
   }
 
+  /**
+   * A velocidade como os clipes a conhecem. O mais rápido deles não chega ao pique de um velocista (a
+   * passada é que alonga): sem este teto, nenhum servia e ele travava no meio da corrida.
+   */
+  private get noClipe(): number {
+    return Math.min(this.velocidade, PIQUE_DOS_CLIPES);
+  }
+
   /** O rumo em que um clipe começa, a partir de como o corpo está. */
   rumoPara(c: Clipe): number {
     const v0 = Math.hypot(c.vx0, c.vy0);
@@ -231,12 +250,13 @@ export class Corpo {
     } = pedido;
     let melhor: JeitoDeTocar | null = null;
     const v = this.velocidade;
+    const vc = this.noClipe;
     const frente = this.frente;
     for (const c of clipesComToque(tipos)) {
       if (c.esticado && !esticado) continue;
       if (filtro && !filtro(c)) continue;
       const v0 = Math.hypot(c.vx0, c.vy0);
-      if (Math.abs(v0 - v) > 3) continue;
+      if (Math.abs(v0 - vc) > 3) continue;
       const rumo = this.rumoPara(c);
       const torto = Math.abs(volta(frente - rumo - c.olha0));
       if (torto > 1.25) continue;
@@ -262,7 +282,11 @@ export class Corpo {
         const limite = alcance * limita(tempo / 0.16, 0.35, 1.4) * (0.75 + 0.5 * this.fisico.agil);
         if (folga > limite || folga > 0.12 + 4.2 * tempo) continue;
         let custo =
-          folga * 1.6 + dz * 1.2 + Math.abs(v0 - v) * 0.22 + torto * 0.7 + Math.abs(taxa - 1) * 0.8;
+          folga * 1.6 +
+          dz * 1.2 +
+          Math.abs(v0 - vc) * 0.22 +
+          torto * 0.7 +
+          Math.abs(taxa - 1) * 0.8;
         if (c.chegada && c.tipo === "dominio") {
           const vb = Math.hypot(bola.v.x, bola.v.y);
           if (vb > 2.5) {
@@ -313,12 +337,41 @@ export class Corpo {
     return this.tocaEm >= 0 ? this.ateOToque : -1;
   }
 
+  /** Onde o corpo estará daqui a `t` segundos: termina o gesto e segue para onde quer ir. */
+  daquiA(t: number): V2 {
+    const c = this.clipe;
+    const o = Math.floor(this.quadro) * POR_QUADRO;
+    const f = c.fim * POR_QUADRO;
+    const v = gira(c.vx1 * this.escala * this.taxa, c.vy1 * this.escala * this.taxa, this.rumo);
+    const falta = { x: this.quer.x - v.x, y: this.quer.y - v.y };
+    const muda = Math.hypot(falta.x, falta.y) || 1;
+    const inteiro = Math.max(0, (c.fim - this.quadro) / 100 / this.taxa);
+    // Se quer outra coisa, ele larga o gesto logo depois do toque (veja `jaTocou`).
+    const resta = c.toque && muda > 1.2 ? Math.min(inteiro, (RESTO[c.tipo] ?? 999) / 100) : inteiro;
+    const parte = inteiro > 0 ? Math.min(1, Math.min(t, resta) / inteiro) : 0;
+    const anda = gira(
+      (c.poses[f]! - c.poses[o]!) * this.escala * parte,
+      (c.poses[f + 1]! - c.poses[o + 1]!) * this.escala * parte,
+      this.rumo,
+    );
+    const depois = Math.max(0, t - resta);
+    // Embala aos poucos; freia bem mais rápido.
+    const freia = Math.hypot(this.quer.x, this.quer.y) < Math.hypot(v.x, v.y);
+    const ganho =
+      Math.min(muda, (freia ? 14 : 3.5 + 3 * this.fisico.agil) * depois) / muda / (freia ? 1.3 : 2);
+    return {
+      x: this.x + anda.x + (v.x + falta.x * ganho) * depois,
+      y: this.y + anda.y + (v.y + falta.y * ganho) * depois,
+    };
+  }
+
   private escolherPasso() {
     movimentos ??= DE_MOVIMENTO();
     comABola ??= clipesDoTipo("especial").filter(
       (c) => /holdball/.test(c.nome) && !/stand_up|back_to_front/.test(c.nome),
     );
     const v = this.velocidade;
+    const vc = this.noClipe;
     const frente = this.frente;
     const querV = Math.hypot(this.quer.x, this.quer.y);
     // Ninguém chega à velocidade máxima em dois passos.
@@ -333,12 +386,17 @@ export class Corpo {
     let escala = 1;
     for (const c of this.comBola ? comABola : movimentos) {
       const v0 = Math.hypot(c.vx0, c.vy0);
-      if (Math.abs(v0 - v) > 3.2) continue;
+      if (Math.abs(v0 - vc) > 3.2) continue;
       const rumo = this.rumoPara(c);
       const v1 = Math.hypot(c.vx1, c.vy1);
       // Quem corre mais que o clipe alonga a passada.
       const k = v1 > 1.5 && querV > 1 ? limita((querV * freio) / v1, 0.84, 1.36) : 1;
-      const saida = gira(c.vx1 * k, c.vy1 * k, rumo);
+      let saida = gira(c.vx1 * k, c.vy1 * k, rumo);
+      if (v > 2 && v1 > 2 && querV > 2) {
+        // A curva pequena ele faz correndo, sem trocar para um passo que freia.
+        const erro = volta(rumoDe(quer.x, quer.y) - rumoDe(saida.x, saida.y));
+        saida = gira(saida.x, saida.y, limita(erro, -0.4, 0.4));
+      }
       const giro = this.rumo - rumo;
       const base = pes(c);
       const a = gira(pe[0].x, pe[0].y, giro);
@@ -390,6 +448,10 @@ export class Corpo {
     d.x *= inteiro;
     d.y *= inteiro;
     let toque = false;
+    // A velocidade dele é a da passada; o ajuste para o pé achar a bola desloca, mas não embala.
+    const segue = 1 - 0.65 ** n;
+    this.vx += (d.x / h - this.vx) * segue;
+    this.vy += (d.y / h - this.vy) * segue;
     if (this.ateOToque > 0) {
       const parte = Math.min(1, h / this.ateOToque);
       d.x += this.ajuste.x * parte;
@@ -398,9 +460,6 @@ export class Corpo {
       this.ajuste.y *= 1 - parte;
       this.ateOToque -= h;
     }
-    const segue = 1 - 0.65 ** n;
-    this.vx += (d.x / h - this.vx) * segue;
-    this.vy += (d.y / h - this.vy) * segue;
     this.x += d.x + this.empurrao.x * n;
     this.y += d.y + this.empurrao.y * n;
     this.empurrao.x *= 0.8 ** n;
@@ -448,7 +507,7 @@ export class Corpo {
   private jaTocou(f: number): boolean {
     const c = this.acao;
     if (!c?.toque || c.deita || this.tocaEm >= 0) return false;
-    const resto = { conducao: 8, dominio: 12, bote: 14, passe: 20 }[c.tipo as "passe"] ?? 999;
+    const resto = RESTO[c.tipo] ?? 999;
     if (f < c.toque.quadro + resto) return false;
     const s = gira(c.vx1 * this.escala, c.vy1 * this.escala, this.rumo);
     return Math.hypot(s.x - this.quer.x, s.y - this.quer.y) > 1.2;
@@ -514,6 +573,26 @@ export class Corpo {
     else if (this.velocidade < 2.6) this.encara = true;
     if (!this.encara) this.olhar = null;
     return d;
+  }
+
+  /** Sobe no lugar, sem bola (a barreira). `alto`: quanto a cabeça sobe (m). */
+  saltar(rumo: number, alto: number) {
+    this.agir(clipe("interfere/idle/000_header_jump"), rumo);
+    this.salto = alto;
+  }
+  /** Quanto o salto tirou os pés do chão agora (m). */
+  get noSalto(): number {
+    return this.salto > 0 && this.acao ? this.salto * this.noAr(this.quadro) : 0;
+  }
+
+  /** Vai até um ponto sem tirar os olhos da bola: de lado ou de costas, no passo que isso permite. */
+  recuar(p: V2, rapidez: number, olhar: V2) {
+    const d = Math.hypot(p.x - this.x, p.y - this.y);
+    const v = Math.min(rapidez, 0.4 + d * 1.8);
+    this.quer =
+      d > 0 ? { x: ((p.x - this.x) / d) * v, y: ((p.y - this.y) / d) * v } : { x: 0, y: 0 };
+    this.olhar = rumoDe(olhar.x - this.x, olhar.y - this.y);
+    this.encara = true;
   }
 
   /** Quanto tempo leva para chegar a um ponto (conta o arranque e a virada). */

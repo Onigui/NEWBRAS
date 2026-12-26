@@ -12,7 +12,7 @@ import {
   type LadoCampo,
   type OpcoesPartida,
 } from "@newbras/engine";
-import { timeDeExibicao } from "@newbras/engine/futebol3d";
+import { timeDeExibicao, timePerfeito } from "@newbras/engine/futebol3d";
 import { t } from "@newbras/textos";
 import { IDEIA_DO_ESTILO, NOME_DO_ESTILO } from "../components/PainelDeTatica";
 import { Botao, Campo, estiloCampo } from "../editor/ui";
@@ -66,20 +66,29 @@ interface Escolhas {
   casa: EstiloPronto;
   fora: EstiloPronto;
   mataMata: boolean;
+  /** Os dois times com tudo no máximo: o que sair ruim é defeito do jogo. */
+  perfeitos: boolean;
 }
 const doEndereco = (chave: string): EstiloPronto =>
   ESTILOS_PRONTOS.find((e) => e === url.get(chave)) ?? "equilibrado";
 
 function montar(e: Escolhas, semente: string): OpcoesPartida {
   const time = (lado: LadoCampo) => ({
-    ...timeDeExibicao(
-      NOMES[lado],
-      78,
-      lado === "casa" ? "4-3-3" : "4-4-2",
-      taticaDoEstilo(e[lado]),
-      lado === "casa" ? 11 : 9,
-      nomesDe(lado),
-    ),
+    ...(e.perfeitos
+      ? timePerfeito(
+          NOMES[lado],
+          lado === "casa" ? "4-3-3" : "4-4-2",
+          taticaDoEstilo(e[lado]),
+          nomesDe(lado),
+        )
+      : timeDeExibicao(
+          NOMES[lado],
+          78,
+          lado === "casa" ? "4-3-3" : "4-4-2",
+          taticaDoEstilo(e[lado]),
+          lado === "casa" ? 11 : 9,
+          nomesDe(lado),
+        )),
     cpu: e.humano !== lado,
   });
   return {
@@ -87,6 +96,7 @@ function montar(e: Escolhas, semente: string): OpcoesPartida {
     casa: time("casa"),
     fora: time("fora"),
     gravarMapas: true,
+    ...(e.perfeitos ? { neutro: true, diaNormal: true } : {}),
     ...(e.mataMata ? { desempate: "prorrogacao" as const } : {}),
   };
 }
@@ -97,6 +107,7 @@ function Preparar({ onComecar }: { onComecar: (e: Escolhas) => void }) {
     casa: doEndereco("casa"),
     fora: doEndereco("fora"),
     mataMata: false,
+    perfeitos: true,
   });
   const quem = [
     ["casa", NOMES.casa],
@@ -129,6 +140,35 @@ function Preparar({ onComecar }: { onComecar: (e: Escolhas) => void }) {
             </button>
           ))}
         </div>
+      </fieldset>
+      <fieldset>
+        <legend className="mb-1.5 text-sm font-bold text-suave">{t("Nível dos times")}</legend>
+        <div className="flex flex-wrap gap-1.5" role="radiogroup">
+          {(
+            [
+              [true, t("Tudo no máximo")],
+              [false, t("Times normais, com um craque")],
+            ] as const
+          ).map(([perfeitos, nome]) => (
+            <button
+              key={nome}
+              type="button"
+              role="radio"
+              aria-checked={e.perfeitos === perfeitos}
+              onClick={() => setE({ ...e, perfeitos })}
+              className={`rounded-sm px-4 py-2 font-bold ${e.perfeitos === perfeitos ? "bg-canarinho text-placar" : "bg-white/10 hover:bg-white/20"}`}
+            >
+              {nome}
+            </button>
+          ))}
+        </div>
+        <p className="mt-1.5 text-xs text-suave">
+          {e.perfeitos
+            ? t(
+                "Todos os atributos em 99, sem sorte do dia: o que sair ruim aqui é defeito do jogo, não do jogador.",
+              )
+            : t("Força 78, com o humor e o dia de cada um valendo.")}
+        </p>
       </fieldset>
       <div className="grid gap-4 sm:grid-cols-2">
         {(["casa", "fora"] as const).map((lado) => (
@@ -180,6 +220,7 @@ function Teste() {
         casa: doEndereco("casa"),
         fora: doEndereco("fora"),
         mataMata: url.has("matamata"),
+        perfeitos: !url.has("normais"),
       };
       return { humano: e.humano, opcoes: montar(e, url.get("semente") ?? "natal") };
     },

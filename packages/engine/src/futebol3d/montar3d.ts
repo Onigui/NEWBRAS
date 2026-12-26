@@ -104,6 +104,7 @@ export function criarJogador(j: JogadorPartida, o: NovoJogador, rng: Rng | null)
     palpiteAte: 0,
     pensaLugar: 0,
     chegou: false,
+    chegouEm: 0,
     notas: { ...base },
     base,
     esp,

@@ -126,6 +126,8 @@ export class Arbitro {
   } | null = null;
   /** A disputa de pênaltis, se o jogo chegou nela. */
   disputa: DisputaDePenaltis | null = null;
+  /** Quem está na barreira e vai saltar, e quando. */
+  private saltam: { i: number; em: number }[] = [];
   private cartoes: { j: Jogador3; tipo: "amarelo" | "vermelho" }[] = [];
   private quemComecou: Lado = 0;
 
@@ -262,6 +264,7 @@ export class Arbitro {
       c.respirar(g.rng.next());
       j.destino = { x: c.x, y: c.y };
       j.chegou = true;
+      j.chegouEm = g.t;
     }
     g.cortes++;
   }
@@ -273,6 +276,15 @@ export class Arbitro {
     if (this.disputa) this.andarDisputa();
     else if (this.fase === "jogo") {
       this.relogio += PASSO;
+      if (this.saltam.length)
+        this.saltam = this.saltam.filter(({ i, em }) => {
+          if (g.t < em) return true;
+          const j = g.jogadores[i]!;
+          const c = j.corpo;
+          if (j.ativo && c.livre)
+            c.saltar(rumoDe(g.bola.p.x - c.x, g.bola.p.y - c.y), 0.22 + 0.33 * j.notas.impulsao);
+          return false;
+        });
       this.verVantagem();
       if (g.naMao >= 0 && g.t - g.maosDesde > 8) {
         const j = g.jogadores[g.naMao]!;
@@ -1101,6 +1113,9 @@ export class Arbitro {
       g.posse = j.time;
       g.evento("cobranca", j.i);
       if (p.tipo === "penalti") this.adivinhar(j);
+      // A barreira sobe junto com a batida, cada um no seu tempo.
+      if (tipo === "chute")
+        this.saltam = p.barreira.map((i) => ({ i, em: g.t + g.rng.float(0.02, 0.12) }));
     } else if (this.cobrou !== j.i) {
       this.cobrou = -1;
       this.semGolDireto = false;

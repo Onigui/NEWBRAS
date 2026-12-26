@@ -264,6 +264,13 @@ export function mirar(de: V3, alvo: V3, rapidez: number, curva = 0, mergulho = 0
   return v;
 }
 
+/** A que altura a bola batida assim passa a `longe` metros de quem bateu. */
+export function alturaEm(de: V3, v: V3, curva: number, mergulho: number, longe: number): number {
+  const b: EstadoDaBola = { p: { ...de }, v: { ...v }, curva, mergulho };
+  for (let n = 0; n < 200 && Math.hypot(b.p.x - de.x, b.p.y - de.y) < longe; n++) andarBola(b);
+  return b.p.z;
+}
+
 /** A força de um passe rasteiro para chegar a `d` metros ainda com `chegada` m/s. */
 export function forcaDoPasse(d: number, chegada: number): number {
   let v = chegada;

@@ -95,3 +95,4 @@ Legenda: **funciona** (com teste que prova), **parcial** (usado, falta prova ou 
 | Motor com corpo: números, notas, trocas, lesões, prorrogação e pênaltis           | funciona fora do jogo (`oficial3d.test.ts`), etapa 4 de 6           |
 | Motor com corpo: tela cheia, pausa nas decisões e pular a partida                 | funciona na página de teste (`regente.test.ts`)                     |
 | Motor com corpo: quantidade de gols e de faltas                                   | fraco: 1,3 gol e 5 faltas por jogo; é a etapa 5                     |
+| Motor com corpo: jogador com tudo no máximo sem erro de jogo                      | funciona fora do jogo (`maximo3d.test.ts`)                          |

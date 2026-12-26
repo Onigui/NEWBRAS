@@ -4502,6 +4502,18 @@ O dono pediu a etapa 3 e definiu a regra que passa a valer para todo o motor: **
 - **O chutão da defesa** agora sai para o lado, alto e longe: os chutes logo depois dele caíram de 2,0 para 0,5 por jogo.
 - **Fica para a etapa 5:** saem poucos gols (1,3 por jogo em 28 partidas, com o técnico da CPU e o dia dos jogadores valendo) e poucas faltas (5 por jogo).
 
+### Times com tudo no máximo e a primeira leva de defeitos (testes do dono, 26/12/2026)
+
+- **Como avaliar:** a página de teste abre com os dois times em 99 em tudo, sem especialidade, humor nem sorte do dia (`timePerfeito`, `diaNormal`). O que sair ruim assim é defeito do jogo. Os times normais continuam a um toque. Ideia do dono.
+- **A bola não fica para trás.** Eram três defeitos do corpo: quem corria mais que o clipe mais rápido travava no meio da corrida; a velocidade contava o ajuste do pé e a bola saía forte demais; e ele corria para onde a bola ia estar, passando dela. Agora a bola sai para onde o corpo vai estar, e ele acompanha a distância até ela. O jogador passava da bola 11 vezes por jogo; agora, menos de 1.
+- **Saída de bola:** a bola no fundo do próprio campo vale menos quanto mais perto do gol; ninguém dispara com ela para trás; e quem está livre pode segurar no pé e esperar. O tempo conduzindo para trás no fundo caiu de 51% para uns 10%, e os chutes que nascem de bola perdida ali, de 5,7 para 3 por jogo.
+- **Pressão:** sem ordem de pressionar, o time espera do meio-campo para trás (antes apertava até a área deles, em qualquer tática).
+- **Goleiro:** só sai do gol cara a cara com a bola no pé do atacante; no escanteio e no cruzamento guarda o meio e vai para onde a bola vai cair; volta de frente para ela, sem dar as costas; agarra quando dá, em vez de sempre espalmar. Com a bola na mão dele, os adversários voltam para o lugar.
+- **Barreira** salta com a batida, e quem bate por cima tira a força que precisa para passar dela.
+- **Sem a bola** ninguém fica plantado: parado há mais de um segundo, procura outro lugar. As paradas de mais de 3 s caíram de 148 para umas 50 por jogo, somando os 20 jogadores.
+- **Câmera das cobranças:** falta direta de trás e do alto, com barreira e gol na frente; escanteio do alto, com a área inteira; nas outras, a câmera de sempre. Saiu o close no batedor.
+- **Opções na partida:** tirar o som (botão e tecla M), volume, torcida, replay e câmera.
+
 ### Só o 3D, em tela cheia (pedido do dono, 25/12/2026)
 
 - **Só o 3D.** Saem o mini-campo como modo, a 2.5D, o modo texto e a escolha entre eles. Entra na etapa 6, quando o motor novo assumir (antes disso, o dono ficaria só com o 3D antigo).

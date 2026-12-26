@@ -147,30 +147,37 @@ export function tomadaDoReplay(
   };
 }
 
-/** A câmera da cobrança: perto de quem bate, até a bola sair. */
+/**
+ * A câmera da cobrança, até a bola sair. Só onde ela ajuda a ver o lance: no pênalti e na falta direta, de
+ * trás da bola, com a barreira e o gol na frente; no escanteio, do alto, com a área inteira. Nas outras
+ * cobranças fica a câmera de sempre.
+ */
 export function tomadaDaCobranca(g: Jogo3D): Tomada | null {
   const p = g.arbitro.parada;
-  if (!p?.arrumada || p.tipo === "saida") return null;
+  if (!p?.arrumada) return null;
   const { x, y } = p.ponto;
   const s = g.ataca[p.time];
   const sy = Math.sign(y) || 1;
   const chave = `cobranca-${p.desde.toFixed(2)}`;
   if (p.tipo === "penalti")
     return { chave, olho: [x - s * 10, 1.4, 2.3], alvo: [s * LINHA, 0, 1], segura: 1.4 };
-  if (p.tipo === "meta")
-    return { chave, olho: [x - s * 8.5, y * 2.1, 4.8], alvo: [x + s * 6, y * 0.5, 0.3] };
   const gol = { x: s * LINHA, y: 0 };
   const d = Math.hypot(gol.x - x, gol.y - y);
-  if (p.tipo === "falta" && d < 32)
+  if (p.tipo === "falta" && d < 32 && Math.abs(y) < 24) {
+    const u = { x: (gol.x - x) / d, y: (gol.y - y) / d };
     return {
       chave,
-      olho: [x - ((gol.x - x) / d) * 8, y - ((gol.y - y) / d) * 8, 2.7],
-      alvo: [gol.x, gol.y, 1.2],
-      segura: 1.2,
+      olho: [x - u.x * 17 - u.y * 2.5, y - u.y * 17 + u.x * 2.5, 6.2],
+      alvo: [x + u.x * d * 0.62, y + u.y * d * 0.62, 0.6],
+      segura: 1.6,
     };
-  const c = g.jogadores[p.cobrador]!.corpo;
+  }
   if (p.tipo === "escanteio")
-    return { chave, olho: [s * (LINHA - 5.5), y - sy * 6, 1.9], alvo: [c.x, c.y, 1.05] };
-  const lado = p.tipo === "lateral" ? -sy : y > -24 ? -1 : 1;
-  return { chave, olho: [c.x + s * 4.5, c.y + lado * 8, 2], alvo: [c.x, c.y, 1.05] };
+    return {
+      chave,
+      olho: [s * (LINHA - 27), -sy * 27, 15],
+      alvo: [s * (LINHA - 5), sy * 7, 0.5],
+      segura: 1.5,
+    };
+  return null;
 }

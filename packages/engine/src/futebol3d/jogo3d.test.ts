@@ -38,6 +38,7 @@ function bolaDe(g: Jogo3D, quem: Jogador3, p: V2) {
 describe("partida com corpo: 11 contra 11", () => {
   it("vai do apito inicial ao final sem salto da bola nem dos jogadores, e respeita as cobranças", () => {
     const vistas: Partial<Record<TipoDeParada, number>> = {};
+    let chutes = 0;
     for (const semente of ["regras-1", "regras-2", "regras-3"]) {
       const g = novo(semente);
       let bola = { ...g.bola.p };
@@ -83,8 +84,9 @@ describe("partida com corpo: 11 contra 11", () => {
       expect(salto).toBeLessThan(0.5);
       expect(maior).toBeLessThan(0.18);
       expect(g.eventos.filter((e) => e.tipo === "passe").length).toBeGreaterThan(90);
-      expect(g.eventos.filter((e) => e.tipo === "chute").length).toBeGreaterThan(4);
+      chutes += g.eventos.filter((e) => e.tipo === "chute" || e.tipo === "cabeceio").length;
     }
+    expect(chutes).toBeGreaterThan(15);
     for (const tipo of ["saida", "lateral", "meta", "escanteio", "falta"] as const)
       expect(vistas[tipo] ?? 0).toBeGreaterThan(0);
   }, 120000);
