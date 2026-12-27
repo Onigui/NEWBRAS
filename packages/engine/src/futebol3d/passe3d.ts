@@ -4,6 +4,7 @@
  * cada adversário chegaria ali. O que ele imagina é o que ele executa: a força e o ponto que saem
  * daqui são os do chute. Sem isso ele achava livre um companheiro que não estava.
  */
+import { reacaoDe } from "./atributos3d";
 import { forcaDoPasse } from "./bola";
 import type { Jogador3 } from "./jogo3d";
 import { dist, limita, type V2 } from "./vetor";
@@ -50,8 +51,6 @@ export interface Leitura {
   chance: number;
 }
 
-/** Tempo até alguém reagir a um passe que não era para ele (s). */
-const REACAO = 0.14;
 /** Quanto do tempo de armar o passe o marcador aproveita: ele fecha a linha, mas não adivinha tudo. */
 const ADIANTA = 0.55;
 const curva = (x: number) => 1 / (1 + Math.exp(-x));
@@ -92,9 +91,10 @@ function escapa(
     // Nem no pique ele chega perto do caminho.
     if (longe - 1 > (fim + 0.6) * 8) continue;
     const caido = c.deitado ? 1.2 : 0;
+    const reage = reacaoDe(o.notas.reacao);
     for (let k = 1; k <= n; k++) {
       const q = { x: de.x + (u.x * d * k) / n, y: de.y + (u.y * d * k) / n };
-      const f = c.tempoAte(q) + REACAO + caido - tempos[k - 1]! - ADIANTA * demora;
+      const f = c.tempoAte(q) + reage + caido - tempos[k - 1]! - ADIANTA * demora;
       if (f < pior) pior = f;
     }
   }
@@ -169,7 +169,9 @@ export function passePeloAlto(
   };
   const sobra = Math.min(chegam(ponto, deles) - fim, chegam(antes, deles) - (fim - 0.1));
   const atraso = Math.max(0, meu - tempo - 0.3);
-  const chance = 0.7 * curva((sobra - 0.02) / 0.4) * Math.exp(-1.3 * atraso);
+  // Sozinho de verdade, ele tem tempo de matar a bola: é a virada de jogo para o lado vazio.
+  const calma = 0.7 + 0.22 * limita((sobra - 0.3) / 0.9, 0, 1);
+  const chance = calma * curva((sobra - 0.02) / 0.4) * Math.exp(-1.3 * atraso);
   return { ponto, alto: true, rapidez, tempo: fim, chance };
 }
 

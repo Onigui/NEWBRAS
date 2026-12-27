@@ -56,7 +56,7 @@ interface Combinado {
   quem: Map<number, Lance>;
 }
 /** Quanto custa soltar a bola sem ter dominado, com tempo para jogar. */
-const PRESSA = 0.085;
+const PRESSA = 0.12;
 /** Quanto cada papel se afasta do ponto ideal para achar onde a bola chega (m). */
 const PROCURA: Readonly<Record<Papel, number>> = {
   perto: 6,
@@ -889,6 +889,7 @@ export class Cabeca {
       r.chance(
         (0.02 + 0.03 * j.notas.visao) *
           (j.comp.linha ? 1.4 : 1) *
+          (0.45 + 1.1 * j.p.inquieto) *
           mistura(1, j.comp.alvoProfundidade * plano.perfil.profundidade, 0.5) *
           this.espacoNasCostas(v) *
           (plano.tem("bola-nas-costas") ? 1.8 : 1) *
@@ -949,20 +950,21 @@ export class Cabeca {
       const tentar = (q: V2, atual = false) => {
         q.x = limita(Math.min(q.x, v.linha - 0.4), -LINHA + 4, LINHA - 5);
         q.y = limita(q.y, -LATERAL + 2, LATERAL - 2);
-        const x = nota(q, atual);
+        // Quem se posiciona mal também procura o espaço, só que escolhe pior.
+        const x = nota(q, atual) + r.normal(0, 1.1) * (1 - j.notas.posicao);
         if (x > maior) {
           maior = x;
           melhor = q;
         }
       };
       tentar({ ...destino }, true);
-      for (let k = 0; k < (lance ? 14 : 6); k++)
+      for (let k = 0; k < (lance ? 6 + 9 * j.notas.posicao : 6); k++)
         tentar({ x: ideal.x + r.float(-raio, raio), y: ideal.y + r.float(-raio, raio) });
       j.destino = { x: melhor.x * s, y: melhor.y * s };
     }
     // Quem dá a opção para agora corre; os outros se ajeitam no passo do jogo.
     const corre = papel === "perto" || papel === "area" || papel === "corredor";
-    this.andarAte(j, j.destino, corre || g.t - g.posseEm < 2.5);
+    this.andarAte(j, j.destino, corre || g.t - g.posseEm < 1.8);
   }
 
   /** O que o time combinou para quem está sem a bola, com ela onde está agora. */
@@ -998,7 +1000,7 @@ export class Cabeca {
     j.chegou = false;
     // Perto do lugar ele se ajeita andando; longe, trota; no pique, só quando a jogada pede.
     const rapidez = limita(
-      0.1 + falta * (transicao ? 0.1 : 0.05),
+      0.08 + falta * (transicao ? 0.075 : 0.042),
       0.14,
       // Os piques cobram: sem arranco, ele volta trotando.
       transicao ? 0.68 + 0.27 * limita(j.arranco * 1.6, 0, 1) : 0.7,
@@ -1068,6 +1070,10 @@ export class Cabeca {
     }
     // Os outros guardam a zona; quem tem um atacante por perto acompanha, mais colado perto do gol.
     let p = this.lugarTatico(j, "defesa", g.focoDaDefesa(time));
+    // Quem marca mal fica uns passos fora do lugar, sem perceber.
+    const fora = 2.6 * (1 - j.notas.marcacao);
+    p.x += fora * Math.sin(g.t * 0.31 + j.i * 1.7);
+    p.y += fora * Math.sin(g.t * 0.23 + j.i * 2.9);
     const m = g.jogadores[j.marca];
     if (m && !naMao && (m === dono || g.destinatario === m.i)) {
       // A bola vai para o homem dele: sai da espera e chega junto com ela, do lado do gol.
@@ -1076,10 +1082,14 @@ export class Cabeca {
       const aoGol = Math.atan2(gol.y - a.y, gol.x - a.x);
       const onde = g.destinatario === m.i ? g.chegada[m.i]!.p : a;
       const d = dist(c, onde);
+      // Dá para chegar antes da bola? Antecipa. Senão, perto do gol cola, e longe cerca.
+      const antes = g.destinatario === m.i && c.tempoAte(onde) < g.chegada[m.i]!.t + 0.1;
+      const perto = perigo(g.q(outro(time), onde)) > 0.12;
+      const cola = antes || perto ? 0.9 : Math.max(0.9, plano.cerco(g.q(time, onde)) * 0.8);
       c.irPara(
         {
-          x: onde.x + a.vx * 0.15 + Math.cos(aoGol) * 0.9,
-          y: onde.y + a.vy * 0.15 + Math.sin(aoGol) * 0.9,
+          x: onde.x + a.vx * 0.15 + Math.cos(aoGol) * cola,
+          y: onde.y + a.vy * 0.15 + Math.sin(aoGol) * cola,
         },
         d > 2.5 ? 1 : 0.8,
         b,
@@ -1151,8 +1161,8 @@ export class Cabeca {
     const g = this.jogo;
     const c = dono.corpo;
     if (g.times[outro(dono.time)].plano.perdeu === 1) return true;
-    // Ainda não é dele, ou o domínio escapou.
-    if (g.ultimo !== dono.i || dist(c, g.bola.p) > 1.7) return true;
+    // O domínio escapou.
+    if (g.ultimo === dono.i && dist(c, g.bola.p) > 1.7) return true;
     const gol = g.golDe(dono.time);
     const deCostas = Math.abs(volta(rumoDe(gol.x - c.x, gol.y - c.y) - c.frente)) > 1.9;
     return deCostas || Math.abs(c.y) > 29;

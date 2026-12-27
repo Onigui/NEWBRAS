@@ -267,7 +267,7 @@ export class Plano {
   pausa(j: Jogador3): number {
     const { ritmo } = this.tatica.instrucoes;
     return (
-      (2.2 - 0.4 * j.notas.visao) *
+      (2.8 - 0.5 * j.notas.visao) *
       (1 - 0.3 * ritmo) *
       (this.tem("toque-curto") ? 0.8 : 1) *
       (this.recuperou === 1 ? 0.5 : 1)

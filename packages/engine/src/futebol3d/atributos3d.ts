@@ -27,6 +27,8 @@ export interface NotasDoCorpo {
   cabeca: number;
   impulsao: number;
   visao: number;
+  /** Em quanto tempo percebe que a jogada mudou. */
+  reacao: number;
   desarme: number;
   marcacao: number;
   posicao: number;
@@ -65,6 +67,7 @@ export function notasDe(d: Detalhes, goleiro: boolean, esp: Especialidades): Not
     cabeca: goleiro ? 0.1 : m(["precisaoDeCabeca", 0.5], ["tempoDeBola", 0.5]),
     impulsao: goleiro ? 0.5 : m(["impulsao", 1]),
     visao: goleiro ? 0.4 : m(["visao", 0.7], ["reacao", 0.3]),
+    reacao: goleiro ? deNota(n("reflexo", 60)) : m(["reacao", 1]),
     desarme: goleiro ? 0.1 : m(["desarme", 1]),
     marcacao: goleiro ? 0.1 : m(["marcacao", 0.6], ["interceptacao", 0.4]),
     posicao: goleiro ? deNota(n("colocacao", 60)) : m(["posicionamento", 1]),
@@ -92,6 +95,9 @@ export function comEsp(j: Jogador3, nota: number, e: Especialidade, rival?: Joga
 }
 
 // ---------- velocidade e cansaço
+
+/** Quanto demora para responder a uma jogada que não era para ele (s): do craque ao desligado. */
+export const reacaoDe = (reacao: number) => 0.09 + 0.21 * (1 - limita(reacao, 0, 1));
 
 /** Velocidade máxima inteiro (m/s): de 25 km/h, o mais lento, a mais de 35 km/h, o mais rápido. */
 export const maximaDe = (velocidade: number) => 6.9 + 2.9 * velocidade;

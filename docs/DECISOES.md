@@ -4530,6 +4530,12 @@ O dono pediu a etapa 3 e definiu a regra que passa a valer para todo o motor: **
 - **Menos chutão:** só tira dali quem está em perigo de verdade; bola alta na própria área com tempo é dominada.
 - **Lateral com cena própria (`lateral3d.ts`, parte 5d):** cinco se oferecem em lugares diferentes, saem do marcador, e quem cobra espera até 5,5 s por alguém livre.
 
+### Zaga e goleiros (pedido do dono, 26/12/2026, para logo depois da etapa 5)
+
+- **Ordem do dono:** terminar as etapas primeiro e depois voltar para arrumar isto.
+- **A zaga ainda parece limitada e burra**, mesmo com tudo no máximo.
+- **Os goleiros estão fora do jogo.** Num escanteio, o goleiro perdeu com as mãos para a cabeçada de um jogador baixo, o que é impossível: com as mãos ele alcança bem mais alto que qualquer cabeça.
+
 ### Plantel, formação e menus com o 3D (pedido do dono, 26/12/2026, para conversar depois)
 
 - **O jogo inteiro reflete a partida em 3D:** plantel, formação e menus mudam de visual, agora que os jogadores existem em 3D.

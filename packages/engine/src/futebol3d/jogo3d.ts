@@ -18,7 +18,7 @@ import type { Vaga } from "../partida/formacoes";
 import type { Desempate, Humor, JogadorPartida, TimePartida } from "../partida/tipos";
 import { alcanceNoLance, perdeNoAlto, saltando, verDisputa, type Disputa } from "./alto3d";
 import { Arbitro } from "./arbitro3d";
-import { cansar, comEsp, nivel, type NotasDoCorpo } from "./atributos3d";
+import { cansar, comEsp, nivel, reacaoDe, type NotasDoCorpo } from "./atributos3d";
 import { alturaEm, Bola, forcaDoPasse, LATERAL, LINHA, mirar, PASSO, RAIO } from "./bola";
 import { Cabeca } from "./cabeca3d";
 import { talentoParaEfeito, tentarEfeito, type Efeito } from "./efeito3d";
@@ -376,8 +376,8 @@ export class Jogo3D {
   umPasso() {
     this.t += PASSO;
     this.passo++;
-    this.foco.x += (this.bola.p.x - this.foco.x) * (PASSO / 0.7);
-    this.foco.y += (this.bola.p.y - this.foco.y) * (PASSO / 0.7);
+    this.foco.x += (this.bola.p.x - this.foco.x) * (PASSO / 1.1);
+    this.foco.y += (this.bola.p.y - this.foco.y) * (PASSO / 1.1);
     this.arbitro.andar();
     if (this.passo % 5 === 1) {
       this.verChegadas();
@@ -611,6 +611,11 @@ export class Jogo3D {
       this.cabeca.deu[j.time] = j.i;
     }
     this.evento(tipo, j.i, para === undefined ? {} : { outro: para });
+    // A jogada mudou: cada um percebe no seu tempo, e até lá segue no que fazia.
+    if (tipo !== "toque" && tipo !== "defesa")
+      for (const q of this.jogadores)
+        if (q !== j && q.i !== para && !q.goleiro)
+          q.decideEm = Math.max(q.decideEm, this.t + reacaoDe(q.notas.reacao));
     this.arbitro.aoTocar(j, tipo);
   }
 
