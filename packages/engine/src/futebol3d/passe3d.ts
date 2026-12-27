@@ -4,6 +4,7 @@
  * cada adversário chegaria ali. O que ele imagina é o que ele executa: a força e o ponto que saem
  * daqui são os do chute. Sem isso ele achava livre um companheiro que não estava.
  */
+import { disfarceDe, reacaoDe } from "./atributos3d";
 import { forcaDoPasse } from "./bola";
 import type { Jogador3 } from "./jogo3d";
 import { dist, limita, type V2 } from "./vetor";
@@ -50,8 +51,6 @@ export interface Leitura {
   chance: number;
 }
 
-/** Tempo até alguém reagir a um passe que não era para ele (s). */
-const REACAO = 0.14;
 /** Quanto do tempo de armar o passe o marcador aproveita: ele fecha a linha, mas não adivinha tudo. */
 const ADIANTA = 0.55;
 const curva = (x: number) => 1 / (1 + Math.exp(-x));
@@ -67,6 +66,7 @@ function escapa(
   fim: number,
   deles: readonly Jogador3[],
   demora = 0,
+  pe = 0.5,
 ): number {
   const d = dist(de, p);
   const n = Math.max(3, Math.ceil(d / 1.4));
@@ -92,9 +92,10 @@ function escapa(
     // Nem no pique ele chega perto do caminho.
     if (longe - 1 > (fim + 0.6) * 8) continue;
     const caido = c.deitado ? 1.2 : 0;
+    const reage = reacaoDe(0.45 * o.notas.reacao + 0.55 * o.notas.marcacao) + disfarceDe(pe);
     for (let k = 1; k <= n; k++) {
       const q = { x: de.x + (u.x * d * k) / n, y: de.y + (u.y * d * k) / n };
-      const f = c.tempoAte(q) + REACAO + caido - tempos[k - 1]! - ADIANTA * demora;
+      const f = c.tempoAte(q) + reage + caido - tempos[k - 1]! - ADIANTA * demora;
       if (f < pior) pior = f;
     }
   }
@@ -118,6 +119,8 @@ export function passeRasteiro(
   frente: V2,
   firme: boolean,
   demora = 0,
+  /** O passe de quem toca (0 a 1): o bom bate mais firme, e ela chega redonda do mesmo jeito. */
+  pe = 0.5,
 ): Leitura {
   const c = m.corpo;
   let tempo = limita(dist(de, c) / 13, 0.25, 1.8);
@@ -128,13 +131,14 @@ export function passeRasteiro(
     ponto = { x: c.x + c.vx * t * 0.85 + frente.x, y: c.y + c.vy * t * 0.85 + frente.y };
     const d = dist(de, ponto);
     // De perto, redonda; de longe, firme, para ninguém chegar antes.
-    const chegada = (firme ? 8.5 : 5.8) + limita((d - 10) / 12, 0, 1) * 1.5;
+    const chegada =
+      (firme ? 7.6 + 1.8 * pe : 5.3 + 1.4 * pe) + limita((d - 10) / 12, 0, 1) * (0.8 + 1.8 * pe);
     rapidez = Math.min(FORTE - 1, forcaDoPasse(d, chegada));
     tempo = tempoRolando(rapidez, d);
   }
   const meu = Math.max(0, c.tempoAte(ponto) - demora);
   const fim = Math.max(tempo, meu);
-  const sobra = escapa(de, ponto, rapidez, fim, deles, demora);
+  const sobra = escapa(de, ponto, rapidez, fim, deles, demora, pe);
   // Se ele chega bem depois da bola, ela passa e foge.
   const atraso = Math.max(0, meu - tempo - 0.25);
   const chance = curva((sobra + 0.07) / 0.17) * Math.exp(-1.6 * atraso) * (firme ? 0.97 : 1);
@@ -169,7 +173,9 @@ export function passePeloAlto(
   };
   const sobra = Math.min(chegam(ponto, deles) - fim, chegam(antes, deles) - (fim - 0.1));
   const atraso = Math.max(0, meu - tempo - 0.3);
-  const chance = 0.7 * curva((sobra - 0.02) / 0.4) * Math.exp(-1.3 * atraso);
+  // Sozinho de verdade, ele tem tempo de matar a bola: é a virada de jogo para o lado vazio.
+  const calma = 0.7 + 0.22 * limita((sobra - 0.3) / 0.9, 0, 1);
+  const chance = calma * curva((sobra - 0.02) / 0.4) * Math.exp(-1.3 * atraso);
   return { ponto, alto: true, rapidez, tempo: fim, chance };
 }
 

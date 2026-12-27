@@ -103,4 +103,41 @@ describe("partida com corpo: o time joga junto", () => {
     // Na Europa, 83% chegam; o nosso acertava 47%.
     expect(certos / n).toBeGreaterThan(0.7);
   }, 120_000);
+
+  it("cara a cara, o finalizador faz mais gols que o perna de pau, e o goleiro bom leva menos", () => {
+    // Um contra um com o goleiro: o finalizador faz mais gols que o perna de pau.
+    const gols = (chute: number, reflexo: number) => {
+      let n = 0;
+      for (let k = 0; k < 160; k++) {
+        const g = novo(`chute-${k}`);
+        g.avancar(2.5);
+        const s = g.ataca[0];
+        const j = g.jogadores[9]!;
+        const gol = g.goleiroDe(1)!;
+        Object.assign(j.base, { chute, longe: chute });
+        Object.assign(j.notas, j.base);
+        Object.assign(gol.base, { reflexo, posicao: reflexo });
+        Object.assign(gol.notas, gol.base);
+        for (const q of g.jogadores)
+          if (!q.goleiro && q !== j) q.corpo.colocar(-30 * s, (q.i % 11) * 5 - 25, 0);
+        const [x, y] = [34 + (k % 5) * 2, ((k * 7) % 21) - 10];
+        j.corpo.colocar(x * s, y * s, s > 0 ? 0 : Math.PI);
+        gol.corpo.colocar(50.5 * s, y * 0.12 * s, s > 0 ? Math.PI : 0);
+        g.bola.p = { x: (x + 0.5) * s, y: y * s, z: 0.11 };
+        g.bola.tocar({ x: 0, y: 0, z: 0 });
+        g.ultimo = j.i;
+        g.ultimoEm = g.posseEm = g.donoDesde = g.t;
+        g.posse = 0;
+        g.ultimoToque = "toque";
+        const de = g.eventos.length;
+        const t = g.t;
+        while (g.t < t + 5 && g.arbitro.fase === "jogo") g.umPasso();
+        if (g.eventos.slice(de).some((e) => e.tipo === "gol")) n++;
+      }
+      return n / 160;
+    };
+    const medio = gols(0.5, 0.5);
+    const r = [gols(0.95, 0.5), medio, gols(0.1, 0.5), gols(0.5, 0.95), gols(0.5, 0.1)] as const;
+    expect([r, r[0] > r[2] + 0.1, r[3] < r[1], r[4] > r[1]]).toEqual([r, true, true, true]);
+  }, 180_000);
 });

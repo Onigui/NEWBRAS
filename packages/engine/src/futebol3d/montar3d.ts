@@ -1,7 +1,7 @@
 /** Do jogador da carreira ao jogador em campo: o dia dele, as notas, o papel e o corpo. */
 import { detalhesDosAtributos, type Detalhes, type PapelEmCampo } from "@newbras/data";
 import type { Rng } from "../rng";
-import { frieza } from "../partida/cobrancas";
+import { frieza, notaDeCobranca } from "../partida/cobrancas";
 import { papelNaVaga } from "../partida/escalacao";
 import type { Vaga } from "../partida/formacoes";
 import { COMPORTAMENTO } from "../partida/funcoes";
@@ -69,7 +69,15 @@ export function criarJogador(j: JogadorPartida, o: NovoJogador, rng: Rng | null)
     undefined,
     j.detalhes ?? {},
   );
-  const d = noDia({ ...cru, frieza: cru.frieza ?? j.frieza ?? frieza(j.id) }, fator);
+  const d = noDia(
+    {
+      ...cru,
+      frieza: cru.frieza ?? j.frieza ?? frieza(j.id),
+      cobrancaDeFalta: cru.cobrancaDeFalta ?? notaDeCobranca(j, "faltas"),
+      batidaDePenalti: cru.batidaDePenalti ?? notaDeCobranca(j, "penaltis"),
+    },
+    fator,
+  );
   const esp = j.especialidades ?? especialidadesDoJogador(j);
   const base = notasDe(d, goleiro, esp);
   // O jeito de jogar é dele, não do dia.

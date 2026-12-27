@@ -375,7 +375,7 @@ export class Corpo {
     const frente = this.frente;
     const querV = Math.hypot(this.quer.x, this.quer.y);
     // Ninguém chega à velocidade máxima em dois passos.
-    const teto = v + 0.75 + 1.75 * (this.fisico.arranque ?? this.fisico.agil);
+    const teto = v + 1 + 1.3 * (this.fisico.arranque ?? this.fisico.agil);
     const freio = v > 2.5 && querV > teto ? teto / querV : 1;
     const quer = { x: this.quer.x * freio, y: this.quer.y * freio };
     const olhar = this.olhar ?? (querV > 0.4 ? rumoDe(this.quer.x, this.quer.y) : frente);
@@ -606,7 +606,7 @@ export class Corpo {
     const vmax = this.fisico.maxima;
     const atraso =
       Math.max(0, (vmax - aFavor) / vmax) *
-      (0.8 - 0.34 * (this.fisico.arranque ?? this.fisico.agil));
+      (0.72 - 0.2 * (this.fisico.arranque ?? this.fisico.agil));
     return d / vmax + atraso;
   }
 

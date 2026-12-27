@@ -111,6 +111,8 @@ export function distribuirPapeis(
         dist(c, p) * 0.7 +
         dist(q, p) * 0.3 +
         gosto(c, q) -
+        // O inquieto pede a bola e ataca o espaço; o disciplinado segura e dá a volta.
+        6 * (papel === "atras" ? c.j.p.disciplina - 0.5 : c.j.p.inquieto - 0.5) -
         // Quem já está no papel continua: trocar toda hora é ninguém chegar.
         (antes.get(c.j.i)?.papel === papel ? 5 : 0) -
         4 * c.j.destaque * (papel === "perto" || papel === "entre" ? 1 : 0);

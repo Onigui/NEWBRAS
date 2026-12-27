@@ -522,7 +522,7 @@ export class Arbitro {
       lista?.map((id) => linha.find((j) => j.id === id)).find((j) => !!j) ??
       linha.reduce((a, b) => (nota(b) > nota(a) ? b : a));
     if (p.tipo === "penalti")
-      return melhor(cobradores?.penaltis, (j) => j.notas.chute * 0.6 + j.notas.frieza * 0.4);
+      return melhor(cobradores?.penaltis, (j) => j.notas.penalti * 0.6 + j.notas.frieza * 0.4);
     if (p.tipo === "escanteio") return melhor(cobradores?.escanteios, (j) => j.notas.cruzamento);
     if (p.tipo === "saida") {
       const na = linha.filter((j) => j.vaga.posicao === "A");
@@ -530,7 +530,7 @@ export class Arbitro {
     }
     const aoGol = dist(p.ponto, g.golDe(p.time));
     if (p.tipo === "falta" && aoGol < 33)
-      return melhor(cobradores?.faltas, (j) => j.notas.longe * 0.7 + j.notas.cruzamento * 0.3);
+      return melhor(cobradores?.faltas, (j) => j.notas.falta * 0.7 + j.notas.longe * 0.3);
     return linha.reduce((a, b) => (dist(b.corpo, p.ponto) < dist(a.corpo, p.ponto) ? b : a));
   }
 
@@ -540,7 +540,9 @@ export class Arbitro {
     const ordem = g.times[time].dados.cobradores?.penaltis ?? [];
     const vez = (j: Jogador3) => {
       const k = ordem.indexOf(j.id);
-      return k >= 0 ? 100 - k : (j.goleiro ? -10 : 0) + j.notas.chute * 0.6 + j.notas.frieza * 0.4;
+      return k >= 0
+        ? 100 - k
+        : (j.goleiro ? -10 : 0) + j.notas.penalti * 0.6 + j.notas.frieza * 0.4;
     };
     return g
       .doTime(time)

@@ -27,7 +27,13 @@ export interface NotasDoCorpo {
   cabeca: number;
   impulsao: number;
   visao: number;
+  /** Em quanto tempo percebe que a jogada mudou. */
+  reacao: number;
   desarme: number;
+  carrinho: number;
+  /** Bola parada: a falta direta e o pênalti. */
+  falta: number;
+  penalti: number;
   marcacao: number;
   posicao: number;
   agressividade: number;
@@ -65,7 +71,11 @@ export function notasDe(d: Detalhes, goleiro: boolean, esp: Especialidades): Not
     cabeca: goleiro ? 0.1 : m(["precisaoDeCabeca", 0.5], ["tempoDeBola", 0.5]),
     impulsao: goleiro ? 0.5 : m(["impulsao", 1]),
     visao: goleiro ? 0.4 : m(["visao", 0.7], ["reacao", 0.3]),
+    reacao: goleiro ? deNota(n("reflexo", 60)) : m(["reacao", 1]),
     desarme: goleiro ? 0.1 : m(["desarme", 1]),
+    carrinho: goleiro ? 0.1 : m(["carrinho", 1]),
+    falta: goleiro ? 0 : m(["cobrancaDeFalta", 0.7], ["efeito", 0.3]),
+    penalti: goleiro ? 0 : m(["batidaDePenalti", 1]),
     marcacao: goleiro ? 0.1 : m(["marcacao", 0.6], ["interceptacao", 0.4]),
     posicao: goleiro ? deNota(n("colocacao", 60)) : m(["posicionamento", 1]),
     agressividade: goleiro ? 0.2 : m(["agressividade", 1]),
@@ -93,8 +103,20 @@ export function comEsp(j: Jogador3, nota: number, e: Especialidade, rival?: Joga
 
 // ---------- velocidade e cansaço
 
-/** Velocidade máxima inteiro (m/s): de 25 km/h, o mais lento, a mais de 35 km/h, o mais rápido. */
-export const maximaDe = (velocidade: number) => 6.9 + 2.9 * velocidade;
+/**
+ * O passe escondido (s): o bom passador olha para um lado e toca para o outro, e quem marca sai atrasado;
+ * o ruim arma tanto o passe que o marcador sai antes.
+ */
+export const disfarceDe = (passe: number) => 0.34 * (limita(passe, 0, 1.1) - 0.5);
+
+/** Quanto demora para responder a uma jogada que não era para ele (s): do craque ao desligado. */
+export const reacaoDe = (reacao: number) => 0.09 + 0.21 * (1 - limita(reacao, 0, 1));
+
+/**
+ * Velocidade máxima inteiro (m/s): de 28 km/h, o mais lento dos profissionais, a 35 km/h, o mais rápido.
+ * Com uma diferença maior que essa, a corrida decidia o jogo sozinha.
+ */
+export const maximaDe = (velocidade: number) => 7.8 + 1.9 * velocidade;
 
 /** Quanto rende o corpo de quem segue machucado. */
 const NO_SACRIFICIO = 0.6;
@@ -109,6 +131,7 @@ const CANSAM = [
   "chute",
   "longe",
   "desarme",
+  "carrinho",
   "marcacao",
   "agilidade",
   "arranque",

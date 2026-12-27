@@ -4530,6 +4530,26 @@ O dono pediu a etapa 3 e definiu a regra que passa a valer para todo o motor: **
 - **Menos chutão:** só tira dali quem está em perigo de verdade; bola alta na própria área com tempo é dominada.
 - **Lateral com cena própria (`lateral3d.ts`, parte 5d):** cinco se oferecem em lugares diferentes, saem do marcador, e quem cobra espera até 5,5 s por alguém livre.
 
+### Tempo com a bola, identidade e calibração (etapa 5, 27/12/2026)
+
+- **O peso de cada atributo, medido:** em cada partida sorteiam-se quais dos 17 atributos cada time tem alto ou baixo (24 pontos de diferença), e centenas de partidas dizem quantos gols cada um vale. Antes, velocidade valia 3,8 gols, drible 2,8 e passe, finalização e marcação nada. Só correr e driblar importava.
+- **O que mudou por causa disso:**
+  - O pique vai de 28 a 35 km/h (era de 25 a 35), e com a bola no pé ninguém corre o que corre sem ela (79 a 86% do pique).
+  - Quem cerca anda no passo de quem conduz. Antes ia a no máximo 62% e era deixado para trás.
+  - O bom passador bate mais firme e esconde o passe; o ruim entrega o passe antes de bater. A mira de quem passa ou chuta mal ficou bem pior.
+  - Reação, posicionamento, carrinho, cobrança de falta e batida de pênalti passaram a valer em campo (não valiam ou quase).
+  - O inquieto pede a bola e ataca o espaço; o disciplinado segura e dá a volta.
+- **As decisões, medidas:** o motor joga contra ele mesmo, um time com a cabeça de hoje e outro com a mudança. Assim ficaram o peso do passe duvidoso (quase nunca compensa) e a vontade de chutar (60% maior). Mudar risco, pressa, verticalidade ou posse não melhorou nada.
+- **Virada de jogo:** o lançamento para quem está sozinho do outro lado passou a ser procurado.
+- **Faltas, cantos e impedimento:** o marcador batido no drible às vezes derruba; o chute de raspão e a ponta dos dedos do goleiro mandam para a linha de fundo; quem arranca para receber não percebe que está impedido.
+- **Ferramenta para refazer:** as metas e os números estão em [ESTUDO-MOTORES.md](ESTUDO-MOTORES.md).
+
+### Zaga e goleiros (pedido do dono, 26/12/2026, para logo depois da etapa 5)
+
+- **Ordem do dono:** terminar as etapas primeiro e depois voltar para arrumar isto.
+- **A zaga ainda parece limitada e burra**, mesmo com tudo no máximo.
+- **Os goleiros estão fora do jogo.** Num escanteio, o goleiro perdeu com as mãos para a cabeçada de um jogador baixo, o que é impossível: com as mãos ele alcança bem mais alto que qualquer cabeça.
+
 ### Plantel, formação e menus com o 3D (pedido do dono, 26/12/2026, para conversar depois)
 
 - **O jogo inteiro reflete a partida em 3D:** plantel, formação e menus mudam de visual, agora que os jogadores existem em 3D.

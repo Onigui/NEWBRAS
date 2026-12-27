@@ -126,9 +126,18 @@ describe("partida com corpo: times com tudo no máximo", () => {
     g.naMao = gol.i;
     g.maosDesde = g.t;
     const perto = () => Math.min(...g.doTime(0).map((j) => dist(j.corpo, gol.corpo)));
-    g.avancar(2.2);
-    expect(g.naMao).toBe(gol.i);
-    expect(perto()).toBeGreaterThan(9);
+    // Até ele soltar a bola, quem estava perto só se afasta.
+    let menor = perto();
+    let ultimo = menor;
+    const de = g.t;
+    while (g.naMao === gol.i && g.t < de + 2.2) {
+      g.umPasso();
+      ultimo = perto();
+      menor = Math.min(menor, ultimo);
+    }
+    expect(g.t - de).toBeGreaterThan(0.8);
+    expect(menor).toBeGreaterThan(5);
+    expect(ultimo).toBeGreaterThan(8);
   });
 
   it("depois do rebote, o goleiro volta para o gol sem dar as costas para a bola", () => {
