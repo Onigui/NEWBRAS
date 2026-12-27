@@ -79,3 +79,20 @@ Times normais (força 70 a 82), 60 partidas de 8 minutos de bola rolando:
 | Mandante, empate, visitante | 47, 30, 23% | 45, 27, 28% |
 
 A calibração fina espera a zaga e os goleiros, que mexem em quase todos estes números.
+
+### Quanto vale cada atributo (214 partidas, erro de 0,17)
+
+Gols a mais por jogo com 24 pontos de vantagem só naquele atributo, no time inteiro:
+
+| Atributo     | Antes | Agora | Atributo                               | Antes | Agora         |
+| ------------ | ----- | ----- | -------------------------------------- | ----- | ------------- |
+| Drible       | 2,8   | 1,4   | Cruzamento                             | 0     | 0,35          |
+| Velocidade   | 3,8   | 1,1   | Armação                                | 0,3   | 0,2           |
+| Força física | 0,4   | 0,8   | Marcação                               | 0,1   | 0,15          |
+| Desarme      | 0,4   | 0,7   | Chute de longe                         | 0,4   | 0,15          |
+| Reflexo      | 0,6   | 0,6   | Passe, finalização                     | 0     | perto de zero |
+| Cabeceio     | 0,2   | 0,5   | Saída, colocação e reposição (goleiro) | 0     | perto de zero |
+
+A meta "todo atributo muda algum número" ainda não está cumprida. Separados do resto, com 60 pontos de
+diferença, passe e finalização rendem perto de 0,35 gol cada; no conjunto, somem. Marcação, colocação e
+saída entram no trabalho da zaga e dos goleiros.
