@@ -55,6 +55,11 @@ interface Combinado {
   dono: number;
   quem: Map<number, Lance>;
 }
+/**
+ * Quanto do pique sobra com a bola no pé: quem conduz bem perde menos, mas ninguém corre com ela o que
+ * corre sem ela. É o que deixa o zagueiro alcançar, e o que faz o passe valer mais que a corrida.
+ */
+const comABolaNoPe = (tecnica: number) => 0.76 + 0.12 * limita(tecnica, 0, 1);
 /** Quanto custa soltar a bola sem ter dominado, com tempo para jogar. */
 const PRESSA = 0.12;
 /** Quanto cada papel se afasta do ponto ideal para achar onde a bola chega (m). */
@@ -331,7 +336,7 @@ export class Cabeca {
       const v = limita(
         corre + (naFrente - quer) * (naFrente > quer ? 3.2 : 5),
         naFrente > 0.25 ? 0.9 : 0.4,
-        c.fisico.maxima * 0.97,
+        c.fisico.maxima * (comABolaNoPe(j.notas.tecnica) + 0.05),
       );
       const anda = naFrente > 0.1 ? v : Math.max(1.6, Math.min(v, 1 + n * 2));
       c.quer = { x: (dx / n) * anda, y: (dy / n) * anda };
@@ -461,7 +466,7 @@ export class Cabeca {
         const espaco = l.k > 0 && ponto.x > v.linha - 2 && ponto.x > p.x + 6;
         // O erro do pé: quanto mais longe, mais a bola se afasta do companheiro.
         const desvio =
-          (0.015 + 0.095 * (1 - qualidade) + 0.018 * aperto) * plano.capricho(p, dp) * dp;
+          (0.012 + 0.17 * (1 - qualidade) ** 1.25 + 0.018 * aperto) * plano.capricho(p, dp) * dp;
         const chega = limita(
           Math.max(l.chance, m.j === pivo ? 0.62 : 0) *
             Math.exp(-0.5 * (desvio / (l.alto ? 2.2 : 1.6)) ** 2) *
@@ -510,6 +515,8 @@ export class Cabeca {
           // rival chegando, passe que não é certo vira chute dele.
           0.07 * this.zonaDePerigo(ponto) * limita(0.45 - this.respiro(v, ponto), 0, 0.45) -
           0.4 * alarme * limita(0.92 - l.chance, 0, 0.5) -
+          // Passe duvidoso quase nunca compensa: melhor levar, segurar ou achar outro.
+          (parada || cruza ? 0 : 0.12 * limita(0.8 - l.chance, 0, 0.4)) -
           PRESSA * pressa * (1 - limita((la(ponto) - aqui) / 0.09, 0, 0.9));
         // Bola parada é chance de jogar para a frente, com todo mundo no lugar.
         const adiante = parada ? 0.0012 * limita(ponto.x - p.x, -14, 18) : 0;
@@ -546,7 +553,7 @@ export class Cabeca {
       g.ultimo === j.i ? limita((g.t - g.donoDesde - 2.2 + 1.8 * alarme) / 3, 0, 1.5) : 0;
     const sozinho = limita((-p.x - 22) / 14, 0, 1) * limita((chegam - 0.8) / 0.6, 0, 1);
     // Com a cabeça erguida ele também pode só segurar a bola no pé e esperar alguém aparecer.
-    const passos = [0.8, 2.6, 5, c.fisico.maxima * 0.94];
+    const passos = [0.8, 2.6, 5, c.fisico.maxima * comABolaNoPe(n.tecnica)];
     // No próprio campo não se leva a bola para trás: ou segura, ou toca. Só gira quem está cercado.
     const recua = (0.012 + 0.03 * limita((-p.x - 5) / 25, 0, 1)) * limita(1 - p.x / 20, 0, 1);
     for (let k = -7; k <= 7; k++) {
@@ -640,7 +647,7 @@ export class Cabeca {
         opcao(x, {
           tipo: "conduzir",
           rumo: volta(rumo + (s < 0 ? Math.PI : 0)),
-          rapidez: c.fisico.maxima * 0.92,
+          rapidez: c.fisico.maxima * comABolaNoPe(n.tecnica),
           mantem: passa,
           dribla: naCara.j.i,
         });
@@ -1054,7 +1061,10 @@ export class Cabeca {
       const recuo = primeiro
         ? perigoso || this.gatilho(dono)
           ? junto
-          : Math.max(junto, plano.cerco(g.q(time, alvo)))
+          : Math.max(
+              junto,
+              plano.cerco(g.q(time, alvo)) * limita(1.25 - alvo.velocidade / 8, 0.4, 1),
+            )
         : 4.5;
       if (primeiro && this.espreita[time]) {
         const longe = plano.perfil.esperaNoCampo ? 8 : 4.5;
@@ -1071,7 +1081,16 @@ export class Cabeca {
         y: alvo.y + alvo.vy * 0.28 + Math.sin(aoGol) * recuo + abre,
       };
       // Chega no pique e freia antes: quem vem embalado leva o drible.
-      c.irPara(p, d > recuo + 3 ? (primeiro ? 1 : 0.85) : recuo > 1.8 ? 0.62 : 0.88, b);
+      c.irPara(
+        p,
+        d > recuo + 3
+          ? primeiro
+            ? 1
+            : 0.85
+          : // Cercando, anda no passo de quem vem: parado, espera; em disparada, corre junto.
+            limita(0.3 + alvo.velocidade / c.fisico.maxima + 0.12 * Math.abs(d - recuo), 0.5, 1),
+        b,
+      );
       return;
     }
     // Os outros guardam a zona; quem tem um atacante por perto acompanha, mais colado perto do gol.

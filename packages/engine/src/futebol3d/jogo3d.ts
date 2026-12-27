@@ -1391,8 +1391,8 @@ export class Jogo3D {
       plano.capricho(this.q(j.time, b.p), k) *
       r.normal(
         0,
-        0.008 +
-          0.095 * (1 - p) +
+        0.006 +
+          0.17 * (1 - p) ** 1.25 +
           0.018 * aperto +
           0.05 * torto +
           0.05 * d +
@@ -1400,7 +1400,7 @@ export class Jogo3D {
           // O lançamento longo sai menos certo que o passe perto.
           0.02 * limita((k - 24) / 20, 0, 1),
       );
-    const forca = 1 + r.normal(0, 0.02 + 0.11 * (1 - p));
+    const forca = 1 + r.normal(0, 0.015 + 0.2 * (1 - p) ** 1.25);
     if (i.alto) {
       const z = i.cruza ? r.float(1.45, 2.05) : 0.5;
       // O cruzamento tem jeito: fechado ou aberto, mais rápido ou mais alto.
