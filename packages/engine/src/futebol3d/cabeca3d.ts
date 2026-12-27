@@ -6,12 +6,15 @@
  * As contas são no quadro de quem ataca: o gol adversário fica sempre em x positivo.
  */
 import { alvoSemBola } from "../tempo-real/forma";
+import { lugarNoBloco } from "./bloco3d";
 import type { Parada } from "./arbitro3d";
 import { LATERAL, LINHA, TRAVE, TRAVESSAO } from "./bola";
 import { alcanceDaCabeca, caminhoDoSalto, queda, type Disputa } from "./alto3d";
 import { nivel } from "./atributos3d";
 import { prepararEfeito } from "./efeito3d";
 import { outro, type Intencao, type Jogador3, type Jogo3D, type Lado } from "./jogo3d";
+import { distribuirPapeis, type Lance, type Papel } from "./papeis3d";
+import { chanceDoArremesso, quemSeOferece } from "./lateral3d";
 import { chanceNoPonto, passePeloAlto, passeRasteiro, type Leitura } from "./passe3d";
 import { dist, doRumo, limita, mistura, rumoDe, volta, type V2, type V3 } from "./vetor";
 
@@ -47,6 +50,23 @@ interface Visao {
   linha: number;
 }
 
+interface Combinado {
+  ate: number;
+  dono: number;
+  quem: Map<number, Lance>;
+}
+/** Quanto custa soltar a bola sem ter dominado, com tempo para jogar. */
+const PRESSA = 0.085;
+/** Quanto cada papel se afasta do ponto ideal para achar onde a bola chega (m). */
+const PROCURA: Readonly<Record<Papel, number>> = {
+  perto: 6,
+  atras: 5,
+  corredor: 5,
+  largo: 5,
+  entre: 7,
+  area: 3.5,
+};
+
 export class Cabeca {
   private readonly visoes: [Visao | null, Visao | null] = [null, null];
   /** Quem aperta a bola em cada time (o de antes pesa, para não trocar a cada instante). */
@@ -54,10 +74,14 @@ export class Cabeca {
   /** Quem vai junto na bola (a pressão pesada manda dois; a muito pesada, três). */
   private juntos: [number[], number[]] = [[], []];
   private cobre: [number, number] = [-1, -1];
-  private readonly apoio = [0, 1].map(() => ({ ate: 0, dono: -1, quem: [] as number[] })) as [
-    { ate: number; dono: number; quem: number[] },
-    { ate: number; dono: number; quem: number[] },
-  ];
+  /** Quem faz o quê sem a bola em cada time, até quando vale. */
+  private readonly papeis = [0, 1].map(() => ({
+    ate: 0,
+    dono: -1,
+    quem: new Map<number, Lance>(),
+  })) as [Combinado, Combinado];
+  /** A última corrida nas costas da zaga: uma de cada vez, e quem corre sabe que é a dele. */
+  private readonly correu: [number, number] = [-9, -9];
   private pensouMarcacao: [number, number] = [-9, -9];
   /** Quem está na marcação individual, e se os da frente fecham a saída do goleiro deles. */
   private individual: [number, number] = [-1, -1];
@@ -126,26 +150,27 @@ export class Cabeca {
         const zaga = g.doTime(j.time).filter((o) => o.vaga.posicao === "Z");
         const k = zaga.sort((o, q) => q.vaga.y - o.vaga.y).indexOf(j) - (zaga.length - 1) / 2;
         const meio = Math.abs(k) < 0.3;
-        return g.q(j.time, { x: meio ? -31 : -40, y: meio ? 0 : Math.sign(k) * -19 });
+        return g.q(j.time, { x: meio ? -30 : -37, y: meio ? 0 : Math.sign(k) * -19 });
       }
     }
     const v = this.visao(j.time);
     const plano = g.times[j.time].plano;
     const { p: jeito } = j;
-    const p = alvoSemBola(
-      plano.vaga(j, fase === "defesa"),
-      j.comp,
-      plano.tatica.instrucoes,
-      {
-        fase,
-        bola: { x: b.x + 52.5, y: b.y + 34 },
-        linhaDoAdversario: v.linha + 52.5,
-        bolaDescoberta: fase === "defesa" && this.bolaDescoberta(j.time),
-        contraAtaque: plano.recuperou === 1,
-        especiais: plano.tatica.especiais,
-      },
-      { id: j.id, p: jeito, t: g.t },
-    );
+    const situacao = {
+      fase,
+      bola: { x: b.x + 52.5, y: b.y + 34 },
+      linhaDoAdversario: v.linha + 52.5,
+      bolaDescoberta: fase === "defesa" && this.bolaDescoberta(j.time),
+      contraAtaque: plano.recuperou === 1,
+      especiais: plano.tatica.especiais,
+      gas: plano.gas,
+    };
+    const inst = plano.tatica.instrucoes;
+    const vaga = plano.vaga(j, fase === "defesa");
+    const pessoal = { id: j.id, p: jeito, t: g.t };
+    const p = j.goleiro
+      ? alvoSemBola(vaga, j.comp, inst, situacao, pessoal)
+      : lugarNoBloco(vaga, plano.faixa(fase === "defesa"), j.comp, inst, situacao, pessoal);
     if (fase === "defesa") {
       // Quem fica na frente espera o contra-ataque no meio-campo.
       if (plano.ficaNaFrente(j)) p.x = Math.max(p.x, 64);
@@ -227,7 +252,9 @@ export class Cabeca {
   /** Sozinho na bola alta: de cabeça só no gol deles ou para tirar da própria área; senão, domina. */
   private querDeCabeca(j: Jogador3, d: Disputa): boolean {
     const p = this.jogo.q(j.time, d.ponto);
-    return (p.x > 38 && Math.abs(p.y) < 13) || (p.x < -34 && Math.abs(p.y) < 18);
+    if (p.x > 38 && Math.abs(p.y) < 13) return true;
+    // Na própria área, com alguém deles chegando; sossegado, ele mata no peito e sai jogando.
+    return p.x < -34 && Math.abs(p.y) < 18 && this.quandoChegam(this.visao(j.time), d.ponto) < 1.5;
   }
 
   /** Sobe para a bola: chega na hora do salto, com embalo, sabendo o que fazer com ela. */
@@ -393,6 +420,15 @@ export class Cabeca {
           (0.45 - 0.3 * n.tecnica)
         : 0;
     const respiroAqui = this.respiro(v, p);
+    // Com tempo, ninguém se livra da bola: domina, levanta a cabeça e deixa os outros aparecerem. O
+    // passe apressado só se paga apertado ou quando a jogada está ali.
+    const pausa = parada ? 0 : plano.pausa(j);
+    const comEla = g.ultimo === j.i ? g.t - g.donoDesde : 0;
+    const pressa =
+      limita(1 - comEla / Math.max(0.01, pausa), 0, 1) ** 0.6 *
+      limita((chegam - 0.32) / 0.4, 0, 1) *
+      // Na frente do próprio gol, com alguém vindo, não é lugar de pensar.
+      (1 - zona * limita((1.5 - chegam) / 0.4, 0, 1));
     const olha = parada ? null : volta(j.corpo.frente);
     for (const m of v.meus) {
       if (m.j === j || g.arbitro.cobrou === m.j.i || m.j.corpo.deitado) continue;
@@ -471,7 +507,8 @@ export class Cabeca {
           // Tocar para quem está apertado na frente do próprio gol só passa o problema adiante; e com o
           // rival chegando, passe que não é certo vira chute dele.
           0.07 * this.zonaDePerigo(ponto) * limita(0.45 - this.respiro(v, ponto), 0, 0.45) -
-          0.4 * alarme * limita(0.92 - l.chance, 0, 0.5);
+          0.4 * alarme * limita(0.92 - l.chance, 0, 0.5) -
+          PRESSA * pressa * (1 - limita((la(ponto) - aqui) / 0.09, 0, 0.9));
         // Bola parada é chance de jogar para a frente, com todo mundo no lugar.
         const adiante = parada ? 0.0012 * limita(ponto.x - p.x, -14, 18) : 0;
         opcao(x * mistura(1, j.comp.passe, 0.4) + adiante, {
@@ -505,6 +542,7 @@ export class Cabeca {
     // Rodar com a bola sem sair do lugar cansa e não leva a nada.
     const enrola =
       g.ultimo === j.i ? limita((g.t - g.donoDesde - 2.2 + 1.8 * alarme) / 3, 0, 1.5) : 0;
+    const sozinho = limita((-p.x - 22) / 14, 0, 1) * limita((chegam - 0.8) / 0.6, 0, 1);
     // Com a cabeça erguida ele também pode só segurar a bola no pé e esperar alguém aparecer.
     const passos = [0.8, 2.6, 5, c.fisico.maxima * 0.94];
     // No próprio campo não se leva a bola para trás: ou segura, ou toca. Só gira quem está cercado.
@@ -550,7 +588,9 @@ export class Cabeca {
         const x =
           (mantem *
             (la(q) * encara -
-              recua * Math.max(0, -f_.x) * (0.4 + 0.12 * rapidez) -
+              recua * Math.max(0, -f_.x) * (0.4 + 0.12 * rapidez) +
+              // Sozinho lá atrás, ele não fica plantado: leva a bola para a frente até alguém sair nele.
+              0.02 * sozinho * f_.x * limita(rapidez / 3, 0, 1) -
               0.01 * prende * limita(1.3 - sobra, 0.15, 1) -
               0.016 * enrola * limita(0.6 - f_.x, 0, 1)) +
             corta * (rapidez > 3 ? 1 : 0.4) -
@@ -605,16 +645,23 @@ export class Cabeca {
       }
     }
     // Tirar dali: no próprio campo está sempre na mesa, e ganha quando o resto é pior.
-    if (p.x < 0 && (zona > 0 || aperto > 0.9)) {
+    if (p.x < 0 && (alarme > 0.3 || aperto > 0.9 || (zona > 0.5 && chegam < 1))) {
       const vai = this.ladoDoChutao(j, onde);
       const abre = Math.sin(vai) * s;
       // Longe do gol, a bola dividida custa pouco: é por isso que o zagueiro apertado tira dali.
       const cai = { x: p.x + 28, y: p.y * 0.8 + 20 * abre };
       const u = 0.3 * this.valor(cai) - 0.7 * this.custoDePerder(cai);
-      opcao(u + 0.008 * aperto * f.saidaLonga + 0.03 * limita(alarme - 0.6, 0, 1) - 0.014, {
-        tipo: "afastar",
-        rumo: vai,
-      });
+      opcao(
+        u +
+          0.008 * aperto * f.saidaLonga +
+          0.03 * limita(alarme - 0.6, 0, 1) -
+          0.014 -
+          PRESSA * pressa,
+        {
+          tipo: "afastar",
+          rumo: vai,
+        },
+      );
     }
     j.intencao = melhor;
   }
@@ -812,7 +859,7 @@ export class Cabeca {
     const c = j.corpo;
     const eu = { x: c.x * s, y: c.y * s };
     const b = { x: g.bola.p.x * s, y: g.bola.p.y * s };
-    const L = g.q(j.time, this.lugarTatico(j, "ataque", g.bola.p));
+    const L = g.q(j.time, this.lugarTatico(j, "ataque", g.foco));
     const base = { x: Math.min(L.x, Math.max(v.linha - 0.5, b.x - 1)), y: L.y };
     const naFrente = j.vaga.posicao === "A" || (j.vaga.posicao === "M" && j.comp.avanco > 0);
     // Quem lê bem a linha sai na hora certa; quem lê mal às vezes passa dela.
@@ -831,6 +878,7 @@ export class Cabeca {
     }
     if (
       naFrente &&
+      g.t - this.correu[j.time] > (plano.tem("bola-nas-costas") ? 1.8 : 3) &&
       plano.pivo !== j &&
       dono &&
       dist(dono.corpo, g.bola.p) < 2 &&
@@ -848,6 +896,7 @@ export class Cabeca {
       )
     ) {
       j.infiltra = g.t + 1.7;
+      this.correu[j.time] = g.t;
       return;
     }
     // Bola na mão do nosso goleiro: ninguém fica colado nele, todos saem para o lugar.
@@ -856,10 +905,12 @@ export class Cabeca {
       this.andarAte(j, j.destino, true);
       return;
     }
-    // Os três mais perto se oferecem para o passe curto, cada um de um lado; os outros abrem espaço
-    // no lugar deles, mas sempre onde a bola possa chegar.
-    const vez = this.apoios(j.time, dono).indexOf(j.i);
-    const apoia = vez >= 0;
+    // Cada um cumpre o papel que o time combinou, procurando em volta dele onde a bola chega; quem
+    // não tem papel segura o lugar no bloco.
+    const lance = this.combinar(j.time, dono).get(j.i);
+    const papel = lance?.papel;
+    const apoia = papel === "perto" || papel === "atras";
+    const ideal = lance ? { x: Math.min(lance.p.x, v.linha - 0.5), y: lance.p.y } : base;
     const rivais = v.deles.map((o) => o.j);
     const nota = (q: V2, atual: boolean) => {
       let perto = 9;
@@ -872,13 +923,13 @@ export class Cabeca {
         }
       const d = dist(b, q);
       return (
-        Math.min(perto, 6) * 0.25 +
+        Math.min(perto, 6) * (lance ? 0.42 : 0.25) +
         (d < 36 ? chanceNoPonto(g.bola.p, { x: q.x * s, y: q.y * s }, rivais) : 0.2) *
-          (apoia ? 4 : 2.6) +
-        perigo(q) * 5 -
-        dist(q, base) * (apoia ? 0.06 : 0.13) -
-        (apoia ? Math.abs(d - 12) * 0.12 : Math.max(0, 7 - d) * 0.4) -
-        Math.max(0, 8 - amigo) * 0.4 -
+          (apoia ? 6 : lance ? 4 : 2.2) +
+        perigo(q) * (papel === "atras" ? 0 : 7) -
+        dist(q, ideal) * (lance ? 0.17 : 0.2) -
+        Math.max(0, 8 - d) * 0.55 -
+        Math.max(0, 8 - amigo) * (papel === "area" ? 0.25 : 0.4) -
         Math.max(0, q.x - v.linha) * 3 -
         dist(q, eu) * 0.05 +
         // Ficar onde está vale, mas não para sempre: parado há tempo, ele procura outro lugar.
@@ -886,14 +937,15 @@ export class Cabeca {
       );
     };
     const destino = { x: j.destino.x * s, y: j.destino.y * s };
+    const raio = papel ? PROCURA[papel] : j.vaga.posicao === "Z" ? 4 : 5;
     if (
       g.t >= j.pensaLugar ||
-      dist(destino, base) > (apoia ? 13 : 6) ||
+      dist(destino, ideal) > raio * 1.4 + 1.5 ||
       destino.x > v.linha + 0.3
     ) {
-      j.pensaLugar = g.t + 0.7 + 0.05 * (j.i % 5);
-      let melhor = base;
-      let maior = nota(base, false);
+      j.pensaLugar = g.t + (apoia ? 0.45 : 0.7) + 0.05 * (j.i % 5);
+      let melhor = ideal;
+      let maior = nota(ideal, false);
       const tentar = (q: V2, atual = false) => {
         q.x = limita(Math.min(q.x, v.linha - 0.4), -LINHA + 4, LINHA - 5);
         q.y = limita(q.y, -LATERAL + 2, LATERAL - 2);
@@ -904,40 +956,31 @@ export class Cabeca {
         }
       };
       tentar({ ...destino }, true);
-      const raio = j.vaga.posicao === "Z" ? 5 : 7;
-      for (let k = 0; k < 6; k++)
-        tentar({ x: base.x + r.float(-raio, raio), y: base.y + r.float(-raio, raio) });
-      if (apoia) {
-        const daqui = rumoDe(eu.x - b.x, eu.y - b.y);
-        for (let k = 0; k < 8; k++) {
-          const f = doRumo(daqui + r.float(-0.9, 0.9));
-          const d = r.float(8, 16);
-          tentar({ x: b.x + f.x * d, y: b.y + f.y * d });
-        }
-      }
+      for (let k = 0; k < (lance ? 14 : 6); k++)
+        tentar({ x: ideal.x + r.float(-raio, raio), y: ideal.y + r.float(-raio, raio) });
       j.destino = { x: melhor.x * s, y: melhor.y * s };
     }
-    this.andarAte(j, j.destino, g.t - g.posseEm < 4);
+    // Quem dá a opção para agora corre; os outros se ajeitam no passo do jogo.
+    const corre = papel === "perto" || papel === "area" || papel === "corredor";
+    this.andarAte(j, j.destino, corre || g.t - g.posseEm < 2.5);
   }
 
-  /** Os três companheiros mais perto da bola (quem já apoiava continua, se não ficou longe). */
-  private apoios(time: Lado, dono: Jogador3 | null): readonly number[] {
+  /** O que o time combinou para quem está sem a bola, com ela onde está agora. */
+  private combinar(time: Lado, dono: Jogador3 | null): ReadonlyMap<number, Lance> {
     const g = this.jogo;
-    const a = this.apoio[time];
-    if (g.t < a.ate && a.dono === (dono?.i ?? -1)) return a.quem;
-    const custo = (q: Jogador3) =>
-      dist(q.corpo, g.bola.p) -
-      (a.quem.includes(q.i) ? 2.5 : 0) -
-      4 * q.destaque +
-      (q.vaga.posicao === "Z" ? 3 : 0);
-    a.quem = g
-      .doTime(time)
-      .filter((q) => !q.goleiro && q !== dono && !q.corpo.deitado)
-      .sort((x, y) => custo(x) - custo(y))
-      .slice(0, 3)
-      .map((q) => q.i);
-    a.ate = g.t + 0.6;
-    a.dono = dono?.i ?? -1;
+    const a = this.papeis[time];
+    const i = dono?.i ?? -1;
+    if (g.t < a.ate && a.dono === i) return a.quem;
+    const v = this.visao(time);
+    // Com a bola viajando, o time já se arruma em volta de onde ela vai chegar.
+    const onde = dono && g.ultimo !== i ? g.chegada[i]!.p : g.bola.p;
+    const colegas = v.meus.filter((o) => !o.j.goleiro && o.j !== dono && !o.j.corpo.deitado);
+    const lugar = new Map(
+      colegas.map((o) => [o.j.i, g.q(time, this.lugarTatico(o.j, "ataque", g.foco))] as const),
+    );
+    a.quem = distribuirPapeis(colegas, lugar, g.q(time, onde), v.linha, a.quem);
+    a.ate = g.t + 0.5;
+    a.dono = i;
     return a.quem;
   }
 
@@ -997,7 +1040,14 @@ export class Cabeca {
       }
       // Aperta: fecha o caminho do gol e chega perto, sem se atirar. Quem cobre fica atrás dele.
       const colado = 1.35 - 0.6 * plano.perfil.colado;
-      const recuo = primeiro ? (perigoso ? 0.75 : (1.5 - 0.5 * j.notas.desarme) * colado) : 4.5;
+      const junto = perigoso ? 0.75 : (1.5 - 0.5 * j.notas.desarme) * colado;
+      // Longe do próprio gol ele cerca a uns passos, tapando o caminho, e só parte no gatilho: o
+      // domínio que escapou, o rival de costas ou espremido na linha.
+      const recuo = primeiro
+        ? perigoso || this.gatilho(dono)
+          ? junto
+          : Math.max(junto, plano.cerco(g.q(time, alvo)))
+        : 4.5;
       if (primeiro && this.espreita[time]) {
         const longe = plano.perfil.esperaNoCampo ? 8 : 4.5;
         const p = {
@@ -1012,11 +1062,12 @@ export class Cabeca {
         x: alvo.x + alvo.vx * 0.28 + Math.cos(aoGol) * recuo,
         y: alvo.y + alvo.vy * 0.28 + Math.sin(aoGol) * recuo + abre,
       };
-      c.irPara(p, d > 4 ? (primeiro ? 1 : 0.85) : 0.88, b);
+      // Chega no pique e freia antes: quem vem embalado leva o drible.
+      c.irPara(p, d > recuo + 3 ? (primeiro ? 1 : 0.85) : recuo > 1.8 ? 0.62 : 0.88, b);
       return;
     }
     // Os outros guardam a zona; quem tem um atacante por perto acompanha, mais colado perto do gol.
-    let p = this.lugarTatico(j, "defesa", b);
+    let p = this.lugarTatico(j, "defesa", g.focoDaDefesa(time));
     const m = g.jogadores[j.marca];
     if (m && !naMao && (m === dono || g.destinatario === m.i)) {
       // A bola vai para o homem dele: sai da espera e chega junto com ela, do lado do gol.
@@ -1095,6 +1146,18 @@ export class Cabeca {
     this.andarAte(j, p, urgente || g.t - g.posseEm < 4);
   }
 
+  /** A hora de partir para cima de quem está com a bola. */
+  private gatilho(dono: Jogador3): boolean {
+    const g = this.jogo;
+    const c = dono.corpo;
+    if (g.times[outro(dono.time)].plano.perdeu === 1) return true;
+    // Ainda não é dele, ou o domínio escapou.
+    if (g.ultimo !== dono.i || dist(c, g.bola.p) > 1.7) return true;
+    const gol = g.golDe(dono.time);
+    const deCostas = Math.abs(volta(rumoDe(gol.x - c.x, gol.y - c.y) - c.frente)) > 1.9;
+    return deCostas || Math.abs(c.y) > 29;
+  }
+
   /** Quem aperta, quem cobre e quem marca quem. */
   private distribuir(time: Lado, dono: Jogador3 | null, meu: Jogador3 | null) {
     const g = this.jogo;
@@ -1159,7 +1222,9 @@ export class Cabeca {
         !this.juntos[time].includes(q.i) &&
         !plano.ficaNaFrente(q),
     );
-    const L = new Map(livres.map((q) => [q.i, this.lugarTatico(q, "defesa", g.bola.p)]));
+    const L = new Map(
+      livres.map((q) => [q.i, this.lugarTatico(q, "defesa", g.focoDaDefesa(time))]),
+    );
     const eles = g
       .doTime(outro(time))
       .filter((q) => q !== dono && !q.goleiro)
@@ -1685,9 +1750,11 @@ export class Cabeca {
     const v = this.visao(j.time);
     const b = { x: p.ponto.x * s, y: p.ponto.y * s };
     const eu = { x: j.corpo.x * s, y: j.corpo.y * s };
-    const base = g.q(j.time, this.lugarTatico(j, "ataque", p.ponto));
+    const pede = p.oferece.get(j.i);
+    const base = g.q(j.time, pede ?? this.lugarTatico(j, "ataque", p.ponto));
     const rivais = v.deles.map((o) => o.j);
     const longe = p.tipo === "lateral" ? 20 : 34;
+    const marcado = v.deles.some((o) => dist(o, eu) < 3);
     const nota = (q: V2) => {
       let livre = 7;
       for (const o of v.deles) livre = Math.min(livre, Math.hypot(o.x - q.x, o.y - q.y));
@@ -1700,9 +1767,14 @@ export class Cabeca {
         livre * 0.28 +
         (d < longe ? 3 * chanceNoPonto(p.ponto, { x: q.x * s, y: q.y * s }, rivais) : 0.3) +
         // Para a frente da bola vale mais: é para lá que o time quer ir.
-        0.07 * limita(q.x - b.x, -12, 16) -
-        0.1 * dist(q, base) -
-        0.06 * dist(q, eu) -
+        (pede ? 0 : 0.07 * limita(q.x - b.x, -12, 16)) -
+        (pede ? 0.2 : 0.1) * dist(q, base) -
+        // Marcado, ele sai do lugar para se livrar; livre, espera a bola.
+        (pede
+          ? marcado
+            ? -0.12 * Math.min(dist(q, eu), 5)
+            : 0.15 * dist(q, eu)
+          : 0.06 * dist(q, eu)) -
         0.35 * Math.max(0, 8 - amigo) -
         (d < 6 ? 2 : 0)
       );
@@ -1720,11 +1792,58 @@ export class Cabeca {
     };
     tentar({ ...base });
     tentar({ x: j.destino.x * s, y: j.destino.y * s });
-    const raio = j.vaga.posicao === "Z" ? 5 : 11;
+    const raio = pede ? 5.5 : j.vaga.posicao === "Z" ? 5 : 11;
+    const em = pede ? base : eu;
     for (let k = 0; k < 10; k++)
-      tentar({ x: eu.x + r.float(-raio, raio), y: eu.y + r.float(-raio, raio) });
+      tentar({ x: em.x + r.float(-raio, raio), y: em.y + r.float(-raio, raio) });
     j.destino = { x: melhor.x * s, y: melhor.y * s };
     return j.destino;
+  }
+
+  /** Quem se oferece no lateral, com a bola na marca e o time ainda se arrumando. */
+  oferecer(p: Parada): Map<number, V2> {
+    const g = this.jogo;
+    const time = p.time;
+    const s = g.ataca[time];
+    const colegas = g
+      .doTime(time)
+      .filter((o) => !o.goleiro && o.i !== p.cobrador)
+      .map((o) => ({ j: o, x: o.corpo.x * s, y: o.corpo.y * s }));
+    const base = new Map(
+      colegas.map((o) => [o.j.i, g.q(time, this.lugarTatico(o.j, "ataque", p.ponto))] as const),
+    );
+    const quem = quemSeOferece(colegas, base, g.q(time, p.ponto));
+    return new Map([...quem].map(([i, q]) => [i, g.q(time, q)]));
+  }
+
+  private melhorNoLateral(j: Jogador3, p: Parada): { m: Visto; ponto: V2; chance: number } | null {
+    const g = this.jogo;
+    const v = this.visao(j.time);
+    const rivais = v.deles.map((o) => o.j);
+    const P = g.q(j.time, p.ponto);
+    let melhor: { m: Visto; ponto: V2; chance: number } | null = null;
+    let nota = -Infinity;
+    for (const m of v.meus) {
+      const d = dist(P, m);
+      if (m.j === j || d < 3.5 || d > 23 || m.j.goleiro) continue;
+      const { ponto, chance } = chanceDoArremesso(p.ponto, m.j, rivais);
+      if (Math.abs(ponto.y) > LATERAL - 1 || Math.abs(ponto.x) > LINHA - 1) continue;
+      const q = g.q(j.time, ponto);
+      // Primeiro que chegue; entre os livres, o que leva o time para a frente ou tem campo.
+      const x =
+        chance +
+        0.006 * limita(q.x - P.x, -12, 14) +
+        0.12 * this.respiro(v, q) +
+        this.valor(q) * 0.5;
+      if (x > nota) {
+        nota = x;
+        melhor = { m, ponto, chance };
+      }
+    }
+    return melhor;
+  }
+  temLivreNoLateral(j: Jogador3, p: Parada): boolean {
+    return (this.melhorNoLateral(j, p)?.chance ?? 0) > 0.86;
   }
 
   decidirCobranca(j: Jogador3, p: Parada) {
@@ -1778,21 +1897,11 @@ export class Cabeca {
       return;
     }
     if (p.tipo === "lateral") {
-      let melhor: { x: number; m: Visto } | null = null;
-      for (const m of v.meus) {
-        const d = dist(P, m);
-        if (m.j === j || d < 3 || d > 24 || (m.j.goleiro && d < 12)) continue;
-        const x =
-          this.folga(v, m, m, d / 11, s) +
-          this.valor(m) * 1.5 +
-          0.012 * limita(m.x - P.x, -10, 14) -
-          d * 0.012 +
-          r.float(0, 0.12);
-        if (!melhor || x > melhor.x) melhor = { x, m };
-      }
+      const vai = this.melhorNoLateral(j, p);
       const m =
-        melhor?.m ?? v.meus.filter((o) => o.j !== j).sort((a, b) => dist(P, a) - dist(P, b))[0]!;
-      j.intencao = passe(m, { x: m.x + m.vx * 0.4, y: m.y + m.vy * 0.4 }, true);
+        vai?.m ?? v.meus.filter((o) => o.j !== j).sort((a, b) => dist(P, a) - dist(P, b))[0]!;
+      const ponto = vai ? { x: vai.ponto.x * s, y: vai.ponto.y * s } : m;
+      j.intencao = passe(m, ponto, true);
       return;
     }
     const d = dist(P, GOL);

@@ -97,4 +97,6 @@ Legenda: **funciona** (com teste que prova), **parcial** (usado, falta prova ou 
 | Motor com corpo: quantidade de gols e de faltas                                   | fraco: 1,3 gol e 5 faltas por jogo; é a etapa 5                      |
 | Motor com corpo: jogador com tudo no máximo sem erro de jogo                      | funciona fora do jogo (`maximo3d.test.ts`)                           |
 | Motor com corpo: lateral cobrado sem virar do outro time                          | funciona fora do jogo (`paradas3d.test.ts`)                          |
-| Motor com corpo: companheiros que se oferecem para o passe e para o lateral       | fraco: em 63% dos passes ninguém está em posição segura; é a etapa 5 |
+| Motor com corpo: o time como bloco, mudando com a tática                          | funciona fora do jogo (`time3d.test.ts`)                             |
+| Motor com corpo: companheiros que se oferecem no lateral                          | funciona fora do jogo (`time3d.test.ts`)                             |
+| Motor com corpo: opção segura de passe e tempo com a bola                         | parcial: melhorou, mas ainda abaixo da meta (docs/ESTUDO-MOTORES.md) |

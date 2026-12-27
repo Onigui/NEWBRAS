@@ -34,6 +34,8 @@ export interface Parada {
   corre: Map<number, V2>;
   /** Quem vem buscar a cobrança curta (-1: ninguém). */
   curto: number;
+  /** Lateral: quem se oferece para receber, e em que lugar. */
+  oferece: Map<number, V2>;
 }
 
 /**
@@ -211,6 +213,7 @@ export class Arbitro {
       return !j.fora;
     });
     this.armar(p);
+    if (p.tipo === "lateral") p.oferece = g.cabeca.oferecer(p);
     // Quem marca alguém depende de onde o outro está: vai por último.
     const [antes, depois] = [
       ficam.filter((j) => !p.marcam.has(j.i)),
@@ -269,6 +272,7 @@ export class Arbitro {
       j.chegouEm = g.t;
     }
     g.cortes++;
+    Object.assign(g.foco, { x: g.bola.p.x, y: g.bola.p.y });
   }
 
   // ---------- a cada passo
@@ -472,6 +476,7 @@ export class Arbitro {
       corre: new Map(),
       curto: -1,
       marcam: new Map(),
+      oferece: new Map(),
     };
     this.parada = p;
     p.cobrador = this.quemCobra(p).i;
@@ -862,12 +867,14 @@ export class Arbitro {
     }
     const l = (p.apito !== null && p.corre.get(j.i)) || p.naArea.get(j.i);
     if (l) return this.respeitar(j, l);
+    const pede = p.oferece.get(j.i);
+    if (pede) return this.respeitar(j, pede);
     let base = g.cabeca.lugarTatico(j, ataca ? "ataque" : "defesa", p.ponto);
-    if (p.tipo === "lateral") {
+    if (p.tipo === "lateral" && !ataca) {
       // Os mais perto se aproximam para receber (e quem marca vem junto).
       const d = dist(base, p.ponto);
       if (d < 24) {
-        const quer = ataca ? limita(d * 0.62, 6, 14) : limita(d * 0.55, 4.5, 14);
+        const quer = limita(d * 0.62, 5, 15);
         base = {
           x: p.ponto.x + ((base.x - p.ponto.x) / d) * quer,
           y: p.ponto.y + ((base.y - p.ponto.y) / d) * quer,
@@ -901,6 +908,8 @@ export class Arbitro {
       // Todo mundo já está no lugar; se alguém escapou, ele espera um pouco.
       if (passou < 5 && g.jogadores.some((o) => this.irregular(o) || this.irregular(o, 0.3)))
         return;
+      // No lateral ele espera alguém ficar livre; demorou, joga no melhor que tiver.
+      if (p.tipo === "lateral" && passou < 5.5 && !g.cabeca.temLivreNoLateral(j, p)) return;
       p.apito = g.t;
       g.cabeca.decidirCobranca(j, p);
       return;

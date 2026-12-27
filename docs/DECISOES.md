@@ -4518,8 +4518,17 @@ O dono pediu a etapa 3 e definiu a regra que passa a valer para todo o motor: **
 
 - **O pedido:** parar de remendar, estudar como os jogos de futebol são feitos, dos antigos aos modernos, e só então mudar o nosso. O estudo está em [ESTUDO-MOTORES.md](ESTUDO-MOTORES.md).
 - **O diagnóstico:** o passe é bem calculado (87% chegam), mas o time joga espalhado (56 m de comprimento contra 32 m do motor aberto medido) e com pressa (0,6 s com a bola contra 2,2 s). Em 63% dos passes não há nenhum companheiro em posição segura, mesmo com tudo no máximo.
-- **O plano proposto (à espera do sim do dono):** a etapa 5 passa a ter seis partes, com o time como bloco, os papéis sem a bola, o tempo com a bola, as cobranças, a identidade e, por último, a calibração.
+- **O plano (aprovado pelo dono em 26/12/2026: "pode começar da forma que achar melhor"):** a etapa 5 passa a ter seis partes, com o time como bloco, os papéis sem a bola, o tempo com a bola, as cobranças, a identidade e, por último, a calibração.
 - **Corrigido já: o lateral que virava do outro time.** O arremesso sai das mãos de fora do campo, e o juiz marcava a bola fora na mesma hora, umas 9 vezes por jogo. Agora a linha só vale depois que a bola entra; se ela cair fora sem entrar, o mesmo time repete. A bola do lateral que chega no companheiro foi de 47% para 69%.
+
+### O time como bloco e os papéis sem a bola (etapa 5, 26/12/2026)
+
+- **O bloco (`bloco3d.ts`):** comprimento, largura e altura do time saem da tática e andam com a bola; a vaga da formação diz só o lugar dentro do bloco. O bloco segue o **foco** do jogo, que é a bola com 0,7 s de atraso, para ninguém correr atrás de cada toque.
+- **Os papéis (`papeis3d.ts`):** a cada meio segundo o time combina quem apoia perto (três), quem fica atrás, quem abre de cada lado, quem ocupa o corredor, quem aparece entre as linhas e quem entra na área. A função e o jeito de cada um pesam na escolha, e três ficam sempre na sobra.
+- **Marcação que cerca:** longe do próprio gol, quem aperta para a uns passos (3,6 m na pressão leve, 2,7 na pesada, 1,6 na muito pesada) e só parte no gatilho: domínio que escapou, rival de costas, espremido na linha ou contrapressão. Antes disparava sempre, e 69% dos passes saíam com alguém em cima.
+- **Tempo com a bola (começo da parte 5c):** com espaço, o jogador domina e levanta a cabeça antes de soltar, conforme o ritmo da tática e a visão dele. Sozinho lá atrás, leva a bola para a frente.
+- **Menos chutão:** só tira dali quem está em perigo de verdade; bola alta na própria área com tempo é dominada.
+- **Lateral com cena própria (`lateral3d.ts`, parte 5d):** cinco se oferecem em lugares diferentes, saem do marcador, e quem cobra espera até 5,5 s por alguém livre.
 
 ### Plantel, formação e menus com o 3D (pedido do dono, 26/12/2026, para conversar depois)
 
