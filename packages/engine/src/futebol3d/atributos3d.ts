@@ -30,6 +30,10 @@ export interface NotasDoCorpo {
   /** Em quanto tempo percebe que a jogada mudou. */
   reacao: number;
   desarme: number;
+  carrinho: number;
+  /** Bola parada: a falta direta e o pênalti. */
+  falta: number;
+  penalti: number;
   marcacao: number;
   posicao: number;
   agressividade: number;
@@ -69,6 +73,9 @@ export function notasDe(d: Detalhes, goleiro: boolean, esp: Especialidades): Not
     visao: goleiro ? 0.4 : m(["visao", 0.7], ["reacao", 0.3]),
     reacao: goleiro ? deNota(n("reflexo", 60)) : m(["reacao", 1]),
     desarme: goleiro ? 0.1 : m(["desarme", 1]),
+    carrinho: goleiro ? 0.1 : m(["carrinho", 1]),
+    falta: goleiro ? 0 : m(["cobrancaDeFalta", 0.7], ["efeito", 0.3]),
+    penalti: goleiro ? 0 : m(["batidaDePenalti", 1]),
     marcacao: goleiro ? 0.1 : m(["marcacao", 0.6], ["interceptacao", 0.4]),
     posicao: goleiro ? deNota(n("colocacao", 60)) : m(["posicionamento", 1]),
     agressividade: goleiro ? 0.2 : m(["agressividade", 1]),
@@ -115,6 +122,7 @@ const CANSAM = [
   "chute",
   "longe",
   "desarme",
+  "carrinho",
   "marcacao",
   "agilidade",
   "arranque",

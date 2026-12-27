@@ -896,7 +896,12 @@ export class Jogo3D {
         return;
       }
     }
-    const desliza = comEsp(j, j.notas.desarme, "carrinhoPreciso", deles);
+    const desliza = comEsp(
+      j,
+      0.75 * j.notas.carrinho + 0.25 * j.notas.desarme,
+      "carrinhoPreciso",
+      deles,
+    );
     const fugindo = deles.corpo.x * s > c.x * s - 0.5 && deles.corpo.velocidade > 5;
     // De carrinho na própria área, só se não houver outro jeito; com amarelo, pensa duas vezes.
     const freio =
@@ -1063,7 +1068,10 @@ export class Jogo3D {
     if ((tipo === "bote" && onde.z < 1.2 && i?.tipo !== "afastar") || tipo === "carrinho") {
       const roubou = antes && antes.time !== j.time;
       // Em pé, quem desarma bem já sai com a bola perto; de carrinho, ela vai para longe.
-      const v = tipo === "carrinho" ? r.float(6, 10) : r.float(2, 3.4) * (1.35 - 0.45 * n.desarme);
+      const v =
+        tipo === "carrinho"
+          ? r.float(6, 10) * (1.2 - 0.5 * n.carrinho)
+          : r.float(2, 3.4) * (1.35 - 0.45 * n.desarme);
       const rumo = this.ladoDoDesarme(j, v) + r.normal(0, 0.15 + 0.45 * (1 - n.desarme));
       const f = doRumo(rumo);
       b.tocar({ x: f.x * v, y: f.y * v, z: r.float(0, tipo === "carrinho" ? 1.6 : 0.4) });
@@ -1107,8 +1115,8 @@ export class Jogo3D {
             Math.max(comEsp(j, n.longe, "bomba", perto), comEsp(j, n.longe, "chuteColocado")),
             longe,
           );
-      if (cobra === "penalti") ch = comEsp(j, 0.6 * n.chute + 0.4 * n.frieza, "penaltiFrio");
-      else if (cobra) ch = comEsp(j, n.longe, "cobradorDeFalta");
+      if (cobra === "penalti") ch = comEsp(j, 0.6 * n.penalti + 0.4 * n.frieza, "penaltiFrio");
+      else if (cobra) ch = comEsp(j, 0.7 * n.falta + 0.3 * n.longe, "cobradorDeFalta");
       else if (primeira && !cabeca) ch = comEsp(j, ch, "finalizacaoDePrimeira", perto) - 0.08;
       ch = limita(ch, 0, 1.15);
       const sigma =
@@ -1449,6 +1457,9 @@ export class Jogo3D {
         deles.some((o) => Math.hypot(p.x - o.x, p.y - o.y) < 0.24 && Math.abs(p.z - o.z) < 0.35),
       );
       if (!acertou) continue;
+      // O carrinho bem dado passa rente e pega só a bola.
+      if (tipo === "carrinho" && c.quadro === toque - 4 && this.rng.chance(0.55 * j.notas.carrinho))
+        return;
       const naBola = this.ultimo === j.i && this.t - this.ultimoEm < 0.3;
       const de = { x: v.x - c.x, y: v.y - c.y };
       this.derrubar(q, de, tipo === "carrinho" ? 3 : 2);

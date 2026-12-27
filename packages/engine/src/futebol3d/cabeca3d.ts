@@ -1872,7 +1872,7 @@ export class Cabeca {
     if (p.tipo === "penalti") {
       const n = j.notas;
       const q = limita(
-        0.5 * n.chute + 0.35 * n.frieza + 0.15 * n.potencia + 0.08 * nivel(j, "penaltiFrio"),
+        0.5 * n.penalti + 0.35 * n.frieza + 0.15 * n.potencia + 0.08 * nivel(j, "penaltiFrio"),
         0,
         1.1,
       );
@@ -1916,7 +1916,8 @@ export class Cabeca {
     }
     const d = dist(P, GOL);
     if (p.tipo === "falta" && d < 31 && Math.abs(Math.atan2(P.y, LINHA - P.x)) < 0.85) {
-      const quer = 0.35 + 0.55 * j.notas.longe - limita((d - 22) / 20, 0, 0.4);
+      const quer =
+        0.35 + 0.4 * j.notas.falta + 0.15 * j.notas.longe - limita((d - 22) / 20, 0, 0.4);
       if (r.chance(quer)) {
         // Por cima da barreira, no canto que ela cobre; ou no canto do goleiro, forte.
         const lado = Math.sign(P.y || 1) * (r.chance(0.68) ? 1 : -1);
