@@ -355,6 +355,17 @@ export class Jogo3D {
     return Math.min(1.5, s);
   }
 
+  /**
+   * Por onde o jogo anda: a bola, com um atraso de menos de um segundo. O bloco dos times segue isto,
+   * e não cada toque; senão todo mundo corria para lá e para cá a cada passe curto.
+   */
+  readonly foco: V2 = { x: 0, y: 0 };
+  /** O foco para quem defende: se a bola passou na direção do nosso gol, o time volta já. */
+  focoDaDefesa(time: Lado): V2 {
+    const s = this.ataca[time];
+    return { x: Math.min(this.foco.x * s, this.bola.p.x * s) * s, y: this.foco.y };
+  }
+
   // ---------- o relógio
 
   avancar(segundos: number) {
@@ -365,6 +376,8 @@ export class Jogo3D {
   umPasso() {
     this.t += PASSO;
     this.passo++;
+    this.foco.x += (this.bola.p.x - this.foco.x) * (PASSO / 0.7);
+    this.foco.y += (this.bola.p.y - this.foco.y) * (PASSO / 0.7);
     this.arbitro.andar();
     if (this.passo % 5 === 1) {
       this.verChegadas();

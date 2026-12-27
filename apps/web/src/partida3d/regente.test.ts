@@ -59,7 +59,13 @@ describe("partida em tela cheia: quem rege o jogo", () => {
     expect(partida.jogo.t).toBe(t);
     expect(partida.substituir("casa", sai.id, partida.reservas("casa")[0]!)).toBe(true);
     r.seguir();
-    expect(ate(() => p.escalados > 22)).toBe(true);
+    // Outra parada pode vir antes de a bola sair: segue, e a troca entra do mesmo jeito.
+    expect(
+      ate(() => {
+        if (r.decisao) r.seguir();
+        return p.escalados > 22;
+      }),
+    ).toBe(true);
     expect(p.corpos).toBe(partida.jogo.jogadores.length);
     expect(r.placas.some((x) => x.tipo === "troca")).toBe(true);
 

@@ -45,3 +45,19 @@ Ficam o corpo, a bola, os movimentos, as regras, o cálculo do passe e os atribu
 | 5d. Cobranças         | Lateral com 4 ou 5 se oferecendo, cobrador que espera alguém livre, cobrança rápida só com alguém já livre                                | 80% dos laterais no companheiro (na Europa, 83%)                    |
 | 5e. Identidade        | Percepção com atraso pela reação, preferências mais fortes, e o sorteio de atributos em milhares de partidas para medir o peso de cada um | todo atributo muda algum número, e nenhum vale 3 vezes os outros    |
 | 5f. Calibração        | Gols, chutes, faltas, pênaltis, cantos e estilos                                                                                          | a tabela da etapa 5 já prevista                                     |
+
+## Onde estamos (26/12/2026, à noite)
+
+Com tudo no máximo, depois do bloco, dos papéis, da marcação que cerca e do lateral novo:
+
+| Medida                                         | Antes | Agora | Meta        |
+| ---------------------------------------------- | ----- | ----- | ----------- |
+| Comprimento, atacando                          | 56 m  | 38 m  | 30 a 40 m   |
+| Comprimento, defendendo                        | 52 m  | 33 m  | 30 a 40 m   |
+| Companheiros a até 30 m                        | 4,5   | 5,7   |             |
+| Passes sem nenhuma opção segura                | 63%   | 38%   | até 25%     |
+| Tempo com a bola antes do passe                | 0,6 s | 1,0 s | 1,5 a 2,5 s |
+| Lateral que chega no companheiro               | 47%   | 85%   | 80%         |
+| Lateral do outro time logo depois do arremesso | 8,7   | 0,4   |             |
+| Perdas de bola por jogo                        | 136   | 102   |             |
+| Chutes por jogo                                | 12,9  | 13,7  | manter      |

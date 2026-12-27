@@ -91,6 +91,25 @@ export class Plano {
     return this.semBola.vagas.get(j.i) ?? j.vaga;
   }
 
+  /** O mais recuado e o mais adiantado da linha no desenho: o bloco vai de um ao outro. */
+  faixa(defendendo: boolean): { min: number; max: number } {
+    let min = 99;
+    let max = 0;
+    for (const j of this.jogo.doTime(this.lado)) {
+      if (j.goleiro) continue;
+      const { x } = this.vaga(j, defendendo);
+      min = Math.min(min, x);
+      max = Math.max(max, x);
+    }
+    return { min, max };
+  }
+
+  /** O fôlego médio do time (0 a 1). */
+  get gas(): number {
+    const time = this.jogo.doTime(this.lado).filter((j) => !j.goleiro);
+    return time.reduce((a, j) => a + j.gas, 0) / Math.max(1, time.length);
+  }
+
   /** O pivô: o atacante que segura a bola de costas (forte e bom no alto). */
   get pivo(): Jogador3 | null {
     if (!this.tem("pivo")) return null;
@@ -154,6 +173,14 @@ export class Plano {
     // Sem ordem de pressionar, o time espera do meio para trás: quem sai jogando tem tempo.
     const base = bloco === -1 ? 4 : 20;
     return base + (pressao === "leve" ? 0 : pressao === "pesada" ? 9 : 18);
+  }
+
+  /** A que distância quem aperta cerca o dono da bola (m), conforme o lugar e a pressão pedida. */
+  cerco(bola: V2): number {
+    const { pressao } = this.tatica.instrucoes;
+    const base = pressao === "leve" ? 3.6 : pressao === "pesada" ? 2.7 : 1.6;
+    // Perto do próprio gol, chega junto.
+    return base * limita((bola.x + 34) / 22, 0.35, 1);
   }
 
   /** Dobra nas pontas: a bola aberta no nosso campo é a armadilha combinada. */
@@ -234,6 +261,17 @@ export class Plano {
     const seguro =
       f.precisao + (d < 20 ? f.segurancaDoCurto : 0) + (p.x < -17 ? f.segurancaNaSaida : 0);
     return limita(1 - 6 * seguro, 0.55, 1.25);
+  }
+
+  /** Quanto tempo ele gosta de ter com a bola antes de soltar (s), se ninguém aperta. */
+  pausa(j: Jogador3): number {
+    const { ritmo } = this.tatica.instrucoes;
+    return (
+      (2.2 - 0.4 * j.notas.visao) *
+      (1 - 0.3 * ritmo) *
+      (this.tem("toque-curto") ? 0.8 : 1) *
+      (this.recuperou === 1 ? 0.5 : 1)
+    );
   }
 
   /** Rodar a bola tem hora: depois de um tempo sem achar espaço (0 a 1), o time acelera. */
