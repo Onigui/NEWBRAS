@@ -91,7 +91,7 @@ function escapa(
     // Nem no pique ele chega perto do caminho.
     if (longe - 1 > (fim + 0.6) * 8) continue;
     const caido = c.deitado ? 1.2 : 0;
-    const reage = reacaoDe(o.notas.reacao);
+    const reage = reacaoDe(0.45 * o.notas.reacao + 0.55 * o.notas.marcacao);
     for (let k = 1; k <= n; k++) {
       const q = { x: de.x + (u.x * d * k) / n, y: de.y + (u.y * d * k) / n };
       const f = c.tempoAte(q) + reage + caido - tempos[k - 1]! - ADIANTA * demora;

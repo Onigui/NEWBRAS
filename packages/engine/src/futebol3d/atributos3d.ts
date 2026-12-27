@@ -106,8 +106,11 @@ export function comEsp(j: Jogador3, nota: number, e: Especialidade, rival?: Joga
 /** Quanto demora para responder a uma jogada que não era para ele (s): do craque ao desligado. */
 export const reacaoDe = (reacao: number) => 0.09 + 0.21 * (1 - limita(reacao, 0, 1));
 
-/** Velocidade máxima inteiro (m/s): de 25 km/h, o mais lento, a mais de 35 km/h, o mais rápido. */
-export const maximaDe = (velocidade: number) => 6.9 + 2.9 * velocidade;
+/**
+ * Velocidade máxima inteiro (m/s): de 28 km/h, o mais lento dos profissionais, a 35 km/h, o mais rápido.
+ * Com uma diferença maior que essa, a corrida decidia o jogo sozinha.
+ */
+export const maximaDe = (velocidade: number) => 7.8 + 1.9 * velocidade;
 
 /** Quanto rende o corpo de quem segue machucado. */
 const NO_SACRIFICIO = 0.6;

@@ -574,7 +574,7 @@ export class Jogo3D {
       const r = this.rng;
       if (this.destinatario === j.i && c.livre) {
         // Era para ele, e ele não achou o pé: amortece com o corpo e a bola fica por ali.
-        const solta = 2.6 - 1.4 * j.notas.tecnica;
+        const solta = 2.15 - 0.9 * j.notas.tecnica;
         this.bola.tocar({
           x: c.vx * 0.7 + nx * solta * r.float(0.5, 1),
           y: c.vy * 0.7 + ny * solta * r.float(0.5, 1),
@@ -629,7 +629,7 @@ export class Jogo3D {
         // Quem lê o passe sai um instante antes.
         const passou = this.jogadores[this.ultimo];
         const le =
-          0.04 +
+          (passou && passou.time !== j.time ? 0.09 * j.notas.marcacao : 0.04) +
           (passou && passou.time !== j.time && this.destinatario >= 0
             ? 0.035 * nivel(j, "interceptacao", passou)
             : 0);
@@ -1058,7 +1058,7 @@ export class Jogo3D {
       if (
         antes.corpo.livre &&
         dist(antes.corpo, b.p) < 1.3 &&
-        r.chance(limita(0.14 + 0.75 * (dribla - marca), 0.02, 0.62))
+        r.chance(limita(0.16 + 0.55 * (dribla - marca), 0.02, 0.58))
       ) {
         j.prontoEm = this.t + 0.7 - 0.25 * n.agilidade;
         this.evento("drible", antes.i, { outro: j.i });
@@ -1120,7 +1120,7 @@ export class Jogo3D {
       else if (primeira && !cabeca) ch = comEsp(j, ch, "finalizacaoDePrimeira", perto) - 0.08;
       ch = limita(ch, 0, 1.15);
       const sigma =
-        Math.max(0.014, 0.032 + 0.07 * (1 - ch)) +
+        Math.max(0.012, 0.022 + 0.1 * (1 - ch)) +
         // Apertado, quem é frio treme menos.
         (0.055 - 0.026 * n.frieza) * aperto +
         0.07 * torto +
@@ -1252,11 +1252,11 @@ export class Jogo3D {
     const vai = comEsp(j, 0.75 * j.notas.drible + 0.25 * j.notas.arranque, "drible", rival);
     const fica = comEsp(
       rival,
-      0.5 * rival.notas.marcacao + 0.3 * rival.notas.desarme + 0.2 * rival.notas.agilidade,
+      0.55 * rival.notas.marcacao + 0.3 * rival.notas.desarme + 0.15 * rival.notas.agilidade,
       "marcacaoImplacavel",
       j,
     );
-    return limita(0.36 + 0.8 * (vai - fica), 0.06, 0.9);
+    return limita(0.36 + 0.6 * (vai - fica), 0.08, 0.85);
   }
 
   /** Parte para cima: se passa, o marcador fica no contrapé; se não, a bola fica à mostra para ele. */
@@ -1315,7 +1315,7 @@ export class Jogo3D {
     const la = c.daquiA(HORIZONTE);
     const corre = dist(la, c) / HORIZONTE;
     const adiante =
-      (0.34 + 0.35 * (1 - tec) + 0.055 * corre - (0.08 + 0.12 * tec) * cerco) * r.float(0.9, 1.12);
+      (0.36 + 0.24 * (1 - tec) + 0.055 * corre - (0.08 + 0.12 * tec) * cerco) * r.float(0.9, 1.12);
     const vai = {
       x: (la.x + f.x * adiante - b.p.x) / HORIZONTE,
       y: (la.y + f.y * adiante - b.p.y) / HORIZONTE,
@@ -1386,13 +1386,13 @@ export class Jogo3D {
       this.ultimo === j.i
         ? 0
         : limita(Math.hypot(b.v.x - j.corpo.vx, b.v.y - j.corpo.vy) / 14, 0, 1) *
-          (1.1 - 0.8 * n.tecnica);
+          (1.05 - 0.35 * n.tecnica - 0.4 * n.passe);
     const erro =
       plano.capricho(this.q(j.time, b.p), k) *
       r.normal(
         0,
-        0.012 +
-          0.055 * (1 - p) +
+        0.008 +
+          0.095 * (1 - p) +
           0.018 * aperto +
           0.05 * torto +
           0.05 * d +
@@ -1400,7 +1400,7 @@ export class Jogo3D {
           // O lançamento longo sai menos certo que o passe perto.
           0.02 * limita((k - 24) / 20, 0, 1),
       );
-    const forca = 1 + r.normal(0, 0.03 + 0.07 * (1 - p));
+    const forca = 1 + r.normal(0, 0.02 + 0.11 * (1 - p));
     if (i.alto) {
       const z = i.cruza ? r.float(1.45, 2.05) : 0.5;
       // O cruzamento tem jeito: fechado ou aberto, mais rápido ou mais alto.

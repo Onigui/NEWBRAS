@@ -353,7 +353,7 @@ export class Cabeca {
     const aperto = g.pressao(onde, j.time);
     // Todo profissional entende o jogo: a visão ruim atrapalha a leitura fina, não o juízo. O que falta
     // de técnica já entra na conta de cada jogada, e quem é limitado escolhe o simples.
-    const erro = (1 - n.visao) * 0.07 + 0.03;
+    const erro = (1 - n.visao) * 0.12 + 0.02;
     // O que o técnico pediu e o jeito dele mudam o quanto cada escolha vale.
     const plano = g.times[j.time].plano;
     const f = plano.perfil;
@@ -403,11 +403,11 @@ export class Cabeca {
       const ch = mistura(n.chute, n.longe, limita((d - 14) / 12, 0, 1));
       const posseEm = g.t - g.posseEm;
       const ansia =
-        (1.2 + limita((posseEm - 14) / 20, 0, 0.5) + 0.4 * ch) *
+        (1.3 + limita((posseEm - 14) / 20, 0, 0.5) + 0.15 * ch) *
         mistura(1, j.comp.chute, 0.6) *
         plano.chuteDeFora(j, d) *
         (0.8 + 0.4 * j.p.egoismo);
-      const x = chanceDeGol(p) * (0.55 + 0.75 * ch) * Math.exp(-0.75 * tapado) * ansia;
+      const x = chanceDeGol(p) * (0.62 + 0.62 * ch) * Math.exp(-0.75 * tapado) * ansia;
       opcao(x, { tipo: "chute", alvo: this.ondeChutar(j, p) });
     }
     // Passar: quanto vale lá, vezes a chance de chegar, menos o preço de perder no caminho. Ele
@@ -417,7 +417,7 @@ export class Cabeca {
     const primeira =
       !parada && g.ultimo !== j.i
         ? limita(Math.hypot(g.bola.v.x - j.corpo.vx, g.bola.v.y - j.corpo.vy) / 14, 0, 1) *
-          (0.45 - 0.3 * n.tecnica)
+          (0.45 - 0.15 * n.tecnica - 0.15 * n.passe)
         : 0;
     const respiroAqui = this.respiro(v, p);
     // Com tempo, ninguém se livra da bola: domina, levanta a cabeça e deixa os outros aparecerem. O
@@ -444,7 +444,7 @@ export class Cabeca {
         olha === null
           ? 0
           : Math.max(0, Math.abs(volta(rumoDe(m.x * s - onde.x, m.y * s - onde.y) - olha)) - 0.7);
-      const leitura = this.palpite(j, `p${m.j.i}`) * (0.04 + 0.1 * (1 - n.visao));
+      const leitura = this.palpite(j, `p${m.j.i}`) * (0.03 + 0.2 * (1 - n.visao));
       // Até o pé bater na bola passa um tempo, e mais ainda para quem precisa virar.
       const demora = parada ? 0 : 0.22 + 0.2 * Math.min(vira, 1.2);
       for (const l of this.passesPara(onde, m, deles, s, demora)) {
@@ -461,7 +461,7 @@ export class Cabeca {
         const espaco = l.k > 0 && ponto.x > v.linha - 2 && ponto.x > p.x + 6;
         // O erro do pé: quanto mais longe, mais a bola se afasta do companheiro.
         const desvio =
-          (0.02 + 0.055 * (1 - qualidade) + 0.018 * aperto) * plano.capricho(p, dp) * dp;
+          (0.015 + 0.095 * (1 - qualidade) + 0.018 * aperto) * plano.capricho(p, dp) * dp;
         const chega = limita(
           Math.max(l.chance, m.j === pivo ? 0.62 : 0) *
             Math.exp(-0.5 * (desvio / (l.alto ? 2.2 : 1.6)) ** 2) *
@@ -489,7 +489,9 @@ export class Cabeca {
           : 1;
         const fundo = espaco
           ? mistura(1, j.comp.profundidade * m.j.comp.alvoProfundidade * f.profundidade, 0.35) *
-            costas
+            costas *
+            // Enxergar a corrida nas costas da zaga é o que separa o armador dos outros.
+            (0.6 + 0.5 * n.visao)
           : 1;
         const x =
           vale *
@@ -675,7 +677,7 @@ export class Cabeca {
     const gx = (gol?.corpo.x ?? LINHA * s) * s;
     const gy = (gol?.corpo.y ?? 0) * s;
     const noGol = gy + ((LINHA - gx) / Math.max(1, gx - p.x)) * (gy - p.y);
-    const lado = noGol > p.y * 0.04 + r.normal(0, 0.5) ? -1 : 1;
+    const lado = noGol > p.y * 0.04 + r.normal(0, 0.3 + 1.7 * (1 - j.notas.chute)) ? -1 : 1;
     const dentro = 0.5 + 0.5 * (1 - j.notas.chute);
     const y = lado * (TRAVE - dentro);
     return { x: LINHA * s, y: y * s, z: r.chance(0.55) ? r.float(0.2, 0.7) : r.float(1.2, 2.1) };
@@ -1071,7 +1073,7 @@ export class Cabeca {
     // Os outros guardam a zona; quem tem um atacante por perto acompanha, mais colado perto do gol.
     let p = this.lugarTatico(j, "defesa", g.focoDaDefesa(time));
     // Quem marca mal fica uns passos fora do lugar, sem perceber.
-    const fora = 2.6 * (1 - j.notas.marcacao);
+    const fora = 3.4 * (1 - j.notas.marcacao);
     p.x += fora * Math.sin(g.t * 0.31 + j.i * 1.7);
     p.y += fora * Math.sin(g.t * 0.23 + j.i * 2.9);
     const m = g.jogadores[j.marca];
@@ -1108,7 +1110,7 @@ export class Cabeca {
       const saida = this.fechaSaida[time] && a.x * s < -LINHA + 38;
       const cola =
         limita(dist(a, b) * 0.11, 0.9, homem || saida ? 1.6 : 3.6) *
-        (1.35 - 0.5 * j.notas.marcacao) *
+        (1.6 - 0.85 * j.notas.marcacao) *
         (1.4 - 0.7 * f.colado);
       const marca = {
         x: a.x + a.vx * 0.35 + (Math.cos(aoGol) + Math.cos(aBola) * 0.35) * cola,
