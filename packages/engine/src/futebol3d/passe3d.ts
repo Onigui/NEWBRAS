@@ -4,7 +4,7 @@
  * cada adversário chegaria ali. O que ele imagina é o que ele executa: a força e o ponto que saem
  * daqui são os do chute. Sem isso ele achava livre um companheiro que não estava.
  */
-import { reacaoDe } from "./atributos3d";
+import { disfarceDe, reacaoDe } from "./atributos3d";
 import { forcaDoPasse } from "./bola";
 import type { Jogador3 } from "./jogo3d";
 import { dist, limita, type V2 } from "./vetor";
@@ -66,6 +66,7 @@ function escapa(
   fim: number,
   deles: readonly Jogador3[],
   demora = 0,
+  pe = 0.5,
 ): number {
   const d = dist(de, p);
   const n = Math.max(3, Math.ceil(d / 1.4));
@@ -91,7 +92,7 @@ function escapa(
     // Nem no pique ele chega perto do caminho.
     if (longe - 1 > (fim + 0.6) * 8) continue;
     const caido = c.deitado ? 1.2 : 0;
-    const reage = reacaoDe(0.45 * o.notas.reacao + 0.55 * o.notas.marcacao);
+    const reage = reacaoDe(0.45 * o.notas.reacao + 0.55 * o.notas.marcacao) + disfarceDe(pe);
     for (let k = 1; k <= n; k++) {
       const q = { x: de.x + (u.x * d * k) / n, y: de.y + (u.y * d * k) / n };
       const f = c.tempoAte(q) + reage + caido - tempos[k - 1]! - ADIANTA * demora;
@@ -137,7 +138,7 @@ export function passeRasteiro(
   }
   const meu = Math.max(0, c.tempoAte(ponto) - demora);
   const fim = Math.max(tempo, meu);
-  const sobra = escapa(de, ponto, rapidez, fim, deles, demora);
+  const sobra = escapa(de, ponto, rapidez, fim, deles, demora, pe);
   // Se ele chega bem depois da bola, ela passa e foge.
   const atraso = Math.max(0, meu - tempo - 0.25);
   const chance = curva((sobra + 0.07) / 0.17) * Math.exp(-1.6 * atraso) * (firme ? 0.97 : 1);

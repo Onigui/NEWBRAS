@@ -59,7 +59,7 @@ interface Combinado {
  * Quanto do pique sobra com a bola no pé: quem conduz bem perde menos, mas ninguém corre com ela o que
  * corre sem ela. É o que deixa o zagueiro alcançar, e o que faz o passe valer mais que a corrida.
  */
-const comABolaNoPe = (tecnica: number) => 0.76 + 0.12 * limita(tecnica, 0, 1);
+const comABolaNoPe = (tecnica: number) => 0.79 + 0.07 * limita(tecnica, 0, 1);
 /** Quanto custa soltar a bola sem ter dominado, com tempo para jogar. */
 const PRESSA = 0.12;
 /** Quanto cada papel se afasta do ponto ideal para achar onde a bola chega (m). */
@@ -508,7 +508,7 @@ export class Cabeca {
               (cruza ? 0 : (0.022 + 0.012 * giro) * tempo) -
               (devolve ? 0.008 : 0) +
               // O craque do time é procurado: com ele na bola, tudo pode acontecer.
-              0.013 * m.j.destaque * limita((ponto.x + 25) / 25, 0.2, 1) * (0.5 + 0.5 * livre) +
+              0.026 * m.j.destaque * limita((ponto.x + 25) / 25, 0.2, 1) * (0.5 + 0.5 * livre) +
               plano.pesoDoPasse(p, ponto, dp, m.j, pivo, espaco)) -
           (1 - vale) *
             risco *
@@ -585,7 +585,7 @@ export class Cabeca {
         }
         const mantem =
           limita(1 / (1 + Math.exp(-(sobra + 0.06) / 0.12)), 0.03, 1) *
-          (0.8 + 0.2 * n.tecnica) *
+          (0.87 + 0.12 * n.tecnica) *
           // No pique a bola fica mais solta.
           (1 - 0.036 * (1.4 - n.tecnica) * Math.max(0, rapidez - 3)) *
           // Virar em velocidade custa: a bola escapa do pé e o corpo demora a ir atrás.
@@ -688,7 +688,7 @@ export class Cabeca {
     const gy = (gol?.corpo.y ?? 0) * s;
     const noGol = gy + ((LINHA - gx) / Math.max(1, gx - p.x)) * (gy - p.y);
     const lado = noGol > p.y * 0.04 + r.normal(0, 0.3 + 1.7 * (1 - j.notas.chute)) ? -1 : 1;
-    const dentro = 0.5 + 0.5 * (1 - j.notas.chute);
+    const dentro = 0.35 + 0.85 * (1 - j.notas.chute);
     const y = lado * (TRAVE - dentro);
     return { x: LINHA * s, y: y * s, z: r.chance(0.55) ? r.float(0.2, 0.7) : r.float(1.2, 2.1) };
   }

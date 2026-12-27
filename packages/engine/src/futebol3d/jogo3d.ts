@@ -18,7 +18,7 @@ import type { Vaga } from "../partida/formacoes";
 import type { Desempate, Humor, JogadorPartida, TimePartida } from "../partida/tipos";
 import { alcanceNoLance, perdeNoAlto, saltando, verDisputa, type Disputa } from "./alto3d";
 import { Arbitro } from "./arbitro3d";
-import { cansar, comEsp, nivel, reacaoDe, type NotasDoCorpo } from "./atributos3d";
+import { cansar, comEsp, disfarceDe, nivel, reacaoDe, type NotasDoCorpo } from "./atributos3d";
 import { alturaEm, Bola, forcaDoPasse, LATERAL, LINHA, mirar, PASSO, RAIO } from "./bola";
 import { Cabeca } from "./cabeca3d";
 import { talentoParaEfeito, tentarEfeito, type Efeito } from "./efeito3d";
@@ -622,10 +622,14 @@ export class Jogo3D {
     }
     this.evento(tipo, j.i, para === undefined ? {} : { outro: para });
     // A jogada mudou: cada um percebe no seu tempo, e até lá segue no que fazia.
+    const esconde = tipo === "passe" ? disfarceDe(j.notas.passe) : 0;
     if (tipo !== "toque" && tipo !== "defesa")
       for (const q of this.jogadores)
         if (q !== j && q.i !== para && !q.goleiro)
-          q.decideEm = Math.max(q.decideEm, this.t + reacaoDe(q.notas.reacao));
+          q.decideEm = Math.max(
+            q.decideEm,
+            this.t + Math.max(0.03, reacaoDe(q.notas.reacao) + (q.time === j.time ? 0 : esconde)),
+          );
     this.arbitro.aoTocar(j, tipo);
   }
 
@@ -639,7 +643,10 @@ export class Jogo3D {
         // Quem lê o passe sai um instante antes.
         const passou = this.jogadores[this.ultimo];
         const le =
-          (passou && passou.time !== j.time ? 0.09 * j.notas.marcacao : 0.04) +
+          (passou && passou.time !== j.time
+            ? 0.09 * j.notas.marcacao -
+              (this.ultimoToque === "passe" ? 0.6 * disfarceDe(passou.notas.passe) : 0)
+            : 0.04) +
           (passou && passou.time !== j.time && this.destinatario >= 0
             ? 0.035 * nivel(j, "interceptacao", passou)
             : 0);
@@ -1137,7 +1144,7 @@ export class Jogo3D {
       else if (primeira && !cabeca) ch = comEsp(j, ch, "finalizacaoDePrimeira", perto) - 0.08;
       ch = limita(ch, 0, 1.15);
       const sigma =
-        Math.max(0.012, 0.01 + 0.125 * (1 - ch)) +
+        Math.max(0.012, 0.155 * (1 - ch)) +
         // Apertado, quem é frio treme menos.
         (0.055 - 0.026 * n.frieza) * aperto +
         0.07 * torto +
@@ -1273,7 +1280,7 @@ export class Jogo3D {
       "marcacaoImplacavel",
       j,
     );
-    return limita(0.36 + 0.75 * (vai - fica), 0.07, 0.87);
+    return limita(0.36 + 0.65 * (vai - fica), 0.08, 0.85);
   }
 
   /** Parte para cima: se passa, o marcador fica no contrapé; se não, a bola fica à mostra para ele. */

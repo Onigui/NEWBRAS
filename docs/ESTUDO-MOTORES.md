@@ -61,3 +61,21 @@ Com tudo no máximo, depois do bloco, dos papéis, da marcação que cerca e do 
 | Lateral do outro time logo depois do arremesso | 8,7   | 0,4   |             |
 | Perdas de bola por jogo                        | 136   | 102   |             |
 | Chutes por jogo                                | 12,9  | 13,7  | manter      |
+
+## Calibração (27/12/2026)
+
+Times normais (força 70 a 82), 60 partidas de 8 minutos de bola rolando:
+
+| Medida                      | Agora       | Meta        |
+| --------------------------- | ----------- | ----------- |
+| Gols                        | 1,9         | 2,4 a 2,85  |
+| Finalizações                | 15          | 20 a 32     |
+| Passes certos               | 87%         |             |
+| Faltas                      | 7,9         | 10 a 12     |
+| Amarelos e vermelhos        | 2,5 e 0,25  |             |
+| Escanteios                  | 4,7         | 7,5 a 11,5  |
+| Pênaltis                    | 0,08        | 0,18 a 0,4  |
+| Impedimentos                | 0,2         | 1 a 3       |
+| Mandante, empate, visitante | 47, 30, 23% | 45, 27, 28% |
+
+A calibração fina espera a zaga e os goleiros, que mexem em quase todos estes números.

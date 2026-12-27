@@ -103,6 +103,12 @@ export function comEsp(j: Jogador3, nota: number, e: Especialidade, rival?: Joga
 
 // ---------- velocidade e cansaço
 
+/**
+ * O passe escondido (s): o bom passador olha para um lado e toca para o outro, e quem marca sai atrasado;
+ * o ruim arma tanto o passe que o marcador sai antes.
+ */
+export const disfarceDe = (passe: number) => 0.34 * (limita(passe, 0, 1.1) - 0.5);
+
 /** Quanto demora para responder a uma jogada que não era para ele (s): do craque ao desligado. */
 export const reacaoDe = (reacao: number) => 0.09 + 0.21 * (1 - limita(reacao, 0, 1));
 

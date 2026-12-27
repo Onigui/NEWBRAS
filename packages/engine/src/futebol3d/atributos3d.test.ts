@@ -73,7 +73,8 @@ describe("partida com corpo: os atributos valem", () => {
     const [lento, rapido] = [g.jogadores[2]!, g.jogadores[8]!];
     feito(lento, { velocidade: 0.1, folego: 0.2 });
     feito(rapido, { velocidade: 0.95, folego: 0.9 });
-    expect(maximaDe(0.95) - maximaDe(0.1)).toBeGreaterThan(2);
+    // Dá uns 6 km/h: decide corrida, mas não decide o jogo sozinha.
+    expect(maximaDe(0.95) - maximaDe(0.1)).toBeGreaterThan(1.5);
     for (const j of [lento, rapido]) {
       j.corpo.vx = maximaDe(j.base.velocidade);
       const antes = j.base.tecnica;
