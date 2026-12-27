@@ -447,7 +447,7 @@ export class Cabeca {
       const leitura = this.palpite(j, `p${m.j.i}`) * (0.03 + 0.2 * (1 - n.visao));
       // Até o pé bater na bola passa um tempo, e mais ainda para quem precisa virar.
       const demora = parada ? 0 : 0.22 + 0.2 * Math.min(vira, 1.2);
-      for (const l of this.passesPara(onde, m, deles, s, demora)) {
+      for (const l of this.passesPara(onde, m, deles, s, demora, n.passe)) {
         const ponto = { x: l.ponto.x * s, y: l.ponto.y * s };
         const dp = dist(p, ponto);
         if (dp < 3 || dp > 48 || Math.abs(ponto.x) > LINHA - 1.5 || Math.abs(ponto.y) > 32.5)
@@ -687,7 +687,10 @@ export class Cabeca {
   aindaServe(j: Jogador3, i: Extract<Intencao, { tipo: "passe" }>): boolean {
     if (!i.frente || i.chance === undefined || i.cruza) return true;
     const g = this.jogo;
-    return g.mirarPasse(i, g.jogadores[i.para]!, 0.22).chance > Math.min(0.62, i.chance - 0.15);
+    return (
+      g.mirarPasse(i, g.jogadores[i.para]!, 0.22, j.notas.passe).chance >
+      Math.min(0.62, i.chance - 0.15)
+    );
   }
 
   /** Com a perna já armada para um lado, o companheiro mais livre daquele lado. */
@@ -712,7 +715,7 @@ export class Cabeca {
       const rumo = rumoDe(m.j.corpo.x - de.x, m.j.corpo.y - de.y);
       if (Math.abs(volta(rumo - natural)) > abre) continue;
       const frente = { x: 0, y: 0 };
-      const l = passeRasteiro(de, m.j, deles, frente, d > 14);
+      const l = passeRasteiro(de, m.j, deles, frente, d > 14, 0, j.notas.passe);
       const x = l.chance + 0.003 * (l.ponto.x - de.x) * s;
       if (x > nota) {
         nota = x;
@@ -773,6 +776,7 @@ export class Cabeca {
     deles: readonly Jogador3[],
     s: number,
     demora = 0,
+    pe = 0.5,
   ): (Leitura & { k: number; frente: V2 })[] {
     const nada = { x: 0, y: 0 };
     const a = Math.atan2(-m.y * 0.4, LINHA - m.x);
@@ -785,9 +789,9 @@ export class Cabeca {
     }
     const lista: (Leitura & { k: number; frente: V2 })[] = [];
     pontos.forEach((frente, k) => {
-      const suave = passeRasteiro(de, m.j, deles, frente, false, demora);
+      const suave = passeRasteiro(de, m.j, deles, frente, false, demora, pe);
       const firme =
-        suave.chance < 0.85 ? passeRasteiro(de, m.j, deles, frente, true, demora) : suave;
+        suave.chance < 0.85 ? passeRasteiro(de, m.j, deles, frente, true, demora, pe) : suave;
       const chao = firme.chance > suave.chance + 0.04 ? firme : suave;
       lista.push({ ...chao, k, frente });
       if (chao.chance < 0.7 && dist(de, m.j.corpo) > 15)
@@ -946,14 +950,14 @@ export class Cabeca {
       dist(destino, ideal) > raio * 1.4 + 1.5 ||
       destino.x > v.linha + 0.3
     ) {
-      j.pensaLugar = g.t + (apoia ? 0.45 : 0.7) + 0.05 * (j.i % 5);
+      j.pensaLugar = g.t + (apoia ? 0.6 : 0.85) - 0.3 * j.notas.posicao + 0.05 * (j.i % 5);
       let melhor = ideal;
       let maior = nota(ideal, false);
       const tentar = (q: V2, atual = false) => {
         q.x = limita(Math.min(q.x, v.linha - 0.4), -LINHA + 4, LINHA - 5);
         q.y = limita(q.y, -LATERAL + 2, LATERAL - 2);
         // Quem se posiciona mal também procura o espaço, só que escolhe pior.
-        const x = nota(q, atual) + r.normal(0, 1.1) * (1 - j.notas.posicao);
+        const x = nota(q, atual) + r.normal(0, 1.4) * (1 - j.notas.posicao);
         if (x > maior) {
           maior = x;
           melhor = q;
@@ -966,7 +970,7 @@ export class Cabeca {
     }
     // Quem dá a opção para agora corre; os outros se ajeitam no passo do jogo.
     const corre = papel === "perto" || papel === "area" || papel === "corredor";
-    this.andarAte(j, j.destino, corre || g.t - g.posseEm < 1.8);
+    this.andarAte(j, j.destino, corre || g.t - g.posseEm < 1.8, 0.85 + 0.3 * j.notas.posicao);
   }
 
   /** O que o time combinou para quem está sem a bola, com ela onde está agora. */
@@ -989,7 +993,7 @@ export class Cabeca {
   }
 
   /** Vai para o lugar no passo que a distância pede, de olho na bola quando está perto. */
-  private andarAte(j: Jogador3, p: V2, transicao: boolean) {
+  private andarAte(j: Jogador3, p: V2, transicao: boolean, antecipa = 1) {
     const c = j.corpo;
     const falta = dist(c, p);
     // Chegou: só sai de novo se o lugar mudou de verdade, sem ficar indo e voltando um passo.
@@ -1002,7 +1006,7 @@ export class Cabeca {
     j.chegou = false;
     // Perto do lugar ele se ajeita andando; longe, trota; no pique, só quando a jogada pede.
     const rapidez = limita(
-      0.08 + falta * (transicao ? 0.075 : 0.042),
+      0.08 + falta * (transicao ? 0.075 : 0.042) * antecipa,
       0.14,
       // Os piques cobram: sem arranco, ele volta trotando.
       transicao ? 0.68 + 0.27 * limita(j.arranco * 1.6, 0, 1) : 0.7,
@@ -1110,11 +1114,13 @@ export class Cabeca {
       const saida = this.fechaSaida[time] && a.x * s < -LINHA + 38;
       const cola =
         limita(dist(a, b) * 0.11, 0.9, homem || saida ? 1.6 : 3.6) *
-        (1.6 - 0.85 * j.notas.marcacao) *
+        (1.5 - 0.65 * j.notas.marcacao) *
         (1.4 - 0.7 * f.colado);
+      // O bom marcador não só cola: fica na linha do passe, para cortar antes de ela chegar.
+      const corta = 0.1 + 0.6 * j.notas.marcacao;
       const marca = {
-        x: a.x + a.vx * 0.35 + (Math.cos(aoGol) + Math.cos(aBola) * 0.35) * cola,
-        y: a.y + a.vy * 0.35 + (Math.sin(aoGol) + Math.sin(aBola) * 0.35) * cola,
+        x: a.x + a.vx * 0.35 + (Math.cos(aoGol) + Math.cos(aBola) * corta) * cola,
+        y: a.y + a.vy * 0.35 + (Math.sin(aoGol) + Math.sin(aBola) * corta) * cola,
       };
       // Quem arranca para o gol leva o marcador junto desde o começo: esperar na zona e correr atrás
       // depois era chegar sempre atrasado.
@@ -1957,7 +1963,7 @@ export class Cabeca {
       let longe: { l: Leitura; m: Visto; x: number } | null = null;
       for (const m of v.meus) {
         if (m.j === j || dist(P, m) < 7 || dist(P, m) > 58) continue;
-        for (const l of this.passesPara(p.ponto, m, rivais, s)) {
+        for (const l of this.passesPara(p.ponto, m, rivais, s, 0, j.notas.passe)) {
           if (g.q(j.time, l.ponto).x < -LINHA + 6) continue;
           const x = l.chance + 0.002 * (m.x + LINHA) + r.float(0, 0.04);
           // Receber apertado na frente da própria área é pedir para perder a bola.

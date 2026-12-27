@@ -118,6 +118,8 @@ export function passeRasteiro(
   frente: V2,
   firme: boolean,
   demora = 0,
+  /** O passe de quem toca (0 a 1): o bom bate mais firme, e ela chega redonda do mesmo jeito. */
+  pe = 0.5,
 ): Leitura {
   const c = m.corpo;
   let tempo = limita(dist(de, c) / 13, 0.25, 1.8);
@@ -128,7 +130,8 @@ export function passeRasteiro(
     ponto = { x: c.x + c.vx * t * 0.85 + frente.x, y: c.y + c.vy * t * 0.85 + frente.y };
     const d = dist(de, ponto);
     // De perto, redonda; de longe, firme, para ninguém chegar antes.
-    const chegada = (firme ? 8.5 : 5.8) + limita((d - 10) / 12, 0, 1) * 1.5;
+    const chegada =
+      (firme ? 7.6 + 1.8 * pe : 5.3 + 1.4 * pe) + limita((d - 10) / 12, 0, 1) * (0.8 + 1.8 * pe);
     rapidez = Math.min(FORTE - 1, forcaDoPasse(d, chegada));
     tempo = tempoRolando(rapidez, d);
   }

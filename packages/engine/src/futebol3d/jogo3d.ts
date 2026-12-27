@@ -1120,7 +1120,7 @@ export class Jogo3D {
       else if (primeira && !cabeca) ch = comEsp(j, ch, "finalizacaoDePrimeira", perto) - 0.08;
       ch = limita(ch, 0, 1.15);
       const sigma =
-        Math.max(0.012, 0.022 + 0.1 * (1 - ch)) +
+        Math.max(0.012, 0.012 + 0.135 * (1 - ch)) +
         // Apertado, quem é frio treme menos.
         (0.055 - 0.026 * n.frieza) * aperto +
         0.07 * torto +
@@ -1256,7 +1256,7 @@ export class Jogo3D {
       "marcacaoImplacavel",
       j,
     );
-    return limita(0.36 + 0.6 * (vai - fica), 0.08, 0.85);
+    return limita(0.36 + 0.75 * (vai - fica), 0.07, 0.87);
   }
 
   /** Parte para cima: se passa, o marcador fica no contrapé; se não, a bola fica à mostra para ele. */
@@ -1315,7 +1315,7 @@ export class Jogo3D {
     const la = c.daquiA(HORIZONTE);
     const corre = dist(la, c) / HORIZONTE;
     const adiante =
-      (0.36 + 0.24 * (1 - tec) + 0.055 * corre - (0.08 + 0.12 * tec) * cerco) * r.float(0.9, 1.12);
+      (0.38 + 0.19 * (1 - tec) + 0.055 * corre - (0.08 + 0.12 * tec) * cerco) * r.float(0.9, 1.12);
     const vai = {
       x: (la.x + f.x * adiante - b.p.x) / HORIZONTE,
       y: (la.y + f.y * adiante - b.p.y) / HORIZONTE,
@@ -1332,7 +1332,7 @@ export class Jogo3D {
   /** O caminho fechou com a perna já no ar: toca em quem está livre para aquele lado, se houver. */
   private trocarPasse(j: Jogador3, i: Extract<Intencao, { tipo: "passe" }>, natural: number) {
     if (i.alto || i.cruza || !i.frente || this.arbitro.parada) return i;
-    const { chance } = this.mirarPasse(i, this.jogadores[i.para]!);
+    const { chance } = this.mirarPasse(i, this.jogadores[i.para]!, 0, j.notas.passe);
     if (chance > 0.6) return i;
     const outra = this.cabeca.outroPasse(j, natural, 0.5 + 0.5 * j.notas.visao);
     return outra && outra.chance! > chance + 0.2 ? outra : i;
@@ -1367,7 +1367,7 @@ export class Jogo3D {
       0,
       1.1,
     );
-    const l = i.frente ? this.mirarPasse(i, m) : null;
+    const l = i.frente ? this.mirarPasse(i, m, 0, n.passe) : null;
     const t = i.alto ? longe / 15 : longe / 14;
     const agora = { x: m.corpo.x + m.corpo.vx * t, y: m.corpo.y + m.corpo.vy * t };
     const ponto = l
@@ -1425,13 +1425,13 @@ export class Jogo3D {
   }
 
   /** Na hora do toque, olha de novo: o companheiro e os rivais andaram enquanto ele armava o passe. */
-  mirarPasse(i: Extract<Intencao, { tipo: "passe" }>, m: Jogador3, demora = 0): Leitura {
+  mirarPasse(i: Extract<Intencao, { tipo: "passe" }>, m: Jogador3, demora = 0, pe = 0.5): Leitura {
     const deles = this.doTime(outro(m.time));
     const { p } = this.bola;
     const frente = i.frente!;
     if (i.alto) return passePeloAlto(p, m, deles, frente);
-    const suave = passeRasteiro(p, m, deles, frente, false, demora);
-    const firme = passeRasteiro(p, m, deles, frente, true, demora);
+    const suave = passeRasteiro(p, m, deles, frente, false, demora, pe);
+    const firme = passeRasteiro(p, m, deles, frente, true, demora, pe);
     return firme.chance > suave.chance + 0.04 ? firme : suave;
   }
 
