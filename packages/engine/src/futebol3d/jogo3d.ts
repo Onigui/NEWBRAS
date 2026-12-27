@@ -583,11 +583,21 @@ export class Jogo3D {
         this.tocou(j, "toque");
         return;
       }
-      this.bola.tocar({
-        x: (v.x - 1.35 * vn * nx) * 0.55 + r.float(-1, 1),
-        y: (v.y - 1.35 * vn * ny) * 0.55 + r.float(-1, 1),
-        z: v.z * 0.4 + r.float(0, 2.4),
-      });
+      // O chute que pega de raspão perto do gol desvia e sai pela linha de fundo.
+      const raspa = this.ultimoToque === "chute" && this.naAreaDe(j.time, c, 4) && r.chance(0.45);
+      this.bola.tocar(
+        raspa
+          ? {
+              x: v.x * r.float(0.45, 0.7),
+              y: v.y * 0.6 + (Math.sign(c.y || r.float(-1, 1)) || 1) * r.float(4, 9),
+              z: r.float(1.5, 5),
+            }
+          : {
+              x: (v.x - 1.35 * vn * nx) * 0.55 + r.float(-1, 1),
+              y: (v.y - 1.35 * vn * ny) * 0.55 + r.float(-1, 1),
+              z: v.z * 0.4 + r.float(0, 2.4),
+            },
+      );
       this.tocou(j, abre ? "defesa" : "bloqueio");
       return;
     }
@@ -878,8 +888,8 @@ export class Jogo3D {
     const lado = Math.abs((v.x - c.x) * (b.p.y - c.y) - (v.y - c.y) * (b.p.x - c.x)) / linha;
     const tapa = ao > 0 && ao < linha ? limita(1.5 - lado / 0.45, 0, 1) : 0;
     const convida =
-      (0.0015 + 0.004 * (1 - des) + 0.07 * exposta) *
-      (1 - limita((0.8 + 0.15 * des) * tapa, 0, 0.95)) *
+      (0.002 + 0.005 * (1 - des) + 0.075 * exposta) *
+      (1 - limita((0.55 + 0.35 * des) * tapa, 0, 0.95)) *
       (1 - 0.15 * nivel(deles, "protegeABola", j));
     if (d < 2.3 && r.chance(convida * (0.65 + 0.6 * des) * agride * calma)) {
       // O bote duro vai de mais longe (e acerta mais canela).
@@ -1062,6 +1072,13 @@ export class Jogo3D {
       ) {
         j.prontoEm = this.t + 0.7 - 0.25 * n.agilidade;
         this.evento("drible", antes.i, { outro: j.i });
+        // Batido, com a perna no ar: quem marca mal ou entra com raiva derruba.
+        const derruba =
+          (0.16 + 0.34 * (1 - n.desarme) + 0.16 * n.agressividade) *
+          (this.naAreaDe(j.time, antes.corpo) ? 0.25 : 1) *
+          (j.amarelos ? 0.6 : 1) *
+          (this.times[j.time].grito?.faltas ?? 1);
+        if (this.t - j.faltouEm > 1 && r.chance(derruba)) this.derrubarNoDrible(j, antes);
         return;
       }
     }
@@ -1120,7 +1137,7 @@ export class Jogo3D {
       else if (primeira && !cabeca) ch = comEsp(j, ch, "finalizacaoDePrimeira", perto) - 0.08;
       ch = limita(ch, 0, 1.15);
       const sigma =
-        Math.max(0.012, 0.012 + 0.135 * (1 - ch)) +
+        Math.max(0.012, 0.01 + 0.125 * (1 - ch)) +
         // Apertado, quem é frio treme menos.
         (0.055 - 0.026 * n.frieza) * aperto +
         0.07 * torto +
@@ -1268,6 +1285,14 @@ export class Jogo3D {
       rival.enganadoAte = this.t + this.rng.float(0.55, 0.85);
       rival.prontoEm = Math.max(rival.prontoEm, rival.enganadoAte);
       this.evento("drible", j.i, { outro: rival.i });
+      // Ficou para trás: às vezes segura ou calça, para não deixar ele ir embora.
+      const segura =
+        (0.1 + 0.16 * rival.notas.agressividade + 0.1 * (1 - rival.notas.marcacao)) *
+        (this.naAreaDe(rival.time, j.corpo) ? 0.2 : 1) *
+        (rival.amarelos ? 0.5 : 1) *
+        (this.times[rival.time].grito?.faltas ?? 1);
+      if (d < 2.2 && this.t - rival.faltouEm > 1 && this.rng.chance(segura))
+        this.derrubarNoDrible(rival, j);
     } else {
       j.prontoEm = Math.max(j.prontoEm, this.t + 0.16);
       this.sumula.dribleErrado(j);
@@ -1472,6 +1497,16 @@ export class Jogo3D {
     }
   }
 
+  /** O marcador batido no drible para o lance com falta. */
+  private derrubarNoDrible(de: Jogador3, em: Jogador3) {
+    de.faltouEm = this.t;
+    const u = { x: em.corpo.x - de.corpo.x, y: em.corpo.y - de.corpo.y };
+    this.derrubar(em, u, 2);
+    const corre = rumoDe(em.corpo.vx, em.corpo.vy);
+    const porTras = em.corpo.velocidade > 1.5 && Math.abs(volta(rumoDe(u.x, u.y) - corre)) < 0.9;
+    this.arbitro.falta(de, em, { carrinho: false, porTras });
+  }
+
   derrubar(j: Jogador3, de: V2, forca: 1 | 2 | 3) {
     const c = j.corpo;
     const v = c.velocidade;
@@ -1585,10 +1620,12 @@ export class Jogo3D {
     const campo = this.ataca[j.time];
     const naLinha = Math.abs(LINHA - Math.abs(b.p.x));
     const porCima = b.p.z > 1.75;
+    // No canto, a ponta dos dedos manda para a linha de fundo: é escanteio, e não rebote na área.
+    const paraFora = !porCima && Math.abs(b.p.y) > 1.6 && r.chance(0.55);
     const fuga = porCima
       ? { x: -campo * 5, y: lado * r.float(0.5, 3), z: 3.2 + 14 * Math.min(0.5, naLinha / 5) }
       : {
-          x: campo * vel * r.float(0.1, 0.24),
+          x: campo * vel * (paraFora ? r.float(-0.3, -0.12) : r.float(0.1, 0.24)),
           y: lado * Math.max(5, vel * r.float(0.3, 0.45)),
           z: r.float(0.4, 2.6),
         };

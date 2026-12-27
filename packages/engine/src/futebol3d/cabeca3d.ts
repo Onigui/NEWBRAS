@@ -296,7 +296,9 @@ export class Cabeca {
       if (j.i === g.ultimo && dist(j.corpo, g.bola.p) < 4.5) v -= 0.5;
       if (g.arbitro.cobrou === j.i) v += 5;
       // Impedido, ele deixa para outro (se percebeu).
-      if (g.arbitro.estaImpedido(j)) v += 0.4 + 2.5 * j.notas.visao;
+      // (Quem arrancou para receber quase nunca percebe: vai nela, e o bandeira levanta.)
+      if (g.arbitro.estaImpedido(j))
+        v += (0.4 + 2.5 * j.notas.visao) * (j.i === g.destinatario ? 0.15 : 1);
       if (v < menor) {
         menor = v;
         m = j;
@@ -408,7 +410,7 @@ export class Cabeca {
       const ch = mistura(n.chute, n.longe, limita((d - 14) / 12, 0, 1));
       const posseEm = g.t - g.posseEm;
       const ansia =
-        (1.3 + limita((posseEm - 14) / 20, 0, 0.5) + 0.15 * ch) *
+        (2.05 + limita((posseEm - 14) / 20, 0, 0.6) + 0.25 * ch) *
         mistura(1, j.comp.chute, 0.6) *
         plano.chuteDeFora(j, d) *
         (0.8 + 0.4 * j.p.egoismo);
@@ -438,7 +440,7 @@ export class Cabeca {
     for (const m of v.meus) {
       if (m.j === j || g.arbitro.cobrou === m.j.i || m.j.corpo.deitado) continue;
       // Impedido ele não procura; mas quem tem pouca visão às vezes não percebe que o outro passou.
-      if (!parada && m.x > 0 && m.x > v.linha + 0.3 + (m.vx > 3 ? 1.8 * (1 - n.visao) : 0))
+      if (!parada && m.x > 0 && m.x > v.linha + 0.3 + (m.vx > 3 ? 0.5 + 2.2 * (1 - n.visao) : 0))
         continue;
       const reto = dist(p, m);
       if (reto < 3.5 || reto > 48) continue;
@@ -494,6 +496,7 @@ export class Cabeca {
           : 1;
         const fundo = espaco
           ? mistura(1, j.comp.profundidade * m.j.comp.alvoProfundidade * f.profundidade, 0.35) *
+            1.25 *
             costas *
             // Enxergar a corrida nas costas da zaga é o que separa o armador dos outros.
             (0.6 + 0.5 * n.visao)
@@ -516,7 +519,7 @@ export class Cabeca {
           0.07 * this.zonaDePerigo(ponto) * limita(0.45 - this.respiro(v, ponto), 0, 0.45) -
           0.4 * alarme * limita(0.92 - l.chance, 0, 0.5) -
           // Passe duvidoso quase nunca compensa: melhor levar, segurar ou achar outro.
-          (parada || cruza ? 0 : 0.12 * limita(0.8 - l.chance, 0, 0.4)) -
+          (parada || cruza ? 0 : 0.17 * limita(0.87 - l.chance, 0, 0.4) * (espaco ? 0.2 : 1)) -
           PRESSA * pressa * (1 - limita((la(ponto) - aqui) / 0.09, 0, 0.9));
         // Bola parada é chance de jogar para a frente, com todo mundo no lugar.
         const adiante = parada ? 0.0012 * limita(ponto.x - p.x, -14, 18) : 0;
@@ -876,7 +879,7 @@ export class Cabeca {
     const base = { x: Math.min(L.x, Math.max(v.linha - 0.5, b.x - 1)), y: L.y };
     const naFrente = j.vaga.posicao === "A" || (j.vaga.posicao === "M" && j.comp.avanco > 0);
     // Quem lê bem a linha sai na hora certa; quem lê mal às vezes passa dela.
-    const veLinha = v.linha - 0.5 + (1 - j.p.leituraDaLinha) * 1.1;
+    const veLinha = v.linha - 0.4 + (1 - j.p.leituraDaLinha) * 2.6;
     const plano = g.times[j.time].plano;
     // A corrida nas costas da zaga, quando quem está com a bola pode ver.
     if (g.t < j.infiltra) {
@@ -891,7 +894,7 @@ export class Cabeca {
     }
     if (
       naFrente &&
-      g.t - this.correu[j.time] > (plano.tem("bola-nas-costas") ? 1.8 : 3) &&
+      g.t - this.correu[j.time] > (plano.tem("bola-nas-costas") ? 1.2 : 2) &&
       plano.pivo !== j &&
       dono &&
       dist(dono.corpo, g.bola.p) < 2 &&
