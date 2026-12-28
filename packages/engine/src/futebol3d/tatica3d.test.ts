@@ -56,7 +56,7 @@ function jeito(tatica: Tatica, sementes: number, segundos = 170) {
     cerco: soma.cerco / soma.defesa,
   };
 }
-const estilo = (e: EstiloPronto) => jeito(taticaDoEstilo(e), 9);
+const estilo = (e: EstiloPronto, sementes = 9) => jeito(taticaDoEstilo(e), sementes);
 
 /** Um escanteio do time da casa, com todo mundo no lugar, na hora do apito. */
 function escanteio(ataque: Partial<BolaParada>, defesa: Partial<BolaParada> = {}) {
@@ -89,15 +89,16 @@ function bolaDe(g: Jogo3D, quem: Jogador3, p: V2) {
 
 describe("partida com corpo: a tática manda nos corpos", () => {
   it("cada estilo joga do seu jeito: posse, contra-ataque, pressão alta e retranca", () => {
-    const posse = estilo("posse");
-    const contra = estilo("contra-ataque");
+    // A posse varia muito de um jogo para o outro: precisa de mais partidas.
+    const posse = estilo("posse", 20);
+    const contra = estilo("contra-ataque", 20);
     const pressao = estilo("pressao-alta");
     const retranca = estilo("retranca");
     expect(posse.posse).toBeGreaterThan(contra.posse + 0.07);
     expect(pressao.altura).toBeGreaterThan(retranca.altura + 7);
     expect(pressao.cerco).toBeGreaterThan(retranca.cerco * 1.15);
     expect(retranca.largura).toBeLessThan(pressao.largura - 3);
-  }, 420_000);
+  }, 600_000);
 
   it("o técnico muda a tática com a bola rolando e o time obedece", () => {
     const g = novo("muda");
@@ -186,7 +187,7 @@ describe("partida com corpo: a tática manda nos corpos", () => {
       const alvo = base.jogadores.find((j) => j.time === 1 && j.vaga.posicao === "M")!;
       const marcador = base.jogadores.find((j) => j.time === 0 && j.vaga.posicao === "M")!;
       const visto: number[] = [];
-      for (const semente of ["sombra", "a", "b"]) {
+      for (const semente of ["sombra", "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k"]) {
         const g = novo(semente, undefined, undefined, {
           ...(marcar && { marcacaoIndividual: { alvo: alvo.id, marcador: marcador.id } }),
         });
@@ -201,5 +202,5 @@ describe("partida com corpo: a tática manda nos corpos", () => {
     };
     expect(distancia(true)).toBeLessThan(5);
     expect(distancia(false)).toBeGreaterThan(9);
-  }, 60000);
+  }, 180_000);
 });
