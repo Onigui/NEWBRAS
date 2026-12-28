@@ -4615,7 +4615,7 @@ A disputa já existia no motor; faltava a cena. A câmera está em `disputa3d.ts
 - **Erro corrigido, a festa errada:** o jogo decidido nos pênaltis terminava com a cena de empate. Agora festeja quem ganhou a disputa.
 - **Erro corrigido, a espera:** a bola espalmada ou na trave deixava 4 segundos de espera até a cobrança valer como perdida. Agora ela acaba quando a bola se afasta do gol.
 - **Placar:** ao lado das bolinhas aparece quantas cada time converteu.
-- **Rosto de perto não entrou:** os bonecos não têm feições, e de perto isso aparece. Fica para o editor de aparência decidir.
+- **Sem close no rosto:** os jogadores têm o rosto só sugerido, por decisão do dono (24/12/2026). A câmera mostra o corpo inteiro.
 - **Próximo na ordem:** jogadas acrobáticas.
 
 ### Jogadas acrobáticas em 3D (28/12/2026)
