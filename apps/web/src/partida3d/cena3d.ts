@@ -11,6 +11,7 @@ import { golNoLance } from "../partida/gestos25d";
 import type { Instantaneo } from "../partida/usePartidaAoVivo";
 import { balancarRede, montarEstadio, vida, type Rede } from "./estadio3d";
 import { carregarModelo, Jogador3D, type Aparencia, type Modelo, type Uniforme } from "./jogador3d";
+import { enquadrarPontos, type Ponto3 } from "./escanteio3d";
 
 export interface QuemJoga {
   id: string;
@@ -52,6 +53,10 @@ export interface Tomada {
   alvo: readonly [number, number, number];
   /** Continua por mais este tempo depois da cobrança (s). */
   segura?: number;
+  /** O que tem de caber na tela: o olhar e a abertura saem daqui, e não do `alvo`. */
+  pontos?: readonly Ponto3[];
+  /** Anda macio de um quadro para o outro e, no fim, desliza até a câmera da TV, sem corte. */
+  fluida?: boolean;
 }
 
 /** Tudo o que a cena desenha num quadro (o campo com a origem no centro). */
@@ -232,7 +237,15 @@ export class Cena3D {
     this.r.setSize(w, h, false);
     this.camera.aspect = w / h;
     // Na tela em pé o campo precisa caber na largura.
-    this.camera.fov = w / h < 1.2 ? 34 : 24;
+    this.aberturaDaTv = w / h < 1.2 ? 34 : 24;
+    this.abrir(this.aberturaDaTv);
+    this.camera.updateProjectionMatrix();
+  }
+  private aberturaDaTv = 24;
+
+  private abrir(graus: number) {
+    if (Math.abs(this.camera.fov - graus) < 0.01) return;
+    this.camera.fov = graus;
     this.camera.updateProjectionMatrix();
   }
 
@@ -339,6 +352,12 @@ export class Cena3D {
   private tomadaAtual = "";
   private readonly alvo = new THREE.Vector3();
   private readonly rascunho = new THREE.Vector3();
+  /** A câmera de agora anda macio (a do escanteio), e a passagem dela para a da TV (1 a 0). */
+  private fluida = false;
+  private volta = 0;
+  private abria = 24;
+  private readonly deOnde = new THREE.Vector3();
+  private readonly olhava = new THREE.Vector3();
 
   /** Põe um quadro pronto na tela. `noMotor`: onde a câmera procura a bola (0 a 105 por 0 a 68). */
   pintar(q: CenaPronta, dt: number, noMotor?: [number, number] | null) {
@@ -391,10 +410,31 @@ export class Cena3D {
   private enquadrar(q: CenaPronta, bola: [number, number], dt: number) {
     const chave = q.tomada?.chave ?? "";
     if (chave !== this.tomadaAtual) {
+      // Saiu de uma câmera que anda para a da TV: desliza até ela. O resto corta.
+      this.volta = !chave && this.fluida && q.camera === "tv" ? 1 : 0;
+      this.deOnde.copy(this.camera.position);
+      this.olhava.copy(this.alvo);
+      this.abria = this.camera.fov;
       this.tomadaAtual = chave;
       this.antesDaCamera = false;
+      this.fluida = false;
       if (q.tomada) this.alvo.set(...q.tomada.alvo);
     }
+    if (q.tomada?.pontos) {
+      const { olho, pontos } = q.tomada;
+      const { alvo, abertura } = enquadrarPontos(olho, pontos, this.camera.aspect);
+      const k = this.fluida ? 1 - Math.exp(-dt * 6) : 1;
+      this.fluida = !!q.tomada.fluida;
+      this.camera.position.lerp(this.rascunho.set(...olho), k);
+      this.alvo.lerp(this.rascunho.set(...alvo), k);
+      this.abrir(this.camera.fov + (abertura - this.camera.fov) * k);
+      this.camera.lookAt(this.alvo);
+      const [x, y] = pontos.at(-1)!;
+      this.sol.target.position.set(x, y, 0);
+      this.sol.position.set(x - 46, y - 34, 36);
+      return;
+    }
+    if (!this.volta) this.abrir(this.aberturaDaTv);
     if (q.tomada) {
       const { olho, alvo } = q.tomada;
       const k = 1 - Math.exp(-dt * 9);
@@ -437,7 +477,15 @@ export class Cena3D {
       return;
     }
     c.position.set(cx, cy - Math.cos(inclina) * d, Math.sin(inclina) * d);
-    c.lookAt(cx, cy, 0.5);
+    this.rascunho.set(cx, cy, 0.5);
+    if (this.volta > 0) {
+      this.volta = Math.max(0, this.volta - dt / 1.1);
+      const k = this.volta * this.volta * (3 - 2 * this.volta);
+      c.position.lerp(this.deOnde, k);
+      this.rascunho.lerp(this.olhava, k);
+      this.abrir(this.aberturaDaTv + (this.abria - this.aberturaDaTv) * k);
+    }
+    c.lookAt(this.rascunho);
     this.sol.target.position.set(cx, cy + 3, 0);
     this.sol.position.set(cx - 46, cy - 34, 36);
   }

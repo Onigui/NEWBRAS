@@ -112,5 +112,5 @@ saída entram no trabalho da zaga e dos goleiros.
 Quanto entra, por distância, no pé: até 7 m, perto de 80%; de 7 a 11 m, 45%; de 11 a 15 m, 10%; de 15 a
 24 m, 3%. De cabeça, a 9 m, 8%. São números próximos dos do futebol de verdade, e uma partida real tem
 perto de 55 minutos de bola rolando: aqui são 8. Mudar o peso das decisões do ataque não aumentou os
-gols em nenhum teste do motor contra ele mesmo. O que falta para os 2,4 gols é tempo de jogo ou
-finalização mais fácil que a real, e isso é escolha do dono.
+gols em nenhum teste do motor contra ele mesmo. O dono decidiu (28/12/2026) manter a duração e não perseguir as médias do
+futebol real: o motor se mede pelo desequilíbrio entre times diferentes (ver `DECISOES.md`).

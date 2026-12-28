@@ -166,4 +166,34 @@ describe("partida com corpo: times com tudo no máximo", () => {
     }
     expect(costas).toBeLessThan(15);
   });
+
+  it("o time com tudo no máximo goleia o que tem 50 em tudo", () => {
+    const time = (nome: string, v: number) => {
+      const t = timePerfeito(nome, "4-3-3");
+      const tudo = <T extends object>(o: T) =>
+        Object.fromEntries(Object.keys(o).map((k) => [k, v])) as T;
+      return {
+        ...t,
+        jogadores: t.jogadores.map((j) => ({
+          ...j,
+          forca: v,
+          atributos: tudo(j.atributos),
+          detalhes: tudo(j.detalhes!),
+        })),
+      };
+    };
+    const placares = ["goleada-a", "goleada-b"].map((semente) => {
+      const g = new Jogo3D({
+        semente,
+        diaNormal: true,
+        neutro: true,
+        casa: time("Rubro", 99),
+        fora: time("Celeste", 50),
+      });
+      while (!g.arbitro.acabou && g.t < 1400) g.umPasso();
+      return g.placar;
+    });
+    // Em 40 partidas, a média foi 10,1 x 0.
+    for (const [forte, fraco] of placares) expect(forte - fraco).toBeGreaterThanOrEqual(4);
+  }, 180_000);
 });
