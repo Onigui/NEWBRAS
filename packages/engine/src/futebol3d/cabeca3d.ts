@@ -1124,9 +1124,9 @@ export class Cabeca {
     if (linha.length < 2) return null;
     const u = g.jogadores[g.ultimo];
     const comEle = !!u && u.time !== time && dist(u.corpo, g.bola.p) < 3;
-    const deCostas = comEle ? limita((Math.cos(u.corpo.frente) * s - 0.2) / 0.5, 0, 1) : 0;
+    const deCostas = comEle ? limita((doRumo(u.corpo.frente).x * s - 0.2) / 0.5, 0, 1) : 0;
     const livre = comEle
-      ? (1 - deCostas) * limita(1.5 - g.pressao(u.corpo, u.time), 0, 1)
+      ? (1 - 0.5 * deCostas) * limita(1.5 - g.pressao(u.corpo, u.time), 0, 1)
       : g.posse === time
         ? 0
         : 1;
@@ -1173,7 +1173,7 @@ export class Cabeca {
       const perigoso = perigo(g.q(outro(time), alvo)) > 0.09;
       if (vai >= 0) {
         // Vai junto: cada um fecha um lado, para ele não ter por onde sair.
-        const lado = Math.sign(Math.sin(rumoDe(c.x - alvo.x, c.y - alvo.y) - aoGol)) || 1;
+        const lado = Math.sign(Math.sin(Math.atan2(c.y - alvo.y, c.x - alvo.x) - aoGol)) || 1;
         const a = aoGol + (vai ? -lado : lado) * 1.35;
         c.irPara(
           {

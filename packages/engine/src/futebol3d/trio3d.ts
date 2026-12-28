@@ -25,8 +25,8 @@ const LADOS = [
   { x: 1, y: LATERAL + 1.1 },
   { x: -1, y: -LATERAL - 1.1 },
 ] as const;
-const OMBRO_DIREITO = 5;
-const COTOVELO_DIREITO = 6;
+/** O ombro e o cotovelo de cada braço. */
+const BRACOS = { direito: [5, 6], esquerdo: [3, 4] } as const;
 const DESCANSO: V3 = { x: 0, y: 0, z: -1 };
 
 type Quat = [number, number, number, number];
@@ -53,8 +53,14 @@ const levar = (p: Pose, j: number, alvo: Quat, k: number) => {
   for (let i = 0; i < 4; i++) p[q + i] = m[i]! / n;
 };
 
-/** Estica o braço direito na direção `para` (no campo), o quanto `k` (0 a 1) manda. */
-export function apontar(pose: Pose, rumo: number, para: V3, k: number) {
+/** Estica um braço na direção `para` (no campo), o quanto `k` (0 a 1) manda. */
+export function apontar(
+  pose: Pose,
+  rumo: number,
+  para: V3,
+  k: number,
+  braco: keyof typeof BRACOS = "direito",
+) {
   if (k <= 0) return;
   const n = Math.hypot(para.x, para.y, para.z) || 1;
   const [c, s] = [Math.cos(-rumo), Math.sin(-rumo)];
@@ -69,8 +75,9 @@ export function apontar(pose: Pose, rumo: number, para: V3, k: number) {
   const w = 1 + DESCANSO.z * d.z;
   const q: Quat = w < 1e-4 ? [1, 0, 0, 0] : [-DESCANSO.z * d.y, DESCANSO.z * d.x, 0, w];
   const m = Math.hypot(...q);
-  levar(pose, OMBRO_DIREITO, [q[0] / m, q[1] / m, q[2] / m, q[3] / m], k);
-  levar(pose, COTOVELO_DIREITO, [0, 0, 0, 1], k);
+  const [ombro, cotovelo] = BRACOS[braco];
+  levar(pose, ombro, [q[0] / m, q[1] / m, q[2] / m, q[3] / m], k);
+  levar(pose, cotovelo, [0, 0, 0, 1], k);
 }
 
 const mostra = clipesDoTipo("especial").find((c) => c.nome.includes("showcard"));

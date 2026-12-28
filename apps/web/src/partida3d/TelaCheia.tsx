@@ -70,6 +70,8 @@ export interface PropsDaTelaCheia {
   rotuloSair?: string;
   /** Para filmar: o jogo só anda quando mandam. */
   filme?: boolean;
+  /** A entrada em campo, o intervalo e o fim de jogo (sem isto, vale a opção da pessoa). */
+  cenas?: boolean;
 }
 
 export function TelaCheia({
@@ -81,17 +83,19 @@ export function TelaCheia({
   onTerminou,
   rotuloSair = t("Sair da partida"),
   filme = false,
+  cenas,
 }: PropsDaTelaCheia) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const escuro = useRef<HTMLDivElement>(null);
   const caixa = useRef<HTMLDivElement>(null);
-  const [regente] = useState(() => new Regente(opcoes, aspecto, humano));
+  const prefs = usePreferencias();
+  const comCenas = cenas ?? (!filme && prefs.cenas25d && !prefs.menosMovimento);
+  const [regente] = useState(() => new Regente(opcoes, aspecto, humano, comCenas));
   useSyncExternalStore(regente.ouvir, regente.lerVersao);
   const { partida } = regente;
   const [pronta, setPronta] = useState(false);
   const [aba, setAba] = useState<Aba | null>(null);
   const [confirma, setConfirma] = useState<"pular" | "sair" | null>(null);
-  const prefs = usePreferencias();
   const [opcoesAbertas, setOpcoesAbertas] = useState(false);
   const terminada = partida.terminada && regente.momento === "fim";
 
@@ -195,8 +199,14 @@ export function TelaCheia({
 
   const painel: Aba | null =
     regente.momento !== null ? (aba ?? "numeros") : aba && !regente.pulando ? aba : null;
+  const naCena = regente.cena !== null && !regente.cena.acabou;
   const botoes =
-    pronta && !painel && !regente.pulando && !opcoesAbertas && (mexeu || regente.pausado);
+    pronta &&
+    !painel &&
+    !naCena &&
+    !regente.pulando &&
+    !opcoesAbertas &&
+    (mexeu || regente.pausado);
 
   const abrir = useCallback(
     (qual: Aba) => {
@@ -231,7 +241,8 @@ export function TelaCheia({
       if (regente.pulando || confirma || opcoesAbertas) return;
       if (e.key === " " && alvo.tagName !== "BUTTON") {
         e.preventDefault();
-        if (regente.noReplay) regente.pularReplay();
+        if (naCena) regente.pularCena();
+        else if (regente.noReplay) regente.pularReplay();
         else if (!painel) regente.pausar();
         mostrar();
         return;
@@ -262,7 +273,8 @@ export function TelaCheia({
         ref={canvas}
         className="block h-full w-full"
         onClick={() => {
-          if (regente.noReplay) regente.pularReplay();
+          if (naCena) regente.pularCena();
+          else if (regente.noReplay) regente.pularReplay();
           else if (mexeu && matchMedia("(pointer: coarse)").matches) setMexeu(false);
           else mostrar();
         }}
@@ -283,7 +295,18 @@ export function TelaCheia({
             ))}
         </div>
       )}
-      {!painel && !regente.pulando && pronta && <ComABola regente={regente} times={times} />}
+      {!painel && !regente.pulando && pronta && !naCena && (
+        <ComABola regente={regente} times={times} />
+      )}
+      {naCena && pronta && !painel && (
+        <button
+          type="button"
+          className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded bg-canarinho px-4 py-1.5 text-sm font-bold text-placar"
+          onClick={() => regente.pularCena()}
+        >
+          {t("Pular a cena")}
+        </button>
+      )}
       {regente.noReplay && !painel && (
         <button
           type="button"
