@@ -4562,6 +4562,22 @@ O dono pediu a etapa 3 e definiu a regra que passa a valer para todo o motor: **
 - **Câmera do escanteio:** sempre do lado da TV, sem virar o gol na tela com a bola no ar.
 - **Preço:** os gols caíram de 1,9 para 1,3 por jogo. Os que sumiram eram, em boa parte, de escanteio na cara do goleiro (34% dos gols; agora 15%). Ver a calibração em `ESTUDO-MOTORES.md`.
 
+### Desequilíbrio, duração e câmera do escanteio (pedidos do dono, 28/12/2026)
+
+- **A duração fica:** 4 minutos por tempo. O dono não quer que os números imitem as médias do futebol de verdade, que não atendem o que estamos fazendo. As metas de gols, finalizações e escanteios tiradas de campeonatos reais deixam de valer para este motor.
+- **Os goleiros não ficam piores** para os gols subirem.
+- **O que vale é o desequilíbrio:** o motor se mede com times diferentes, não só com iguais. Todo atributo em um valor contra todo atributo em outro, campo neutro, trocando de lado:
+
+| Times   | Gols       | Finalizações | Vitória do melhor |
+| ------- | ---------- | ------------ | ----------------- |
+| 99 x 50 | 10,1 x 0   | 23,9 x 0,9   | 100%              |
+| 99 x 75 | 3,2 x 0,03 | 15,7 x 0,9   | 100%              |
+| 85 x 75 | 1,4 x 0,2  | 8,7 x 2,4    | 70%               |
+| 80 x 75 | 0,9 x 0,3  | 7,0 x 3,3    | 55%               |
+
+- **Câmera do escanteio (`escanteio3d.ts`):** era parada. Agora começa em quem bate, abre para a área enquanto ele se prepara, segue a bola no ar, aproxima em quem disputa e desliza até a câmera da TV, sem corte. O enquadramento é calculado a cada quadro para caberem a bola, onde ela cai, o goleiro e o gol. Fica sempre do lado da TV, para o gol não trocar de lado na tela.
+- **Comparar com PES e FIFA em vídeo:** pedido; precisa do navegador do dono conectado.
+
 ### Plantel, formação e menus com o 3D (pedido do dono, 26/12/2026, para conversar depois)
 
 - **O jogo inteiro reflete a partida em 3D:** plantel, formação e menus mudam de visual, agora que os jogadores existem em 3D.
