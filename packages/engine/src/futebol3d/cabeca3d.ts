@@ -1275,10 +1275,12 @@ export class Cabeca {
       const aoGol = Math.atan2(gol.y - a.y, gol.x - a.x);
       const aBola = Math.atan2(b.y - a.y, b.x - a.x);
       const f = plano.perfil;
+      // Na área, com a bola podendo chegar, marca de perto: a distância é para quem está longe do gol.
+      const naArea = a.x * s > 33 && Math.abs(a.y) < 18 && b.x * s > 14;
       const homem = this.individual[time] === j.i;
       const saida = this.fechaSaida[time] && a.x * s < -LINHA + 38;
       const cola =
-        limita(dist(a, b) * 0.11, 0.9, homem || saida ? 1.6 : 3.6) *
+        limita(dist(a, b) * 0.11, 0.9, homem || saida ? 1.6 : naArea ? 1.2 : 3.6) *
         (1.5 - 0.65 * j.notas.marcacao) *
         (1.4 - 0.7 * f.colado);
       // O bom marcador não só cola: fica na linha do passe, para cortar antes de ela chegar.
@@ -1453,15 +1455,23 @@ export class Cabeca {
       const frente = g.q(time, a.corpo).x - armada.altura;
       return armada.lugar.has(q.i) ? 2 * limita(frente - 7, 0, 5) : 0.8 * limita(5 - frente, 0, 6);
     };
-    const pegar = (a: Jogador3, longe: number) => {
+    const golDeles = g.golDe(outro(time));
+    const pegar = (a: Jogador3, longe: number, naArea = false) => {
       let m: Jogador3 | null = null;
       let menor = longe;
+      // Na área conta quem chega antes onde ele vai estar, e pelo lado do gol: quem já está lá pega
+      // quem entra, em vez de o meia vir correndo atrás dele desde o meio-campo.
+      const vai = { x: a.corpo.x + a.corpo.vx * 0.6, y: a.corpo.y + a.corpo.vy * 0.6 };
+      const atras = dist(vai, golDeles);
       for (const q of livres) {
-        const x =
-          setor(q, a) +
-          dist(q.corpo, a.corpo) * 0.6 +
-          dist(L.get(q.i)!, a.corpo) * 0.4 -
-          (tinha.get(q.i) === a.i ? 3 : 0);
+        const x = naArea
+          ? dist(q.corpo, vai) +
+            1.5 * limita(dist(q.corpo, golDeles) - atras, 0, 2) -
+            (tinha.get(q.i) === a.i ? 1.5 : 0)
+          : setor(q, a) +
+            dist(q.corpo, a.corpo) * 0.6 +
+            dist(L.get(q.i)!, a.corpo) * 0.4 -
+            (tinha.get(q.i) === a.i ? 3 : 0);
         if (x < menor) {
           menor = x;
           m = q;
@@ -1477,7 +1487,9 @@ export class Cabeca {
       const q = g.q(a.time, a.corpo);
       return q.x > 27 && Math.abs(q.y) < 22;
     });
-    for (const a of naCara) if (pegar(a, 24)) eles.splice(eles.indexOf(a), 1);
+    const bolaPerto = g.q(outro(time), g.bola.p).x > 14;
+    for (const a of naCara)
+      if (pegar(a, 24, bolaPerto && g.q(a.time, a.corpo).x > 31)) eles.splice(eles.indexOf(a), 1);
     // Quem já marcava alguém continua com ele, enquanto fizer sentido: trocar toda hora deixava
     // todo mundo perdido.
     for (const q of [...livres]) {

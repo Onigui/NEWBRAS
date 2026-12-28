@@ -4576,7 +4576,8 @@ O dono pediu a etapa 3 e definiu a regra que passa a valer para todo o motor: **
 | 80 x 75 | 0,9 x 0,3  | 7,0 x 3,3    | 55%               |
 
 - **Câmera do escanteio (`escanteio3d.ts`):** era parada. Agora começa em quem bate, abre para a área enquanto ele se prepara, segue a bola no ar, aproxima em quem disputa e desliza até a câmera da TV, sem corte. O enquadramento é calculado a cada quadro para caberem a bola, onde ela cai, o goleiro e o gol. Fica sempre do lado da TV, para o gol não trocar de lado na tela.
-- **Comparar com PES e FIFA em vídeo:** pedido; precisa do navegador do dono conectado.
+- **Comparar com PES e FIFA em vídeo:** pedido; fica para quando o dono estiver em casa e liberar o navegador. Por enquanto, a comparação é pelas notas oficiais da EA e da Konami.
+- **Marcação dentro da área:** com a bola no fundo, 57% dos atacantes em posição legal ficavam a mais de 2,5 m do marcador; agora são 33%. O marcador guardava distância até dentro da área, e o escolhido vinha correndo do meio-campo com outro parado ao lado do atacante. Agora marca de perto, e pega o homem quem chega antes, pelo lado do gol. Em 80 partidas do motor contra ele mesmo, a diferença em gols ficou dentro do erro: a zaga parece mais atenta, mas ainda não cede menos perigo.
 
 ### Plantel, formação e menus com o 3D (pedido do dono, 26/12/2026, para conversar depois)
 
