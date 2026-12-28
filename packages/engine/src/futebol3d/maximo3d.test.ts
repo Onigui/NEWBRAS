@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LINHA } from "./bola";
+import { mirar } from "./bola";
 import { timePerfeito } from "./elencos";
 import { Jogo3D } from "./jogo3d";
 import { dist, rumoDe, volta } from "./vetor";
@@ -73,22 +73,30 @@ describe("partida com corpo: times com tudo no máximo", () => {
     expect(parado / n).toBeLessThan(0.17);
   }, 120_000);
 
-  it("escanteio: o goleiro guarda o gol e só sai na bola que é dele", () => {
-    let abandonou = 0;
-    for (let k = 0; k < 16; k++) {
+  it("bola alta na pequena área é do goleiro: com as mãos ele ganha de qualquer cabeça", () => {
+    let dele = 0;
+    let cabeca = 0;
+    for (let k = 0; k < 40; k++) {
       const { g } = cobrar(`canto-${k}`, "escanteio", 52.2, k % 2 ? 33.7 : -33.7);
       const gol = g.goleiroDe(1)!;
-      let longe = 0;
+      // O batedor manda em cima do goleiro: a uns 5 m do gol, entre as traves.
+      const onde = g.q(0, { x: 47.2, y: ((k % 5) - 2) * 1.6 });
+      g.bola.tocar(mirar(g.bola.p, { ...onde, z: 1.8 }, 17));
+      const de = g.eventos.length;
       const ate = g.t + 4;
-      let tocou = false;
-      while (g.t < ate && g.arbitro.fase === "jogo" && !tocou) {
+      let toque;
+      while (g.t < ate && !toque && g.arbitro.fase === "jogo") {
         g.umPasso();
-        longe = Math.max(longe, LINHA - g.q(0, gol.corpo).x);
-        tocou = g.eventos.at(-1)?.jogador === gol.i;
+        toque = g.eventos
+          .slice(de)
+          .find((e) => !["disputa", "efeito"].includes(e.tipo) && e.jogador >= 0);
       }
-      if (longe > 4.5 && !tocou) abandonou++;
+      if (!toque) continue;
+      if (toque.jogador === gol.i) dele++;
+      else if (g.jogadores[toque.jogador]!.time === 0) cabeca++;
     }
-    expect(abandonou).toBeLessThanOrEqual(2);
+    expect(dele).toBeGreaterThanOrEqual(32);
+    expect(cabeca).toBeLessThanOrEqual(5);
   }, 60_000);
 
   it("falta direta: a barreira salta com a batida", () => {

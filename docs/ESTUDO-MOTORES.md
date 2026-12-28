@@ -79,3 +79,38 @@ Times normais (força 70 a 82), 60 partidas de 8 minutos de bola rolando:
 | Mandante, empate, visitante | 47, 30, 23% | 45, 27, 28% |
 
 A calibração fina espera a zaga e os goleiros, que mexem em quase todos estes números.
+
+### Quanto vale cada atributo (214 partidas, erro de 0,17)
+
+Gols a mais por jogo com 24 pontos de vantagem só naquele atributo, no time inteiro:
+
+| Atributo     | Antes | Agora | Atributo                               | Antes | Agora         |
+| ------------ | ----- | ----- | -------------------------------------- | ----- | ------------- |
+| Drible       | 2,8   | 1,4   | Cruzamento                             | 0     | 0,35          |
+| Velocidade   | 3,8   | 1,1   | Armação                                | 0,3   | 0,2           |
+| Força física | 0,4   | 0,8   | Marcação                               | 0,1   | 0,15          |
+| Desarme      | 0,4   | 0,7   | Chute de longe                         | 0,4   | 0,15          |
+| Reflexo      | 0,6   | 0,6   | Passe, finalização                     | 0     | perto de zero |
+| Cabeceio     | 0,2   | 0,5   | Saída, colocação e reposição (goleiro) | 0     | perto de zero |
+
+A meta "todo atributo muda algum número" ainda não está cumprida. Separados do resto, com 60 pontos de
+diferença, passe e finalização rendem perto de 0,35 gol cada; no conjunto, somem. Marcação, colocação e
+saída entram no trabalho da zaga e dos goleiros.
+
+### Depois da zaga e dos goleiros (28/12/2026)
+
+60 partidas, times normais, 8 minutos de bola rolando:
+
+| Medida                      | Agora       | Antes       |
+| --------------------------- | ----------- | ----------- |
+| Gols                        | 1,3         | 1,9         |
+| Gols de escanteio           | 15%         | 34%         |
+| Chutes e cabeceios          | 11,4        | 15          |
+| Escanteios                  | 3,1         | 4,7         |
+| Mandante, empate, visitante | 35, 35, 30% | 47, 30, 23% |
+
+Quanto entra, por distância, no pé: até 7 m, perto de 80%; de 7 a 11 m, 45%; de 11 a 15 m, 10%; de 15 a
+24 m, 3%. De cabeça, a 9 m, 8%. São números próximos dos do futebol de verdade, e uma partida real tem
+perto de 55 minutos de bola rolando: aqui são 8. Mudar o peso das decisões do ataque não aumentou os
+gols em nenhum teste do motor contra ele mesmo. O que falta para os 2,4 gols é tempo de jogo ou
+finalização mais fácil que a real, e isso é escolha do dono.

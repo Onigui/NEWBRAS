@@ -34,6 +34,34 @@ export function alcanceDaCabeca(j: Jogador3, embalo: number): number {
   return j.corpo.fisico.altura - 0.06 + saltoDe(j, embalo);
 }
 
+/**
+ * Até que altura as mãos do goleiro chegam (m). De braço esticado e saltando ele passa de qualquer
+ * testa: o mais alto dos cabeceadores fica uns 20 cm abaixo do pior dos goleiros.
+ */
+export function alcanceDasMaos(j: Jogador3): number {
+  return j.corpo.fisico.altura * 1.33 + 0.2 + 0.26 * j.notas.saida;
+}
+
+/** O primeiro ponto da queda em que o goleiro chega na bola com as mãos. `atraso`: o que ele demora a mais. */
+export function encontroDoGoleiro(g: Jogo3D, j: Jogador3, atraso = 0): { t: number; p: V3 } | null {
+  const alcance = alcanceDasMaos(j);
+  for (let t = 0.05; t <= 2.6; t += 0.05) {
+    const p = g.bola.prever(t);
+    if (p.z > alcance || p.z < 1.1) continue;
+    if (Math.abs(p.x) > 52.5) return null;
+    if (j.corpo.tempoAte(p) + atraso <= t) return { t, p };
+  }
+  return null;
+}
+
+/** Quando o rival que sobe alcança a bola com a testa (s daqui a pouco). */
+export function rivalNoAlto(g: Jogo3D, time: Lado): number {
+  const o = g.jogadores[g.disputa?.quem[1 - time] ?? -1];
+  if (!o) return 9;
+  const q = queda(g, alcanceDaCabeca(o, 4));
+  return q ? Math.max(q.t, o.corpo.tempoAte(q.p) - 0.2) : 9;
+}
+
 /** Quando (daqui a quantos segundos) e onde a bola passa, descendo, por uma altura. */
 export function queda(g: Jogo3D, altura: number, ate = 3.4): { t: number; p: V3 } | null {
   const b = g.bola;
@@ -105,6 +133,8 @@ export function verDisputa(g: Jogo3D): Disputa | null {
   let ponto = alta.p;
   for (const time of [0, 1] as Lado[]) {
     let nota = Infinity;
+    // "Minha!": com o goleiro indo nela, o zagueiro não sobe junto e atrapalha.
+    if (g.goleiroVai[time]) continue;
     for (const j of g.doTime(time)) {
       if (j.goleiro || j.corpo.deitado || dist(j.corpo, alta.p) > 28) continue;
       const embalo = embaloAte(j, alta.p, alta.t);

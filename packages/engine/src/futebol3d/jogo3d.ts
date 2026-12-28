@@ -259,6 +259,8 @@ export class Jogo3D {
   cortes = 0;
   /** A bola no alto, e quem sobe nela. */
   disputa: Disputa | null = null;
+  /** O goleiro de cada time gritou "minha" na bola que vem pelo alto. */
+  goleiroVai: [boolean, boolean] = [false, false];
   /** Quando e onde cada um alcança a bola. */
   readonly chegada: { t: number; p: V3 }[] = [];
 
@@ -559,7 +561,7 @@ export class Jogo3D {
       const abre =
         j.goleiro && this.naAreaDe(j.time, c) && j.time !== this.jogadores[this.ultimo]?.time;
       const raio = abre
-        ? 0.42 + 0.22 * j.notas.reflexo
+        ? 0.42 + 0.22 * j.notas.reflexo + (p.z < 1.2 ? 0.12 : 0)
         : (p.z < 0.9 ? 0.2 : 0.25) +
           RAIO * 0.6 +
           // Quem sabe bloquear se joga na frente do chute.
@@ -584,7 +586,10 @@ export class Jogo3D {
         return;
       }
       // O chute que pega de raspão perto do gol desvia e sai pela linha de fundo.
-      const raspa = this.ultimoToque === "chute" && this.naAreaDe(j.time, c, 4) && r.chance(0.45);
+      const raspa =
+        (this.ultimoToque === "chute" && this.naAreaDe(j.time, c, 4) && r.chance(0.45)) ||
+        // O cruzamento travado perto da linha de fundo quase sempre sai por ela.
+        (this.ultimoToque === "cruzamento" && LINHA - Math.abs(c.x) < 14 && r.chance(0.6));
       this.bola.tocar(
         raspa
           ? {
@@ -655,7 +660,7 @@ export class Jogo3D {
           if (t < 1 && longe - 12 * t > 32 * t + 2) continue;
           const p = b.prever(t);
           // O goleiro na área pega lá em cima, com as mãos.
-          const teto = j.goleiro && this.naAreaDe(j.time, p) ? 2.45 : 1.95;
+          const teto = j.goleiro && this.naAreaDe(j.time, p) ? 2.7 : 1.95;
           if (p.z > 1.05 && !(p.z < teto && t > 0.3)) continue;
           if (Math.abs(p.x) > LINHA + 0.6 || Math.abs(p.y) > 34.6) break;
           if (j.corpo.tempoAte(p) <= t + le) {
@@ -801,7 +806,8 @@ export class Jogo3D {
   /** No ar ele ainda se ajeita para a bola: o tranco do outro desloca, mas não o tira do lance. */
   private ajustarSaltos() {
     for (const j of this.jogadores) {
-      if (!saltando(j)) continue;
+      const goleiroNoAr = j.goleiro && j.corpo.noSalto > 0 && j.corpo.faltaParaTocar > 0;
+      if (!saltando(j) && !goleiroNoAr) continue;
       const falta = j.corpo.faltaParaTocar;
       const onde = j.corpo.ondeTocara();
       if (!onde || falta < 0.03) continue;
@@ -809,7 +815,13 @@ export class Jogo3D {
       const dx = b.x - onde.x;
       const dy = b.y - onde.y;
       const n = Math.hypot(dx, dy);
-      const k = n > 0 ? Math.min(1, (0.15 + 0.15 * j.notas.agilidade + 1.6 * falta) / n) : 0;
+      const k =
+        n > 0
+          ? Math.min(
+              1,
+              ((goleiroNoAr ? 2.5 : 1) * (0.15 + 0.15 * j.notas.agilidade + 1.6 * falta)) / n,
+            )
+          : 0;
       j.corpo.corrigir({ x: dx * k, y: dy * k });
     }
   }
@@ -1150,11 +1162,11 @@ export class Jogo3D {
         0.07 * torto +
         0.05 * d +
         // De cabeça a mira é outra, e com alguém pendurado nele, pior ainda.
-        (cabeca ? 0.075 + (perto && dist(perto.corpo, c) < 1.3 ? 0.06 : 0) : 0) -
+        (cabeca ? 0.045 + (perto && dist(perto.corpo, c) < 1.3 ? 0.04 : 0) : 0) -
         // Bola parada no pênalti, sem ninguém em cima: a mira é a melhor que ele tem.
         (cobra === "penalti" ? 0.014 : 0);
       const forca = cabeca
-        ? 10.5 + 5 * ch + r.float(-1.5, 1.5)
+        ? 12.5 + 7 * ch + r.float(-1.5, 1.5)
         : (20.5 + 11 * (n.potencia + 0.06 * longe * nivel(j, "bomba", perto))) *
           r.float(0.86, 1.02) *
           (c.velocidade < 1.5 ? 0.9 : 1);
@@ -1600,6 +1612,16 @@ export class Jogo3D {
 
   // ---------- a mão do goleiro
 
+  /** A bola, como está indo, entra (ou quase) no gol desse time. */
+  private vaiNoGol(time: Lado): boolean {
+    const { p, v } = this.bola;
+    const gol = -this.ataca[time] * LINHA;
+    const t = (gol - p.x) / (v.x || 1e-6);
+    if (t < 0 || t > 1.2) return false;
+    const q = this.bola.prever(t);
+    return Math.abs(q.y) < 4.6 && q.z < 3;
+  }
+
   /** A mão na bola: agarra, espalma ou só desvia, conforme a força dela e onde pegou. */
   private defender(j: Jogador3, d: number, dz: number) {
     const c = j.corpo;
@@ -1609,11 +1631,19 @@ export class Jogo3D {
     const r = this.rng;
     const ref = j.notas.reflexo;
     const vel = Math.hypot(b.v.x, b.v.y, b.v.z);
+    // Cruzamento e bola espirrada: não vão no gol, e ele manda para longe dele.
+    const alta = b.p.z > 1.75 && this.ultimoToque !== "chute" && !this.vaiNoGol(j.time);
+    const rival = this.doTime(outro(j.time)).some((o) => dist(o.corpo, c) < 1.3);
+    // A bola fraca e perto do corpo fica na mão; a forte, ou a que pede a ponta dos dedos, espirra.
+    const maos = ref + 0.12 * nivel(j, "maosSeguras");
+    const firme = alta
+      ? 1 - (rival ? 0.4 * (1 - j.notas.saida) : 0.05)
+      : 1.35 - Math.max(0, vel - 10) / (11 + 13 * maos) - (c.clipe.deita ? 0.2 : 0);
     const segura =
       c.clipe.segura &&
-      vel < 15 + 13 * ref + 1.5 * nivel(j, "maosSeguras") &&
-      longe < 0.3 &&
-      Math.abs(b.p.x) < LINHA + 0.05;
+      longe < 0.34 &&
+      Math.abs(b.p.x) < LINHA + 0.05 &&
+      r.chance(limita(firme, 0, 1));
     if (segura) {
       this.naMao = j.i;
       this.maosDesde = this.t;
@@ -1626,6 +1656,14 @@ export class Jogo3D {
     const cheio = limita(1.35 - longe / (0.42 + 0.2 * ref), 0.3, 1);
     const campo = this.ataca[j.time];
     const naLinha = Math.abs(LINHA - Math.abs(b.p.x));
+    if (alta) {
+      // De soco: para a frente e para o lado, por cima de quem está na área.
+      const forca = 9 + 5 * j.notas.saida;
+      const abre = (Math.sign(b.p.y - Math.sign(b.v.y) * 2) || lado) * r.float(0.45, 1);
+      b.tocar({ x: campo * forca * r.float(0.7, 1), y: abre * forca, z: r.float(4, 6.5) });
+      this.tocou(j, "defesa");
+      return;
+    }
     const porCima = b.p.z > 1.75;
     // No canto, a ponta dos dedos manda para a linha de fundo: é escanteio, e não rebote na área.
     const paraFora = !porCima && Math.abs(b.p.y) > 1.6 && r.chance(0.55);

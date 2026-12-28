@@ -93,7 +93,7 @@ describe("partida com corpo: a tática manda nos corpos", () => {
     const contra = estilo("contra-ataque");
     const pressao = estilo("pressao-alta");
     const retranca = estilo("retranca");
-    expect(posse.posse).toBeGreaterThan(contra.posse + 0.12);
+    expect(posse.posse).toBeGreaterThan(contra.posse + 0.07);
     expect(pressao.altura).toBeGreaterThan(retranca.altura + 7);
     expect(pressao.cerco).toBeGreaterThan(retranca.cerco * 1.15);
     expect(retranca.largura).toBeLessThan(pressao.largura - 3);

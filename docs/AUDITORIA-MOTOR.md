@@ -64,40 +64,42 @@ Legenda: **funciona** (com teste que prova), **parcial** (usado, falta prova ou 
 
 ## 5. Partida viva (23/12/2026)
 
-| Item                                                                              | Situação                                                                                   |
-| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Goleiro reage, voa para o lado da bola, cai e levanta                             | funciona (`vida.test.ts`)                                                                  |
-| Nível do goleiro e do finalizador pesa no resultado                               | funciona (`vida.test.ts`)                                                                  |
-| Posição do goleiro e da barreira na falta                                         | funciona (`vida.test.ts`)                                                                  |
-| Reposição que não vai para o adversário                                           | funciona (`goleiro.test.ts`, `vida.test.ts`)                                               |
-| Gestos no instante do toque e bola passando pelo pé, cabeça e mão                 | funciona na tela (`gestos25d.test.ts`)                                                     |
-| Laterais por jogo                                                                 | poucos (perto de 2 por jogo): anotado para as sobras da 17q                                |
-| Voo do goleiro visto de lado e barreira que salta                                 | funciona (folhas 40 e 41; `vida.test.ts`, `folhas25d.test.ts`)                             |
-| Goleiro salta na bola alta e anda com a bola nas mãos                             | funciona na tela (folhas 42 e 43; `gestos25d.test.ts`)                                     |
-| Falta: gesto de quem faz, queda no contato e trecho que começa nela               | funciona (`vida.test.ts`, `aoVivo.test.ts`)                                                |
-| Corpo 3D representa cada toque do motor no instante certo                         | funciona na tela (`interprete.test.ts`)                                                    |
-| Bicicleta, voleio e peixinho com movimento e decisão próprios                     | falta (registrado em DECISOES, 24/12/2026)                                                 |
-| Bola contínua na tela e queda com gravidade no domínio                            | funciona (`interprete.test.ts`)                                                            |
-| Tiro de meta com a área livre; ninguém dentro do gol; sem correr e frear no lugar | funciona (`regras.test.ts`)                                                                |
-| Motor com corpo: regras e cobranças do 11 contra 11                               | funciona fora do jogo (`jogo3d.test.ts`), etapa 1 de 6                                     |
-| Motor com corpo: instruções, estilos, especiais e bola parada mudam o jogo        | funciona fora do jogo (`tatica3d.test.ts`), etapa 2 de 6                                   |
-| Motor com corpo: equilíbrio entre os estilos                                      | falta (medição na etapa 5)                                                                 |
-| Motor com corpo: passe chega em quem devia, domínio perto do pé                   | funciona fora do jogo (`passe3d.test.ts`)                                                  |
-| Motor com corpo: bola parada com corte, todos em lugar legal e relógio parado     | funciona fora do jogo (`paradas3d.test.ts`)                                                |
-| Motor com corpo: replay de falta, gol, chute perigoso e impedimento               | funciona fora do jogo (`paradas3d.test.ts`, `replay3d.ts`)                                 |
-| Motor com corpo: defesa sobe com o goleiro e marca na frente do gol               | parcial: atacante ainda solto na área em 34% dos momentos                                  |
-| Motor com corpo: quantidade de faltas e pênaltis                                  | falta (etapa 5)                                                                            |
-| Motor com corpo: velocidade, arranque e cansaço por jogador                       | funciona fora do jogo (`atributos3d.test.ts`), etapa 3 de 6                                |
-| Motor com corpo: disputa pelo alto decidida pelos atributos                       | funciona fora do jogo (`atributos3d.test.ts`)                                              |
-| Motor com corpo: pênalti e escanteio com peso de batedor, goleiro e zaga          | funciona fora do jogo (`atributos3d.test.ts`)                                              |
-| Motor com corpo: bicicleta, voleio e peixinho                                     | funciona fora do jogo; a ordem individual ainda sem botão (etapa 6)                        |
-| Motor com corpo: rebote do chutão da defesa                                       | resolvido: volta como chute 0,5 vez por jogo                                               |
-| Motor com corpo: números, notas, trocas, lesões, prorrogação e pênaltis           | funciona fora do jogo (`oficial3d.test.ts`), etapa 4 de 6                                  |
-| Motor com corpo: tela cheia, pausa nas decisões e pular a partida                 | funciona na página de teste (`regente.test.ts`)                                            |
-| Motor com corpo: quantidade de gols e de faltas                                   | parcial: 1,9 gol, 15 finalizações, 8 faltas e 4,5 escanteios; impedimento ainda raro (0,2) |
-| Motor com corpo: jogador com tudo no máximo sem erro de jogo                      | funciona fora do jogo (`maximo3d.test.ts`)                                                 |
-| Motor com corpo: lateral cobrado sem virar do outro time                          | funciona fora do jogo (`paradas3d.test.ts`)                                                |
-| Motor com corpo: o time como bloco, mudando com a tática                          | funciona fora do jogo (`time3d.test.ts`)                                                   |
-| Motor com corpo: companheiros que se oferecem no lateral                          | funciona fora do jogo (`time3d.test.ts`)                                                   |
-| Motor com corpo: opção segura de passe e tempo com a bola                         | parcial: melhorou, mas ainda abaixo da meta (docs/ESTUDO-MOTORES.md)                       |
-| Motor com corpo: finalização e reflexo decidem o cara a cara                      | funciona fora do jogo (`time3d.test.ts`)                                                   |
+| Item                                                                              | Situação                                                                                              |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Goleiro reage, voa para o lado da bola, cai e levanta                             | funciona (`vida.test.ts`)                                                                             |
+| Nível do goleiro e do finalizador pesa no resultado                               | funciona (`vida.test.ts`)                                                                             |
+| Posição do goleiro e da barreira na falta                                         | funciona (`vida.test.ts`)                                                                             |
+| Reposição que não vai para o adversário                                           | funciona (`goleiro.test.ts`, `vida.test.ts`)                                                          |
+| Gestos no instante do toque e bola passando pelo pé, cabeça e mão                 | funciona na tela (`gestos25d.test.ts`)                                                                |
+| Laterais por jogo                                                                 | poucos (perto de 2 por jogo): anotado para as sobras da 17q                                           |
+| Voo do goleiro visto de lado e barreira que salta                                 | funciona (folhas 40 e 41; `vida.test.ts`, `folhas25d.test.ts`)                                        |
+| Goleiro salta na bola alta e anda com a bola nas mãos                             | funciona na tela (folhas 42 e 43; `gestos25d.test.ts`)                                                |
+| Falta: gesto de quem faz, queda no contato e trecho que começa nela               | funciona (`vida.test.ts`, `aoVivo.test.ts`)                                                           |
+| Corpo 3D representa cada toque do motor no instante certo                         | funciona na tela (`interprete.test.ts`)                                                               |
+| Bicicleta, voleio e peixinho com movimento e decisão próprios                     | falta (registrado em DECISOES, 24/12/2026)                                                            |
+| Bola contínua na tela e queda com gravidade no domínio                            | funciona (`interprete.test.ts`)                                                                       |
+| Tiro de meta com a área livre; ninguém dentro do gol; sem correr e frear no lugar | funciona (`regras.test.ts`)                                                                           |
+| Motor com corpo: regras e cobranças do 11 contra 11                               | funciona fora do jogo (`jogo3d.test.ts`), etapa 1 de 6                                                |
+| Motor com corpo: instruções, estilos, especiais e bola parada mudam o jogo        | funciona fora do jogo (`tatica3d.test.ts`), etapa 2 de 6                                              |
+| Motor com corpo: equilíbrio entre os estilos                                      | falta (medição na etapa 5)                                                                            |
+| Motor com corpo: passe chega em quem devia, domínio perto do pé                   | funciona fora do jogo (`passe3d.test.ts`)                                                             |
+| Motor com corpo: bola parada com corte, todos em lugar legal e relógio parado     | funciona fora do jogo (`paradas3d.test.ts`)                                                           |
+| Motor com corpo: replay de falta, gol, chute perigoso e impedimento               | funciona fora do jogo (`paradas3d.test.ts`, `replay3d.ts`)                                            |
+| Motor com corpo: defesa sobe com o goleiro e marca na frente do gol               | parcial: atacante ainda solto na área em 34% dos momentos                                             |
+| Motor com corpo: quantidade de faltas e pênaltis                                  | falta (etapa 5)                                                                                       |
+| Motor com corpo: velocidade, arranque e cansaço por jogador                       | funciona fora do jogo (`atributos3d.test.ts`), etapa 3 de 6                                           |
+| Motor com corpo: disputa pelo alto decidida pelos atributos                       | funciona fora do jogo (`atributos3d.test.ts`)                                                         |
+| Motor com corpo: pênalti e escanteio com peso de batedor, goleiro e zaga          | funciona fora do jogo (`atributos3d.test.ts`)                                                         |
+| Motor com corpo: bicicleta, voleio e peixinho                                     | funciona fora do jogo; a ordem individual ainda sem botão (etapa 6)                                   |
+| Motor com corpo: rebote do chutão da defesa                                       | resolvido: volta como chute 0,5 vez por jogo                                                          |
+| Motor com corpo: números, notas, trocas, lesões, prorrogação e pênaltis           | funciona fora do jogo (`oficial3d.test.ts`), etapa 4 de 6                                             |
+| Motor com corpo: tela cheia, pausa nas decisões e pular a partida                 | funciona na página de teste (`regente.test.ts`)                                                       |
+| Motor com corpo: quantidade de gols e de faltas                                   | parcial: 1,3 gol, 11 finalizações, 8 faltas e 3 escanteios em 8 minutos; impedimento ainda raro (0,2) |
+| Motor com corpo: jogador com tudo no máximo sem erro de jogo                      | funciona fora do jogo (`maximo3d.test.ts`)                                                            |
+| Motor com corpo: lateral cobrado sem virar do outro time                          | funciona fora do jogo (`paradas3d.test.ts`)                                                           |
+| Motor com corpo: o time como bloco, mudando com a tática                          | funciona fora do jogo (`time3d.test.ts`)                                                              |
+| Motor com corpo: companheiros que se oferecem no lateral                          | funciona fora do jogo (`time3d.test.ts`)                                                              |
+| Motor com corpo: opção segura de passe e tempo com a bola                         | parcial: melhorou, mas ainda abaixo da meta (docs/ESTUDO-MOTORES.md)                                  |
+| Motor com corpo: finalização e reflexo decidem o cara a cara                      | funciona fora do jogo (`time3d.test.ts`)                                                              |
+| Motor com corpo: goleiro ganha a bola alta na pequena área                        | funciona fora do jogo (`maximo3d.test.ts`)                                                            |
+| Motor com corpo: a zaga joga em linha                                             | funciona fora do jogo (`time3d.test.ts`)                                                              |

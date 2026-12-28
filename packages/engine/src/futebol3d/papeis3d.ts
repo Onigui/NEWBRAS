@@ -48,16 +48,23 @@ export function distribuirPapeis(
   const pedir = (papel: Papel, x: number, y: number, gosto: Vaga["gosto"]) =>
     vagas.push({ papel, p: { x: Math.min(x, teto), y: limita(y, -31, 31) }, gosto });
 
-  // A bola aberta perto da área deles: gente dentro dela, cada um numa zona.
-  if (b.x > 22 && Math.abs(b.y) > 11) {
-    const area = (c: Colega) =>
-      de(c) === "Z"
-        ? longe
-        : (de(c) === "A" ? -8 : c.j.comp.chegada ? -5 : de(c) === "L" ? 9 : 2) -
-          4 * (c.j.comp.alvoArea - 1);
-    pedir("area", 46, lado * 3.5, area);
-    pedir("area", 45, -lado * 6, area);
-    pedir("area", 38, -lado * 1, area);
+  // A caminho da área deles: gente chegando nela, cada um numa zona. Eles saem antes, para estar lá
+  // quando a bola chegar, e não depois.
+  const area = (c: Colega) =>
+    de(c) === "Z"
+      ? longe
+      : (de(c) === "A" ? -8 : c.j.comp.chegada ? -5 : de(c) === "L" ? 9 : 2) -
+        4 * (c.j.comp.alvoArea - 1);
+  if (b.x > 8 && Math.abs(b.y) > 11) {
+    pedir("area", 45, lado * 3.5, area);
+    pedir("area", 44, -lado * 6, area);
+    // Quem vem de trás, para o passe rasteiro na marca do pênalti e para a sobra.
+    if (b.x > 18) pedir("area", 38, -lado * 1, area);
+    if (b.x > 24) pedir("area", 33, lado * 5, (c) => area(c) + (de(c) === "A" ? 9 : 0));
+  } else if (b.x > 8) {
+    // Com a bola no meio, um de cada lado dela, na linha da zaga, para o passe no vão.
+    pedir("area", 44, b.y * 0.4 + 8, area);
+    pedir("area", 44, b.y * 0.4 - 8, area);
   }
   // Atrás da bola, para ela voltar com segurança e girar.
   if (b.x > -36)

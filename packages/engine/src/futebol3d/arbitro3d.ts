@@ -627,19 +627,20 @@ export class Arbitro {
     }
     cabeceiam.forEach((j, k) => {
       const l = vagas[k]!;
-      const x = Math.min(48.5, l.x + rng.float(-1.3, 1.3)) - recuo;
+      // A pequena área é do goleiro: quem ataca espera e corre logo à frente dela.
+      const x = Math.min(47.5, l.x - 1 + rng.float(-1.3, 1.3)) - recuo;
       const y = l.y + rng.float(-1.4, 1.4);
       p.naArea.set(j.i, g.q(p.time, { x, y }));
       // Ataca a primeira trave, foge para a segunda, volta para a marca do pênalti ou fica.
       const vai = rng.pick([
-        { x: 48.2, y: perto * 4 },
-        { x: 47.4, y: -perto * 5.5 },
+        { x: 46.6, y: perto * 4.5 },
+        { x: 45.6, y: -perto * 6 },
         { x: 42.5, y: perto * 0.5 },
-        { x: 46.5, y: 0 },
+        { x: 44.8, y: 0 },
         { x, y },
       ]);
       const alvo = {
-        x: Math.min(49, vai.x + rng.float(-1, 1)) - recuo * 0.5,
+        x: Math.min(48, vai.x + rng.float(-1, 1)) - recuo * 0.5,
         y: vai.y + rng.float(-1, 1),
       };
       const n = Math.hypot(alvo.x - x, alvo.y - y) || 1;

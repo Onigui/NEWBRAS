@@ -65,7 +65,7 @@ describe("partida com corpo: o que a tela e a carreira usam", () => {
   }, 120_000);
 
   it("a troca espera a bola parar, e quem entra fica com a vaga de quem saiu", () => {
-    const p = nova("trocas");
+    const p = nova("trocas-2");
     const g = p.jogo;
     expect(ate(p, (o) => o.arbitro.fase === "jogo")).toBe(true);
     const sai = p.emCampo("casa")[9]!;
