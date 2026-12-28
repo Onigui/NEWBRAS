@@ -137,6 +137,8 @@ export function criarJogador(j: JogadorPartida, o: NovoJogador, rng: Rng | null)
     infiltra: 0,
     caidoAte: 0,
     faltouEm: -9,
+    calca: null,
+    trombouEm: -9,
     humor,
     amarelos: 0,
     expulso: false,
