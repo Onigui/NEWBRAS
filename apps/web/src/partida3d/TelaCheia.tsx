@@ -20,7 +20,7 @@ import { Comando } from "../partida/Comando";
 import { Mapas } from "../partida/Mapas";
 import { NotasAoVivo } from "../partida/NotasAoVivo";
 import { Estatisticas, LanceALance } from "../partida/Resumo";
-import { mudarPreferencias, usePreferencias } from "../opcoes/preferencias";
+import { mudarPreferencias, preferencias, usePreferencias } from "../opcoes/preferencias";
 import { useSonsDaPartida } from "../sons/useSonsDaPartida";
 import { aquecer3D, Cena3D } from "./cena3d";
 import type { Placa } from "./placas3d";
@@ -87,6 +87,7 @@ export function TelaCheia({
 }: PropsDaTelaCheia) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const escuro = useRef<HTMLDivElement>(null);
+  const etiqueta = useRef<HTMLDivElement>(null);
   const caixa = useRef<HTMLDivElement>(null);
   const prefs = usePreferencias();
   const comCenas = cenas ?? (!filme && prefs.cenas25d && !prefs.menosMovimento);
@@ -121,6 +122,12 @@ export function TelaCheia({
     const quadro = (dt: number) => {
       const preto = regente.quadro(dt, cena);
       if (escuro.current) escuro.current.style.opacity = preto.toFixed(2);
+      if (etiqueta.current)
+        porNome(
+          etiqueta.current,
+          preferencias().nomeNaBola ? regente.nomeNaTela(cena) : null,
+          times,
+        );
     };
     void aquecer3D().then(() => {
       if (!vivo) return;
@@ -280,6 +287,15 @@ export function TelaCheia({
         }}
       />
       <div ref={escuro} className="pointer-events-none absolute inset-0 bg-fundo opacity-0" />
+      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
+        <div
+          ref={etiqueta}
+          className="absolute left-0 top-0 flex flex-col items-center opacity-0 transition-opacity duration-150"
+        >
+          <span className="rounded-[3px] bg-placar/85 px-1.5 py-0.5 font-placar text-sm font-bold leading-none whitespace-nowrap [@media(max-height:480px)]:text-xs" />
+          <span className="mt-0.5 h-0 w-0 border-x-[5px] border-t-[6px] border-x-transparent" />
+        </div>
+      </div>
       {!pronta && (
         <p className="absolute inset-0 flex items-center justify-center font-placar text-2xl font-bold">
           {t("Preparando os jogadores...")}
@@ -295,7 +311,7 @@ export function TelaCheia({
             ))}
         </div>
       )}
-      {!painel && !regente.pulando && pronta && !naCena && (
+      {!painel && !regente.pulando && pronta && !naCena && !regente.noReplay && (
         <ComABola regente={regente} times={times} />
       )}
       {naCena && pronta && !painel && (
@@ -593,6 +609,19 @@ function PlacaNaTela({ placa, cor }: { placa: Placa; cor: string | null }) {
 }
 
 /** Quem está com a bola, do lado do time dele, com o fôlego que ainda tem. */
+/** Põe a etiqueta em cima do jogador (ou some com ela). Direto no elemento: muda a cada quadro. */
+function porNome(el: HTMLElement, em: ReturnType<Regente["nomeNaTela"]>, times: Times) {
+  el.style.opacity = em ? "1" : "0";
+  if (!em) return;
+  const { j, x, y } = em;
+  el.style.transform = `translate(${(x * innerWidth).toFixed(1)}px, ${(y * innerHeight).toFixed(1)}px) translate(-50%, -100%)`;
+  if (el.dataset["quem"] === j.id) return;
+  el.dataset["quem"] = j.id;
+  const [nome, seta] = el.children as unknown as [HTMLElement, HTMLElement];
+  nome.textContent = j.nome;
+  seta.style.borderTopColor = times[j.time ? "fora" : "casa"].cores[0];
+}
+
 function ComABola({ regente, times }: { regente: Regente; times: Times }) {
   const j = regente.comABola;
   if (!j) return null;
@@ -717,6 +746,10 @@ function OpcoesDaPartida({ regente, onFechar }: { regente: Regente; onFechar: ()
         </label>
         {linha(t("Barulho da torcida"), prefs.torcida, (torcida) => mudarPreferencias({ torcida }))}
         {linha(t("Replay dos lances"), regente.replays, (sim) => regente.ligarReplays(sim))}
+        {linha(t("Nome em cima de quem tem a bola"), prefs.nomeNaBola, (nomeNaBola) => {
+          mudarPreferencias({ nomeNaBola });
+          regente.mudou();
+        })}
         <div className="py-1.5">
           <p className="mb-1.5 font-bold">{t("Câmera")}</p>
           <div className="flex gap-1" role="radiogroup">

@@ -38,6 +38,8 @@ export interface Preferencias {
   camera25d: CameraDa25D;
   /** Na 2.5D: a entrada dos times, a saída e a volta do intervalo e o fim de jogo. */
   cenas25d: boolean;
+  /** Na tela cheia em 3D: o nome em cima de quem está com a bola. */
+  nomeNaBola: boolean;
   /** Motor da partida ao vivo: o novo, em tempo real (padrão), ou o antigo, por lances. */
   motorPartida: MotorDaPartida;
 }
@@ -56,6 +58,7 @@ export const PADRAO: Preferencias = {
   visaoPartida: "25d",
   camera25d: "tv",
   cenas25d: true,
+  nomeNaBola: true,
   motorPartida: "tempo-real",
 };
 

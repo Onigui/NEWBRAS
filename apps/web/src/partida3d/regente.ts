@@ -3,7 +3,7 @@
  * placas e avisa a tela só quando algo que ela mostra mudou. O jogo só tem uma velocidade, a de verdade.
  */
 import type { Evento, LadoCampo, LetraDoPlano, OpcoesPartida } from "@newbras/engine";
-import { Partida3D, type Jogador3 } from "@newbras/engine/futebol3d";
+import { LATERAL, LINHA, Partida3D, type Jogador3 } from "@newbras/engine/futebol3d";
 import type { Aparencia } from "./jogador3d";
 import type { Cena3D } from "./cena3d";
 import type { Uniforme } from "./jogador3d";
@@ -233,6 +233,37 @@ export class Regente {
     }
     this.avisar();
     return palco.corte;
+  }
+
+  /**
+   * De quem é o nome que vai em cima do jogador: quem conduz, quem vai cobrar, quem fez o gol. Com o
+   * passe no ar, passa para quem vai receber; com a bola solta, ninguém.
+   */
+  quemTemNome(): Jogador3 | null {
+    const { jogo } = this.partida;
+    const { arbitro, bola } = jogo;
+    if (this.cena || this.pulando || this.momento || this.noReplay || arbitro.disputa) return null;
+    if (arbitro.fase !== "jogo") {
+      if (arbitro.fase === "parada" && !arbitro.parada?.arrumada) return null;
+      return this.partida.comABola;
+    }
+    if (jogo.naMao >= 0) return jogo.jogadores[jogo.naMao] ?? null;
+    const longe = (j: Jogador3) => Math.hypot(j.corpo.x - bola.p.x, j.corpo.y - bola.p.y);
+    const dono = jogo.jogadores[jogo.ultimo];
+    if (dono && !dono.fora && longe(dono) < 4) return dono;
+    const recebe = jogo.jogadores[jogo.destinatario];
+    return recebe && !recebe.fora && recebe.time === dono?.time && longe(recebe) < 16
+      ? recebe
+      : null;
+  }
+  /** O nome em cima do jogador, e onde ele fica na tela (em fração da largura e da altura). */
+  nomeNaTela(cena: Cena3D): { j: Jogador3; x: number; y: number } | null {
+    const j = this.quemTemNome();
+    const corpo = j && this.tela.corpo(j.i);
+    if (!j || !corpo?.presente) return null;
+    // (A cena conta o campo a partir do canto.)
+    const p = cena.naTela(corpo.x + LINHA, corpo.y + LATERAL, j.corpo.fisico.altura + 0.35);
+    return p && { j, x: p[0], y: p[1] };
   }
 
   private escalar(cena: Cena3D) {

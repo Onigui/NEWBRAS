@@ -4639,6 +4639,14 @@ A última linha foi medida um pouco antes do ajuste final do peixinho. Continua 
 
 - **Próximo na ordem:** nome do jogador com a bola.
 
+### Nome de quem está com a bola (28/12/2026)
+
+- Uma etiqueta pequena acompanha o jogador, com a seta na cor do time. Com o passe no ar ela já vai para quem vai receber; com a bola solta, some.
+- Também aparece em quem vai cobrar uma falta, um lateral ou um escanteio e em quem fez o gol. Não aparece no replay, nas cenas nem na disputa de pênaltis.
+- Dá para desligar nas opções da partida ("Nome em cima de quem tem a bola"). O nome com o fôlego, no canto, continua.
+- No replay, o canto mostrava quem ia dar a saída; agora ele some.
+- **Próximo na ordem:** editor de aparência.
+
 ### Plantel, formação e menus com o 3D (pedido do dono, 26/12/2026, para conversar depois)
 
 - **O jogo inteiro reflete a partida em 3D:** plantel, formação e menus mudam de visual, agora que os jogadores existem em 3D.
