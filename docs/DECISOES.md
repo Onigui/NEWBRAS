@@ -4615,7 +4615,7 @@ A disputa já existia no motor; faltava a cena. A câmera está em `disputa3d.ts
 - **Erro corrigido, a festa errada:** o jogo decidido nos pênaltis terminava com a cena de empate. Agora festeja quem ganhou a disputa.
 - **Erro corrigido, a espera:** a bola espalmada ou na trave deixava 4 segundos de espera até a cobrança valer como perdida. Agora ela acaba quando a bola se afasta do gol.
 - **Placar:** ao lado das bolinhas aparece quantas cada time converteu.
-- **Rosto de perto não entrou:** os bonecos não têm feições, e de perto isso aparece. Fica para o editor de aparência decidir.
+- **Sem close no rosto:** os jogadores têm o rosto só sugerido, por decisão do dono (24/12/2026). A câmera mostra o corpo inteiro.
 - **Próximo na ordem:** jogadas acrobáticas.
 
 ### Jogadas acrobáticas em 3D (28/12/2026)
@@ -4638,6 +4638,14 @@ Bicicleta, voleio e peixinho já estavam no motor com corpo, mas no jogo de verd
 A última linha foi medida um pouco antes do ajuste final do peixinho. Continua raro em time comum, como combinado, e o craque se destaca.
 
 - **Próximo na ordem:** nome do jogador com a bola.
+
+### Nome de quem está com a bola (28/12/2026)
+
+- Uma etiqueta pequena acompanha o jogador, com a seta na cor do time. Com o passe no ar ela já vai para quem vai receber; com a bola solta, some.
+- Também aparece em quem vai cobrar uma falta, um lateral ou um escanteio e em quem fez o gol. Não aparece no replay, nas cenas nem na disputa de pênaltis.
+- Dá para desligar nas opções da partida ("Nome em cima de quem tem a bola"). O nome com o fôlego, no canto, continua.
+- No replay, o canto mostrava quem ia dar a saída; agora ele some.
+- **Próximo na ordem:** editor de aparência.
 
 ### Plantel, formação e menus com o 3D (pedido do dono, 26/12/2026, para conversar depois)
 

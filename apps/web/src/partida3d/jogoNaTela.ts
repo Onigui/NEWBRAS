@@ -93,6 +93,11 @@ export class JogoNaTela {
   }
   private readonly trioAntes = [0, 1, 2].map(() => ({ x: 0, y: 0 }));
 
+  /** Como o jogador está na tela agora. */
+  corpo(i: number): CorpoNaTela | undefined {
+    return this.corpos[i];
+  }
+
   lugarDoTrio(): { x: number; y: number }[] {
     return this.trio.corpos.map(({ x, y }) => ({ x, y }));
   }

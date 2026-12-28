@@ -106,4 +106,32 @@ describe("partida em tela cheia: quem rege o jogo", () => {
     const gols = r.placas.filter((p) => p.tipo === "gol");
     expect(gols.map((p) => p.titulo)).toEqual(["Gol de bicicleta"]);
   });
+
+  it("o nome fica em quem conduz, passa para quem recebe e some com a bola solta", () => {
+    const r = new Regente(opcoes("casa"), aspecto, null);
+    const { cena } = palco();
+    const { jogo } = r.partida;
+    for (let k = 0; k < 400 && jogo.arbitro.fase !== "jogo"; k++) r.quadro(0.05, cena);
+    const [dono, recebe] = [jogo.doTime(0)[7]!, jogo.doTime(0)[9]!];
+    dono.corpo.colocar(0, 0, 0);
+    recebe.corpo.colocar(15, 0, 0);
+    jogo.ultimo = dono.i;
+    jogo.destinatario = -1;
+    jogo.bola.p = { x: 0.6, y: 0, z: 0.11 };
+    expect(r.quemTemNome()).toBe(dono);
+    jogo.bola.p = { x: 7, y: 0, z: 0.11 };
+    expect(r.quemTemNome()).toBeNull();
+    jogo.destinatario = recebe.i;
+    expect(r.quemTemNome()).toBe(recebe);
+    // Se quem ia receber é do outro time, o passe foi cortado: ninguém.
+    jogo.destinatario = jogo.doTime(1)[5]!.i;
+    expect(r.quemTemNome()).toBeNull();
+
+    const tela = { ...cena, naTela: () => [0.5, 0.25] } as unknown as Cena3D;
+    jogo.bola.p = { x: 0.6, y: 0, z: 0.11 };
+    expect(r.nomeNaTela(tela)).toEqual({ j: dono, x: 0.5, y: 0.25 });
+    expect(r.nomeNaTela({ ...cena, naTela: () => null } as unknown as Cena3D)).toBeNull();
+    r.pular();
+    expect(r.quemTemNome()).toBeNull();
+  });
 });
