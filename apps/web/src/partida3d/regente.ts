@@ -8,6 +8,7 @@ import type { Aparencia } from "./jogador3d";
 import type { Cena3D } from "./cena3d";
 import type { Uniforme } from "./jogador3d";
 import { JogoNaTela } from "./jogoNaTela";
+import { uniformeDoTrio } from "./aparencia3d";
 import { placaDoLance, type Placa } from "./placas3d";
 
 export type Camera = "tv" | "alto" | "campo";
@@ -174,6 +175,10 @@ export class Regente {
         uniforme: this.aspecto.uniforme(j.time ? "fora" : "casa", j.goleiro),
       })),
     );
+    const camisas = (["casa", "fora"] as const).flatMap((l) =>
+      [false, true].map((g) => this.aspecto.uniforme(l, g)),
+    );
+    cena.escalarTrio(uniformeDoTrio(camisas));
   }
 
   private lerLances() {

@@ -7,6 +7,7 @@ import {
   misturarPose,
   PASSO,
   POR_QUADRO,
+  Trio,
   type Jogo3D,
   type Repeticao,
 } from "@newbras/engine/futebol3d";
@@ -60,12 +61,39 @@ export class JogoNaTela {
 
   constructor(readonly jogo: Jogo3D) {
     this.bolaAntes = { ...jogo.bola.p };
+    this.trio = new Trio(jogo);
+    this.trioNaTela = this.trio.corpos.map(() => ({
+      presente: true,
+      x: 0,
+      y: 0,
+      rumo: 0,
+      pose: new Float32Array(POR_QUADRO),
+    }));
     this.cortes = jogo.cortes;
     this.reposicoes = jogo.reposicoes;
     this.guardar();
   }
 
+  private readonly trio: Trio;
+  private readonly trioNaTela: CorpoNaTela[];
+
+  /** Quanto o trio andou desde o passo de antes: a tela fica entre um e outro. */
+  private porTrio(corta: boolean, f: number) {
+    this.trio.corpos.forEach((c, k) => {
+      const t = this.trioNaTela[k]!;
+      const a = this.trioAntes[k]!;
+      const v = corta || Math.hypot(c.x - a.x, c.y - a.y) > 1 ? 1 : f;
+      t.presente = true;
+      t.x = a.x + (c.x - a.x) * v;
+      t.y = a.y + (c.y - a.y) * v;
+      t.rumo = c.rumo;
+      t.pose.set(this.trio.poses[k]!);
+    });
+  }
+  private readonly trioAntes = [0, 1, 2].map(() => ({ x: 0, y: 0 }));
+
   private guardar() {
+    this.trio.corpos.forEach((c, k) => Object.assign(this.trioAntes[k]!, { x: c.x, y: c.y }));
     this.jogo.jogadores.forEach((j, i) => {
       // Quem entra do banco ganha um lugar no fim da lista.
       const a = (this.antes[i] ??= {
@@ -110,6 +138,7 @@ export class JogoNaTela {
       this.acumulado -= PASSO;
       this.guardar();
       g.umPasso();
+      this.trio.andar();
       if (g.cortes !== this.cortes) {
         // A cena cortou: o motor já pôs todo mundo no lugar; a tela ainda mostra o fim do lance.
         this.acumulado = 0;
@@ -159,6 +188,7 @@ export class JogoNaTela {
         t.rumo = a.rumo + (c.rumo - a.rumo) * k;
       }
     });
+    this.porTrio(corta, f);
     const p = g.bola.p;
     const b = this.bolaAntes;
     let bola = {
@@ -184,13 +214,16 @@ export class JogoNaTela {
     this.olhando = autor;
     return {
       corpos: this.corpos,
+      trio: this.trioNaTela,
+      cartao: this.trio.cartao,
       bola,
       aparece,
       velocidade: [g.bola.v.x, g.bola.v.y],
       chute: chutou && quem ? [g.golDe(quem.time).x, 0] : null,
       perigo: Math.abs(p.x) > LINHA - 24,
       festa: arbitro.fase === "gol",
-      autor: this.corpos[autor] ?? null,
+      // Na hora do cartão a câmera vai no juiz; no impedimento, na bandeira.
+      autor: this.trioNaTela[this.trio.emCena] ?? this.corpos[autor] ?? null,
       camera,
       corta,
       preto: this.acende,
@@ -217,6 +250,26 @@ export class JogoNaTela {
     if (canto) {
       this.ultimaTomada = { t: canto, ate: 0 };
       return canto;
+    }
+    // O assistente de perto fica embaixo da câmera: ela recua para mostrar a bandeira.
+    const bandeira = this.trio.emCena === 2 ? this.trio.corpos[2]! : null;
+    if (bandeira) {
+      const { x, y } = bandeira;
+      const b = g.bola.p;
+      const t: Tomada = {
+        chave: "bandeira",
+        olho: [x + 5, -66, 15],
+        alvo: [x, y, 1],
+        pontos: [
+          [x - 2, y, 0],
+          [x + 2, y, 2.9],
+          [x + (b.x - x) * 0.4, -12, 1],
+        ],
+        fluida: true,
+        desliza: true,
+      };
+      this.ultimaTomada = { t, ate: 0 };
+      return t;
     }
     const t = tomadaDaCobranca(g);
     if (t) {
@@ -259,6 +312,8 @@ export class JogoNaTela {
     }
     return {
       corpos: this.corpos,
+      // No replay o trio não aparece: só o lance foi gravado.
+      trio: p.fase === "apaga" ? this.trioNaTela : [],
       bola,
       aparece: 1,
       velocidade: [0, 0],

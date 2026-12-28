@@ -107,3 +107,4 @@ Legenda: **funciona** (com teste que prova), **parcial** (usado, falta prova ou 
 | Motor com corpo: câmera do escanteio acompanha a bola                             | funciona fora do jogo (`escanteio3d.test.ts`)                                                         |
 | Motor com corpo: atacante na área tem marcador perto                              | parcial: 33% ainda soltos (`time3d.test.ts`)                                                          |
 | Motor com corpo: toda falta tem contato                                           | funciona fora do jogo (`time3d.test.ts`)                                                              |
+| Motor com corpo: árbitro e assistentes em campo, sem mudar o jogo                 | funciona fora do jogo (`trio3d.test.ts`)                                                              |

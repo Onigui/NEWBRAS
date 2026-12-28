@@ -5,7 +5,7 @@
 import "@fontsource-variable/big-shoulders-display";
 import * as THREE from "three";
 import type { GestoTR } from "@newbras/engine";
-import { Interprete, RAIO } from "@newbras/engine/futebol3d";
+import { Interprete, RAIO, type Cartao } from "@newbras/engine/futebol3d";
 import { focoDaCamera, seguir, estadoInicial } from "../partida/camera25d";
 import { golNoLance } from "../partida/gestos25d";
 import type { Instantaneo } from "../partida/usePartidaAoVivo";
@@ -57,11 +57,16 @@ export interface Tomada {
   pontos?: readonly Ponto3[];
   /** Anda macio de um quadro para o outro e, no fim, desliza até a câmera da TV, sem corte. */
   fluida?: boolean;
+  /** Também chega deslizando, de onde a câmera da TV estava. */
+  desliza?: boolean;
 }
 
 /** Tudo o que a cena desenha num quadro (o campo com a origem no centro). */
 export interface CenaPronta {
   corpos: readonly CorpoNaTela[];
+  /** O juiz e os dois assistentes, e o cartão que o juiz tem na mão. */
+  trio?: readonly CorpoNaTela[];
+  cartao?: Cartao | null;
   bola: { x: number; y: number; z: number };
   /** Quanto da bola aparece (some e aparece quando é reposta longe). */
   aparece: number;
@@ -124,6 +129,53 @@ const QUALIDADES = [
   { pixels: 0.7, sombra: 0 },
 ] as const;
 
+const pessoa = (pele: string, cabelo: string, corte: Aparencia["corte"]): Aparencia => ({
+  pele,
+  cabelo,
+  corte,
+  chuteira: "#17181b",
+});
+const APARENCIA_DO_TRIO = [
+  pessoa("#c98d63", "#20160f", "curto"),
+  pessoa("#7a4a2c", "#15100c", "careca"),
+  pessoa("#e2b08a", "#5a3a20", "curto"),
+];
+
+/** Um pouco maior que o de verdade, para se ver da arquibancada. */
+function fazerCartao(): THREE.Mesh {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.02, 0.21), new THREE.MeshBasicMaterial());
+  m.position.set(0, 0, -0.4);
+  m.visible = false;
+  return m;
+}
+
+/** A bandeira do assistente, na ponta do braço. */
+function fazerBandeira(xadrez: boolean): THREE.Group {
+  const g = new THREE.Group();
+  const cabo = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.011, 0.011, 0.55),
+    new THREE.MeshLambertMaterial({ color: "#efece2" }),
+  );
+  cabo.rotation.x = Math.PI / 2;
+  cabo.position.z = -0.5;
+  g.add(cabo);
+  const metades = xadrez ? ["#ffd21f", "#e3472b"] : ["#e3472b", "#ffd21f"];
+  // De quina para o corpo: de qualquer câmera dá para ver o pano.
+  const pano = new THREE.Group();
+  pano.rotation.z = Math.PI / 4;
+  metades.forEach((color, k) => {
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.19, 0.34),
+      new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }),
+    );
+    m.rotation.x = Math.PI / 2;
+    m.position.set(0.1 + 0.19 * k, 0, -0.62);
+    pano.add(m);
+  });
+  g.add(pano);
+  return g;
+}
+
 export class Cena3D {
   private readonly r: THREE.WebGLRenderer;
   private readonly cena = new THREE.Scene();
@@ -137,6 +189,8 @@ export class Cena3D {
   private quem: (string | null)[] = [];
   private interprete: Interprete | null = null;
   private corpos: Modelo | null = null;
+  private trio: Jogador3D[] = [];
+  private readonly cartao = fazerCartao();
   private estado = estadoInicial();
   private antes = 0;
   private tr = -1;
@@ -247,6 +301,21 @@ export class Cena3D {
     if (Math.abs(this.camera.fov - graus) < 0.01) return;
     this.camera.fov = graus;
     this.camera.updateProjectionMatrix();
+  }
+
+  /** O juiz (com o cartão no bolso) e os assistentes (com a bandeira), na cor que não confunde. */
+  escalarTrio(uniforme: Uniforme) {
+    if (!this.corpos || this.trio.length) return;
+    this.trio = [0, 1, 2].map((k) => {
+      const b = new Jogador3D(this.corpos!, uniforme, APARENCIA_DO_TRIO[k]!, {
+        numero: 0,
+        goleiro: false,
+        altura: 1.8,
+      });
+      b.segurar(k ? fazerBandeira(k === 2) : this.cartao);
+      this.cena.add(b.grupo);
+      return b;
+    });
   }
 
   /** Quem está em campo, na ordem das vagas (troca e expulsão mudam só quem mudou). */
@@ -371,6 +440,16 @@ export class Cena3D {
       boneco.grupo.visible = c.presente && !naLente;
       if (c.presente) boneco.posar(c.pose, c.x, c.y, c.rumo);
     });
+    this.trio.forEach((b, k) => {
+      const c = q.trio?.[k];
+      b.grupo.visible = !!c?.presente;
+      if (c?.presente) b.posar(c.pose, c.x, c.y, c.rumo);
+    });
+    this.cartao.visible = !!q.cartao;
+    if (q.cartao)
+      (this.cartao.material as THREE.MeshBasicMaterial).color.set(
+        q.cartao === "amarelo" ? "#ffd21f" : "#e3202b",
+      );
     if (q.corta && this.mostrou) {
       this.corte = 1;
       this.estado = estadoInicial();
@@ -417,8 +496,8 @@ export class Cena3D {
       this.abria = this.camera.fov;
       this.tomadaAtual = chave;
       this.antesDaCamera = false;
-      this.fluida = false;
-      if (q.tomada) this.alvo.set(...q.tomada.alvo);
+      this.fluida = !!q.tomada?.desliza;
+      if (q.tomada && !q.tomada.desliza) this.alvo.set(...q.tomada.alvo);
     }
     if (q.tomada?.pontos) {
       const { olho, pontos } = q.tomada;
@@ -486,6 +565,7 @@ export class Cena3D {
       this.abrir(this.aberturaDaTv + (this.abria - this.aberturaDaTv) * k);
     }
     c.lookAt(this.rascunho);
+    this.alvo.copy(this.rascunho);
     this.sol.target.position.set(cx, cy + 3, 0);
     this.sol.position.set(cx - 46, cy - 34, 36);
   }
