@@ -88,4 +88,22 @@ describe("partida em tela cheia: quem rege o jogo", () => {
     expect(partida.placar[0]).toBeGreaterThanOrEqual(placar[0]!);
     expect(partida.placar[1]).toBeGreaterThanOrEqual(placar[1]!);
   }, 60_000);
+
+  it("o gol que entra depois da defesa tem placa, com o nome da jogada", () => {
+    const r = new Regente(opcoes("casa"), aspecto, null);
+    const { cena } = palco();
+    for (let k = 0; k < 60; k++) r.quadro(0.05, cena);
+    // Como a súmula faz: a defesa já foi lida pela tela quando dá lugar ao gol.
+    const { lances } = r.partida.jogo.sumula;
+    const base = { periodo: 1, segundo: 3, minuto: 1, time: "casa", jogador: "x" } as const;
+    lances.push({ ...base, tipo: "defesa", outro: "y" });
+    r.quadro(0.05, cena);
+    expect(r.placas.some((p) => p.tipo === "gol")).toBe(false);
+    lances.pop();
+    lances.push({ ...base, tipo: "gol", gesto: "bicicleta" });
+    r.quadro(0.05, cena);
+    r.quadro(0.05, cena);
+    const gols = r.placas.filter((p) => p.tipo === "gol");
+    expect(gols.map((p) => p.titulo)).toEqual(["Gol de bicicleta"]);
+  });
 });

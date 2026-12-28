@@ -110,3 +110,4 @@ Legenda: **funciona** (com teste que prova), **parcial** (usado, falta prova ou 
 | Motor com corpo: árbitro e assistentes em campo, sem mudar o jogo                 | funciona fora do jogo (`trio3d.test.ts`)                                                              |
 | Motor com corpo: cenas de entrada, intervalo e fim                                | funciona fora do jogo (`cenas3d.test.ts`)                                                             |
 | Motor com corpo: disputa de pênaltis na tela                                      | funciona fora do jogo (`disputa3d.test.ts`)                                                           |
+| Motor com corpo: jogadas acrobáticas no jogo real                                 | funciona fora do jogo (`efeito3d.test.ts`)                                                            |

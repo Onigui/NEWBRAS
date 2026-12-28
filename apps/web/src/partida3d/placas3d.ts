@@ -28,7 +28,15 @@ export function placaDoLance(
       return {
         tipo: "gol",
         lado,
-        titulo: e.penalti ? t("Gol de pênalti") : t("Gol"),
+        titulo: e.penalti
+          ? t("Gol de pênalti")
+          : e.gesto
+            ? {
+                bicicleta: t("Gol de bicicleta"),
+                voleio: t("Gol de voleio"),
+                peixinho: t("Gol de peixinho"),
+              }[e.gesto]
+            : t("Gol"),
         texto: outro
           ? t("{nome}, {minuto}. Passe de {outro}", {
               nome: jogador,

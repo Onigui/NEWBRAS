@@ -7,7 +7,15 @@ import { nivel } from "./atributos3d";
 import { LATERAL, LINHA, PASSO, RAIO, TRAVE, TRAVESSAO } from "./bola";
 import { clipesDoTipo } from "./clipes";
 import type { Desempate } from "../partida/tipos";
-import { outro, type Jogador3, type Jogo3D, type Lado, type TipoDoToque } from "./jogo3d";
+import { gestoDoChute, type Gesto } from "./efeito3d";
+import {
+  outro,
+  type EventoDoJogo,
+  type Jogador3,
+  type Jogo3D,
+  type Lado,
+  type TipoDoToque,
+} from "./jogo3d";
 import { dist, limita, rumoDe, type V2 } from "./vetor";
 
 export type TipoDeParada =
@@ -108,6 +116,14 @@ export interface Repeticao {
   ponto: V2;
   /** Quem a câmera segue (-1: a bola). */
   quem: number;
+  /** Jogada de efeito: quando e onde foi o contato, para a câmera chegar perto e quase parar nele. */
+  efeito?: { gesto: Gesto; em: number; ponto: V2; quem: number };
+}
+
+/** O chute foi de bicicleta, voleio ou peixinho? */
+function efeitoDoChute(g: Jogo3D, e: EventoDoJogo): Pick<Repeticao, "efeito"> {
+  const gesto = gestoDoChute(g.eventos, e);
+  return gesto ? { efeito: { gesto, em: e.t, ponto: { x: e.x, y: e.y }, quem: e.jogador } } : {};
 }
 
 export class Arbitro {
@@ -539,7 +555,14 @@ export class Arbitro {
         (Math.abs(g.bola.p.y) < 7 ||
           g.eventos.slice(k).some((o) => o.tipo === "defesa" || o.tipo === "trave"))
       )
-        return { tipo: "chute", de: e.t - 1.2, ate: Math.min(g.t + 0.4, e.t + 2), ponto, quem: -1 };
+        return {
+          tipo: "chute",
+          de: e.t - 1.2,
+          ate: Math.min(g.t + 0.4, e.t + 2),
+          ponto,
+          quem: -1,
+          ...efeitoDoChute(g, e),
+        };
     }
     return null;
   }
@@ -1324,6 +1347,7 @@ export class Arbitro {
       ate: g.t + 0.7,
       ponto: { x: g.bola.p.x, y: g.bola.p.y },
       quem: -1,
+      ...(chute && g.t - chute.t < 4 && efeitoDoChute(g, chute)),
     };
     this.fase = "gol";
     this.faseEm = g.t;

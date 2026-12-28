@@ -3,11 +3,12 @@
  * arrisca (pela confiança dele e pelo que o técnico pediu) e se prepara para o gesto. Na bicicleta,
  * espera de costas para o gol; no voleio, ataca a bola de lado; no peixinho, corre para o gol e mergulha.
  */
-import { queda } from "./alto3d";
+import { alcanceDaCabeca, encontroDoGoleiro, queda } from "./alto3d";
 import { nivel } from "./atributos3d";
 import { LINHA, TRAVE } from "./bola";
+import { clipesDoTipo } from "./clipes";
 import type { JeitoDeTocar } from "./corpo";
-import type { Jogador3, Jogo3D } from "./jogo3d";
+import { outro, type EventoDoJogo, type Jogador3, type Jogo3D } from "./jogo3d";
 import { dist, doRumo, limita, rumoDe, volta, type V2 } from "./vetor";
 
 export type Gesto = "bicicleta" | "voleio" | "peixinho";
@@ -30,20 +31,95 @@ const GESTOS: Record<Gesto, { altura: number; ate: number; sobe: number; nome: R
   peixinho: { altura: 1.08, ate: 1.2, sobe: 0.15, nome: /headerdive/ },
 };
 /**
- * A corrida até a bola: de quantos metros, quanto tempo leva, e o ângulo dela com a direção do gol. O
- * movimento do voleio sai para o lado do corpo; o do peixinho, para a frente.
+ * A corrida do voleio até a bola: de quantos metros, quanto tempo leva, e o ângulo dela com a direção do
+ * gol (o movimento sai para o lado do corpo).
  */
-const CORRIDA = {
-  voleio: { metros: 2.7, tempo: 0.82, angulos: [0.63, -0.63, 1.5, -1.5] },
-  peixinho: { metros: 4.6, tempo: 1.02, angulos: [0, 0.25, -0.25] },
-};
+const CORRIDA = { metros: 2.7, tempo: 0.82, angulos: [0.63, -0.63, 1.5, -1.5] };
+
+/** O mergulho do peixinho: quanto ele anda no ar até a testa achar a bola (m) e em quanto tempo (s). */
+const MERGULHO = (() => {
+  const c = clipesDoTipo("chute").find((q) => GESTOS.peixinho.nome.test(q.nome))!;
+  const { x, y, quadro } = c.toque!;
+  return { metros: Math.hypot(x, y), tempo: quadro / 100, embalo: Math.hypot(c.vx0, c.vy0) };
+})();
+
+/** De onde ele salta para o peixinho, vindo de onde está: só se já corre para a bola, de frente para o gol. */
+function saltoDoPeixinho(
+  g: Jogo3D,
+  j: Jogador3,
+  p: V2,
+  t: number,
+): { de: V2; custo: number } | null {
+  const c = j.corpo;
+  const gol = g.golDe(j.time);
+  const rumo = rumoDe(p.x - c.x, p.y - c.y);
+  const torto = Math.abs(volta(rumo - rumoDe(gol.x - p.x, gol.y - p.y)));
+  if (torto > 0.6) return null;
+  const u = doRumo(rumo);
+  const de = { x: p.x - u.x * MERGULHO.metros, y: p.y - u.y * MERGULHO.metros };
+  const corre = dist(c, p) - MERGULHO.metros;
+  const resta = t - MERGULHO.tempo;
+  // Precisa de chão para embalar, e de tempo para chegar.
+  if (corre < 1.6 || resta < 0.15) return null;
+  const v = corre / resta;
+  // Devagar não se mergulha; e além do pique dele, não chega.
+  if (v < MERGULHO.embalo * 0.55 || v > c.fisico.maxima * 0.86) return null;
+  return { de, custo: 0.35 + 0.3 * torto };
+}
 export const ORDEM_DOS_GESTOS: readonly Gesto[] = ["bicicleta", "voleio", "peixinho"];
+
+/** Com que gesto saiu este chute (`undefined`: um chute comum). */
+export function gestoDoChute(
+  eventos: readonly EventoDoJogo[],
+  chute: EventoDoJogo,
+): Gesto | undefined {
+  const e = eventos.findLast(
+    (q) => q.tipo === "efeito" && q.jogador === chute.jogador && q.t <= chute.t,
+  );
+  return e && chute.t - e.t < 0.7 ? ORDEM_DOS_GESTOS[e.valor ?? 0] : undefined;
+}
+
+/** O movimento é de bicicleta, voleio ou peixinho. */
+export const ehDeEfeito = (nome: string) => /bicycle|zidane|air_left|headerdive/.test(nome);
 
 /** O quanto ele tem para a jogada de efeito (0 a 1): voleio, agilidade, impulsão e frieza. */
 export function talentoParaEfeito(j: Jogador3): number {
   const n = j.notas;
   const q = 0.5 * n.voleio + 0.2 * n.agilidade + 0.15 * n.impulsao + 0.15 * n.frieza;
   return q + 0.06 * nivel(j, "finalizacaoDePrimeira");
+}
+
+/**
+ * O zagueiro sobe de cabeça e a bola ainda vai descer até quem arma o gesto: a chance de ela passar por
+ * ele. De um lado, o talento de quem arrisca; do outro, o tempo de bola, a impulsão e a marcação.
+ */
+export function ganhaDoMarcador(j: Jogador3, m: Jogador3): number {
+  const n = m.notas;
+  const tira = 0.45 * n.cabeca + 0.25 * n.impulsao + 0.3 * n.desarme;
+  return limita(0.36 + 1.25 * (talentoParaEfeito(j) - tira), 0.03, 0.88);
+}
+
+/** A chance de a bola chegar nele em `t` segundos sem ninguém deles (nem o goleiro) tirá-la antes. */
+function chanceDeSobrar(g: Jogo3D, j: Jogador3, t: number): number {
+  const deles = outro(j.time);
+  // O goleiro só atrapalha se decidiu sair.
+  const goleiro = g.goleiroDe(deles);
+  const sai = g.goleiroVai[deles] && goleiro && encontroDoGoleiro(g, goleiro);
+  if (sai && sai.t < t) return 0;
+  // Só um deles sobe na bola: o que chega nela primeiro.
+  let rival: Jogador3 | null = null;
+  let antes = t;
+  for (const o of g.doTime(deles)) {
+    if (o.goleiro || o.corpo.deitado) continue;
+    const q = queda(g, alcanceDaCabeca(o, 3));
+    if (!q) continue;
+    const chega = Math.max(q.t, o.corpo.tempoAte(q.p) - 0.1);
+    if (chega < antes) {
+      antes = chega;
+      rival = o;
+    }
+  }
+  return rival ? ganhaDoMarcador(j, rival) : 1;
 }
 
 /** O gesto que a bola e o corpo permitem, ou `null`. */
@@ -53,7 +129,8 @@ function gestoPossivel(g: Jogo3D, j: Jogador3): Omit<Efeito, "bola"> | null {
   let melhor: Omit<Efeito, "bola"> | null = null;
   let menor = Infinity;
   for (const gesto of ORDEM_DOS_GESTOS) {
-    const q = queda(g, GESTOS[gesto].altura, 2);
+    // Cedo demais ele ainda não sabe quem vai na bola.
+    const q = queda(g, GESTOS[gesto].altura, gesto === "bicicleta" ? 1.2 : 1.5);
     if (!q || q.t < 0.42 || dist(q.p, gol) > 15 || Math.abs(q.p.y) > 11) continue;
     const p = { x: q.p.x, y: q.p.y };
     let de: V2 = p;
@@ -62,8 +139,12 @@ function gestoPossivel(g: Jogo3D, j: Jogador3): Omit<Efeito, "bola"> | null {
       // Precisa chegar, parar e ficar de costas.
       if (q.t - c.tempoAte(p) < 0.45 + 0.1 * dist(c, p)) continue;
       custo = 0.5;
+    } else if (gesto === "peixinho") {
+      const salto = saltoDoPeixinho(g, j, p, q.t);
+      if (!salto) continue;
+      ({ de, custo } = salto);
     } else {
-      const { metros, tempo, angulos } = CORRIDA[gesto];
+      const { metros, tempo, angulos } = CORRIDA;
       const aoGol = rumoDe(gol.x - p.x, gol.y - p.y);
       custo = Infinity;
       for (const a of angulos) {
@@ -71,7 +152,7 @@ function gestoPossivel(g: Jogo3D, j: Jogador3): Omit<Efeito, "bola"> | null {
         const largada = { x: p.x - u.x * metros, y: p.y - u.y * metros };
         const sobra = q.t - tempo - c.tempoAte(largada);
         if (sobra < 0 || Math.abs(largada.x) > LINHA - 0.5) continue;
-        const x = 0.25 * dist(c, largada) + 0.2 * Math.abs(a) + (gesto === "peixinho" ? 0.1 : 0);
+        const x = 0.25 * dist(c, largada) + 0.2 * Math.abs(a);
         if (x < custo) {
           custo = x;
           de = largada;
@@ -107,8 +188,10 @@ export function prepararEfeito(g: Jogo3D, j: Jogador3, vaiNela: boolean): boolea
         ? 0
         : pede > 0
           ? limita((q + facil - 0.25) * 1.1, 0.05, 0.85)
-          : limita((q + facil - 0.5) * 0.75, 0, 0.4);
-    j.efeito = { ...plano, bola, gesto: g.rng.chance(quer) ? plano.gesto : null };
+          : limita((q + facil - 0.5) * 0.95, 0, 0.5);
+    // Não adianta armar o gesto se o zagueiro ou o goleiro tira a bola antes.
+    const sobra = quer > 0 ? chanceDeSobrar(g, j, plano.em - g.t) : 0;
+    j.efeito = { ...plano, bola, gesto: g.rng.chance(quer * sobra) ? plano.gesto : null };
     if (!j.efeito.gesto) return false;
   }
   const { gesto, em, ponto, de } = j.efeito;
@@ -120,7 +203,14 @@ export function prepararEfeito(g: Jogo3D, j: Jogador3, vaiNela: boolean): boolea
     const falta = dist(c, fora);
     c.irPara(fora, limita(0.12 + falta * 0.25, 0.15, 1));
     if (falta < 0.8) c.olhar = rumoDe(-Math.sign(gol.x), 0);
-  } else if (em - g.t > CORRIDA[gesto].tempo) {
+  } else if (gesto === "peixinho") {
+    // Chega embalado ao ponto do salto na hora de saltar.
+    const resta = Math.max(0.05, em - g.t - MERGULHO.tempo);
+    const u = doRumo(rumoDe(ponto.x - de.x, ponto.y - de.y));
+    const falta = (de.x - c.x) * u.x + (de.y - c.y) * u.y;
+    const v = Math.max(MERGULHO.embalo * 0.55, (falta / resta) * 1.12);
+    c.irPara({ x: ponto.x, y: ponto.y }, limita(v / c.fisico.maxima, 0.2, 1));
+  } else if (em - g.t > CORRIDA.tempo) {
     // Toma distância, de frente para onde vai correr.
     const falta = dist(c, de);
     c.irPara(de, limita(0.15 + falta * 0.2, 0.2, 1));

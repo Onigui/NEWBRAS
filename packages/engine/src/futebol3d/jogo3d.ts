@@ -21,7 +21,13 @@ import { Arbitro } from "./arbitro3d";
 import { cansar, comEsp, disfarceDe, nivel, reacaoDe, type NotasDoCorpo } from "./atributos3d";
 import { alturaEm, Bola, forcaDoPasse, LATERAL, LINHA, mirar, PASSO, RAIO } from "./bola";
 import { Cabeca } from "./cabeca3d";
-import { talentoParaEfeito, tentarEfeito, type Efeito } from "./efeito3d";
+import {
+  ehDeEfeito,
+  ganhaDoMarcador,
+  talentoParaEfeito,
+  tentarEfeito,
+  type Efeito,
+} from "./efeito3d";
 import { clipesDoTipo, type Clipe } from "./clipes";
 import type { Corpo } from "./corpo";
 import { type JeitoDeTocar } from "./corpo";
@@ -1161,8 +1167,13 @@ export class Jogo3D {
       j.prontoEm = this.t + 0.4;
       return;
     }
+    if (cabeca && this.passouPeloGesto(j)) {
+      // Ele subiu, a bola passou, e quem armou a bicicleta ou o voleio pega atrás dele.
+      j.prontoEm = this.t + 0.4;
+      return;
+    }
     if (cabeca) this.quemPerdeuNoAlto(j);
-    if (i?.tipo === "chute" && /bicycle|zidane|air_left|dive/.test(c.clipe.nome)) {
+    if (i?.tipo === "chute" && ehDeEfeito(c.clipe.nome)) {
       this.chutarComEfeito(j, i.alvo);
       return;
     }
@@ -1251,6 +1262,18 @@ export class Jogo3D {
       }
     }
     return m;
+  }
+
+  /** Alguém do outro time já está no meio de uma jogada de efeito nesta bola, e ganha dele. */
+  private passouPeloGesto(j: Jogador3): boolean {
+    const o = this.jogadores.find(
+      (q) =>
+        q.time !== j.time &&
+        q.corpo.faltaParaTocar > 0 &&
+        ehDeEfeito(q.corpo.clipe.nome) &&
+        dist(q.corpo, j.corpo) < 4,
+    );
+    return !!o && this.rng.chance(ganhaDoMarcador(o, j));
   }
 
   /** Ganhou no alto: registra quem subiu com ele e ficou sem a bola. */
