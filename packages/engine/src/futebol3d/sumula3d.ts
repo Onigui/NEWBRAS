@@ -14,6 +14,7 @@ import {
   type Periodo,
 } from "../partida/tipos";
 import { LINHA, TRAVE } from "./bola";
+import { gestoDoChute, type Gesto } from "./efeito3d";
 import type { EventoDoJogo, Jogador3, Jogo3D, Lado } from "./jogo3d";
 import { dist, limita } from "./vetor";
 
@@ -122,6 +123,7 @@ interface ChuteNoAr {
   /** Quem deu o passe para ele chutar. */
   passou: Jogador3 | null;
   naTrave: boolean;
+  gesto: Gesto | undefined;
 }
 interface PasseNoAr {
   de: Jogador3;
@@ -232,6 +234,7 @@ export class Sumula {
       valor: c.xg,
       destino: this.onde(p.x, p.y),
       ...(c.tipo === "penalti" ? { penalti: true } : {}),
+      ...(c.gesto ? { gesto: c.gesto } : {}),
     };
     if (como === "gol" || como === "defesa") f.chutesNoGol++;
     if (como === "defesa" && quem) {
@@ -308,7 +311,17 @@ export class Sumula {
     this.de(j).chutes++;
     if (passou) this.de(passou).passesDecisivos++;
     this.times[j.time].xg += xg;
-    this.chute = { de: j, em: g.t, tipo, xg, x: e.x, y: e.y, passou, naTrave: false };
+    this.chute = {
+      de: j,
+      em: g.t,
+      tipo,
+      xg,
+      x: e.x,
+      y: e.y,
+      passou,
+      naTrave: false,
+      gesto: gestoDoChute(g.eventos, e),
+    };
   }
 
   /** Chamado a cada lance do jogo, na hora. */
@@ -521,6 +534,7 @@ export class Sumula {
               x: antes.x,
               y: antes.y!,
               ...(antes.valor !== undefined ? { valor: antes.valor } : {}),
+              ...(antes.gesto ? { gesto: antes.gesto } : {}),
             }
           : this.onde(g.bola.p.x, g.bola.p.y)),
         destino: this.onde(g.bola.p.x, g.bola.p.y),

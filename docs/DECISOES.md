@@ -4618,6 +4618,27 @@ A disputa já existia no motor; faltava a cena. A câmera está em `disputa3d.ts
 - **Rosto de perto não entrou:** os bonecos não têm feições, e de perto isso aparece. Fica para o editor de aparência decidir.
 - **Próximo na ordem:** jogadas acrobáticas.
 
+### Jogadas acrobáticas em 3D (28/12/2026)
+
+Bicicleta, voleio e peixinho já estavam no motor com corpo, mas no jogo de verdade quase nunca davam em nada: em 35 tentativas medidas, um defensor ou o goleiro tirou a bola antes do contato em quase todas.
+
+- **Ler se a bola vai sobrar:** antes de armar o gesto, ele olha quem sobe com ele e se o goleiro decidiu sair. Só pensa nisso com a bola já perto, e não no começo do voo.
+- **Duelo com o marcador:** se o zagueiro sobe junto, conta o talento de quem arrisca (voleio, agilidade, impulsão e frieza) contra a cabeça, a impulsão e o desarme de quem marca.
+- **Peixinho refeito:** ele chegava perto demais para mergulhar e nunca saía. Agora a corrida é calculada pelo próprio mergulho.
+- **Replay próprio:** câmera baixa, de perto e de lado, quase parada no contato; depois ela vai com a bola.
+- **Placa:** "Gol de bicicleta", "Gol de voleio" e "Gol de peixinho".
+- **Erro corrigido, gol sem placa:** quando o goleiro ainda tocava na bola antes de ela entrar, a placa do gol não aparecia. Valia para qualquer gol.
+
+| Times        | Ordem do técnico | Jogos | Tentativas | Contatos | Gols |
+| ------------ | ---------------- | ----- | ---------- | -------- | ---- |
+| 78 contra 78 | normal           | 50    | 4          | 2        | 1    |
+| 95 contra 65 | normal           | 30    | 21         | 11       | 3    |
+| 95 contra 65 | à vontade        | 30    | 52         | 36       | 6    |
+
+A última linha foi medida um pouco antes do ajuste final do peixinho. Continua raro em time comum, como combinado, e o craque se destaca.
+
+- **Próximo na ordem:** nome do jogador com a bola.
+
 ### Plantel, formação e menus com o 3D (pedido do dono, 26/12/2026, para conversar depois)
 
 - **O jogo inteiro reflete a partida em 3D:** plantel, formação e menus mudam de visual, agora que os jogadores existem em 3D.

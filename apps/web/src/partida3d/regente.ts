@@ -2,7 +2,7 @@
  * Quem rege a partida em tela cheia: anda com o jogo no tempo dele, pausa, pula o resto, guarda as
  * placas e avisa a tela só quando algo que ela mostra mudou. O jogo só tem uma velocidade, a de verdade.
  */
-import type { LadoCampo, LetraDoPlano, OpcoesPartida } from "@newbras/engine";
+import type { Evento, LadoCampo, LetraDoPlano, OpcoesPartida } from "@newbras/engine";
 import { Partida3D, type Jogador3 } from "@newbras/engine/futebol3d";
 import type { Aparencia } from "./jogador3d";
 import type { Cena3D } from "./cena3d";
@@ -44,6 +44,7 @@ export class Regente {
   comABola: Jogador3 | null = null;
 
   private lidos = 0;
+  private ultimoLido: Evento | null = null;
   private n = 0;
   private relogio = 0;
   private fimEm = 0;
@@ -170,6 +171,7 @@ export class Regente {
       const ate = performance.now() + FATIA;
       while (!this.partida.terminada && performance.now() < ate) jogo.umPasso();
       this.lidos = this.partida.eventos.length;
+      this.ultimoLido = this.partida.eventos.at(-1) ?? null;
       if (this.partida.terminada) {
         this.pulando = false;
         this.momento = "fim";
@@ -255,8 +257,11 @@ export class Regente {
   private lerLances() {
     const { eventos } = this.partida;
     this.placas = this.placas.filter((p) => p.dura > this.relogio);
+    // A defesa que virou gol troca de lugar na lista, sem ela crescer: lê de novo o último.
+    if (this.lidos && this.ultimoLido && eventos[this.lidos - 1] !== this.ultimoLido) this.lidos--;
     for (; this.lidos < eventos.length; this.lidos++) {
       const e = eventos[this.lidos]!;
+      this.ultimoLido = e;
       const p = placaDoLance(e, (id) => (id ? (this.nomes.get(id) ?? "") : ""), {
         casa: this.opcoes.casa.nome,
         fora: this.opcoes.fora.nome,

@@ -113,6 +113,10 @@ const limita = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
 /** Quanto o replay desacelera: quase parado no contato, mais solto no resto. */
 export function andamento(r: Repeticao, t: number, fim: number): number {
+  if (r.efeito) {
+    const d = t - r.efeito.em;
+    return d > -0.55 && d < 0.18 ? 0.22 : d < 0 ? 0.65 : 0.8;
+  }
   if (r.tipo === "falta") return Math.abs(t - (r.de + 1.5)) < 0.35 ? 0.3 : 0.65;
   if (r.tipo === "gol") return fim - t < 1 ? 0.45 : 0.7;
   return 0.55;
@@ -137,6 +141,23 @@ export function tomadaDoReplay(
   }
   if (r.tipo === "impedimento")
     return { chave: "replay", olho: [p.x, -LATERAL - 2, 13], alvo: [p.x, p.y * 0.4 + 4, 0] };
+  // Bicicleta, voleio e peixinho: de perto e de lado, em quem faz; depois do contato, a bola indo.
+  if (r.efeito) {
+    const { ponto } = r.efeito;
+    const s = Math.sign(ponto.x) || 1;
+    const lado = ponto.y > 0 ? -1 : 1;
+    const dele = corpos[r.efeito.quem];
+    const foi = Math.hypot(bola.x - ponto.x, bola.y - ponto.y) > 1.6 && bola.x * s > ponto.x * s;
+    const olho: [number, number, number] = [ponto.x - s * 2.6, ponto.y + lado * 7.4, 1.25];
+    return {
+      chave: "replay",
+      olho,
+      alvo:
+        foi || !dele
+          ? [bola.x, bola.y, limita(bola.z, 0.8, 2.4)]
+          : [dele.x + (ponto.x - dele.x) * 0.35, dele.y + (ponto.y - dele.y) * 0.35, 1.35],
+    };
+  }
   // Chute e gol: da lateral da pequena área, acompanhando a bola.
   const s = Math.sign(r.tipo === "gol" ? r.ponto.x : bola.x) || 1;
   const lado = r.tipo === "gol" ? -1 : -Math.sign(r.ponto.y || 1);

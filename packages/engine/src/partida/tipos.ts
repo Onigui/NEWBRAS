@@ -241,6 +241,8 @@ export interface Evento {
   especialidade?: { jogador: string; nome: Especialidade; nivel: number };
   /** O chute foi de pênalti (o mini-campo mostra o goleiro se jogando). */
   penalti?: boolean;
+  /** O chute ou o gol saiu de uma jogada de efeito (motor com corpo). */
+  gesto?: "bicicleta" | "voleio" | "peixinho";
   /** Falta com a lei da vantagem: quem sofreu segue de pé com a bola (a tela não o derruba). */
   vantagem?: boolean;
   /** Onde a bola terminou (chutes e gols): no gol, na trave, fora ou nas mãos do goleiro. */
