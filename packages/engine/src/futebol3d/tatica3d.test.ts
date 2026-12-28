@@ -56,7 +56,7 @@ function jeito(tatica: Tatica, sementes: number, segundos = 170) {
     cerco: soma.cerco / soma.defesa,
   };
 }
-const estilo = (e: EstiloPronto) => jeito(taticaDoEstilo(e), 4);
+const estilo = (e: EstiloPronto) => jeito(taticaDoEstilo(e), 9);
 
 /** Um escanteio do time da casa, com todo mundo no lugar, na hora do apito. */
 function escanteio(ataque: Partial<BolaParada>, defesa: Partial<BolaParada> = {}) {
@@ -97,7 +97,7 @@ describe("partida com corpo: a tática manda nos corpos", () => {
     expect(pressao.altura).toBeGreaterThan(retranca.altura + 7);
     expect(pressao.cerco).toBeGreaterThan(retranca.cerco * 1.15);
     expect(retranca.largura).toBeLessThan(pressao.largura - 3);
-  }, 240000);
+  }, 420_000);
 
   it("o técnico muda a tática com a bola rolando e o time obedece", () => {
     const g = novo("muda");

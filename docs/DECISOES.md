@@ -4580,6 +4580,18 @@ O dono pediu a etapa 3 e definiu a regra que passa a valer para todo o motor: **
 - **Comparar com PES e FIFA em vídeo:** pedido; fica para quando o dono estiver em casa e liberar o navegador. Por enquanto, a comparação é pelas notas oficiais da EA e da Konami.
 - **Marcação dentro da área:** com a bola no fundo, 57% dos atacantes em posição legal ficavam a mais de 2,5 m do marcador; agora são 33%. O marcador guardava distância até dentro da área, e o escolhido vinha correndo do meio-campo com outro parado ao lado do atacante. Agora marca de perto, e pega o homem quem chega antes, pelo lado do gol. Em 80 partidas do motor contra ele mesmo, a diferença em gols ficou dentro do erro: a zaga parece mais atenta, mas ainda não cede menos perigo.
 
+### Árbitro e assistentes em campo (28/12/2026)
+
+Item seguinte na ordem combinada da partida em 3D.
+
+- **O juiz** corre na diagonal, a uns 13 m da bola, sai do caminho dela e dos jogadores. Na falta e no lateral, aponta para onde vai a cobrança; no tiro livre indireto, levanta o braço.
+- **O cartão** (`trio3d.ts`): ele vai até quem fez a falta e mostra, com a câmera nele. O corte da cena espera 1,1 s a mais quando há cartão. O movimento é da biblioteca de domínio público que já usamos.
+- **Os assistentes** ficam na lateral, cada um cuidando de meio campo, na altura do penúltimo defensor ou da bola. A bandeira sobe no impedimento, com a câmera nele, e aponta no lateral, no tiro de meta e no escanteio.
+- **A camisa** é a mais longe das cores dos dois times e dos goleiros.
+- **É só para ver:** quem decide continua sendo o motor. Um teste confere que, com o trio ou sem ele, o jogo é o mesmo.
+- **No replay o trio não aparece:** só o lance é gravado.
+- **Próximo na ordem:** cenas de entrada, intervalo e fim.
+
 ### Plantel, formação e menus com o 3D (pedido do dono, 26/12/2026, para conversar depois)
 
 - **O jogo inteiro reflete a partida em 3D:** plantel, formação e menus mudam de visual, agora que os jogadores existem em 3D.

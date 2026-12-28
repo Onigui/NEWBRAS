@@ -135,7 +135,7 @@ function pano(u: Uniforme, numero: number): THREE.CanvasTexture {
     x.fillRect(L / 2 - 56, A * 0.2, 112, A * 0.5);
   }
   x.fillStyle = u.numero;
-  x.fillText(String(numero), L / 2, A * 0.46);
+  if (numero) x.fillText(String(numero), L / 2, A * 0.46);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = THREE.RepeatWrapping;
@@ -301,6 +301,11 @@ export class Jogador3D {
       const q = 3 + j * 4;
       this.ossos[j]!.quaternion.set(pose[q]!, pose[q + 1]!, pose[q + 2]!, pose[q + 3]!);
     }
+  }
+
+  /** Põe uma coisa na mão direita. */
+  segurar(coisa: THREE.Object3D) {
+    this.ossos[6]!.add(coisa);
   }
 
   descartar() {

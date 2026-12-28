@@ -3,7 +3,7 @@
  * jogador (sempre igual para o mesmo id): pele, cabelo, barba, corpo, altura e chuteira.
  */
 import type { JogadorPartida } from "@newbras/engine";
-import type { Aparencia, Corte } from "./jogador3d";
+import type { Aparencia, Corte, Uniforme } from "./jogador3d";
 
 /** Um número de 0 a 1 que depende só do id e do assunto. */
 function sorte(id: string, assunto: number): number {
@@ -101,5 +101,25 @@ export function aparenciaDe(j: JogadorPartida | undefined, id: string): Aparenci
         ? { barba: "curta" as const }
         : {}),
     ...(corte === "comprido" && sorte(id, 8) < 0.6 ? { faixa: true } : {}),
+  };
+}
+
+const CORES_DO_TRIO = ["#17191d", "#f2d21b", "#d6336c", "#35b7c9"];
+const canais = (cor: string) => [1, 3, 5].map((k) => parseInt(cor.slice(k, k + 2), 16));
+const longe = (a: string, b: string) => Math.hypot(...canais(a).map((v, k) => v - canais(b)[k]!));
+
+/** A roupa do trio de arbitragem: a camisa mais longe das dos dois times e dos goleiros. */
+export function uniformeDoTrio(times: readonly Uniforme[]): Uniforme {
+  // Na camisa com desenho, o detalhe também confunde.
+  const usadas = times.flatMap((u) => (u.estilo === "lisa" ? [u.camisa] : [u.camisa, u.detalhe]));
+  const folga = (cor: string) => Math.min(...usadas.map((u) => longe(cor, u)));
+  const camisa = CORES_DO_TRIO.reduce((a, b) => (folga(b) > folga(a) ? b : a));
+  return {
+    camisa,
+    detalhe: "#17191d",
+    calcao: "#17191d",
+    meias: "#17191d",
+    numero: camisa,
+    estilo: "lisa",
   };
 }

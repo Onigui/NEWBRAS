@@ -24,6 +24,8 @@ export interface Parada {
    * mostra o que houve: a bola saindo, quem caiu.
    */
   arrumada: boolean;
+  /** O juiz está dando um cartão: o corte espera ele mostrar. */
+  comCartao: boolean;
   /** Quando ele apitou (null: ainda espera a distância e a área armada). */
   apito: number | null;
   barreira: number[];
@@ -74,6 +76,8 @@ const DEIXA_VER: Readonly<Record<TipoDeParada, number>> = {
   penalti: 2.2,
   "bola-ao-chao": 2,
 };
+/** Quanto o corte ainda espera para o juiz chegar e mostrar o cartão (s). */
+const DO_CARTAO = 1.1;
 /** Quanto a cena da cobrança fica armada antes do apito (s). */
 const ARMADA: Readonly<Record<TipoDeParada, number>> = {
   saida: 1.4,
@@ -447,6 +451,7 @@ export class Arbitro {
 
   parar(tipo: TipoDeParada, time: Lado, ponto: V2) {
     const g = this.jogo;
+    const comCartao = this.cartoes.length > 0;
     this.aplicarCartoes();
     this.vantagem = null;
     this.fase = "parada";
@@ -470,6 +475,7 @@ export class Arbitro {
       cobrador: -1,
       desde: g.t,
       arrumada: false,
+      comCartao,
       apito: null,
       barreira: [],
       naArea: new Map(),
@@ -894,7 +900,7 @@ export class Arbitro {
     const j = g.jogadores[p.cobrador]!;
     const c = j.corpo;
     if (!p.arrumada) {
-      if (passou >= DEIXA_VER[p.tipo]) this.arrumar();
+      if (passou >= DEIXA_VER[p.tipo] + (p.comCartao ? DO_CARTAO : 0)) this.arrumar();
       return;
     }
     // (Um passo a mais ou a menos não atrasa a cobrança; quem se enrolou no lugar cobra de onde está.)

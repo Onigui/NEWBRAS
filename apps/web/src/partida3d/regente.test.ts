@@ -28,6 +28,7 @@ function palco() {
       p.corpos = q.corpos.length;
     },
     escalar: (l: unknown[]) => (p.escalados = l.length),
+    escalarTrio: () => undefined,
   };
   return { p, cena: cena as unknown as Cena3D };
 }
