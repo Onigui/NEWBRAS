@@ -196,4 +196,26 @@ describe("partida com corpo: o time joga junto", () => {
     // Era 57%.
     expect(soltos / vistos).toBeLessThan(0.47);
   }, 120_000);
+
+  it("toda falta tem contato: a perna que acerta, ou o corpo encostado", () => {
+    let faltas = 0;
+    for (const semente of ["falta-a", "falta-b", "falta-c"]) {
+      const g = novo(semente);
+      while (!g.arbitro.acabou && g.t < 700) {
+        const de = g.eventos.length;
+        g.umPasso();
+        for (const e of g.eventos.slice(de)) {
+          if (e.tipo !== "falta") continue;
+          faltas++;
+          const fez = g.jogadores[e.jogador]!.corpo;
+          const sofreu = g.jogadores[e.outro!]!.corpo;
+          const d = Math.hypot(fez.x - sofreu.x, fez.y - sofreu.y);
+          const naPerna = fez.clipe.tipo === "bote" || fez.clipe.tipo === "carrinho";
+          // Antes, 3 em cada 10 eram marcadas com o outro a até 2,2 m, só andando.
+          expect(d).toBeLessThan(naPerna ? 1.6 : 0.7);
+        }
+      }
+    }
+    expect(faltas).toBeGreaterThan(8);
+  }, 120_000);
 });

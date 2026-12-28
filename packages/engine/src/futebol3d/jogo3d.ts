@@ -111,6 +111,10 @@ export interface Jogador3 {
   caidoAte: number;
   /** Quando ele fez (ou sofreu) a última falta. */
   faltouEm: number;
+  /** Batido no drible, vai na perna de quem passou (e só é falta se a perna dele acertar). */
+  calca: { quem: number; ate: number } | null;
+  /** O último encontrão: cada um só vale uma vez. */
+  trombouEm: number;
   amarelos: number;
   expulso: boolean;
   /** Está machucado e segue no sacrifício (até trocarem). */
@@ -414,6 +418,7 @@ export class Jogo3D {
     for (const j of this.jogadores) {
       if (j.fora) continue;
       j.corpo.comBola = this.naMao === j.i;
+      if (j.calca) this.tentarCalcar(j);
       const tocou = j.corpo.andar();
       if (tocou) this.resolverToque(j);
       if (j.corpo.acao) this.verContato(j);
@@ -965,22 +970,46 @@ export class Jogo3D {
     const v = deles.corpo;
     const q = this.q(j.time, v);
     if (q.x < -26 || q.x > 28 || dist(j.corpo, v) > 2.6) return false;
-    // Vai na perna de apoio, não na bola.
-    const pe = v.junta(PE_DIREITO);
-    const perna = {
-      v: { x: v.vx, y: v.vy, z: 0 },
-      prever: (t: number) => ({ x: pe.x + v.vx * t, y: pe.y + v.vy * t, z: 0.15 }),
-    };
-    const jeito = j.corpo.jeitoDeTocar(perna, {
-      tipos: ["bote", "carrinho"],
-      alcance: 0.8,
-      ritmos: [1, 1.2, 1.35],
-      esticado: true,
-    });
-    if (!jeito) return false;
+    if (!this.irNaPerna(j, deles)) return false;
     plano.podeFaltaTatica = this.t + 70;
-    j.corpo.executar(jeito);
     return true;
+  }
+
+  /** Estica a perna (ou se joga) na perna do outro, e não na bola. */
+  private irNaPerna(j: Jogador3, deles: Jogador3): boolean {
+    const v = deles.corpo;
+    for (const junta of [PE_DIREITO, PE_ESQUERDO]) {
+      const pe = v.junta(junta);
+      const jeito = j.corpo.jeitoDeTocar(
+        {
+          v: { x: v.vx, y: v.vy, z: 0 },
+          prever: (t: number) => ({ x: pe.x + v.vx * t, y: pe.y + v.vy * t, z: 0.15 }),
+        },
+        {
+          tipos: ["bote", "carrinho"],
+          alcance: 0.8,
+          ritmos: [1, 1.2, 1.35],
+          esticado: true,
+          filtro: (q) => q.toque!.z < 0.5,
+        },
+      );
+      if (!jeito) continue;
+      j.corpo.executar(jeito);
+      return true;
+    }
+    return false;
+  }
+
+  /** Quem foi batido no drible e quis parar o lance tenta enquanto o outro está ao alcance da perna. */
+  private tentarCalcar(j: Jogador3) {
+    const { calca } = j;
+    if (!calca || !j.corpo.livre) return;
+    const deles = this.jogadores[calca.quem]!;
+    if (this.t > calca.ate || deles.corpo.deitado || this.ultimo !== deles.i) {
+      j.calca = null;
+      return;
+    }
+    if (dist(j.corpo, deles.corpo) < 2.4 && this.irNaPerna(j, deles)) j.calca = null;
   }
 
   // ---------- com as mãos
@@ -1097,7 +1126,7 @@ export class Jogo3D {
           (this.naAreaDe(j.time, antes.corpo) ? 0.25 : 1) *
           (j.amarelos ? 0.6 : 1) *
           (this.times[j.time].grito?.faltas ?? 1);
-        if (this.t - j.faltouEm > 1 && r.chance(derruba)) this.derrubarNoDrible(j, antes);
+        if (r.chance(derruba)) j.calca = { quem: antes.i, ate: this.t + 0.9 };
         return;
       }
     }
@@ -1310,8 +1339,7 @@ export class Jogo3D {
         (this.naAreaDe(rival.time, j.corpo) ? 0.2 : 1) *
         (rival.amarelos ? 0.5 : 1) *
         (this.times[rival.time].grito?.faltas ?? 1);
-      if (d < 2.2 && this.t - rival.faltouEm > 1 && this.rng.chance(segura))
-        this.derrubarNoDrible(rival, j);
+      if (this.rng.chance(segura)) rival.calca = { quem: j.i, ate: this.t + 0.8 };
     } else {
       j.prontoEm = Math.max(j.prontoEm, this.t + 0.16);
       this.sumula.dribleErrado(j);
@@ -1516,16 +1544,6 @@ export class Jogo3D {
     }
   }
 
-  /** O marcador batido no drible para o lance com falta. */
-  private derrubarNoDrible(de: Jogador3, em: Jogador3) {
-    de.faltouEm = this.t;
-    const u = { x: em.corpo.x - de.corpo.x, y: em.corpo.y - de.corpo.y };
-    this.derrubar(em, u, 2);
-    const corre = rumoDe(em.corpo.vx, em.corpo.vy);
-    const porTras = em.corpo.velocidade > 1.5 && Math.abs(volta(rumoDe(u.x, u.y) - corre)) < 0.9;
-    this.arbitro.falta(de, em, { carrinho: false, porTras });
-  }
-
   derrubar(j: Jogador3, de: V2, forca: 1 | 2 | 3) {
     const c = j.corpo;
     const v = c.velocidade;
@@ -1583,11 +1601,12 @@ export class Jogo3D {
           p.livre &&
           q.livre &&
           this.arbitro.fase === "jogo" &&
+          this.primeiroEncontrao(js[a]!, js[b]!) &&
           // Os dois subindo na mesma bola: ombro com ombro é do jogo, e quase ninguém cai.
           this.rng.chance(
             this.disputa?.quem.includes(js[a]!.i) || this.disputa?.quem.includes(js[b]!.i)
-              ? 0.03
-              : 0.2,
+              ? 0.06
+              : 0.4,
           )
         ) {
           const aCai = fa + this.rng.float(-0.35, 0.35) < fb;
@@ -1608,6 +1627,13 @@ export class Jogo3D {
         }
       }
     }
+  }
+
+  /** O mesmo encontrão dura vários passos, mas só conta uma vez. */
+  private primeiroEncontrao(a: Jogador3, b: Jogador3): boolean {
+    const novo = this.t - Math.max(a.trombouEm, b.trombouEm) > 0.5;
+    a.trombouEm = b.trombouEm = this.t;
+    return novo;
   }
 
   // ---------- a mão do goleiro
