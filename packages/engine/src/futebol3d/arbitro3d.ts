@@ -63,7 +63,17 @@ export interface DisputaDePenaltis {
   batedor: number;
   /** Quando a cobrança se resolveu (null: ainda não). */
   resolvida: number | null;
+  /** A primeira, ou uma que pode acabar com a disputa: a tela mostra os times abraçados antes dela. */
+  suspense: boolean;
+  /** Já tem dono: a cobrança que se resolveu foi a última. */
+  acabou: boolean;
 }
+/** Na disputa, quanto a cobrança fica armada (s): dá tempo de ver o rosto de quem bate e os times. */
+const ARMADA_NA_DISPUTA = 3.6;
+const DO_SUSPENSE = 2;
+/** Quanto a reação dura antes da próxima (s): o gol comum, e o pênalti perdido ou de suspense. */
+const REACAO = 2.6;
+const REACAO_LONGA = 3.8;
 const RAIO_LIVRE = 9.15;
 /** Quanto o lance ainda corre depois do apito, para a pessoa ver o que houve (s). */
 const DEIXA_VER: Readonly<Record<TipoDeParada, number>> = {
@@ -366,6 +376,8 @@ export class Arbitro {
       comeca: g.rng.chance(0.5) ? 1 : 0,
       batedor: -1,
       resolvida: null,
+      suspense: true,
+      acabou: false,
     };
     g.evento("disputa-de-penaltis", -1);
     this.proximaCobranca();
@@ -377,6 +389,7 @@ export class Arbitro {
     const n = d.cobrancas[0].length + d.cobrancas[1].length;
     const time = n % 2 ? outro(d.comeca) : d.comeca;
     d.resolvida = null;
+    d.suspense = n === 0 || this.podeAcabar(time);
     this.penalti = null;
     this.repetir = null;
     g.ataca = time === 0 ? [1, -1] : [-1, 1];
@@ -396,20 +409,36 @@ export class Arbitro {
     return fez(a) > fez(b) + falta(b) || fez(b) > fez(a) + falta(a);
   }
 
+  /** O gol ou o erro desta cobrança acaba com a disputa? */
+  private podeAcabar(time: Lado): boolean {
+    const l = this.disputa!.cobrancas[time];
+    return [true, false].some((entra) => {
+      l.push(entra);
+      const acaba = this.acabouADisputa();
+      l.pop();
+      return acaba;
+    });
+  }
+
   private andarDisputa() {
     const g = this.jogo;
     const d = this.disputa!;
     if (this.fase === "parada") return this.andarParada();
     if (d.resolvida !== null) {
-      if (g.t - d.resolvida < 2.4) return;
-      if (!this.acabouADisputa()) return this.proximaCobranca();
+      const fez = d.cobrancas[g.jogadores[d.batedor]!.time].at(-1);
+      if (g.t - d.resolvida < (fez && !d.suspense ? REACAO : REACAO_LONGA)) return;
+      if (!d.acabou) return this.proximaCobranca();
       this.fase = "fim";
       this.faseEm = g.t;
       g.evento("fim", -1);
       return;
     }
-    const parou = Math.hypot(g.bola.v.x, g.bola.v.y) < 0.6;
-    if (g.naMao >= 0 || g.t - this.faseEm > 4 || (parou && g.t - this.faseEm > 0.6))
+    // A cobrança acaba quando a bola para, fica com o goleiro ou se afasta do gol (espalmada, trave).
+    const { p, v } = g.bola;
+    const parou = Math.hypot(v.x, v.y) < 0.6;
+    const voltou = (v.x < 0.3 && p.x < LINHA - 0.9) || Math.abs(p.y) > TRAVE + 0.7;
+    const bateu = g.t - this.faseEm;
+    if (g.naMao >= 0 || bateu > 4 || (bateu > 0.3 && voltou) || (bateu > 0.6 && parou))
       this.resolverCobranca(false);
   }
 
@@ -420,6 +449,7 @@ export class Arbitro {
     const j = g.jogadores[d.batedor]!;
     d.resolvida = g.t;
     d.cobrancas[j.time].push(entrou);
+    d.acabou = this.acabouADisputa();
     d.bateram[j.time].add(j.i);
     // Todos já bateram: a fila recomeça.
     if (d.bateram[j.time].size >= g.doTime(j.time).length) d.bateram[j.time].clear();
@@ -837,9 +867,9 @@ export class Arbitro {
       if (j.goleiro) return { x: LINHA - 17.5, y: -24 };
       const k = g
         .doTime(j.time)
-        .filter((o) => !o.goleiro)
+        .filter((o) => !o.goleiro && o.i !== p.cobrador)
         .indexOf(j);
-      return { x: 0.4, y: (j.time ? 1 : -1) * (2.2 + k * 0.95) };
+      return { x: 0.4, y: (j.time ? 1 : -1) * (2.2 + k * 0.78) };
     }
     if (p.tipo === "saida") {
       const v = j.vaga;
@@ -913,7 +943,11 @@ export class Arbitro {
       // Terminou o tempo com o jogo parado: só o pênalti ainda é cobrado.
       if (p.tipo !== "penalti" && this.acrescimo && this.relogio >= this.duracao + this.acrescimo)
         return this.encerrar();
-      if (!chegou || passou < ARMADA[p.tipo]) return;
+      const { disputa } = this;
+      const armada = disputa
+        ? ARMADA_NA_DISPUTA + (disputa.suspense ? DO_SUSPENSE : 0)
+        : ARMADA[p.tipo];
+      if (!chegou || passou < armada) return;
       // Todo mundo já está no lugar; se alguém escapou, ele espera um pouco.
       if (passou < 5 && g.jogadores.some((o) => this.irregular(o) || this.irregular(o, 0.3)))
         return;
@@ -1026,11 +1060,30 @@ export class Arbitro {
     return { x: s * (LINHA - 1), y: c.y };
   }
 
+  /** Na disputa ninguém corre para a bandeirinha: quem espera vibra ou lamenta ali mesmo. */
+  private reagir(j: Jogador3, passou: number) {
+    const c = j.corpo;
+    const bem = j.time === this.timeDoGol;
+    const noLance = j.i === this.disputa!.batedor || (j.goleiro && !this.assiste(j));
+    // Quem bateu volta uns passos na direção do meio do campo, já festejando.
+    if (noLance && bem && !j.goleiro && passou < 0.95) {
+      c.irPara({ x: c.x - 8, y: c.y }, 0.62);
+      return;
+    }
+    if (passou < (noLance ? 0.35 : 0.1 + (j.i % 5) * 0.12)) return c.parar();
+    const clipe = clipesDoTipo("comemoracao").find((q) =>
+      (bem ? /happy_normal/ : /sad/).test(q.nome),
+    )!;
+    if (bem || passou < 1.6) c.agir(clipe, noLance ? rumoDe(-1, 0) : rumoDe(1, 0));
+    else c.parar();
+  }
+
   private festejar(j: Jogador3) {
     const g = this.jogo;
     const c = j.corpo;
     const passou = g.t - this.faseEm;
     const autor = g.jogadores[this.autorDoGol];
+    if (this.disputa && !this.disputa.acabou) return this.reagir(j, passou);
     if (Math.abs(c.x) > LINHA - 0.6 && !j.goleiro) {
       c.irPara(this.contornar(j, { x: Math.sign(c.x) * (LINHA - 4), y: c.y }), 0.7);
       return;
@@ -1041,9 +1094,23 @@ export class Arbitro {
       else c.parar(g.bola.p);
       return;
     }
-    const canto = { x: g.ataca[this.timeDoGol] * (LINHA - 7), y: Math.sign(c.y || 1) * 30 };
+    // Quem decide nos pênaltis corre para os companheiros, que vêm do meio do campo.
+    const canto = this.disputa
+      ? { x: 15, y: (j.time ? 1 : -1) * 6 }
+      : { x: g.ataca[this.timeDoGol] * (LINHA - 7), y: Math.sign(c.y || 1) * 30 };
     if (j === autor) {
-      if (passou > 0.35 && passou < 2.2 && c.velocidade > 4.5 && Math.abs(c.x) < LINHA - 3) {
+      // Já chegou nos companheiros: festeja com eles.
+      if (this.disputa && dist(c, canto) < 2.5) {
+        c.agir(clipesDoTipo("comemoracao").find((q) => /happy_normal/.test(q.nome))!);
+        return;
+      }
+      if (
+        !this.disputa &&
+        passou > 0.35 &&
+        passou < 2.2 &&
+        c.velocidade > 4.5 &&
+        Math.abs(c.x) < LINHA - 3
+      ) {
         c.agir(
           clipesDoTipo("comemoracao").find((q) => /extreme/.test(q.nome))!,
           rumoDe(c.vx, c.vy),
@@ -1053,15 +1120,19 @@ export class Arbitro {
       c.irPara(canto, 0.95);
       return;
     }
-    if (j.goleiro) {
+    if (j.goleiro && !(this.disputa && j !== autor)) {
       if (passou > 0.4)
         c.agir(clipesDoTipo("comemoracao").find((q) => /happy_normal/.test(q.nome))!);
       return;
     }
     const a = autor && autor.time === j.time ? autor.corpo : g.bola.p;
-    if (dist(c, a) < 3 || passou > 3)
+    if (dist(c, a) < 3 || (passou > 3 && !this.disputa))
       c.agir(clipesDoTipo("comemoracao").find((q) => /happy_normal/.test(q.nome))!);
-    else c.irPara({ x: limita(a.x, -LINHA + 2, LINHA - 2), y: a.y }, dist(c, a) > 30 ? 0.6 : 0.9);
+    else
+      c.irPara(
+        { x: limita(a.x, -LINHA + 2, LINHA - 2), y: a.y },
+        dist(c, a) > 30 && !this.disputa ? 0.6 : 0.9,
+      );
   }
 
   // ---------- o que ele vê com a bola rolando

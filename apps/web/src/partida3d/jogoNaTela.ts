@@ -12,6 +12,7 @@ import {
   type Repeticao,
 } from "@newbras/engine/futebol3d";
 import type { CenaPronta, CorpoNaTela, Tomada } from "./cena3d";
+import { abracar, tomadaDaDisputa } from "./disputa3d";
 import { CameraDoEscanteio } from "./escanteio3d";
 import { andamento, Gravador, tomadaDaCobranca, tomadaDoReplay } from "./replay3d";
 
@@ -202,6 +203,7 @@ export class JogoNaTela {
         t.rumo = a.rumo + (c.rumo - a.rumo) * k;
       }
     });
+    abracar(g, this.corpos);
     this.porTrio(corta, f);
     const p = g.bola.p;
     const b = this.bolaAntes;
@@ -260,6 +262,12 @@ export class JogoNaTela {
   /** A câmera da cobrança; no pênalti e na falta direta ela ainda segura o chute por um instante. */
   private tomada(): Tomada | null {
     const g = this.jogo;
+    if (g.arbitro.disputa) {
+      // Se a tela apaga logo depois, continua no que estava mostrando.
+      const t = tomadaDaDisputa(g);
+      this.ultimaTomada = t && { t, ate: 0 };
+      return t;
+    }
     const canto = this.escanteio.tomada(g);
     if (canto) {
       this.ultimaTomada = { t: canto, ate: 0 };

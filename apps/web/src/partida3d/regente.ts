@@ -96,8 +96,10 @@ export class Regente {
   private clareia = 0;
 
   private abrirCena(tipo: TipoDeCena3D) {
-    const { jogo, placar } = this.partida;
-    const vencedor = placar[0] === placar[1] ? null : placar[0] > placar[1] ? 0 : 1;
+    const { jogo, placar, penaltis } = this.partida;
+    // Empatou no campo e decidiu nos pênaltis: a festa é de quem ganhou a disputa.
+    const [a, b] = penaltis ?? placar;
+    const vencedor = a === b ? null : a > b ? 0 : 1;
     this.cena = new CenaDeCampo(tipo, jogo, this.tela.lugarDoTrio(), vencedor);
   }
   pularCena() {
@@ -284,7 +286,8 @@ export class Regente {
     const { arbitro, t } = this.partida.jogo;
     if (arbitro.acabou) {
       this.fimEm += dt;
-      if (this.fimEm < 1.2) return;
+      // Nos pênaltis a festa já começou: a cena continua dela.
+      if (this.fimEm < (this.comCenas && arbitro.disputa ? 0 : 1.2)) return;
       if (this.comCenas) return this.abrirCena("fim");
       this.mostrarMomento();
     } else if (

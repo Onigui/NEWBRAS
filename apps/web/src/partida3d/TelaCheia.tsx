@@ -550,6 +550,7 @@ function Placar({ regente, times }: { regente: Regente; times: Times }) {
                   />
                 );
               })}
+              <span className="ml-auto pl-1 tabular-nums">{partida.penaltis?.[i]}</span>
             </div>
           ))}
         </div>

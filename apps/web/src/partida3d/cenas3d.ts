@@ -270,8 +270,13 @@ export class CenaDeCampo {
       // Quem perdeu lamenta uma vez e fica de cabeça baixa; quem ganhou festeja junto.
       if (ganhou) {
         const meio = this.centro(a.lado);
-        if (Math.hypot(meio.x - c.x, meio.y - c.y) > 5) return void c.irPara(meio, 0.8);
-        if (clipe && this.s > 0.3) c.agir(clipe);
+        // Cada um tem o seu lugar numa roda bem fechada: ninguém entra em ninguém.
+        const giro = a.k * 2.4;
+        const raio = 0.75 + 0.62 * Math.sqrt(a.k);
+        const lugar = { x: meio.x + Math.cos(giro) * raio, y: meio.y + Math.sin(giro) * raio };
+        if (Math.hypot(lugar.x - c.x, lugar.y - c.y) > 0.9 && this.s < 2.6)
+          return void c.irPara(lugar, 0.8);
+        if (clipe) c.agir(clipe);
       } else if (clipe && this.s > 0.2 + (a.k % 5) * 0.3 && this.s < 2) c.agir(clipe);
       else c.parar();
       return;
@@ -501,7 +506,7 @@ function dobrar(p: Float32Array, junta: number, graus: number, k: number) {
 }
 
 /** Fora do jogo ninguém fica agachado, pronto para arrancar: pernas esticadas e tronco reto. */
-function emPe(p: Float32Array) {
+export function emPe(p: Float32Array) {
   const gira = olharDe(p, 3) / 2;
   p.set([0, 0, Math.sin(gira), Math.cos(gira)], 3);
   for (const j of [7, 8, 9, 10, 11, 12]) dobrar(p, j, 0, 1);
