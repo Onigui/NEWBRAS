@@ -4592,6 +4592,18 @@ Item seguinte na ordem combinada da partida em 3D.
 - **No replay o trio não aparece:** só o lance é gravado.
 - **Próximo na ordem:** cenas de entrada, intervalo e fim.
 
+### Entrada em campo, intervalo e fim em 3D (28/12/2026)
+
+A coreografia aprovada na 2.5D (16/12/2026), agora com os corpos da partida (`cenas3d.ts`).
+
+- **Entrada (21 s):** o trio e os times saem do túnel, perfilam de frente para a câmera, ela passa pelos rostos, e o visitante cumprimenta o trio e cada um da casa.
+- **Intervalo:** todos andam para o túnel, com a câmera atrás deles; depois abrem os números. Na volta, saem correndo do túnel para a saída de bola.
+- **Fim:** quem ganhou se junta e festeja, depois aplaude a torcida; quem perdeu lamenta. No empate, os dois times se juntam no meio e aplaudem. Depois saem pelo túnel.
+- **Caminhada própria:** a biblioteca de movimentos só tem corrida. O passo de caminhada, o corpo reto e as palmas são feitos no código.
+- **Pular:** botão "Pular a cena", toque na tela ou barra de espaço. A opção das cenas que já existia vale também aqui, e "Menos movimento" desliga.
+- **Dois erros achados no caminho, na zaga:** o ângulo de quem tem a bola era lido virado 90 graus, então a linha não sabia quando ele estava de costas; e, nas táticas que dobram a marcação, os dois podiam cercar pelo mesmo lado. Corrigidos. No confronto com a versão anterior, a diferença ficou dentro do erro.
+- **Próximo na ordem:** disputa de pênaltis, que já existe no motor e precisa da cena.
+
 ### Plantel, formação e menus com o 3D (pedido do dono, 26/12/2026, para conversar depois)
 
 - **O jogo inteiro reflete a partida em 3D:** plantel, formação e menus mudam de visual, agora que os jogadores existem em 3D.

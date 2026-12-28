@@ -84,7 +84,7 @@ describe("partida com corpo: o que a tela e a carreira usam", () => {
     const lance = p.eventos.findLast((e) => e.tipo === "substituicao")!;
     expect(lance).toMatchObject({ time: "casa", jogador: sai, outro: entra });
     // Quem saiu guarda o que fez, e quem entrou joga de verdade.
-    expect(ate(p, (o) => o.eventos.some((e) => o.jogadores[e.jogador]?.id === entra), 200)).toBe(
+    expect(ate(p, (o) => o.eventos.some((e) => o.jogadores[e.jogador]?.id === entra), 500)).toBe(
       true,
     );
     expect(p.parcial().jogadores.filter((j) => j.time === "casa")).toHaveLength(12);

@@ -92,6 +92,20 @@ export class JogoNaTela {
   }
   private readonly trioAntes = [0, 1, 2].map(() => ({ x: 0, y: 0 }));
 
+  lugarDoTrio(): { x: number; y: number }[] {
+    return this.trio.corpos.map(({ x, y }) => ({ x, y }));
+  }
+
+  /** O motor andou sem a tela até um corte: recomeça a mostrar dali. */
+  voltarDoCorte() {
+    this.trio.andar();
+    this.cortes = this.jogo.cortes;
+    this.visto = this.jogo.t;
+    this.gravador.esquecer();
+    this.cortou = true;
+    this.guardar();
+  }
+
   private guardar() {
     this.trio.corpos.forEach((c, k) => Object.assign(this.trioAntes[k]!, { x: c.x, y: c.y }));
     this.jogo.jogadores.forEach((j, i) => {

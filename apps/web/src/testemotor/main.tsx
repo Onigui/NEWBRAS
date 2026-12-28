@@ -244,6 +244,7 @@ function Teste() {
       times={TIMES}
       aspecto={ASPECTO}
       filme={filme}
+      {...(filme && { cenas: url.has("cenas") })}
       rotuloSair={t("Outra partida")}
       onSair={() => {
         if (document.fullscreenElement) void document.exitFullscreen();

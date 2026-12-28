@@ -108,3 +108,4 @@ Legenda: **funciona** (com teste que prova), **parcial** (usado, falta prova ou 
 | Motor com corpo: atacante na área tem marcador perto                              | parcial: 33% ainda soltos (`time3d.test.ts`)                                                          |
 | Motor com corpo: toda falta tem contato                                           | funciona fora do jogo (`time3d.test.ts`)                                                              |
 | Motor com corpo: árbitro e assistentes em campo, sem mudar o jogo                 | funciona fora do jogo (`trio3d.test.ts`)                                                              |
+| Motor com corpo: cenas de entrada, intervalo e fim                                | funciona fora do jogo (`cenas3d.test.ts`)                                                             |

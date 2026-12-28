@@ -8,6 +8,7 @@ import type { Aparencia } from "./jogador3d";
 import type { Cena3D } from "./cena3d";
 import type { Uniforme } from "./jogador3d";
 import { JogoNaTela } from "./jogoNaTela";
+import { CenaDeCampo, type TipoDeCena3D } from "./cenas3d";
 import { uniformeDoTrio } from "./aparencia3d";
 import { placaDoLance, type Placa } from "./placas3d";
 
@@ -57,9 +58,12 @@ export class Regente {
     readonly opcoes: OpcoesPartida,
     private readonly aspecto: Aspecto,
     readonly humano: LadoCampo | null,
+    /** Mostra a entrada, a saída e a volta do intervalo e o fim. */
+    private readonly comCenas = false,
   ) {
     this.partida = new Partida3D(opcoes, aspecto.altura);
     this.tela = new JogoNaTela(this.partida.jogo);
+    if (comCenas) this.abrirCena("entrada");
     if (humano) this.partida.decidirNaHora(humano, true);
     for (const lado of ["casa", "fora"] as const) {
       const { jogadores, escalacao } = opcoes[lado];
@@ -82,6 +86,23 @@ export class Regente {
     this.versao++;
     this.suja = true;
     for (const f of this.ouvintes) f();
+  }
+
+  // ---------- as cenas fora do lance
+
+  /** A cena que está passando (a partida espera). */
+  cena: CenaDeCampo | null = null;
+  /** O que falta clarear depois do corte da cena (1 a 0). */
+  private clareia = 0;
+
+  private abrirCena(tipo: TipoDeCena3D) {
+    const { jogo, placar } = this.partida;
+    const vencedor = placar[0] === placar[1] ? null : placar[0] > placar[1] ? 0 : 1;
+    this.cena = new CenaDeCampo(tipo, jogo, this.tela.lugarDoTrio(), vencedor);
+  }
+  pularCena() {
+    this.cena?.pular();
+    this.mudou();
   }
 
   // ---------- o que a pessoa manda
@@ -113,6 +134,13 @@ export class Regente {
   }
   /** Sai do intervalo, ou da decisão que parou o jogo. */
   seguir() {
+    // Volta do intervalo: o motor arruma a saída no escuro, e os times entram correndo até ela.
+    if (this.comCenas && this.momento === "intervalo") {
+      const { jogo } = this.partida;
+      for (let k = 0; k < 800 && !jogo.arbitro.parada?.arrumada; k++) jogo.umPasso();
+      this.tela.voltarDoCorte();
+      this.abrirCena("volta");
+    } else if (this.momento) this.cena = null;
     this.momento = null;
     this.decisao = null;
     this.pausado = false;
@@ -121,6 +149,7 @@ export class Regente {
   /** O resto do jogo corre sem a tela, a partir do placar de agora. */
   pular() {
     if (this.partida.terminada) return;
+    this.cena = null;
     this.momento = null;
     this.decisao = null;
     this.pausado = false;
@@ -146,12 +175,17 @@ export class Regente {
       this.avisar();
       return 1;
     }
+    if (this.cena) return this.quadroDaCena(dt, cena);
     if (this.pausado && !this.suja) return cena.corte;
     const anda = this.pausado ? 0 : dt;
     this.suja = false;
     this.relogio += anda;
     const pronta = this.tela.avancar(anda, this.camera);
     if (this.escalados !== jogo.jogadores.length) this.escalar(cena);
+    if (this.clareia > 0) {
+      this.clareia = Math.max(0, this.clareia - anda / 0.45);
+      pronta.preto = Math.max(pronta.preto ?? 0, this.clareia);
+    }
     cena.pintar(pronta, anda);
     if (!this.pausado) {
       this.lerLances();
@@ -160,6 +194,41 @@ export class Regente {
     this.comABola = this.partida.comABola ?? this.comABola;
     this.avisar();
     return cena.corte;
+  }
+
+  private quadroDaCena(dt: number, palco: Cena3D): number {
+    const c = this.cena!;
+    if (this.escalados !== this.partida.jogo.jogadores.length) this.escalar(palco);
+    c.andar(dt);
+    this.relogio += dt;
+    this.placas = this.placas.filter((p) => p.dura > this.relogio);
+    palco.pintar(
+      {
+        corpos: c.jogadores,
+        trio: c.trio,
+        bola: { x: 0, y: 0, z: 0 },
+        aparece: 0,
+        velocidade: [0, 0],
+        chute: null,
+        perigo: false,
+        festa: c.tipo === "fim" || c.tipo === "entrada",
+        autor: null,
+        camera: "tv",
+        corta: false,
+        tomada: c.tomada(),
+        preto: c.preto,
+      },
+      dt,
+    );
+    if (c.acabou) {
+      // Com os números na tela (intervalo e fim), o campo fica vazio atrás deles.
+      if (c.tipo === "entrada" || c.tipo === "volta") {
+        this.cena = null;
+        this.clareia = 1;
+      } else if (!this.momento) this.mostrarMomento();
+    }
+    this.avisar();
+    return palco.corte;
   }
 
   private escalar(cena: Cena3D) {
@@ -216,23 +285,31 @@ export class Regente {
     if (arbitro.acabou) {
       this.fimEm += dt;
       if (this.fimEm < 1.2) return;
-      this.momento = "fim";
-      this.pausado = true;
+      if (this.comCenas) return this.abrirCena("fim");
+      this.mostrarMomento();
     } else if (
       arbitro.fase === "intervalo" &&
       this.periodoVisto !== arbitro.periodo &&
       t - arbitro.faseEm > 1.6
     ) {
       this.periodoVisto = arbitro.periodo;
-      const { periodo } = arbitro;
-      this.momento =
-        periodo % 2
-          ? "intervalo"
-          : periodo === 2 && this.opcoes.desempate === "prorrogacao"
-            ? "prorrogacao"
-            : "penaltis";
-      this.pausado = true;
+      if (this.comCenas && arbitro.periodo === 1) this.abrirCena("intervalo");
+      else this.mostrarMomento();
     }
+  }
+
+  /** Os números na tela: intervalo, fim do tempo normal ou fim de jogo. */
+  private mostrarMomento() {
+    const { arbitro } = this.partida.jogo;
+    const { periodo } = arbitro;
+    this.momento = arbitro.acabou
+      ? "fim"
+      : periodo % 2
+        ? "intervalo"
+        : periodo === 2 && this.opcoes.desempate === "prorrogacao"
+          ? "prorrogacao"
+          : "penaltis";
+    this.pausado = true;
   }
 
   /** A tela só é refeita quando algo que ela mostra muda. */
@@ -252,6 +329,7 @@ export class Regente {
       this.pausado,
       this.pulando,
       this.momento,
+      this.cena && !this.cena.acabou ? this.cena.tipo : "",
       this.decisao?.tipo,
       d ? d.cobrancas.map((c) => c.length).join() : "",
     ].join("|");
