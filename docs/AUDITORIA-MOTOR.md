@@ -105,3 +105,4 @@ Legenda: **funciona** (com teste que prova), **parcial** (usado, falta prova ou 
 | Motor com corpo: a zaga joga em linha                                             | funciona fora do jogo (`time3d.test.ts`)                                                              |
 | Motor com corpo: time no máximo goleia o de 50                                    | funciona fora do jogo (`maximo3d.test.ts`)                                                            |
 | Motor com corpo: câmera do escanteio acompanha a bola                             | funciona fora do jogo (`escanteio3d.test.ts`)                                                         |
+| Motor com corpo: atacante na área tem marcador perto                              | parcial: 33% ainda soltos (`time3d.test.ts`)                                                          |

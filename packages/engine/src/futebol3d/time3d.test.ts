@@ -168,4 +168,32 @@ describe("partida com corpo: o time joga junto", () => {
     expect(media(altura)).toBeLessThan(6);
     expect(media(vao)).toBeLessThan(13.5);
   }, 120_000);
+
+  it("com a bola no fundo, quem está em condição na área tem marcador perto", () => {
+    let vistos = 0;
+    let soltos = 0;
+    for (const semente of ["area-a", "area-b", "area-c", "area-d"]) {
+      const g = novo(semente);
+      while (!g.arbitro.acabou && g.t < 260) {
+        g.umPasso();
+        if (g.passo % 20 || g.arbitro.fase !== "jogo" || g.t - g.posseEm < 1.5) continue;
+        const ataca = g.posse;
+        const b = g.q(ataca, g.bola.p);
+        if (b.x < 36) continue;
+        const defesa = g.doTime(ataca === 0 ? 1 : 0).filter((j) => !j.goleiro);
+        for (const a of g.doTime(ataca)) {
+          const q = g.q(ataca, a.corpo);
+          if (a.goleiro || a.i === g.ultimo || q.x < 33 || Math.abs(q.y) > 16) continue;
+          vistos++;
+          const perto = Math.min(
+            ...defesa.map((j) => Math.hypot(j.corpo.x - a.corpo.x, j.corpo.y - a.corpo.y)),
+          );
+          if (perto > 2.5) soltos++;
+        }
+      }
+    }
+    expect(vistos).toBeGreaterThan(100);
+    // Era 57%.
+    expect(soltos / vistos).toBeLessThan(0.47);
+  }, 120_000);
 });
