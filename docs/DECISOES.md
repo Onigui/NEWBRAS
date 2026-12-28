@@ -4604,6 +4604,20 @@ A coreografia aprovada na 2.5D (16/12/2026), agora com os corpos da partida (`ce
 - **Dois erros achados no caminho, na zaga:** o ângulo de quem tem a bola era lido virado 90 graus, então a linha não sabia quando ele estava de costas; e, nas táticas que dobram a marcação, os dois podiam cercar pelo mesmo lado. Corrigidos. No confronto com a versão anterior, a diferença ficou dentro do erro.
 - **Próximo na ordem:** disputa de pênaltis, que já existe no motor e precisa da cena.
 
+### Disputa de pênaltis em 3D (28/12/2026)
+
+A disputa já existia no motor; faltava a cena. A câmera está em `disputa3d.ts` e as reações, em `arbitro3d.ts`.
+
+- **Antes da batida:** o batedor de frente, com a bola na marca. Na primeira cobrança e em toda cobrança que pode acabar com a disputa, a câmera passa antes pelos companheiros, abraçados no meio do campo.
+- **A batida:** de trás da bola, como no pênalti do jogo.
+- **Depois:** quem fez vibra e volta para os companheiros; quem perdeu lamenta, com o goleiro festejando. No erro e nas cobranças de suspense, a câmera ainda vai ao meio do campo, onde quem espera vibra ou lamenta no lugar (antes, o time inteiro corria para a bandeirinha a cada gol).
+- **A decisiva:** quem decidiu corre para os companheiros, que vêm ao encontro dele, e a cena de fim segue dali, numa roda.
+- **Erro corrigido, a festa errada:** o jogo decidido nos pênaltis terminava com a cena de empate. Agora festeja quem ganhou a disputa.
+- **Erro corrigido, a espera:** a bola espalmada ou na trave deixava 4 segundos de espera até a cobrança valer como perdida. Agora ela acaba quando a bola se afasta do gol.
+- **Placar:** ao lado das bolinhas aparece quantas cada time converteu.
+- **Rosto de perto não entrou:** os bonecos não têm feições, e de perto isso aparece. Fica para o editor de aparência decidir.
+- **Próximo na ordem:** jogadas acrobáticas.
+
 ### Plantel, formação e menus com o 3D (pedido do dono, 26/12/2026, para conversar depois)
 
 - **O jogo inteiro reflete a partida em 3D:** plantel, formação e menus mudam de visual, agora que os jogadores existem em 3D.
