@@ -4550,6 +4550,18 @@ O dono pediu a etapa 3 e definiu a regra que passa a valer para todo o motor: **
 - **A zaga ainda parece limitada e burra**, mesmo com tudo no máximo.
 - **Os goleiros estão fora do jogo.** Num escanteio, o goleiro perdeu com as mãos para a cabeçada de um jogador baixo, o que é impossível: com as mãos ele alcança bem mais alto que qualquer cabeça.
 
+**Feito em 28/12/2026:**
+
+- **Goleiro, bola alta:** as mãos dele chegam a 2,7 a 3 m; a testa do melhor cabeceador, a 2,5 m. Ele sai em toda bola em que chega antes do rival, até 8,5 m do gol (4,5 m para quem não sabe sair), segura no alto e só soca no meio de muita gente. O zagueiro não sobe junto com ele. Em 40 escanteios jogados na pequena área, ele ganhou cerca de 36.
+- **Quem cruza sabe disso:** a bola vai para fora do alcance do goleiro, e os atacantes esperam à frente da pequena área.
+- **Goleiro, cara a cara:** sai para fechar o ângulo e, de perto, lê o corpo de quem bate e cai antes de a bola sair. Quem lê errado cai para o outro lado.
+- **Goleiro, chute:** segura a bola fraca que vem perto do corpo; a forte ele espalma. O soco vai para a frente e para o lado, não para trás.
+- **Zaga em linha (`zaga3d.ts`):** os de trás têm a mesma altura e a mesma distância. O desnível caiu de 8,6 para 2,6 m, e o maior buraco de 16 para 11 m. A linha desce junta quando quem tem a bola está livre, um só sai para o combate, e os vizinhos fecham o lugar dele. Quem recebe entre as linhas é dos meias. Dentro da área, cada um pega o seu.
+- **Ataque:** sozinho na cara do gol, ele chega perto antes de bater; de longe, só o bom chutador arrisca (metade dos chutes saía de mais de 24 m); a área se enche antes de a bola chegar.
+- **Mando de campo:** metade do bônus de antes, porque aqui cada ponto de atributo pesa mais.
+- **Câmera do escanteio:** sempre do lado da TV, sem virar o gol na tela com a bola no ar.
+- **Preço:** os gols caíram de 1,9 para 1,3 por jogo. Os que sumiram eram, em boa parte, de escanteio na cara do goleiro (34% dos gols; agora 15%). Ver a calibração em `ESTUDO-MOTORES.md`.
+
 ### Plantel, formação e menus com o 3D (pedido do dono, 26/12/2026, para conversar depois)
 
 - **O jogo inteiro reflete a partida em 3D:** plantel, formação e menus mudam de visual, agora que os jogadores existem em 3D.

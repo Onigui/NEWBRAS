@@ -96,3 +96,21 @@ Gols a mais por jogo com 24 pontos de vantagem só naquele atributo, no time int
 A meta "todo atributo muda algum número" ainda não está cumprida. Separados do resto, com 60 pontos de
 diferença, passe e finalização rendem perto de 0,35 gol cada; no conjunto, somem. Marcação, colocação e
 saída entram no trabalho da zaga e dos goleiros.
+
+### Depois da zaga e dos goleiros (28/12/2026)
+
+60 partidas, times normais, 8 minutos de bola rolando:
+
+| Medida                      | Agora       | Antes       |
+| --------------------------- | ----------- | ----------- |
+| Gols                        | 1,3         | 1,9         |
+| Gols de escanteio           | 15%         | 34%         |
+| Chutes e cabeceios          | 11,4        | 15          |
+| Escanteios                  | 3,1         | 4,7         |
+| Mandante, empate, visitante | 35, 35, 30% | 47, 30, 23% |
+
+Quanto entra, por distância, no pé: até 7 m, perto de 80%; de 7 a 11 m, 45%; de 11 a 15 m, 10%; de 15 a
+24 m, 3%. De cabeça, a 9 m, 8%. São números próximos dos do futebol de verdade, e uma partida real tem
+perto de 55 minutos de bola rolando: aqui são 8. Mudar o peso das decisões do ataque não aumentou os
+gols em nenhum teste do motor contra ele mesmo. O que falta para os 2,4 gols é tempo de jogo ou
+finalização mais fácil que a real, e isso é escolha do dono.

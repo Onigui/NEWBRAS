@@ -140,4 +140,32 @@ describe("partida com corpo: o time joga junto", () => {
     const r = [gols(0.95, 0.5), medio, gols(0.1, 0.5), gols(0.5, 0.95), gols(0.5, 0.1)] as const;
     expect([r, r[0] > r[2] + 0.1, r[3] < r[1], r[4] > r[1]]).toEqual([r, true, true, true]);
   }, 180_000);
+
+  it("a zaga é uma linha: mesma altura e sem buraco no meio dela", () => {
+    const altura: number[] = [];
+    const vao: number[] = [];
+    for (const semente of ["zaga-a", "zaga-b", "zaga-c"]) {
+      const g = novo(semente);
+      while (!g.arbitro.acabou && g.t < 220) {
+        g.umPasso();
+        if (g.passo % 40 || g.arbitro.fase !== "jogo" || g.posse !== 1 || g.t - g.posseEm < 3)
+          continue;
+        const b = g.q(0, g.bola.p);
+        // Com a bola no fundo a linha se desfaz e cada um pega o seu.
+        if (b.x < -34 || b.x > 0) continue;
+        const linha = g
+          .doTime(0)
+          .filter((j) => j.vaga.posicao === "Z" || j.vaga.posicao === "L")
+          .map((j) => g.q(0, j.corpo));
+        const xs = linha.map((q) => q.x);
+        const ys = linha.map((q) => q.y).sort((p, q) => p - q);
+        altura.push(Math.max(...xs) - Math.min(...xs));
+        vao.push(Math.max(...ys.slice(1).map((y, k) => y - ys[k]!)));
+      }
+    }
+    expect(altura.length).toBeGreaterThan(30);
+    // Antes de jogarem juntos: 8,6 m de desnível e 16 m de buraco.
+    expect(media(altura)).toBeLessThan(6);
+    expect(media(vao)).toBeLessThan(13.5);
+  }, 120_000);
 });

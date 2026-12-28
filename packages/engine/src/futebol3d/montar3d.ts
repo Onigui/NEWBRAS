@@ -33,7 +33,8 @@ import { limita } from "./vetor";
 export function formaDoTime(dados: TimePartida, emCasa: boolean, rng: Rng | null): number {
   const dia = rng ? 1 + limita(rng.normal(0, 0.06), -0.12, 0.12) : 1;
   const moral = 1 + ((limita(dados.moral ?? 50, 0, 100) - 50) / 50) * 0.03;
-  return dia * (emCasa ? 1 + VANTAGEM_MANDO : 1) * moral * (dados.ajuste ?? 1);
+  // Aqui cada ponto de atributo pesa mais do que na simulação: metade do mando já dá a mesma vantagem.
+  return dia * (emCasa ? 1 + 0.5 * VANTAGEM_MANDO : 1) * moral * (dados.ajuste ?? 1);
 }
 
 function noDia(d: Detalhes, fator: number): Detalhes {

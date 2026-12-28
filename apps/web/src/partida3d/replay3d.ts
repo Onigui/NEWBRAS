@@ -172,12 +172,21 @@ export function tomadaDaCobranca(g: Jogo3D): Tomada | null {
       segura: 1.6,
     };
   }
+  // Sempre do lado da câmera da TV: trocar de lado com a bola no ar virava o gol na tela. E segura até
+  // a bola cair, para o corte não esconder quem ganhou no alto.
   if (p.tipo === "escanteio")
-    return {
-      chave,
-      olho: [s * (LINHA - 27), -sy * 27, 15],
-      alvo: [s * (LINHA - 5), sy * 7, 0.5],
-      segura: 1.5,
-    };
+    return sy > 0
+      ? {
+          chave,
+          olho: [s * (LINHA - 27), -27, 15],
+          alvo: [s * (LINHA - 5), 7, 0.5],
+          segura: 2.7,
+        }
+      : {
+          chave,
+          olho: [s * (LINHA - 60), -44, 25],
+          alvo: [s * (LINHA - 6), -14.5, 0.5],
+          segura: 2.7,
+        };
   return null;
 }
