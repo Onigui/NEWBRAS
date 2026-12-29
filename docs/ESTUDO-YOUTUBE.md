@@ -7,6 +7,7 @@ O dono pediu para comparar o nosso jogo com PES e FIFA vendo partidas no YouTube
 O radar desses jogos mostra o campo inteiro. De cada partida saíram quadros espalhados pelo jogo, e deles a posição de cada jogador e da bola. O nosso motor passou pela mesma conta, com dois times de nota 86. Só números agregados foram anotados: nada dos vídeos entra no repositório.
 
 - **FC 26:** Barcelona x Real Madrid, CPU x CPU, 74 instantes com quase todos os jogadores visíveis.
+- **FC 26, segunda partida:** Real Madrid x Betis, CPU x CPU, sem cortes, 42 instantes. Serviu para conferir o resultado depois da mudança: 40 x 47 m para os 20 de linha.
 - **PES 2021:** Espanha x Argentina, CPU x CPU, 21 instantes. Só o comprimento foi medido, a olho.
 - **Escala conferida:** numa falta, a barreira na entrada da área fica a 18 m do gol na conta do radar.
 
@@ -24,6 +25,8 @@ Limite: são poucas partidas e o radar esconde um ou outro jogador. Serve para d
 | Último homem, bola a 40-55 m do gol   | 31 m  | -        | 26 m         | 30 m         |
 | Último homem, bola a 55-70 m do gol   | 43 m  | -        | 33 m         | 41 m         |
 | Último homem, bola a mais de 70 m     | 50 m  | -        | 44 m         | 51 m         |
+
+A coluna do FC é a primeira partida. Com a segunda, a faixa dele vai de 36 a 40 m de comprimento, e a nossa fica dentro.
 
 **O defeito era um só, com três sintomas.** O time que defendia recuava demais e o que atacava se abria demais. Por isso a zaga parecia perdida, os jogadores recebiam soltos e quase não havia impedimento.
 
