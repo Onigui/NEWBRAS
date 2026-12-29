@@ -449,6 +449,8 @@ export class Arbitro {
       const fez = d.cobrancas[g.jogadores[d.batedor]!.time].at(-1);
       if (g.t - d.resolvida < (fez && !d.suspense ? REACAO : REACAO_LONGA)) return;
       if (!d.acabou) return this.proximaCobranca();
+      // Quem decidiu ainda não chegou nos companheiros: a festa espera por eles.
+      if (this.heroiSozinho() && g.t - d.resolvida < REACAO_LONGA + 2.5) return;
       this.fase = "fim";
       this.faseEm = g.t;
       g.evento("fim", -1);
@@ -461,6 +463,14 @@ export class Arbitro {
     const bateu = g.t - this.faseEm;
     if (g.naMao >= 0 || bateu > 4 || (bateu > 0.3 && voltou) || (bateu > 0.6 && parou))
       this.resolverCobranca(false);
+  }
+
+  private heroiSozinho(): boolean {
+    const g = this.jogo;
+    const heroi = g.jogadores[this.autorDoGol];
+    if (!heroi) return false;
+    const com = g.doTime(heroi.time).filter((o) => o !== heroi && dist(o.corpo, heroi.corpo) < 5);
+    return com.length < 5;
   }
 
   private resolverCobranca(entrou: boolean) {
@@ -1036,8 +1046,8 @@ export class Arbitro {
     if (!p) return c.parar(g.bola.p);
     if (!p.arrumada) {
       // O apito acabou de soar: quem vinha correndo diminui e olha o lance.
-      if (c.velocidade > 1.6)
-        c.irPara({ x: c.x + c.vx * 0.6, y: c.y + c.vy * 0.6 }, 0.22, g.bola.p);
+      if (c.velocidade > 1.2)
+        c.irPara({ x: c.x + c.vx * 0.8, y: c.y + c.vy * 0.8 }, 0.16, g.bola.p);
       else c.parar(g.bola.p);
       return;
     }
@@ -1059,7 +1069,7 @@ export class Arbitro {
       // Quem pode receber não espera parado: sai da marcação e pede a bola.
       const q = this.respeitar(j, g.cabeca.pedirACobranca(j, p));
       const falta = dist(c, q);
-      if (falta < 0.6) c.parar(g.bola.p);
+      if (falta < 1.6) this.rondar(j, q);
       else c.irPara(q, limita(0.22 + falta * 0.07, 0.25, 0.8), g.bola.p);
       return;
     }
@@ -1067,6 +1077,10 @@ export class Arbitro {
     if (!l) return c.parar(g.bola.p);
     const d = dist(c, l);
     const irregular = this.irregular(j);
+    // Já no lugar, ninguém congela: dá uns passos em volta, olhando a bola.
+    const solto = !p.naArea.has(j.i) && !p.barreira.includes(j.i) && !p.marcam.has(j.i);
+    if (solto && !irregular && !j.goleiro && j.i !== p.cobrador && p.tipo !== "penalti" && d < 1.6)
+      return this.rondar(j, l);
     // Apitou: quem já está no lugar espera a bola sair, sem ir chegando.
     const arranca = p.apito !== null && (p.corre.has(j.i) || p.marcam.has(j.i));
     if (d < 0.35 || (p.apito !== null && !irregular && !arranca && (d < 4 || j.time !== p.time)))
@@ -1083,6 +1097,20 @@ export class Arbitro {
             : 0.36
           : (d > 14 ? 0.7 : d > 5 ? 0.5 : 0.24) + (armado ? 0.16 : 0);
     c.irPara(this.contornar(j, l), rapidez, d > 5 ? null : g.bola.p);
+  }
+
+  /** Espera a cobrança andando em volta do lugar, um passo para cá, outro para lá. */
+  private rondar(j: Jogador3, l: V2) {
+    const g = this.jogo;
+    const c = j.corpo;
+    // Na saída de bola não dá para passar do meio.
+    const k = this.parada?.tipo === "saida" ? 0.6 : 1.3;
+    const p = this.respeitar(j, {
+      x: l.x + k * Math.sin(g.t * 0.55 + j.i * 1.7),
+      y: l.y + k * Math.sin(g.t * 0.41 + j.i * 2.9),
+    });
+    if (dist(c, p) < 0.3) c.parar(g.bola.p);
+    else c.recuar(p, 1.25, g.bola.p);
   }
 
   /** Quem está dentro do gol (ou atrás dele) sai por onde dá, sem atravessar a rede. */

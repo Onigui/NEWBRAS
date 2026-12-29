@@ -256,6 +256,8 @@ export class Trio {
       else c.irPara(p, limita(0.25 + falta * 0.18, 0.25, 1), olha);
     }
     this.corpos.forEach((c, k) => {
+      // Correndo, ele acompanha o lance na hora; parado, fica em pé.
+      c.alerta = c.velocidade > 2 ? 1 : 0;
       c.andar();
       const pose = this.poses[k]!;
       pose.set(c.pose);

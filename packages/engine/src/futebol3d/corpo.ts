@@ -17,6 +17,7 @@ import {
 import { pontoDaJunta, PE_DIREITO, PE_ESQUERDO } from "./esqueleto";
 import type { Bola } from "./bola";
 import { PASSO } from "./bola";
+import { ANDANDO, caminhada, emPe, PASSADA, quantoAnda, TROTE } from "./passo3d";
 import { doRumo, gira, limita, rumoDe, volta, type V2, type V3 } from "./vetor";
 
 export interface Fisico {
@@ -136,6 +137,13 @@ export class Corpo {
   /** Anda com a bola nas mãos (o goleiro): os braços abraçam a bola. */
   comBola = false;
   private encara = true;
+  /** Andando ou parado, sem gesto: a passada (rad), o quanto ela aparece e o quanto ele está reto. */
+  passeia = false;
+  private passada = 0;
+  private anda = 0;
+  private reto = 0;
+  /** Perto do lance (0 a 1): fica de joelhos dobrados, pronto para sair. */
+  alerta = 1;
 
   constructor(readonly fisico: Fisico) {
     this.clipe = clipe("templates/idleD000");
@@ -163,6 +171,8 @@ export class Corpo {
     this.ajuste = { x: 0, y: 0 };
     this.quer = { x: 0, y: 0 };
     this.empurrao = { x: 0, y: 0 };
+    this.passeia = false;
+    this.anda = 0;
     amostrar(this.clipe, 0, this.pose);
   }
 
@@ -195,6 +205,7 @@ export class Corpo {
   }
 
   comecar(c: Clipe, rumo: number, escala = 1, taxa = 1, fusao = 0.12) {
+    this.passeia = false;
     this.deAntes.set(this.pose);
     // A pose antiga passa para o espaço do clipe novo (só o giro do quadril depende do rumo).
     const d = (this.rumo - rumo) / 2;
@@ -339,6 +350,16 @@ export class Corpo {
 
   /** Onde o corpo estará daqui a `t` segundos: termina o gesto e segue para onde quer ir. */
   daquiA(t: number): V2 {
+    if (this.passeia) {
+      // Andando, ele já está solto: muda de passo na hora.
+      const falta = { x: this.quer.x - this.vx, y: this.quer.y - this.vy };
+      const muda = Math.hypot(falta.x, falta.y) || 1;
+      const ganho = Math.min(muda, (3.5 + 3 * this.fisico.agil) * t) / muda / 2;
+      return {
+        x: this.x + (this.vx + falta.x * ganho) * t,
+        y: this.y + (this.vy + falta.y * ganho) * t,
+      };
+    }
     const c = this.clipe;
     const o = Math.floor(this.quadro) * POR_QUADRO;
     const f = c.fim * POR_QUADRO;
@@ -365,6 +386,19 @@ export class Corpo {
     };
   }
 
+  /** Longe do lance ele freia e vira aos poucos, sem se abaixar; perto da bola, na hora. */
+  private semPressa(x: number, y: number): V2 {
+    const v = this.velocidade;
+    const quer = Math.hypot(x, y);
+    if (this.alerta >= 1 || v < 2.2) return { x, y };
+    const ia = rumoDe(this.vx, this.vy);
+    const gira = 1 + 2.2 * this.alerta;
+    const rumo = ia + (quer > 0.4 ? limita(volta(rumoDe(x, y) - ia), -gira, gira) : 0);
+    const d = doRumo(rumo);
+    const vai = Math.max(quer, v - 2.3 - 4 * this.alerta);
+    return { x: d.x * vai, y: d.y * vai };
+  }
+
   private escolherPasso() {
     movimentos ??= DE_MOVIMENTO();
     comABola ??= clipesDoTipo("especial").filter(
@@ -377,7 +411,9 @@ export class Corpo {
     // Ninguém chega à velocidade máxima em dois passos.
     const teto = v + 1 + 1.3 * (this.fisico.arranque ?? this.fisico.agil);
     const freio = v > 2.5 && querV > teto ? teto / querV : 1;
-    const quer = { x: this.quer.x * freio, y: this.quer.y * freio };
+    const quer = this.comBola
+      ? { x: this.quer.x * freio, y: this.quer.y * freio }
+      : this.semPressa(this.quer.x * freio, this.quer.y * freio);
     const olhar = this.olhar ?? (querV > 0.4 ? rumoDe(this.quer.x, this.quer.y) : frente);
     const pe = [pontoDaJunta(this.pose, PE_ESQUERDO), pontoDaJunta(this.pose, PE_DIREITO)] as const;
     let melhor: Clipe | null = null;
@@ -429,6 +465,11 @@ export class Corpo {
    * é o da tela: arredondado para 10 ms, o corpo corria mais do que devia, passava do lugar e voltava.
    */
   andar(h = PASSO): boolean {
+    if (this.podePassear()) {
+      this.passear(h);
+      return false;
+    }
+    if (this.passeia) this.escolherPasso();
     const n = h / PASSO;
     const f0 = this.quadro;
     const c = this.clipe;
@@ -494,6 +535,62 @@ export class Corpo {
     if (f1 >= c.fim || this.jaTocou(f1)) this.acabou();
     else if (!this.acao && !this.deitado && f1 >= 9 && this.mudouDeIdeia()) this.escolherPasso();
     return toque;
+  }
+
+  /** Sem gesto nem pressa: ele anda (ou fica parado) em vez de emendar movimentos de corrida. */
+  private podePassear(): boolean {
+    if (!this.livre || this.comBola || this.salto > 0) return false;
+    const quer = Math.hypot(this.quer.x, this.quer.y);
+    return this.passeia
+      ? quer <= ANDANDO && this.velocidade < TROTE + 0.2
+      : quer <= ANDANDO - 0.3 && this.velocidade < TROTE;
+  }
+
+  private passear(h: number) {
+    const n = h / PASSO;
+    if (!this.passeia) {
+      const { vx, vy } = this;
+      this.comecar(clipe("templates/idleD000"), this.frente, 1, 1, 0.2);
+      Object.assign(this, { vx, vy, passeia: true, anda: 0, reto: 0 });
+    }
+    // Muda de velocidade em meio passo.
+    const [ax, ay] = [this.quer.x - this.vx, this.quer.y - this.vy];
+    const falta = Math.hypot(ax, ay);
+    const muda = falta > 0 ? Math.min(1, (5.5 * h) / falta) : 0;
+    this.vx += ax * muda;
+    this.vy += ay * muda;
+    this.x += this.vx * h + this.empurrao.x * n;
+    this.y += this.vy * h + this.empurrao.y * n;
+    this.empurrao.x *= 0.8 ** n;
+    this.empurrao.y *= 0.8 ** n;
+    const c = this.clipe;
+    this.quadro += this.taxa * n;
+    if (this.quadro >= c.fim) this.quadro -= c.fim;
+    amostrar(c, this.quadro, this.pose);
+    // Vira o corpo para onde olha; sem nada para olhar, para onde anda.
+    const v = this.velocidade;
+    let para = this.olhar ?? (v > 0.35 ? rumoDe(this.vx, this.vy) : this.frente);
+    if (this.olhar !== null && v > 0.8) {
+      // Andando de lado, o quadril vai com as pernas e o tronco abre para a bola; de costas, recua.
+      const anda = rumoDe(this.vx, this.vy);
+      const abre = volta(this.olhar - anda);
+      if (Math.abs(abre) < 2.2) para = anda + limita(abre, -0.75, 0.75);
+    }
+    this.rumo = volta(this.rumo + limita(volta(para - this.frente) * 0.09 * n, -3.6 * h, 3.6 * h));
+    const f = doRumo(this.frente);
+    const paraTras = this.vx * f.x + this.vy * f.y < -0.25;
+    this.passada += v * PASSADA * h * (paraTras ? -1 : 1);
+    this.anda += (quantoAnda(v) - this.anda) * (1 - 0.92 ** n);
+    this.reto += (1 - 0.6 * this.alerta - this.reto) * (1 - 0.95 ** n);
+    emPe(this.pose, this.reto);
+    caminhada(this.pose, this.passada, this.anda, v);
+    if (this.fundir > 0) {
+      this.fundir = Math.max(0, this.fundir - h / this.duracaoDaFusao);
+      if (this.fundir > 0) {
+        const t = 1 - this.fundir;
+        misturarPose(this.deAntes, this.pose, t * t * (3 - 2 * t));
+      }
+    }
   }
 
   /** A curva do salto: sobe até o toque e cai (0 no chão, 1 no ponto mais alto). */

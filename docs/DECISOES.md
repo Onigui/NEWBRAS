@@ -4654,6 +4654,15 @@ A última linha foi medida um pouco antes do ajuste final do peixinho. Continua 
 - **A linha prova o juiz.** Ele passou a decidir como no VAR: vale a parte do corpo mais perto do gol, sem os braços. É a mesma conta que desenha a linha (`impedimento3d.ts`). Antes ele olhava o centro do corpo.
 - **Falta batida com gente perto demais.** Com os times mais juntos, o juiz às vezes liberava antes de todos saírem da distância. Agora espera até 8 segundos, e não 5.
 
+### Movimentação natural (correção do dono, 28/12/2026)
+
+- **Pedido:** "o objetivo é focar na movimentação, em como o jogo acontece, como os jogadores se movimentam". O estudo de FC e PES passou a olhar o campo todo, em quadros seguidos (`docs/ESTUDO-YOUTUBE.md`, segunda parte).
+- **Andar existe:** a biblioteca de movimentos só tem corrida. Abaixo de 2,7 m/s entra uma caminhada própria, com o corpo reto (`passo3d.ts`). Perto da bola ele fica de joelhos dobrados, pronto para sair.
+- **Ninguém congela:** na espera do lateral, da falta e do tiro de meta, todos andam em volta do lugar. A barreira, quem marca e o pênalti continuam no ponto.
+- **Calma longe do lance:** quem está fora da jogada se ajeita andando ou trotando; o pique fica para quem dá opção, chega na área ou aperta.
+- **Espaço entre companheiros:** dois do mesmo time se afastam quando ficam a menos de 6 m.
+- **Conferido:** no confronto direto, o jogo novo não perde do antigo, e o 99 contra 50 segue em goleada (9,4 x 0).
+
 ### Plantel, formação e menus com o 3D (pedido do dono, 26/12/2026, para conversar depois)
 
 - **O jogo inteiro reflete a partida em 3D:** plantel, formação e menus mudam de visual, agora que os jogadores existem em 3D.

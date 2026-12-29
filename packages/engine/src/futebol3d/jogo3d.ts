@@ -385,6 +385,15 @@ export class Jogo3D {
     for (let k = 0; k < n && !this.arbitro.acabou; k++) this.umPasso();
   }
 
+  /** O quanto ele está pronto para sair agora: perto da bola, joelhos dobrados; longe, em pé. */
+  private alertaDe(j: Jogador3): number {
+    const c = j.corpo;
+    const d = Math.hypot(c.x - this.bola.p.x, c.y - this.bola.p.y);
+    if (this.arbitro.fase !== "jogo") return this.arbitro.parada?.arrumada ? 0.35 : 0;
+    if (j.goleiro) return limita((46 - d) / 20, 0, 1);
+    return limita((22 - d) / 14, 0, 1);
+  }
+
   umPasso() {
     this.t += PASSO;
     this.passo++;
@@ -424,6 +433,7 @@ export class Jogo3D {
     for (const j of this.jogadores) {
       if (j.fora) continue;
       j.corpo.comBola = this.naMao === j.i;
+      if (this.passo % 10 === 0) j.corpo.alerta = this.alertaDe(j);
       if (j.calca) this.tentarCalcar(j);
       const tocou = j.corpo.andar();
       if (tocou) this.resolverToque(j);
@@ -1462,6 +1472,8 @@ export class Jogo3D {
       0,
       1.1,
     );
+    // O especialista passa de 1: sem o piso, a conta não fechava e a bola sumia do campo.
+    const falha = Math.max(0, 1 - p) ** 1.25;
     const l = i.frente ? this.mirarPasse(i, m, 0, n.passe) : null;
     const t = i.alto ? longe / 15 : longe / 14;
     const agora = { x: m.corpo.x + m.corpo.vx * t, y: m.corpo.y + m.corpo.vy * t };
@@ -1487,7 +1499,7 @@ export class Jogo3D {
       r.normal(
         0,
         0.006 +
-          0.17 * (1 - p) ** 1.25 +
+          0.17 * falha +
           0.018 * aperto +
           0.05 * torto +
           0.05 * d +
@@ -1495,7 +1507,7 @@ export class Jogo3D {
           // O lançamento longo sai menos certo que o passe perto.
           0.02 * limita((k - 24) / 20, 0, 1),
       );
-    const forca = 1 + r.normal(0, 0.015 + 0.2 * (1 - p) ** 1.25);
+    const forca = 1 + r.normal(0, 0.015 + 0.2 * falha);
     if (i.alto) {
       const z = i.cruza ? r.float(1.45, 2.05) : 0.5;
       // O cruzamento tem jeito: fechado ou aberto, mais rápido ou mais alto.

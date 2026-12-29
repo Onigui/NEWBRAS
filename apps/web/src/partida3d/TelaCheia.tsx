@@ -134,7 +134,12 @@ export function TelaCheia({
       if (!vivo) return;
       quadro(0);
       setPronta(true);
-      Object.assign(window, { __jogo: partida.jogo, __regente: regente, __quadro: quadro });
+      Object.assign(window, {
+        __jogo: partida.jogo,
+        __regente: regente,
+        __quadro: quadro,
+        __cena: cena,
+      });
       if (filme) {
         document.title = "pronto";
         return;

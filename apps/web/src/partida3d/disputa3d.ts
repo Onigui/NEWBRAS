@@ -3,9 +3,8 @@
  * cobrança. Antes: os companheiros (na primeira e nas que podem decidir) e quem vai bater, de frente.
  * Na batida: de trás da bola. Depois: quem festeja, e o meio do campo. Não mexe no jogo.
  */
-import { apontar, LINHA, type Jogo3D } from "@newbras/engine/futebol3d";
+import { apontar, emPe, LINHA, type Jogo3D } from "@newbras/engine/futebol3d";
 import type { CorpoNaTela, Tomada } from "./cena3d";
-import { emPe } from "./cenas3d";
 import type { Ponto3 } from "./escanteio3d";
 
 /** Quanto cada tomada dura (s). */
