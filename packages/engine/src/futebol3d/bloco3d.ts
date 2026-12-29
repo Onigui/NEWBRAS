@@ -3,6 +3,10 @@
  * da formação diz só o lugar de cada um DENTRO do bloco; por isso as linhas ficam perto umas das
  * outras, quem tem a bola tem para quem tocar, e quem defende não deixa buraco no meio.
  *
+ * As medidas saíram do radar de partidas do FC 26 e do PES 2021 com a máquina dos dois lados: os vinte
+ * de linha cabem em uns 36 x 44 m, a zaga sobe até o meio quando a bola está longe, e quem defende é
+ * tão largo quanto quem ataca (`docs/ESTUDO-YOUTUBE.md`).
+ *
  * Quadro do time: o próprio gol em x = 0, atacando para x = 105; y de 0 a 68.
  */
 import type { Comportamento } from "../partida/funcoes";
@@ -31,9 +35,9 @@ export function blocoDoTime(inst: Instrucoes, s: Situacao): Bloco {
   if (s.fase === "ataque") {
     // Com a bola, a zaga sobe junto e segura a sobra; a frente do time estica para dar opção.
     return {
-      fundo: limita(8 + b * 0.55, 11, 58) + 3 * inst.linha,
-      comprimento: limita(32 + b * 0.05, 32, 37) - (especiais.includes("toque-curto") ? 4 : 0),
-      largura: 0.98 + 0.14 * inst.largura,
+      fundo: limita(13 + b * 0.55, 11, 58) + 3 * inst.linha,
+      comprimento: limita(26 + b * 0.05, 26, 31) - (especiais.includes("toque-curto") ? 4 : 0),
+      largura: 0.72 + 0.14 * inst.largura,
       desliza: 0.14,
     };
   }
@@ -41,8 +45,8 @@ export function blocoDoTime(inst: Instrucoes, s: Situacao): Bloco {
   const folego = limita(((s.gas ?? 1) - 0.3) / 0.3, 0, 1);
   const alto = inst.bloco === 1 ? folego * (s.bolaDescoberta ? 0.4 : 1) : inst.bloco;
   const piso = inst.linha === -1 ? 12 : inst.linha === 1 && !s.bolaDescoberta ? 17 : 14;
-  const sobe = 0.46 + (alto > 0 ? 0.13 : 0.2) * alto;
-  const teto = 45 + (alto > 0 ? 8 : 13) * alto;
+  const sobe = 0.66 + (alto > 0 ? 0.13 : 0.2) * alto;
+  const teto = 51 + (alto > 0 ? 8 : 13) * alto;
   const armada =
     !s.bolaDescoberta && ((s.especiais?.semBola ?? []) as string[]).includes("impedimento");
   const linha = 4 * inst.linha * (s.bolaDescoberta && inst.linha > 0 ? 0 : 1);
@@ -56,8 +60,8 @@ export function blocoDoTime(inst: Instrucoes, s: Situacao): Bloco {
       ),
     ),
     comprimento: 31 + (alto < 0 ? 5 : 2) * alto,
-    largura: inst.fechar === "meio" ? 0.66 : inst.fechar === "pontas" ? 0.9 : 0.78,
-    desliza: 0.35,
+    largura: inst.fechar === "meio" ? 0.82 : inst.fechar === "pontas" ? 1.14 : 1,
+    desliza: 0.25,
   };
 }
 
@@ -80,7 +84,7 @@ export function lugarNoBloco(
   if (fase === "ataque") {
     const com = (s.especiais?.comBola ?? []) as string[];
     // Os laterais sobem para apoiar; a função adianta ou segura cada um.
-    if (vaga.posicao === "L") x += 7;
+    if (vaga.posicao === "L") x += 5;
     x += comp.avanco * 0.75 + (bola.x > 70 ? comp.avancoFinal : 0);
     y += lado * comp.largura;
     if (comp.chegada && bola.x > 75) x = Math.max(x, bola.x + 4);

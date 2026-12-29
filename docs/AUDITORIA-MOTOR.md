@@ -112,3 +112,5 @@ Legenda: **funciona** (com teste que prova), **parcial** (usado, falta prova ou 
 | Motor com corpo: disputa de pênaltis na tela                                      | funciona fora do jogo (`disputa3d.test.ts`)                                                           |
 | Motor com corpo: jogadas acrobáticas no jogo real                                 | funciona fora do jogo (`efeito3d.test.ts`)                                                            |
 | Motor com corpo: nome em cima de quem tem a bola                                  | funciona fora do jogo (`regente.test.ts`)                                                             |
+| Motor com corpo: impedimento pela parte do corpo e linhas no replay               | funciona fora do jogo (`impedimento3d.test.ts`, `replay3d.test.ts`)                                   |
+| Motor com corpo: times compactos como nos jogos estudados                         | funciona fora do jogo (`impedimento3d.test.ts`)                                                       |

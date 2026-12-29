@@ -8,6 +8,7 @@ import { LATERAL, LINHA, PASSO, RAIO, TRAVE, TRAVESSAO } from "./bola";
 import { clipesDoTipo } from "./clipes";
 import type { Desempate } from "../partida/tipos";
 import { gestoDoChute, type Gesto } from "./efeito3d";
+import { verImpedidos, type LinhasDoImpedimento } from "./impedimento3d";
 import {
   outro,
   type EventoDoJogo,
@@ -116,6 +117,8 @@ export interface Repeticao {
   ponto: V2;
   /** Quem a câmera segue (-1: a bola). */
   quem: number;
+  /** Impedimento: as linhas traçadas, no instante do passe. */
+  linhas?: LinhasDoImpedimento;
   /** Jogada de efeito: quando e onde foi o contato, para a câmera chegar perto e quase parar nele. */
   efeito?: { gesto: Gesto; em: number; ponto: V2; quem: number };
 }
@@ -148,8 +151,10 @@ export class Arbitro {
   /** O time do arremesso de lateral que ainda não entrou no campo. */
   private arremesso: Lado | null = null;
   private semGolDireto = false;
-  private impedidos = new Set<number>();
+  private impedidos = new Map<number, LinhasDoImpedimento>();
   private impedidosDe: Lado = 0;
+  /** As linhas do último impedimento marcado. */
+  linhas: LinhasDoImpedimento | null = null;
   /** A falta que ele viu e ainda está deixando seguir. */
   private vantagem: {
     ate: number;
@@ -545,8 +550,16 @@ export class Arbitro {
       if (e.tipo === "falta" && (p.tipo === "falta" || p.tipo === "penalti"))
         return { tipo: "falta", de: e.t - 1.5, ate: e.t + 1.3, ponto, quem: e.outro ?? -1 };
       if (e.tipo === "impedimento" && p.tipo === "indireto") {
-        const passe = g.ultimoEm;
-        return { tipo: "impedimento", de: passe - 0.8, ate: passe + 0.7, ponto, quem: e.jogador };
+        const { linhas } = this;
+        const passe = linhas?.em ?? g.ultimoEm;
+        return {
+          tipo: "impedimento",
+          de: passe - 1.1,
+          ate: passe + 0.45,
+          ponto,
+          quem: e.jogador,
+          ...(linhas && { linhas }),
+        };
       }
       if (
         (e.tipo === "chute" || e.tipo === "cabeceio") &&
@@ -972,7 +985,7 @@ export class Arbitro {
         : ARMADA[p.tipo];
       if (!chegou || passou < armada) return;
       // Todo mundo já está no lugar; se alguém escapou, ele espera um pouco.
-      if (passou < 5 && g.jogadores.some((o) => this.irregular(o) || this.irregular(o, 0.3)))
+      if (passou < 8 && g.jogadores.some((o) => this.irregular(o) || this.irregular(o, 0.3)))
         return;
       // No lateral ele espera alguém ficar livre; demorou, joga no melhor que tiver.
       if (p.tipo === "lateral" && passou < 5.5 && !g.cabeca.temLivreNoLateral(j, p)) return;
@@ -1173,6 +1186,7 @@ export class Arbitro {
     }
     if (j.time === this.impedidosDe && this.impedidos.has(j.i)) {
       g.evento("impedimento", j.i);
+      this.linhas = this.impedidos.get(j.i)!;
       this.parar("indireto", outro(j.time), this.noCampo(j.corpo));
       return false;
     }
@@ -1243,9 +1257,7 @@ export class Arbitro {
       this.semImpedimento = false;
       return;
     }
-    const linha = this.linhaDeImpedimento(j.time);
-    for (const m of g.doTime(j.time))
-      if (m !== j && g.q(j.time, m.corpo).x > linha + 0.15) this.impedidos.add(m.i);
+    for (const l of verImpedidos(g, j.time, j.i)) this.impedidos.set(l.atacante.i, l);
   }
 
   /** O x (no quadro de quem ataca) a partir do qual se está impedido. */

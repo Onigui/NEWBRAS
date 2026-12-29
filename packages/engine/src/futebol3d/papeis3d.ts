@@ -85,12 +85,12 @@ export function distribuirPapeis(
   );
   // O corredor do lado da bola: a ultrapassagem ou o ponta aberto na frente dela.
   if (aberta)
-    pedir("corredor", b.x + 12, lado * 29, (c) =>
+    pedir("corredor", b.x + 12, lado * 26, (c) =>
       de(c) === "Z" || Math.sign(c.y) !== lado ? longe : de(c) === "L" ? 0 : 1,
     );
   // A largura: alguém bem aberto de cada lado em que a bola não está.
   for (const l of aberta ? [-lado] : [1, -1])
-    pedir("largo", limita(b.x + 7, -26, 40), l * 27, (c, q) =>
+    pedir("largo", limita(b.x + 7, -26, 40), l * 23, (c, q) =>
       de(c) === "Z" || Math.sign(q.y) !== l || Math.abs(q.y) < 9
         ? longe
         : -0.4 * Math.abs(q.y) - c.j.comp.largura * 0.5,

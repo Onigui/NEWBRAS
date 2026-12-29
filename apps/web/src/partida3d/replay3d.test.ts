@@ -1,0 +1,53 @@
+import { Jogo3D, timeDeExibicao } from "@newbras/engine/futebol3d";
+import { describe, expect, it } from "vitest";
+import { JogoNaTela } from "./jogoNaTela";
+import { CONGELA, tracado } from "./replay3d";
+
+describe("replay do impedimento", () => {
+  it("para no instante do passe, traça a linha da defesa, depois a do ataque, e segue", () => {
+    let achou = false;
+    for (let k = 0; k < 12 && !achou; k++) {
+      const g = new Jogo3D({
+        semente: `var-${k}`,
+        casa: timeDeExibicao("Rubro", 80, "4-3-3"),
+        fora: timeDeExibicao("Celeste", 80, "4-4-2"),
+      });
+      const tela = new JogoNaTela(g);
+      while (!g.arbitro.acabou && g.t < 900 && !achou) {
+        tela.avancar(0.04, "tv");
+        if (g.eventos.at(-1)?.tipo !== "impedimento" && !tela.replay) continue;
+        if (!tela.replay) continue;
+        const l = g.arbitro.linhas;
+        if (!l) {
+          tela.pularReplay();
+          continue;
+        }
+        let parada = 0;
+        let antes = "";
+        let viuAsDuas = 0;
+        let ordem = true;
+        for (let q = 0; q < 400 && tela.replay; q++) {
+          const c = tela.avancar(0.04, "tv");
+          if (!c.linhas) break;
+          const agora = c.corpos.map((x) => `${x.x.toFixed(3)},${x.y.toFixed(3)}`).join("|");
+          if (agora === antes) parada += 0.04;
+          antes = agora;
+          if (c.linhas.ataque > 0 && c.linhas.defesa < 1) ordem = false;
+          if (tela.impedimento) viuAsDuas++;
+        }
+        if (!parada) continue;
+        achou = true;
+        expect(parada).toBeGreaterThan(CONGELA - 0.3);
+        expect(ordem).toBe(true);
+        expect(viuAsDuas).toBeGreaterThan(20);
+      }
+    }
+    expect(achou).toBe(true);
+  }, 240_000);
+
+  it("a linha azul termina antes de a vermelha começar", () => {
+    expect(tracado(0)).toEqual({ defesa: 0, ataque: 0 });
+    expect(tracado(1.1)).toEqual({ defesa: 1, ataque: 0 });
+    expect(tracado(2)).toEqual({ defesa: 1, ataque: 1 });
+  });
+});

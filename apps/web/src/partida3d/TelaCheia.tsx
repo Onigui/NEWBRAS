@@ -14,7 +14,7 @@ import {
   type ReactNode,
 } from "react";
 import type { LadoCampo, OpcoesPartida, ResultadoPartida } from "@newbras/engine";
-import { t } from "@newbras/textos";
+import { locale, t } from "@newbras/textos";
 import { Botao } from "../editor/ui";
 import { Comando } from "../partida/Comando";
 import { Mapas } from "../partida/Mapas";
@@ -99,6 +99,7 @@ export function TelaCheia({
   const [confirma, setConfirma] = useState<"pular" | "sair" | null>(null);
   const [opcoesAbertas, setOpcoesAbertas] = useState(false);
   const terminada = partida.terminada && regente.momento === "fim";
+  const { impedimento } = regente;
 
   // ---------- o jogo andando
 
@@ -331,6 +332,21 @@ export function TelaCheia({
         >
           {t("Replay: toque para pular")}
         </button>
+      )}
+
+      {impedimento && !painel && (
+        <p
+          role="status"
+          className="pointer-events-none absolute bottom-6 left-1/2 flex -translate-x-1/2 items-stretch overflow-hidden rounded bg-placar/90 font-placar text-2xl font-bold leading-none [@media(max-height:480px)]:text-lg"
+        >
+          <span className="w-1.5 bg-[#ff4238]" />
+          <span className="px-3 py-2">
+            {t("{nome}, impedido por {distancia}", {
+              nome: impedimento.nome,
+              distancia: distanciaDoImpedimento(impedimento.metros),
+            })}
+          </span>
+        </p>
       )}
 
       {/* Câmera, pausa e saída; embaixo, o que abre por cima do campo. */}
@@ -609,6 +625,12 @@ function PlacaNaTela({ placa, cor }: { placa: Placa; cor: string | null }) {
 }
 
 /** Quem está com a bola, do lado do time dele, com o fôlego que ainda tem. */
+/** Em centímetros até um metro; daí para cima, em metros com uma casa. */
+function distanciaDoImpedimento(m: number): string {
+  if (m < 1) return t("{n} cm", { n: Math.max(1, Math.round(m * 100)) });
+  return t("{n} m", { n: m.toLocaleString(locale(), { maximumFractionDigits: 1 }) });
+}
+
 /** Põe a etiqueta em cima do jogador (ou some com ela). Direto no elemento: muda a cada quadro. */
 function porNome(el: HTMLElement, em: ReturnType<Regente["nomeNaTela"]>, times: Times) {
   el.style.opacity = em ? "1" : "0";

@@ -4647,6 +4647,13 @@ A última linha foi medida um pouco antes do ajuste final do peixinho. Continua 
 - No replay, o canto mostrava quem ia dar a saída; agora ele some.
 - **Próximo na ordem:** editor de aparência.
 
+### Estudo de FC e PES no YouTube e linhas do impedimento (pedidos do dono, 28/12/2026)
+
+- **Times compactos.** Medido pelo radar das partidas: os 20 de linha ocupam 36 m no FC, 34 m no PES e ocupavam 46 m no nosso. Agora são 38 m, com a zaga mais alta e a marcação mais perto. Os números estão em `docs/ESTUDO-YOUTUBE.md`.
+- **Linhas do impedimento.** No replay, a imagem para no instante do passe. A linha azul passa por quem dá condição, a vermelha pela parte do corpo mais adiantada do atacante, o lado impedido escurece e aparece a distância ("Canela, impedido por 22 cm").
+- **A linha prova o juiz.** Ele passou a decidir como no VAR: vale a parte do corpo mais perto do gol, sem os braços. É a mesma conta que desenha a linha (`impedimento3d.ts`). Antes ele olhava o centro do corpo.
+- **Falta batida com gente perto demais.** Com os times mais juntos, o juiz às vezes liberava antes de todos saírem da distância. Agora espera até 8 segundos, e não 5.
+
 ### Plantel, formação e menus com o 3D (pedido do dono, 26/12/2026, para conversar depois)
 
 - **O jogo inteiro reflete a partida em 3D:** plantel, formação e menus mudam de visual, agora que os jogadores existem em 3D.

@@ -109,6 +109,17 @@ export class Gravador {
   }
 }
 
+/** No impedimento a imagem para no instante do passe, e as linhas são traçadas (s). */
+export const CONGELA = 3.6;
+/** Quanto cada linha já foi traçada, `s` segundos depois de a imagem parar. */
+export function tracado(s: number): { defesa: number; ataque: number } {
+  const macio = (x: number) => {
+    const k = limita(x, 0, 1);
+    return k * k * (3 - 2 * k);
+  };
+  return { defesa: macio((s - 0.4) / 0.6), ataque: macio((s - 1.2) / 0.6) };
+}
+
 const limita = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
 /** Quanto o replay desacelera: quase parado no contato, mais solto no resto. */
@@ -137,6 +148,25 @@ export function tomadaDoReplay(
       chave: "replay",
       olho: [r.ponto.x - Math.sign(r.ponto.x || 1) * 4, r.ponto.y + lado * 9, 2.1],
       alvo: [p.x, p.y, 0.8],
+    };
+  }
+  if (r.linhas) {
+    // Da lateral, na altura da linha: ela aparece reta, e dá para ver quem está à frente de quem.
+    const { atacante, defensor, s } = r.linhas;
+    const l = defensor.p.x;
+    const [a, b] = [atacante.p, defensor.i < 0 ? atacante.p : defensor.p];
+    const perto = Math.min(a.y, b.y);
+    return {
+      chave: "replay",
+      olho: [l - s * 1.6, Math.max(perto - 17, -LATERAL - 10), 5.2],
+      alvo: [l, (a.y + b.y) / 2, 1],
+      pontos: [
+        [l - s * 4.5, perto, 0],
+        [a.x + s * 2.5, perto, 0],
+        [a.x, a.y, 2.1],
+        [b.x, b.y, 2.1],
+      ],
+      fluida: true,
     };
   }
   if (r.tipo === "impedimento")
