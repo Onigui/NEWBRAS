@@ -197,30 +197,3 @@ export function tomadaDoReplay(
     alvo: [limita(bola.x, -LINHA, LINHA), bola.y, limita(bola.z, 0.8, 3)],
   };
 }
-
-/**
- * A câmera da cobrança, até a bola sair. Só onde ela ajuda a ver o lance: no pênalti e na falta direta, de
- * trás da bola, com a barreira e o gol na frente. O escanteio tem a dele (`escanteio3d.ts`); nas outras
- * cobranças fica a câmera de sempre.
- */
-export function tomadaDaCobranca(g: Jogo3D): Tomada | null {
-  const p = g.arbitro.parada;
-  if (!p?.arrumada) return null;
-  const { x, y } = p.ponto;
-  const s = g.ataca[p.time];
-  const chave = `cobranca-${p.desde.toFixed(2)}`;
-  if (p.tipo === "penalti")
-    return { chave, olho: [x - s * 10, 1.4, 2.3], alvo: [s * LINHA, 0, 1], segura: 1.4 };
-  const gol = { x: s * LINHA, y: 0 };
-  const d = Math.hypot(gol.x - x, gol.y - y);
-  if (p.tipo === "falta" && d < 32 && Math.abs(y) < 24) {
-    const u = { x: (gol.x - x) / d, y: (gol.y - y) / d };
-    return {
-      chave,
-      olho: [x - u.x * 17 - u.y * 2.5, y - u.y * 17 + u.x * 2.5, 6.2],
-      alvo: [x + u.x * d * 0.62, y + u.y * d * 0.62, 0.6],
-      segura: 1.6,
-    };
-  }
-  return null;
-}

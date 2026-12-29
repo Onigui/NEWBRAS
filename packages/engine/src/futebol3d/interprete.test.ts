@@ -69,7 +69,7 @@ function passar(segundos: number, semente = "interprete") {
 }
 
 describe("intérprete da partida em 3D", () => {
-  const r = passar(900);
+  const r = passar(1800);
   const feitos = (tipo: TipoDeGesto) => r.it3d.toques.filter((q) => q.tipo === tipo);
 
   it("todo passe, chute e domínio do motor vira um movimento, com o pé na bola", () => {

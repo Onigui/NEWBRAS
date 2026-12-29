@@ -298,8 +298,8 @@ export class Jogador3D {
   }
 
   /** Põe uma coisa na mão direita. */
-  segurar(coisa: THREE.Object3D) {
-    this.ossos[6]!.add(coisa);
+  segurar(coisa: THREE.Object3D, mao: "direito" | "esquerdo" = "direito") {
+    this.ossos[mao === "direito" ? 6 : 4]!.add(coisa);
   }
 
   descartar() {
