@@ -4734,6 +4734,27 @@ O PES 2013 é a grande referência do dono: para ele, o melhor jogo de futebol j
 - **Sons da partida:** refazer todos (apito, chute, trave, rede, torcida, gol, lamento, vaia). Hoje soam amadores. Só entram sons com licença que permita vender (domínio público, bibliotecas livres, gravados por nós): som tirado de outro jogo ou de transmissão tem dono, mesmo curto.
 - **Quando:** depois da ordem já combinada (editor de aparência, 3D como padrão). Em seguida, uma releitura geral de tudo o que foi pedido e planejado, para achar o que falta e o que ficou para trás.
 
+### Movimento contínuo, decisão um passo à frente e cenas com o corpo do jogo (pedido do dono, 29/12/2026)
+
+O dono listou o que ainda travava a partida: cenas duras, bola enfiada que mata a corrida, câmera da falta parada, braço de assistente dobrado para trás, goleiro que não pula "para garantir", faltas demais, paradas bruscas, chute cruzado que entra fácil e insistência no drible contra o time inteiro. E perguntou por que o motor não fica tão esperto quanto FIFA e PES. A resposta foram três causas, e as duas primeiras foram atacadas aqui.
+
+**1. O corpo não obedecia à cabeça.** Cada passo era um gesto pronto da biblioteca, e trocar de gesto custava velocidade. Agora a corrida é calculada (`passada3d.ts`): o pé de apoio fica preso na grama, o corpo inclina na arrancada, na freada e na curva, os braços vão contra as pernas e a cabeça segue a bola. O corpo muda de velocidade por aceleração (arranque, freio e curva saem dos atributos), e a bola é tocada na própria passada, sem parar. Os gestos ficaram para o que é gesto: chute, bote, cabeceio, defesa.
+
+**2. Ele escolhia o melhor instante, e não a melhor jogada.** O passe agora vale também o que quem recebe consegue fazer depois. Um rival na frente é um contra um; dois ou mais são um muro, e insistir contra ele vale menos a cada segundo com a bola.
+
+**3. Pesos ajustados à mão.** Fica para depois: jogos do motor contra ele mesmo para afinar os números sozinho.
+
+- **Quem marca reage como gente:** segue o adversário com 0,14 s de atraso (o melhor) a 0,34 s (o pior). Na corrida reta não muda nada; na finta e na arrancada, ele vai um instante para o lado errado.
+- **Tirar a bola sem falta:** cerca, ganha no ombro correndo ao lado ou espera a bola descolar. O carrinho virou último recurso.
+- **Goleiro:** fica no meio do ângulo de quem chuta, chega mais perto quando o chute vem de lado, se abre com pernas e braços quando o atacante arma de perto e pula mesmo no que não alcança ou vai para fora.
+- **Toque pesado:** quem não tem domínio às vezes deixa a bola fugir; o craque quase nunca.
+- **Falta tática:** com a ordem ligada, ele segura ou tromba no contra-ataque. Não depende mais de acertar a chuteira do outro.
+- **Braços com anatomia (`gesto3d.ts`):** o ombro tem limite, o braço nunca sobe por trás da cabeça, quem aponta usa o braço daquele lado e se vira antes. A bandeira troca de mão. O tiro de meta agora aponta para o campo dos dois lados.
+- **Cenas:** usam o mesmo corpo do jogo. Na fila, cada um muda o peso de perna e olha em volta; no intervalo, saem cada um no seu ritmo; no fim, os campeões pulam abraçados numa roda e aplaudem, e quem perdeu fica de mãos na cabeça, na cintura ou no chão.
+- **Câmera da falta e do pênalti (`falta3d.ts`):** vai com a bola até o gol e desliza para a da TV.
+
+**O que ficou de fora, para a grande releitura:** o time muito mais fraco (65 contra 88) quase não finaliza; a troca de ideia de quem está com a bola ainda é alta (umas 2 por segundo); e a afinação automática dos pesos.
+
 ### Plantel, formação e menus com o 3D (pedido do dono, 26/12/2026, para conversar depois)
 
 - **O jogo inteiro reflete a partida em 3D:** plantel, formação e menus mudam de visual, agora que os jogadores existem em 3D.

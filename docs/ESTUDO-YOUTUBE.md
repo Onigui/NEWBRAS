@@ -134,3 +134,25 @@ O dono, com tudo no máximo, viu três coisas: companheiro que cruza na frente d
 | Finalizações do 85 contra o 75                            | 7,2   | 8,8    |
 
 Passe sem sentido é o que vai para trás, ou para um companheiro marcado e sem ganho, com pelo menos 9 m livres na frente.
+
+## Quinta parte: corpo que obedece à cabeça (29/12/2026)
+
+Times com tudo no máximo, de 12 a 24 jogos; os chutes de lado são cobranças montadas, 40 de cada ponto.
+
+| Medida, por jogo                                              | Antes | Depois |
+| ------------------------------------------------------------- | ----- | ------ |
+| Bolas recebidas correndo                                      | 24    | 39     |
+| Dessas, as que matam a corrida                                | 43%   | 26%    |
+| Finalizações de primeira                                      | 1,5   | 3,4    |
+| Paradas bruscas de quem ataca                                 | 330   | 82     |
+| Paradas bruscas de quem defende                               | 346   | 90     |
+| Paradas bruscas de quem está com a bola                       | 47    | 30     |
+| Carrinhos                                                     | 18,8  | 2,5    |
+| Faltas                                                        | 11,6  | 5,0    |
+| Amarelos                                                      | 4,8   | 1,6    |
+| Finalizações                                                  | 10,5  | 9,3    |
+| Goleiro pula na bola que passa perto da trave                 | 61%   | 86%    |
+| Chute de lado, a 7 m da linha do gol e a 9 m do meio: é gol   | 63%   | 45%    |
+| Chute de lado, a 10 m da linha do gol e a 12 m do meio: é gol | 33%   | 38%    |
+| Chute de lado, a 6 m da linha do gol e a 12 m do meio: é gol  | 58%   | 18%    |
+| Cara a cara, de frente, a 11 m: é gol                         | 58%   | 62%    |

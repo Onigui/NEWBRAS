@@ -234,6 +234,8 @@ const MUSCULO = 9e-6;
 
 const ARREMESSOS = () =>
   clipesDoTipo("lancamento", "passe").filter((c) => c.toque && /throw/.test(c.nome));
+/** De quantos em quantos passos se guarda onde cada um está. */
+const CADA = 3;
 let arremessos: Clipe[] | null = null;
 
 /** Até quanto a bola vira em volta do corpo num toque só (rad): mais que isso ela passaria por baixo dele. */
@@ -466,6 +468,7 @@ export class Jogo3D {
     }
     if (this.arbitro.comemora) this.arbitro.gesticular();
     this.afastarCorpos();
+    if (this.passo % CADA === 0) this.lembrar();
     if (this.passo % 3 === 0) this.ajustarSaltos();
     this.moverBola();
     const minuto = Math.floor(this.arbitro.minuto);
@@ -473,6 +476,31 @@ export class Jogo3D {
       this.minutoVisto = minuto;
       this.aoMinuto?.(minuto);
     }
+  }
+  /** Onde cada um estava e para onde ia nos últimos instantes. */
+  private readonly rastro: { x: number; y: number; vx: number; vy: number }[][] = [];
+  private lembrar() {
+    for (const j of this.jogadores) {
+      const c = j.corpo;
+      const l = (this.rastro[j.i] ??= []);
+      const antes = l.at(-1);
+      // Posto em outro lugar (bola parada, volta do intervalo): o que ele fazia antes não vale mais.
+      if (antes && Math.hypot(c.x - antes.x, c.y - antes.y) > 1.5) l.length = 0;
+      l.push({ x: c.x, y: c.y, vx: c.vx, vy: c.vy });
+      if (l.length > 14) l.shift();
+    }
+  }
+  /**
+   * O adversário como quem marca o vê: com o atraso de uma reação de gente. Na corrida reta não muda nada
+   * (ele prevê), mas na freada, no giro e na arrancada o marcador segue por um instante para o lado
+   * errado. Quem marca bem lê antes. É o que faz a finta e a desmarcação valerem.
+   */
+  visto(quem: Jogador3, a: Jogador3): V2 & { vx: number; vy: number } {
+    const l = this.rastro[a.i];
+    const atraso = 0.14 + 0.2 * (1 - quem.notas.marcacao);
+    const p = l?.[Math.max(0, l.length - 1 - Math.round(atraso / (CADA * PASSO)))];
+    if (!p) return a.corpo;
+    return { x: p.x + p.vx * atraso, y: p.y + p.vy * atraso, vx: p.vx, vy: p.vy };
   }
   private minutoVisto = 0;
   /** Chamado a cada minuto do relógio: é quando os técnicos olham o jogo. */
@@ -1085,7 +1113,7 @@ export class Jogo3D {
       j,
     );
     // Menos de uma chance por segundo lado a lado, mais para quem é mais forte.
-    if (!this.rng.chance(limita(0.014 + 0.035 * (eu - ele), 0.003, 0.05))) return false;
+    if (!this.rng.chance(limita(0.006 + 0.03 * (eu - ele), 0.001, 0.04))) return false;
     if (!this.arbitro.podeTocar(j, "toque")) return false;
     const q = 2.4 + 0.5 * a.velocidade;
     const g = doRumo(this.ladoDoDesarme(j, q));
@@ -1690,7 +1718,7 @@ export class Jogo3D {
     this.tocou(j, i.cruza ? "cruzamento" : "passe", i.para);
     j.intencao = null;
     // Tocou e se mexeu.
-    if (!this.cabeca.pedirTabela(j, m, i) && r.chance(0.35)) j.infiltra = this.t + 1.3;
+    if (!this.cabeca.pedirTabela(j, m, i) && r.chance(0.5)) j.infiltra = this.t + 1.7;
   }
 
   /** Na hora do toque, olha de novo: o companheiro e os rivais andaram enquanto ele armava o passe. */

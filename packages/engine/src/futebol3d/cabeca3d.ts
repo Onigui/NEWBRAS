@@ -511,7 +511,7 @@ export class Cabeca {
       const ch = mistura(n.chute, n.longe, limita((d - 14) / 12, 0, 1));
       const posseEm = g.t - g.posseEm;
       const ansia =
-        (2.05 + limita((posseEm - 14) / 20, 0, 0.6) + 0.25 * ch) *
+        (2.4 + limita((posseEm - 14) / 20, 0, 0.6) + 0.25 * ch) *
         // De longe quase nada entra: só o bom chutador, ou quem não acha mais o que fazer, arrisca.
         mistura(1, 0.18 + 0.5 * n.longe ** 2, limita((d - 18) / 7, 0, 1)) *
         mistura(1, j.comp.chute, 0.6) *
@@ -619,6 +619,7 @@ export class Cabeca {
           !daTabela && m.j.i === this.deu[j.time] && g.t - g.donoDesde < 1.6 && tempo < 0.25;
         const cruzar = cruza
           ? // De cabeça entra bem menos do que de pé.
+            1.45 *
             (l.alto ? 0.3 * mistura(0.6, 1, limita((naArea - 1) / 2, 0, 1)) : 1.35) *
             j.comp.cruza *
             f.cruzamento *
@@ -627,7 +628,7 @@ export class Cabeca {
           : 1;
         const fundo = espaco
           ? mistura(1, j.comp.profundidade * m.j.comp.alvoProfundidade * f.profundidade, 0.35) *
-            1.25 *
+            1.5 *
             costas *
             // Enxergar a corrida nas costas da zaga é o que separa o armador dos outros.
             (0.6 + 0.5 * n.visao)
@@ -795,7 +796,7 @@ export class Cabeca {
               0.0035 * Math.max(0, c.velocidade - 1 - rapidez) * limita(sobra * 1.5, 0, 1) +
               // Na cara do gol, vai direto e rápido, antes que a zaga volte.
               0.05 * caminho * Math.cos(k * 0.42) * (rapidez / 8) -
-              0.055 * prende * limita(1.3 - sobra, 0.15, 1) -
+              0.055 * prende * longeDaArea * limita(1.3 - sobra, 0.15, 1) -
               0.016 * enrola * limita(0.6 - f_.x, 0, 1)) +
             corta * (rapidez > 3 ? 1 : 0.4) -
             (1 - mantem) * perder -
@@ -1473,7 +1474,7 @@ export class Cabeca {
     const b = g.bola.p;
     const naMao = g.naMao >= 0 && g.jogadores[g.naMao]!.time !== time;
     if (g.t - this.pensouMarcacao[time] > 0.3) this.distribuir(time, dono, meu);
-    const alvo = dono?.corpo;
+    const alvo = dono && g.visto(j, dono);
     const plano = g.times[time].plano;
     const vai = this.juntos[time].indexOf(j.i);
     if (!naMao && alvo && (this.aperta[time] === j.i || this.cobre[time] === j.i || vai >= 0)) {
@@ -1507,7 +1508,8 @@ export class Cabeca {
           ? junto
           : Math.max(
               junto,
-              plano.cerco(g.q(time, alvo)) * limita(1.25 - alvo.velocidade / 8, 0.4, 1),
+              plano.cerco(g.q(time, alvo)) *
+                limita(1.25 - Math.hypot(alvo.vx, alvo.vy) / 8, 0.4, 1),
             )
         : 4.5;
       if (primeiro && this.espreita[time]) {
@@ -1532,7 +1534,11 @@ export class Cabeca {
             ? 1
             : 0.85
           : // Cercando, anda no passo de quem vem: parado, espera; em disparada, corre junto.
-            limita(0.3 + alvo.velocidade / c.fisico.maxima + 0.12 * Math.abs(d - recuo), 0.5, 1),
+            limita(
+              0.3 + Math.hypot(alvo.vx, alvo.vy) / c.fisico.maxima + 0.12 * Math.abs(d - recuo),
+              0.5,
+              1,
+            ),
         b,
       );
       return;
@@ -1580,7 +1586,7 @@ export class Cabeca {
       return;
     }
     if (m) {
-      const a = m.corpo;
+      const a = g.visto(j, m);
       const s = g.ataca[outro(time)];
       const perto = limita((a.x * s - 5) / 28, 0, 1);
       const gol = g.golDe(outro(time));
@@ -1626,7 +1632,7 @@ export class Cabeca {
         p.x = limita(p.x, -LINHA + 1.2, LINHA - 1.2);
         const falta = dist(c, p);
         if (falta < 0.35) c.parar(b);
-        else c.irPara(p, limita(0.5 + falta * 0.28 + a.velocidade * 0.05, 0.5, 1), b);
+        else c.irPara(p, limita(0.5 + falta * 0.28 + Math.hypot(a.vx, a.vy) * 0.05, 0.5, 1), b);
         return;
       }
     }
