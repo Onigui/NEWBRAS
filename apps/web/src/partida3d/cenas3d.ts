@@ -7,10 +7,11 @@
  */
 import {
   apontar,
+  caminhada,
   clipesDoTipo,
   Corpo,
+  emPe,
   LATERAL,
-  olharDe,
   PASSO,
   POR_QUADRO,
   doRumo,
@@ -488,58 +489,6 @@ export class CenaDeCampo {
       [[-3, TUNEL.y, 0], [3, TUNEL.y, 2.2], ...pontos(perto)],
     );
   }
-}
-
-/** O giro no eixo que atravessa o corpo: positivo joga a ponta para trás (ele olha para -y no clipe). */
-function dobrar(p: Float32Array, junta: number, graus: number, k: number) {
-  const q = 3 + junta * 4;
-  const m = (graus * Math.PI) / 360;
-  const alvo = [Math.sin(m), 0, 0, Math.cos(m)];
-  const s = p[q]! * alvo[0]! + p[q + 3]! * alvo[3]! < 0 ? -1 : 1;
-  let n = 0;
-  for (let i = 0; i < 4; i++) {
-    p[q + i] = p[q + i]! * (1 - k) + alvo[i]! * s * k;
-    n += p[q + i]! ** 2;
-  }
-  n = Math.sqrt(n);
-  for (let i = 0; i < 4; i++) p[q + i] = p[q + i]! / n;
-}
-
-/** Fora do jogo ninguém fica agachado, pronto para arrancar: pernas esticadas e tronco reto. */
-export function emPe(p: Float32Array) {
-  const gira = olharDe(p, 3) / 2;
-  p.set([0, 0, Math.sin(gira), Math.cos(gira)], 3);
-  for (const j of [7, 8, 9, 10, 11, 12]) dobrar(p, j, 0, 1);
-  dobrar(p, 1, 0, 0.8);
-  p[2] = -0.012;
-}
-
-/**
- * A caminhada: a biblioteca só tem corrida. Por cima da pose parada, as pernas e os braços balançam na
- * passada `f` (rad). `k` (0 a 1) é o quanto ele está andando.
- */
-function caminhada(p: Float32Array, f: number, k: number, v: number) {
-  if (k < 0.01) return;
-  const abre = 17 + 4.5 * Math.min(2.6, v);
-  for (const [lado, fase] of [
-    [0, 0],
-    [1, Math.PI],
-  ] as const) {
-    const s = Math.sin(f + fase);
-    const c = Math.cos(f + fase);
-    const coxa = -(abre * s + 4);
-    const joelho = 7 + 46 * Math.max(0, Math.cos(f + fase - 0.35)) ** 1.6;
-    const perna = lado ? 10 : 7;
-    dobrar(p, perna, coxa, k);
-    dobrar(p, perna + 1, joelho, k);
-    // O pé fica quase chato no chão e aponta para baixo quando sai dele.
-    dobrar(p, perna + 2, -(coxa + joelho) * 0.72 + 9 * Math.max(0, -s) * (c > 0 ? 1 : 0), k);
-    // O braço vai com a perna do outro lado.
-    const braco = lado ? 5 : 3;
-    dobrar(p, braco, abre * 0.72 * s, k);
-    dobrar(p, braco + 1, -16 - 8 * Math.max(0, -s), k);
-  }
-  p[2] = p[2]! * (1 - k) + (-0.022 - 0.016 * Math.cos(2 * f)) * k;
 }
 
 const limitar = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));

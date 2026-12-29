@@ -47,3 +47,42 @@ Os goleiros e a duração dos tempos não mudaram.
 
 - O goleiro deles joga mais adiantado com a bola longe: 17 m do gol, contra 13 m do nosso.
 - A câmera do FC mostra uns 50 m do campo; a nossa e a do PES, uns 37 m. A câmera "do alto" já dá a visão mais aberta.
+
+## Segunda parte: como os jogadores se movimentam
+
+A primeira parte olhou demais para o radar, e o dono corrigiu: o que importa é o campo todo, lance a lance. Aqui os vídeos foram vistos em quadros seguidos, de 0,2 a 0,6 s, no campo inteiro e de perto, e a nossa partida foi filmada no mesmo compasso (FC 26, CPU x CPU, e PES 2021, Inglaterra x Bélgica, CPU x CPU).
+
+**O que eles fazem**
+
+- Quem está longe do lance fica em pé e está sempre andando ou trotando, se ajeitando. Ninguém congela e ninguém corre à toa.
+- Quem aperta chega, para a uns 3 m e cerca. Depois do passe, ele volta andando.
+- Só um aperta. O segundo espera a uns 10 m.
+- Dois companheiros quase nunca ficam lado a lado.
+- No lateral e na falta, todos continuam andando enquanto a cobrança não sai.
+
+**O que o nosso fazia**
+
+- Não existia caminhada: abaixo de uns 3 m/s o corpo usava a pose de prontidão, agachada e de pernas abertas.
+- No lateral e na falta, 88% ficavam imóveis até a cobrança.
+- Depois do apito, todos seguiam trotando no mesmo ritmo.
+
+| Rapidez dos jogadores de linha, bola rolando | FC 26   | Nosso, antes | Nosso, agora |
+| -------------------------------------------- | ------- | ------------ | ------------ |
+| Média                                        | 2,9 m/s | 4,0 m/s      | 3,9 m/s      |
+| Parado (até 0,5 m/s)                         | 3%      | 7%           | 2%           |
+| Andando (0,5 a 2 m/s)                        | 30%     | 13%          | 18%          |
+| Correndo forte (mais de 5,5 m/s)             | 8%      | 27%          | 23%          |
+| Parado na espera da cobrança                 | -       | 88%          | 50%          |
+
+A rapidez do FC sai do radar, em cinco trechos de 7 s, e vale como ordem de grandeza.
+
+**O que mudou no motor**
+
+- Caminhada e postura reta (`passo3d.ts`), usadas no jogo, nas cenas e pelo árbitro. Perto da bola os joelhos continuam dobrados.
+- Longe do lance ele freia e vira aos poucos, sem se abaixar.
+- Quem está fora da jogada se ajeita com mais calma, e quem espera uma cobrança dá uns passos em volta do lugar.
+- Dois do mesmo time abrem espaço um para o outro.
+
+**Ainda falta:** a nossa partida corre mais do que a deles. Diminuir mais, do jeito testado, piorou o time no confronto direto, então fica para outra rodada, junto com o ritmo do passe.
+
+**Um defeito antigo apareceu na medição:** o passe de um especialista com nota acima da máxima dava uma conta impossível, e a bola sumia do campo. Corrigido, com teste.
