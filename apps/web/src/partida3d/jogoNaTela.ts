@@ -13,6 +13,7 @@ import {
   type Repeticao,
 } from "@newbras/engine/futebol3d";
 import type { CenaPronta, CorpoNaTela, Tomada } from "./cena3d";
+import { tomadaDaFesta } from "./festa3d";
 import { abracar, tomadaDaDisputa } from "./disputa3d";
 import { CameraDoEscanteio } from "./escanteio3d";
 import {
@@ -66,6 +67,23 @@ export class JogoNaTela {
   }
   pularReplay() {
     if (this.pausa?.fase === "replay") this.pausa = { ...this.pausa, fase: "apaga-replay", em: 0 };
+  }
+
+  /** Alguém está comemorando o gol (a tela deixa pular). */
+  get comemorando(): boolean {
+    const { fase, comemora, faseEm, disputa } = this.jogo.arbitro;
+    return !this.pausa && !disputa && fase === "gol" && !!comemora && this.jogo.t - faseEm > 1.2;
+  }
+  /** O resto da comemoração corre sem a tela, até a hora do replay. */
+  pularComemoracao() {
+    const g = this.jogo;
+    if (!this.comemorando) return;
+    while (g.arbitro.fase === "gol") {
+      g.umPasso();
+      this.trio.andar();
+    }
+    this.visto = g.t;
+    this.guardar();
   }
 
   constructor(readonly jogo: Jogo3D) {
@@ -186,7 +204,8 @@ export class JogoNaTela {
         g.arbitro.repetir = null;
         return this.pausado(0, camera);
       }
-      this.gravador.gravar(g);
+      // Da comemoração o replay não precisa, e ela não pode empurrar o gol para fora da memória.
+      if (g.arbitro.fase !== "gol" || g.t - g.arbitro.faseEm < 1.5) this.gravador.gravar(g);
       if (g.reposicoes !== this.reposicoes) {
         this.reposicoes = g.reposicoes;
         this.troca = { de: { ...this.bolaAntes }, em: 0 };
@@ -280,6 +299,11 @@ export class JogoNaTela {
       const t = tomadaDaDisputa(g);
       this.ultimaTomada = t && { t, ate: 0 };
       return t;
+    }
+    const festa = this.comemorando ? tomadaDaFesta(g) : null;
+    if (festa) {
+      this.ultimaTomada = { t: festa, ate: 0 };
+      return festa;
     }
     const canto = this.escanteio.tomada(g);
     if (canto) {

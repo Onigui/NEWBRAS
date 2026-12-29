@@ -1,5 +1,10 @@
 /** Do jogador da carreira ao jogador em campo: o dia dele, as notas, o papel e o corpo. */
-import { detalhesDosAtributos, type Detalhes, type PapelEmCampo } from "@newbras/data";
+import {
+  alturaDoJogador,
+  detalhesDosAtributos,
+  type Detalhes,
+  type PapelEmCampo,
+} from "@newbras/data";
 import type { Rng } from "../rng";
 import { frieza, notaDeCobranca } from "../partida/cobrancas";
 import { papelNaVaga } from "../partida/escalacao";
@@ -127,10 +132,11 @@ export function criarJogador(j: JogadorPartida, o: NovoJogador, rng: Rng | null)
       maxima: maximaDe(base.velocidade),
       agil: base.agilidade,
       arranque: base.arranque,
-      altura: o.altura ?? (goleiro ? 1.9 : 1.74 + 0.012 * (o.i % 12)),
+      altura: o.altura ?? alturaDoJogador(j).cm / 100,
     }),
     intencao: null,
     decideEm: 0,
+    ideiaEm: 0,
     prontoEm: 0,
     marca: -1,
     destino: { x: 0, y: 0 },

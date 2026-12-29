@@ -92,8 +92,8 @@ describe("partida com corpo: a tática manda nos corpos", () => {
     // A posse varia muito de um jogo para o outro: precisa de mais partidas.
     const posse = estilo("posse", 20);
     const contra = estilo("contra-ataque", 20);
-    const pressao = estilo("pressao-alta");
-    const retranca = estilo("retranca");
+    const pressao = estilo("pressao-alta", 20);
+    const retranca = estilo("retranca", 20);
     expect(posse.posse).toBeGreaterThan(contra.posse + 0.07);
     expect(pressao.altura).toBeGreaterThan(retranca.altura + 7);
     expect(pressao.cerco).toBeGreaterThan(retranca.cerco * 1.15);

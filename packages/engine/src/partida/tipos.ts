@@ -63,6 +63,8 @@ export interface JogadorPartida {
   risco?: number;
   /** Frieza na hora decisiva (pênalti), de 10 a 99; sem ela, só o traço do jogador. */
   frieza?: number;
+  /** Altura em cm; sem ela, a estimada pelo perfil (a mesma que a ficha do jogador mostra). */
+  altura?: number;
   /**
    * Sub-atributos (aceleração, pique, visão, impulsão...). Sem eles, o motor tira dos atributos
    * (a média de cada grupo bate com o atributo). Cada lance usa os sub-atributos que pesam nele.

@@ -1,6 +1,7 @@
 /** Times inventados para ver e medir a partida com corpo sem abrir uma carreira. */
 import type { Tatica } from "../partida/tatica";
 import {
+  ALTURA_MEDIA,
   gerarAtributos,
   TODOS_OS_DETALHES,
   type Atributos,
@@ -41,6 +42,15 @@ const BANCO: readonly (readonly [Posicao, Lado])[] = [
   ["A", "C"],
 ];
 
+/** Quanto cada um do elenco passa da média da posição (cm), na ordem de `ELENCO` e do banco: tem de tudo. */
+const PORTE = [4, -5, 3, 5, -1, 2, 7, -8, -2, -6, 1, 7, -4, -8, 2, -2, 3, -6, 4, 0, -3, 5];
+function alturaNaVida(i: number, id: string): number {
+  const [posicao] = [...ELENCO, ...BANCO][i]!;
+  let h = 0;
+  for (let k = 0; k < id.length; k++) h = (h * 31 + id.charCodeAt(k)) % 997;
+  return ALTURA_MEDIA[posicao] + PORTE[i]! + (h % 5) - 2;
+}
+
 export function timeDeExibicao(
   nome: string,
   forca: number,
@@ -57,7 +67,7 @@ export function timeDeExibicao(
     const dele = i === craque ? Math.min(97, forca + 16) : i < ELENCO.length ? forca : forca - 5;
     const atributos = gerarAtributos({ semente: id, posicao, forca: dele });
     const chama = nomes?.[i] ?? (i === craque ? `Craque do ${nome}` : `${nome} ${i + 1}`);
-    return { id, nome: chama, posicao, lado, forca: dele, atributos };
+    return { id, nome: chama, posicao, lado, forca: dele, atributos, altura: alturaNaVida(i, id) };
   });
   return {
     id: nome,

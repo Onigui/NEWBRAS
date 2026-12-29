@@ -4663,6 +4663,19 @@ A última linha foi medida um pouco antes do ajuste final do peixinho. Continua 
 - **Espaço entre companheiros:** dois do mesmo time se afastam quando ficam a menos de 6 m.
 - **Conferido:** no confronto direto, o jogo novo não perde do antigo, e o 99 contra 50 segue em goleada (9,4 x 0).
 
+### Jogar com ideia: impedimento, bola parada, juiz, domínio e comemoração (pedidos do dono, 29/12/2026)
+
+- **Bola parada arrumada:** na falta e no impedimento, quem defende volta para o próprio campo, com a zaga perto da área e as linhas curtas; quem cobra fica todo em posição legal. Era isso que gerava um impedimento atrás do outro.
+- **Noção de impedimento:** quem corre para as costas da zaga segura na linha, corre de lado e dispara quando o passe sai. Quem ficou adiantado volta na hora. Quem passa conta com os passos que o companheiro ainda vai dar.
+- **Bandeirinha:** marca sempre o assistente do lado para onde o time do impedido ataca. Antes valia o lado do campo em que o lance caiu, e perto do meio dava o errado.
+- **Juiz:** escolhe um lugar fora das linhas de passe e longe de quem joga, e desvia antes de chegar perto.
+- **Domínio:** a bola dá a volta no corpo. O domínio entre as pernas saiu dos movimentos usados em jogo.
+- **Decidir e ir:** quem tem a bola sustenta a escolha por um instante, em vez de mudar de ideia a cada passo. O passe duvidoso vale menos.
+- **Jogadas combinadas:** a tabela existe de verdade (quem toca corre para o espaço, e o outro sabe que é para devolver), e a corrida nas costas procura o vão entre os zagueiros.
+- **Cara a cara:** de perto o bom finalizador coloca a bola, e esconde o canto do goleiro. Entre dois craques, a vantagem é de quem chuta. O goleiro não ficou pior nos outros chutes.
+- **Altura:** a do campo é a da ficha do jogador. Na página de teste todos tinham quase a mesma, inclusive os goleiros.
+- **Comemorações:** seis, cada uma com o seu tempo (10 a 12 s) e com botão para pular; a câmera chega perto. Cada jogador tem a sua, sempre a mesma. A lista (`comemoracao3d.ts`) já está pronta para receber as que forem vendidas depois; a escolha entra junto com o editor de aparência.
+
 ### Plantel, formação e menus com o 3D (pedido do dono, 26/12/2026, para conversar depois)
 
 - **O jogo inteiro reflete a partida em 3D:** plantel, formação e menus mudam de visual, agora que os jogadores existem em 3D.

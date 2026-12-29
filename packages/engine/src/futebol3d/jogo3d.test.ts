@@ -166,7 +166,7 @@ describe("partida com corpo: as regras", () => {
       if (direto) expect(g.arbitro.parada).toMatchObject({ tipo: "meta", time: 1 });
       else {
         // Depois da festa, sai quem levou.
-        expect(ate(g, () => g.arbitro.parada?.tipo === "saida", 10)).toBe(true);
+        expect(ate(g, () => g.arbitro.parada?.tipo === "saida", 13)).toBe(true);
         expect(g.arbitro.parada?.time).toBe(1);
       }
     }

@@ -86,3 +86,28 @@ A rapidez do FC sai do radar, em cinco trechos de 7 s, e vale como ordem de gran
 **Ainda falta:** a nossa partida corre mais do que a deles. Diminuir mais, do jeito testado, piorou o time no confronto direto, então fica para outra rodada, junto com o ritmo do passe.
 
 **Um defeito antigo apareceu na medição:** o passe de um especialista com nota acima da máxima dava uma conta impossível, e a bola sumia do campo. Corrigido, com teste.
+
+## Terceira parte: bola parada, impedimento, juiz e comemoração (29/12/2026)
+
+O dono testou com tudo no máximo e apontou o que ainda não parecia futebol. Cada ponto foi medido no nosso jogo e revisto no FC 26 e no PES 2021.
+
+| Medida, times com tudo no máximo                     | Antes     | Depois    |
+| ---------------------------------------------------- | --------- | --------- |
+| Impedimentos por jogo                                | 8,0       | 1,0       |
+| Impedimento logo depois de outro, em 5 jogos         | 10        | 0         |
+| Bola que passa por baixo de quem dominou             | 23%       | 11%       |
+| Encontrões do juiz com jogadores, por jogo           | 48        | 6,5       |
+| Bolas nas costas da zaga que chegam                  | 31%       | 50%       |
+| Tabelas que avançam, por jogo                        | 5,9       | 8,0       |
+| Livre, cara a cara, a 9 a 13 m do gol: vira gol      | 60%       | 84%       |
+| Diferença de altura entre o mais baixo e o mais alto | até 16 cm | 26 cm     |
+| Comemoração                                          | 4 s       | 10 a 12 s |
+
+As amostras vão de 2 a 30 jogos, e as linhas de cara a cara e de bola nas costas têm poucos lances: valem como ordem de grandeza.
+
+**O que o FC e o PES fazem, visto nos vídeos**
+
+- Falta perto do meio: o time que defende espera compacto no próprio campo, com a zaga perto da área, e ninguém de quem cobra fica além dela.
+- O juiz fica a uns 12 a 18 m da bola, do lado ou atrás do lance, nunca no meio dos jogadores.
+- Gol do FC: uns 12 s de comemoração, com a câmera perto e a turma chegando, e depois o replay.
+- Quem recebe domina para o lado aberto, com a bola na frente do pé.
