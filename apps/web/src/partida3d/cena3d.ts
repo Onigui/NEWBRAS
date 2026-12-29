@@ -13,6 +13,10 @@ import { balancarRede, montarEstadio, vida, type Rede } from "./estadio3d";
 import { carregarModelo, Jogador3D, type Aparencia, type Modelo, type Uniforme } from "./jogador3d";
 import { enquadrarPontos, type Ponto3 } from "./escanteio3d";
 import { LinhasNoCampo } from "./linhas3d";
+import { agora as materia, fosco, type Ambiente } from "./materia3d";
+import { Luz3D } from "./luz3d";
+import { Clima3D } from "./clima3d";
+import type { Gramado } from "./gramado3d";
 
 export interface QuemJoga {
   id: string;
@@ -188,6 +192,17 @@ export class Cena3D {
   private readonly redes: Rede[];
   /** A arquibancada do lado da câmera da TV: some quando a câmera está atrás dela. */
   private readonly perto: THREE.Group;
+  private readonly gramado: Gramado | null;
+  private readonly luz: Luz3D | null = null;
+  private readonly clima: Clima3D | null = null;
+  private altura = 720;
+  /** Só para as imagens de teste: uma câmera posta à mão. */
+  livre: {
+    olho: [number, number, number];
+    alvo: [number, number, number];
+    fov: number;
+    foco?: boolean;
+  } | null = null;
   private bonecos: (Jogador3D | null)[] = [];
   private quem: (string | null)[] = [];
   private interprete: Interprete | null = null;
@@ -218,9 +233,16 @@ export class Cena3D {
       leve = false,
       filme = false,
       semInterprete = false,
-    }: { leve?: boolean; filme?: boolean; semInterprete?: boolean } = {},
+      ambiente = null,
+    }: {
+      leve?: boolean;
+      filme?: boolean;
+      semInterprete?: boolean;
+      ambiente?: Ambiente | null;
+    } = {},
   ) {
     this.semInterprete = semInterprete;
+    materia.ambiente = ambiente;
     this.r = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
@@ -230,11 +252,14 @@ export class Cena3D {
     this.r.shadowMap.enabled = true;
     this.r.shadowMap.type = THREE.PCFShadowMap;
     this.qualidade = leve ? 1 : 0;
-    this.cena.background = this.ceu();
-    // Sol dourado de um lado e sombra azulada do outro.
-    this.cena.add(new THREE.HemisphereLight("#d3e0ff", "#a39e86", 2));
+    if (ambiente) this.luz = new Luz3D(this.r, this.cena, ambiente);
+    else {
+      this.cena.background = this.ceu();
+      // Sol dourado de um lado e sombra azulada do outro.
+      this.cena.add(new THREE.HemisphereLight("#d3e0ff", "#a39e86", 2));
+    }
     const { sol } = this;
-    sol.castShadow = true;
+    sol.castShadow = !ambiente;
     Object.assign(sol.shadow.camera, {
       left: -40,
       right: 40,
@@ -245,7 +270,12 @@ export class Cena3D {
     });
     sol.shadow.normalBias = 0.03;
     sol.shadow.bias = -0.0004;
-    this.cena.add(sol, sol.target, this.bola, this.linhas.grupo);
+    if (!ambiente) this.cena.add(sol, sol.target);
+    this.cena.add(this.bola, this.linhas.grupo);
+    // Na neve, a bola laranja.
+    if (ambiente?.tempo === "neve")
+      this.bola.material = fosco("#ff7a1c", { vertexColors: true, rugoso: 0.4 });
+    else if (ambiente) this.bola.material = fosco("#ffffff", { vertexColors: true, rugoso: 0.35 });
     const estadio = montarEstadio(this.cena, {
       mandante: cores.casa,
       visitante: cores.fora,
@@ -253,6 +283,8 @@ export class Cena3D {
     });
     this.redes = estadio.redes;
     this.perto = estadio.perto;
+    this.gramado = estadio.gramado;
+    if (ambiente && this.gramado) this.clima = new Clima3D(this.cena, ambiente, this.gramado);
     this.camera.up.set(0, 0, 1);
     this.aplicarQualidade();
     void aquecer3D().then((m) => (this.corpos = m));
@@ -284,7 +316,7 @@ export class Cena3D {
       Math.min(q.pixels, window.devicePixelRatio || 1) * (q.pixels < 1 ? q.pixels : 1),
     );
     const { sol } = this;
-    sol.castShadow = q.sombra > 0;
+    sol.castShadow = !this.luz && q.sombra > 0;
     if (q.sombra) sol.shadow.mapSize.set(q.sombra, q.sombra);
     sol.shadow.map?.dispose();
     sol.shadow.map = null;
@@ -293,6 +325,9 @@ export class Cena3D {
   tamanho(w: number, h: number) {
     if (!w || !h) return;
     this.r.setSize(w, h, false);
+    const p = this.r.getDrawingBufferSize(new THREE.Vector2());
+    this.altura = p.y;
+    this.luz?.acabamento.tamanho(p.x, p.y);
     this.camera.aspect = w / h;
     // Na tela em pé o campo precisa caber na largura.
     this.aberturaDaTv = w / h < 1.2 ? 34 : 24;
@@ -470,8 +505,36 @@ export class Cena3D {
     vida.festa.value += (festa - vida.festa.value) * (1 - Math.exp(-dt * 3));
     this.enquadrar(q, noMotor ?? [q.bola.x + 52.5, q.bola.y + 34], dt);
     this.perto.visible = this.camera.position.y > -36.5;
-    this.r.render(this.cena, this.camera);
+    this.desenharTudo(dt);
     this.medir(dt);
+  }
+
+  private desenharTudo(dt: number) {
+    const { luz, r, cena, camera: c, livre } = this;
+    if (livre) {
+      c.position.set(...livre.olho);
+      this.alvo.set(...livre.alvo);
+      this.abrir(livre.fov);
+      c.lookAt(this.alvo);
+      this.perto.visible = c.position.y > -36.5;
+      this.sol.target.position.set(this.alvo.x, this.alvo.y, 0);
+      this.sol.position.set(this.alvo.x - 46, this.alvo.y - 34, 36);
+    }
+    if (!luz) {
+      r.render(cena, c);
+      return;
+    }
+    c.updateMatrixWorld();
+    const t = vida.t.value;
+    const { x, y } = this.alvo;
+    const longe = c.position.distanceTo(this.alvo);
+    const abre = Math.min(40, Math.max(11, longe * Math.tan((c.fov * Math.PI) / 360) * 2.6));
+    luz.seguir(x, y, abre, t, c.getWorldDirection(this.rascunho).z > -0.3);
+    this.gramado?.avancar(c, this.alvo, t);
+    this.clima?.avancar(c, this.alvo, t, this.altura);
+    this.clima?.refletir(r, cena, c);
+    luz.acabamento.foco = livre?.foco ? longe : 0;
+    luz.acabamento.pintar(r, cena, c, dt);
   }
 
   private porBola(p: { x: number; y: number; z: number }, some: boolean) {
@@ -601,6 +664,8 @@ export class Cena3D {
         m.dispose();
       }
     });
+    this.luz?.descartar();
+    this.clima?.descartar();
     this.r.dispose();
   }
 }

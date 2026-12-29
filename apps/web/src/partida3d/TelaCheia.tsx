@@ -14,6 +14,7 @@ import {
   type ReactNode,
 } from "react";
 import type { LadoCampo, OpcoesPartida, ResultadoPartida } from "@newbras/engine";
+import type { Ambiente } from "./materia3d";
 import { locale, t } from "@newbras/textos";
 import { Botao } from "../editor/ui";
 import { Comando } from "../partida/Comando";
@@ -70,6 +71,8 @@ export interface PropsDaTelaCheia {
   rotuloSair?: string;
   /** Para filmar: o jogo só anda quando mandam. */
   filme?: boolean;
+  /** A hora e o tempo da partida; sem ele, a luz simples. */
+  ambiente?: Ambiente | null;
   /** A entrada em campo, o intervalo e o fim de jogo (sem isto, vale a opção da pessoa). */
   cenas?: boolean;
 }
@@ -83,6 +86,7 @@ export function TelaCheia({
   onTerminou,
   rotuloSair = t("Sair da partida"),
   filme = false,
+  ambiente = null,
   cenas,
 }: PropsDaTelaCheia) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -110,7 +114,7 @@ export function TelaCheia({
     const cena = new Cena3D(
       el,
       { casa: times.casa.cores, fora: times.fora.cores },
-      { leve, filme, semInterprete: true },
+      { leve, filme, semInterprete: true, ambiente },
     );
     const caber = () => {
       cena.tamanho(innerWidth, innerHeight);

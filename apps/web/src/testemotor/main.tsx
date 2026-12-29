@@ -3,6 +3,7 @@
  * estilo de cada um e joga uma partida inteira, antes de o motor entrar no jogo. Não aparece em nenhum
  * menu.
  */
+import type { Ambiente } from "../partida3d/materia3d";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -208,6 +209,12 @@ function Preparar({ onComecar }: { onComecar: (e: Escolhas) => void }) {
   );
 }
 
+/** Em estudo: `?hora=dia|tarde|noite&tempo=limpo|chuva|neve|neblina`. */
+function doTempo(): Ambiente | null {
+  const hora = url.get("hora") as Ambiente["hora"] | null;
+  return hora && { hora, tempo: (url.get("tempo") ?? "limpo") as Ambiente["tempo"] };
+}
+
 function Teste() {
   const filme = url.has("filme");
   const [jogo, setJogo] = useState<{ humano: LadoCampo | null; opcoes: OpcoesPartida } | null>(
@@ -243,6 +250,7 @@ function Teste() {
       times={TIMES}
       aspecto={ASPECTO}
       filme={filme}
+      ambiente={doTempo()}
       {...(filme && { cenas: url.has("cenas") })}
       rotuloSair={t("Outra partida")}
       onSair={() => {

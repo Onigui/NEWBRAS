@@ -1,5 +1,7 @@
 /** O estádio no estilo do jogo: gramado com pixel fino, medidas oficiais, torcida em blocos, bandeiras e luz de fim de tarde. */
 import * as THREE from "three";
+import { agora, emendar, fosco } from "./materia3d";
+import { montarGramado, type Gramado } from "./gramado3d";
 
 /** Sorteio fixo: o estádio sai sempre igual. */
 function sorteio(semente: number) {
@@ -9,8 +11,8 @@ function sorteio(semente: number) {
     return ((s ^ (s >>> 13)) >>> 0) / 4294967296;
   };
 }
-const fosco = (cor: THREE.ColorRepresentation, extra?: THREE.MeshLambertMaterialParameters) =>
-  new THREE.MeshLambertMaterial({ color: cor, ...extra });
+/** À noite a luz é do campo: a arquibancada fica na penumbra. */
+const penumbra = () => (agora.ambiente?.hora === "noite" ? 0.3 : 1);
 
 type Caixa = [
   x: number,
@@ -137,7 +139,7 @@ export type Rede = {
 };
 function gol(s: 1 | -1): { grupo: THREE.Group; rede: Rede } {
   const g = new THREE.Group();
-  const branco = fosco("#f6f6f2", { vertexColors: true });
+  const branco = fosco("#f6f6f2", { vertexColors: true, rugoso: 0.35, neve: true });
   const traves = caixas(
     [
       [s * LG, -TR, 0, 0.12, 0.12, 2.5],
@@ -208,13 +210,13 @@ const BASE = 1.5;
 export const vida = { t: { value: 0 }, festa: { value: 0.15 } };
 
 function mexer(m: THREE.Material, corpo: string): THREE.Material {
-  m.onBeforeCompile = (s) => {
+  emendar(m, corpo, (s) => {
     s.uniforms.tempo = vida.t;
     s.uniforms.festa = vida.festa;
     s.vertexShader = s.vertexShader
       .replace("#include <common>", "#include <common>\nuniform float tempo;\nuniform float festa;")
       .replace("#include <begin_vertex>", `#include <begin_vertex>\n${corpo}`);
-  };
+  });
   return m;
 }
 
@@ -238,6 +240,30 @@ function lugares(r: () => number, soLado: boolean): Lugar[] {
 /** O canto da torcida visitante, atrás do gol da esquerda. */
 const doVisitante = (x: number, y: number) => x < -60 && y > 9;
 
+/** As luzes dos celulares piscando na arquibancada escura. */
+function celulares(onde: readonly Lugar[]): THREE.Points {
+  const geo = new THREE.BufferGeometry().setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(
+      onde.flatMap((p) => [p.x + 0.3 * Math.sin(p.vira), p.y - 0.3 * Math.cos(p.vira), p.z + 1]),
+      3,
+    ),
+  );
+  const m = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: { tempo: vida.t },
+    vertexShader: `uniform float tempo; varying float vB; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.);
+      float f = fract(sin(dot(position.xy, vec2(12.98, 78.23))) * 43758.5); vB = .25 + 1.1 * pow(.5 + .5 * sin(tempo * (.6 + f) + f * 60.), 6.);
+      gl_PointSize = clamp(190. / -p.z, 1.6, 9.); gl_Position = projectionMatrix * p; }`,
+    fragmentShader: `varying float vB; void main(){ float d = length(gl_PointCoord - .5); gl_FragColor = vec4(vec3(.85, .93, 1.) * vB * 2. * (1. - smoothstep(.1, .5, d)), 1.); }`,
+  });
+  const p = new THREE.Points(geo, m);
+  p.frustumCulled = false;
+  return p;
+}
+
 function torcida(
   cores: readonly string[],
   deFora: readonly string[],
@@ -258,7 +284,7 @@ function torcida(
     float anima = step(0.72 - festa, fract(sin(fase * 12.9898) * 43758.5453));
     transformed.z += anima * abs(sin(tempo * (4.6 + fract(fase)) + fase)) * (0.08 + 0.34 * festa);
     transformed.x += sin(tempo * 1.3 + fase) * 0.03;`;
-  const mat = mexer(fosco("#ffffff"), pulo);
+  const mat = mexer(fosco(new THREE.Color().setScalar(penumbra())), pulo);
   const c = new THREE.Color();
   const m4 = new THREE.Matrix4();
   const por = (geo: THREE.BufferGeometry, lista: Lugar[], cor: (i: number) => string) => {
@@ -285,6 +311,7 @@ function torcida(
       eles.map((e) => e.p),
       (i) => pele[eles[i]!.i]!,
     );
+  if (agora.ambiente?.hora === "noite") g.add(celulares(todos.filter(() => r() < 0.03)));
   return g;
 }
 
@@ -300,7 +327,13 @@ function arquibancada(soLado = false): THREE.Group {
   const alto = BASE + FILAS * DEGRAU;
   const fim = FILAS * FUNDO;
   l.push([0, 41.2 + fim, 0, 180, 1.2, alto + 2.4]);
-  const m = caixas(l, fosco("#a19c96", { vertexColors: true }));
+  const m = caixas(
+    l,
+    fosco(new THREE.Color("#a19c96").multiplyScalar(penumbra() * 1.2), {
+      vertexColors: true,
+      neve: true,
+    }),
+  );
   m.receiveShadow = true;
   g.add(m);
   // A cobertura e os refletores, no fundo.
@@ -316,19 +349,24 @@ function arquibancada(soLado = false): THREE.Group {
         5.4,
         "#5a5d66",
       ]),
-      ...Array.from({ length: 12 }, (_, i): Caixa => [
+    ],
+    new THREE.MeshLambertMaterial({ vertexColors: true, emissive: "#22201c" }),
+  );
+  g.add(teto);
+  const noite = agora.ambiente?.hora === "noite";
+  g.add(
+    caixas(
+      Array.from({ length: 12 }, (_, i): Caixa => [
         -66 + i * 12,
         34.6 + fim,
         alto + 6.5,
         3.4,
         0.4,
         0.7,
-        "#fff6dc",
       ]),
-    ],
-    new THREE.MeshLambertMaterial({ vertexColors: true, emissive: "#22201c" }),
+      new THREE.MeshBasicMaterial({ color: noite ? new THREE.Color(5, 4.8, 4.2) : "#fff6dc" }),
+    ),
   );
-  g.add(teto);
   return g;
 }
 
@@ -464,12 +502,19 @@ export function montarEstadio(
     /** Quantos lugares ocupados (0 a 1): menos gente em aparelho fraco. */
     densidade?: number;
   },
-): { redes: Rede[]; perto: THREE.Group } {
+): { redes: Rede[]; perto: THREE.Group; gramado: Gramado | null } {
   const [a, b] = mandante;
   const claro = (cor: string, k: number) =>
     `#${new THREE.Color(cor).lerp(new THREE.Color("#8d857d"), k).getHexString()}`;
   const gols = [gol(1), gol(-1)];
-  cena.add(gramado(), linhas(), ...gols.map((g) => g.grupo), arquibancada(), placas());
+  const campo = agora.ambiente ? montarGramado(agora.ambiente) : null;
+  cena.add(
+    campo?.grupo ?? gramado(),
+    linhas(),
+    ...gols.map((g) => g.grupo),
+    arquibancada(),
+    placas(),
+  );
   cena.add(bandeiras(a, b, visitante));
   // Mais apagada que os jogadores: o olho fica no campo.
   const povo = (p: string, q: string) =>
@@ -495,5 +540,5 @@ export function montarEstadio(
   perto.rotation.z = Math.PI;
   perto.visible = false;
   cena.add(perto);
-  return { redes: gols.map((g) => g.rede), perto };
+  return { redes: gols.map((g) => g.rede), perto, gramado: campo };
 }
