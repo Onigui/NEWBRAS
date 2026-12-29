@@ -132,6 +132,14 @@ export class Regente {
   get noReplay() {
     return this.tela.replay;
   }
+  /** No replay do impedimento, com as linhas traçadas: quem estava, e por quanto (m). */
+  get impedimento(): { nome: string; metros: number } | null {
+    const l = this.tela.impedimento;
+    if (!l) return null;
+    const { atacante, defensor } = l;
+    const j = this.partida.jogo.jogadores[atacante.i];
+    return j ? { nome: j.nome, metros: Math.abs(atacante.p.x - defensor.p.x) } : null;
+  }
   pularReplay() {
     this.tela.pularReplay();
   }
@@ -365,6 +373,7 @@ export class Regente {
       j ? `${j.i}-${Math.round(j.gas * 20)}` : "",
       this.placas.map((p) => p.n).join(),
       this.noReplay,
+      !!this.tela.impedimento,
       this.pausado,
       this.pulando,
       this.momento,

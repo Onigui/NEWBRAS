@@ -707,7 +707,7 @@ export class Cabeca {
           if (o !== naCara && !o.j.goleiro) cobre = Math.min(cobre, dist(o, q));
         const campo = limita((cobre - 1.5) / 5, 0, 1);
         const x =
-          (passa * (la(q) * (1.15 + 0.5 * campo) + 0.018 * campo + 0.02 * j.destaque) -
+          (passa * (la(q) * (1.15 + 0.5 * campo) + 0.018 * campo + 0.07 * j.destaque) -
             (1 - passa) * perder * 1.25) *
           mistura(1, drible, 0.7);
         opcao(x, {
@@ -1300,7 +1300,7 @@ export class Cabeca {
         homem || saida || naBoca
           ? 0.96
           : limita(
-              mistura(0.3, 0.92, perto) *
+              mistura(0.7, 0.92, perto) *
                 (0.8 + 0.2 * j.notas.marcacao) *
                 (0.72 + 0.5 * f.colado) *
                 (plano.perdeu === -1 && perto < 0.5 ? 0.5 : 1),

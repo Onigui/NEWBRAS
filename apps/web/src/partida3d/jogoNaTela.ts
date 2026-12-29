@@ -9,12 +9,20 @@ import {
   POR_QUADRO,
   Trio,
   type Jogo3D,
+  type LinhasDoImpedimento,
   type Repeticao,
 } from "@newbras/engine/futebol3d";
 import type { CenaPronta, CorpoNaTela, Tomada } from "./cena3d";
 import { abracar, tomadaDaDisputa } from "./disputa3d";
 import { CameraDoEscanteio } from "./escanteio3d";
-import { andamento, Gravador, tomadaDaCobranca, tomadaDoReplay } from "./replay3d";
+import {
+  andamento,
+  CONGELA,
+  Gravador,
+  tomadaDaCobranca,
+  tomadaDoReplay,
+  tracado,
+} from "./replay3d";
 
 /** Quanto a bola leva para sumir e aparecer quando é reposta em outro lugar (s). */
 const TROCA = 0.16;
@@ -319,6 +327,7 @@ export class JogoNaTela {
       tomada = this.ultimaTomada?.t ?? null;
       preto = Math.min(1, p.em / APAGA);
       if (p.em >= APAGA) {
+        this.congelado = 0;
         if (p.replay) Object.assign(p, { fase: "replay", em: p.replay.de });
         else this.voltar();
       }
@@ -327,6 +336,10 @@ export class JogoNaTela {
       if (p.fase === "replay") {
         // `em` é o instante do jogo que está na tela.
         p.em += dt * (andamento(r, p.em, ate) - 1);
+        if (r.linhas && p.em >= r.linhas.em && this.congelado < CONGELA) {
+          this.congelado += dt;
+          p.em = r.linhas.em;
+        }
         this.noReplay = p.em;
         preto = Math.max(0, 1 - (p.em - de) / 0.16);
         if (p.em >= ate) Object.assign(p, { fase: "apaga-replay", em: 0 });
@@ -343,6 +356,10 @@ export class JogoNaTela {
       trio: p.fase === "apaga" ? this.trioNaTela : [],
       bola,
       aparece: 1,
+      linhas:
+        p.fase !== "apaga" && p.replay?.r.linhas
+          ? { l: p.replay.r.linhas, ...tracado(this.congelado) }
+          : null,
       velocidade: [0, 0],
       chute: null,
       perigo: false,
@@ -356,6 +373,14 @@ export class JogoNaTela {
     };
   }
   private noReplay = 0;
+  /** Há quanto tempo a imagem está parada no impedimento (s). */
+  private congelado = 0;
+
+  /** O impedimento que o replay está mostrando, com as duas linhas já traçadas. */
+  get impedimento(): LinhasDoImpedimento | null {
+    const l = this.replay ? this.pausa?.replay?.r.linhas : undefined;
+    return l && tracado(this.congelado).ataque >= 1 ? l : null;
+  }
 
   private voltar() {
     this.pausa = null;

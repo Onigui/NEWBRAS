@@ -172,7 +172,7 @@ describe("partida com corpo: os atributos valem", () => {
 
   it("o craque aparece: o time o procura e ele dribla mais que os outros", () => {
     const conta = { craque: { recebe: 0, dribla: 0 }, outros: { recebe: 0, dribla: 0 } };
-    for (let k = 0; k < 4; k++) {
+    for (let k = 0; k < 12; k++) {
       const g = new Jogo3D({
         diaNormal: true,
         neutro: true,

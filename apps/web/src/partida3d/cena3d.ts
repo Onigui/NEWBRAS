@@ -5,13 +5,14 @@
 import "@fontsource-variable/big-shoulders-display";
 import * as THREE from "three";
 import type { GestoTR } from "@newbras/engine";
-import { Interprete, RAIO, type Cartao } from "@newbras/engine/futebol3d";
+import { Interprete, RAIO, type Cartao, type LinhasDoImpedimento } from "@newbras/engine/futebol3d";
 import { focoDaCamera, seguir, estadoInicial } from "../partida/camera25d";
 import { golNoLance } from "../partida/gestos25d";
 import type { Instantaneo } from "../partida/usePartidaAoVivo";
 import { balancarRede, montarEstadio, vida, type Rede } from "./estadio3d";
 import { carregarModelo, Jogador3D, type Aparencia, type Modelo, type Uniforme } from "./jogador3d";
 import { enquadrarPontos, type Ponto3 } from "./escanteio3d";
+import { LinhasNoCampo } from "./linhas3d";
 
 export interface QuemJoga {
   id: string;
@@ -68,6 +69,8 @@ export interface CenaPronta {
   trio?: readonly CorpoNaTela[];
   cartao?: Cartao | null;
   bola: { x: number; y: number; z: number };
+  /** As linhas do impedimento, no replay: quanto cada uma já foi traçada (0 a 1). */
+  linhas?: { l: LinhasDoImpedimento; defesa: number; ataque: number } | null;
   /** Quanto da bola aparece (some e aparece quando é reposta longe). */
   aparece: number;
   velocidade: readonly [number, number];
@@ -191,6 +194,7 @@ export class Cena3D {
   private corpos: Modelo | null = null;
   private trio: Jogador3D[] = [];
   private readonly cartao = fazerCartao();
+  private readonly linhas = new LinhasNoCampo();
   private estado = estadoInicial();
   private antes = 0;
   private tr = -1;
@@ -241,7 +245,7 @@ export class Cena3D {
     });
     sol.shadow.normalBias = 0.03;
     sol.shadow.bias = -0.0004;
-    this.cena.add(sol, sol.target, this.bola);
+    this.cena.add(sol, sol.target, this.bola, this.linhas.grupo);
     const estadio = montarEstadio(this.cena, {
       mandante: cores.casa,
       visitante: cores.fora,
@@ -450,6 +454,7 @@ export class Cena3D {
       (this.cartao.material as THREE.MeshBasicMaterial).color.set(
         q.cartao === "amarelo" ? "#ffd21f" : "#e3202b",
       );
+    this.linhas.mostrar(q.linhas ?? null);
     if (q.corta && this.mostrou) {
       this.corte = 1;
       this.estado = estadoInicial();
