@@ -51,7 +51,11 @@ export interface Gramado {
   chao: THREE.Mesh;
   /** A cada quadro: onde a câmera está e para onde olha, e o tempo. */
   avancar(camera: THREE.PerspectiveCamera, alvo: THREE.Vector3, t: number): void;
+  /** Quantas lâminas de perto (0 a 1). */
+  laminas(quanto: number): void;
   reflexo: { value: THREE.Texture | null };
+  /** 0: a água só pega a cor do céu. */
+  reflete: { value: number };
   matriz: { value: THREE.Matrix4 };
 }
 
@@ -62,12 +66,18 @@ export function montarGramado(a: Ambiente): Gramado {
     olhar: { value: new THREE.Vector2(0, 1) },
     tempo: { value: 0 },
     reflexo: { value: null as THREE.Texture | null },
+    reflete: { value: 1 },
     matriz: { value: new THREE.Matrix4() },
     centro: { value: new THREE.Vector2() },
   };
   const m = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 1, metalness: 0 });
   m.envMapIntensity = 0.7;
-  m.defines = { ...m.defines, CHUVA: chuva, NEVE: neve };
+  m.defines = {
+    ...m.defines,
+    CHUVA: chuva,
+    NEVE: neve,
+    CEU: a.hora === "noite" ? "vec3(.05, .07, .13)" : "vec3(.32, .36, .42)",
+  };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader
@@ -83,7 +93,7 @@ export function montarGramado(a: Ambiente): Gramado {
       .replace(
         "#include <common>",
         `#include <common>
-        varying vec3 vChao; varying vec4 vEspelho; uniform float tempo; uniform sampler2D reflexo;
+        varying vec3 vChao; varying vec4 vEspelho; uniform float tempo, reflete; uniform sampler2D reflexo;
         ${COR}
         float poca = 0.; float coberto = 0.;
         // Os anéis das gotas na água.
@@ -158,8 +168,9 @@ export function montarGramado(a: Ambiente): Gramado {
           float rasa = pow(1. - clamp(dot(normalize(vViewPosition), normalize(mat3(viewMatrix) * vec3(0., 0., 1.))), 0., 1.), 3.);
           vec2 treme = (vec2(nuvem(pc * vec2(5., 13.)), nuvem(pc * vec2(7., 11.) + 5.)) - .5);
           vec3 nitido = textureLod(reflexo, uvE + aneis(pc) * .006 * medio, 0.6).rgb;
-          vec3 borrado = textureLod(reflexo, uvE + treme * vec2(.012, .05), 3.6).rgb;
-          outgoingLight = mix(outgoingLight + min(borrado, vec3(1.8)) * (.01 + .46 * rasa * smoothstep(.12, .5, rasa)), outgoingLight * .72 + min(nitido, vec3(4.)) * (.16 + .72 * rasa), poca);
+          if (reflete < .5) nitido = CEU;
+          vec3 borrado = reflete < .5 ? nitido * .8 : textureLod(reflexo, uvE + treme * vec2(.02, .1), 4.6).rgb;
+          outgoingLight = mix(outgoingLight + min(borrado, vec3(.5)) * (.02 + .5 * rasa * smoothstep(.12, .5, rasa)), outgoingLight * .72 + min(nitido, vec3(.8)) * (.16 + .72 * rasa), poca);
         }
         #endif
         #include <opaque_fragment>`,
@@ -243,7 +254,11 @@ export function montarGramado(a: Ambiente): Gramado {
     grupo,
     chao,
     reflexo: u.reflexo,
+    reflete: u.reflete,
     matriz: u.matriz,
+    laminas(quanto) {
+      g.instanceCount = Math.round(N * quanto);
+    },
     avancar(camera, alvo, t) {
       camera.getWorldDirection(v);
       const h = Math.hypot(v.x, v.y) || 1;
@@ -251,7 +266,7 @@ export function montarGramado(a: Ambiente): Gramado {
       u.tempo.value = t;
       // As lâminas só valem a pena de perto: a câmera do replay, não a da TV.
       const longe = camera.position.distanceTo(alvo);
-      laminas.visible = longe * Math.tan((camera.fov * Math.PI) / 360) < 4.2;
+      laminas.visible = longe * Math.tan((camera.fov * Math.PI) / 360) < 4.2 && g.instanceCount > 0;
       const k = Math.min(1, 9 / Math.max(1, longe));
       u.centro.value.set(
         alvo.x + (camera.position.x - alvo.x) * k * 0.6,

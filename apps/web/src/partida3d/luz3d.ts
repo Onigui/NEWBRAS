@@ -1,12 +1,12 @@
 /**
  * A luz da partida: o céu de cada hora (que também ilumina a cena), o sol ou os refletores com as quatro
- * sombras, os fachos na névoa, e o acabamento da imagem (contato com o chão, brilho das lâmpadas, foco do
+ * sombras e o acabamento da imagem (contato com o chão, brilho das lâmpadas, foco do
  * replay e correção de cor).
  */
 import * as THREE from "three";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
-import { RUIDO, type Ambiente } from "./materia3d";
+import { LAMPADAS, RUIDO, type Ambiente } from "./materia3d";
 
 interface Receita {
   topo: string;
@@ -173,14 +173,7 @@ const TORRES = [
   [-72, -63],
 ] as const;
 const ALTO = 40;
-function fazerTorres(
-  acesas: boolean,
-  densa: number,
-): {
-  grupo: THREE.Group;
-  fachos: THREE.Group;
-  tempo: { value: number };
-} {
+function fazerTorres(acesas: boolean): THREE.Group {
   const g = new THREE.Group();
   const ferro = new THREE.MeshStandardMaterial({
     color: "#59606c",
@@ -190,20 +183,6 @@ function fazerTorres(
   const lampada = new THREE.MeshBasicMaterial({
     color: acesas ? new THREE.Color(9, 9.6, 11) : new THREE.Color("#cfd3d6"),
     fog: false,
-  });
-  const tempo = { value: 0 };
-  const fachos = new THREE.Group();
-  const facho = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    blending: THREE.AdditiveBlending,
-    uniforms: { tempo, densa: { value: densa } },
-    vertexShader: `varying vec3 vN, vV, vP; varying float vK; void main(){ vK = uv.y; vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `varying vec3 vN, vV, vP; varying float vK; uniform float tempo, densa; ${RUIDO}
-      void main(){ float b = pow(clamp(abs(dot(normalize(vN), normalize(vV))), 0., 1.), 2.2);
-        float n = .55 + .9 * nuvem(vP.xz * .09 + vP.y * .05 + tempo * .12);
-        float a = b * pow(clamp(vK, 0., 1.), 1.7) * n * densa; gl_FragColor = vec4(vec3(.72, .84, 1.) * a, 1.); }`,
   });
   for (const [x, y] of TORRES) {
     const t = new THREE.Group();
@@ -222,27 +201,12 @@ function fazerTorres(
       for (let j = 0; j < 4; j++) {
         const l = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.3, 12), lampada);
         l.position.set(-4.5 + i * 1.8, 0.4, -2.5 + j * 1.65);
+        l.layers.set(LAMPADAS);
         quadro.add(l);
       }
     g.add(t);
-    if (acesas) {
-      const [ax, ay] = [x * 0.22, y * 0.2];
-      const comp = Math.hypot(x - ax, y - ay, ALTO);
-      for (const abre of [9, 17]) {
-        const c = new THREE.Mesh(new THREE.CylinderGeometry(3, abre, comp, 40, 1, true), facho);
-        c.position.set((x + ax) / 2, (y + ay) / 2, ALTO / 2 + 1);
-        c.quaternion.setFromUnitVectors(
-          new THREE.Vector3(0, 1, 0),
-          new THREE.Vector3(x - ax, y - ay, ALTO).normalize(),
-        );
-        c.renderOrder = 5;
-        c.frustumCulled = false;
-        fachos.add(c);
-      }
-    }
   }
-  g.add(fachos);
-  return { grupo: g, tempo, fachos };
+  return g;
 }
 
 const TELA = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
@@ -251,7 +215,7 @@ const TELA = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(positi
 class Acabamento {
   private cheia = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
   private contato = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false }));
-  private junta = [0, 1].map(
+  private junta = [0, 1, 2].map(
     () => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }),
   );
   private brilho: UnrealBloomPass;
@@ -263,6 +227,18 @@ class Acabamento {
   private readonly mFinal: THREE.ShaderMaterial;
   /** O foco do replay: a distância nítida (0: tudo nítido). */
   foco = 0;
+  /** Quanto do quadro de antes fica no de agora, no replay (o rastro de quem corre). */
+  rastro = 0;
+  private emenda = false;
+  /** 1: o brilho das lâmpadas; 2: também o contato com o chão, o foco e o rastro. */
+  efeitos: 0 | 1 | 2 = 2;
+
+  /** Quantas amostras alisam os contornos. */
+  alisar(amostras: number) {
+    if (this.cheia.samples === amostras) return;
+    this.cheia.samples = amostras;
+    this.cheia.dispose();
+  }
 
   constructor(r: Receita, noite: boolean) {
     this.cheia.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
@@ -313,10 +289,16 @@ class Acabamento {
         gl_FragColor = vec4(vec3(s / k), 1.); }`,
     );
     this.mJunta = mat(
-      { t: { value: this.cheia.texture }, ao: { value: null } },
-      `varying vec2 vUv; uniform sampler2D t, ao;
-      void main(){ vec3 c = texture2D(t, vUv).rgb; float a = texture2D(ao, vUv).x; float lum = dot(c, vec3(.3, .6, .1));
-        gl_FragColor = vec4(min(max(c, 0.) * mix(vec3(1.), mix(vec3(a) * vec3(.94,.97,1.06), vec3(1.), smoothstep(1., 3., lum)), .9), vec3(24.)), 1.); }`,
+      {
+        t: { value: this.cheia.texture },
+        ao: { value: null },
+        comAo: { value: 1 },
+        antes: { value: null },
+        rastro: { value: 0 },
+      },
+      `varying vec2 vUv; uniform sampler2D t, ao, antes; uniform float comAo, rastro;
+      void main(){ vec3 c = texture2D(t, vUv).rgb; float a = mix(1., texture2D(ao, vUv).x, comAo); float lum = dot(c, vec3(.3, .6, .1));
+        vec3 r = min(max(c, 0.) * mix(vec3(1.), mix(vec3(a) * vec3(.94,.97,1.06), vec3(1.), smoothstep(1., 3., lum)), .9), vec3(24.)); if (rastro > 0.) r = mix(r, texture2D(antes, vUv).rgb, rastro); gl_FragColor = vec4(r, 1.); }`,
     );
     this.mFoco = mat(
       { t: { value: null }, prof, perto, proj, foco: { value: 0 }, aspecto: { value: 1 } },
@@ -380,20 +362,34 @@ class Acabamento {
     const auto = r.shadowMap.autoUpdate;
     r.shadowMap.autoUpdate = false;
     const [a0, a1] = this.contato as [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget];
-    const [j0, j1] = this.junta as [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget];
-    this.passo(r, this.mContato, a0);
-    this.mBorra.uniforms.t!.value = a0.texture;
-    this.passo(r, this.mBorra, a1);
+    const [j0, j1, antes] = this.junta as [
+      THREE.WebGLRenderTarget,
+      THREE.WebGLRenderTarget,
+      THREE.WebGLRenderTarget,
+    ];
+    const contato = this.efeitos > 1;
+    if (contato) {
+      this.passo(r, this.mContato, a0);
+      this.mBorra.uniforms.t!.value = a0.texture;
+      this.passo(r, this.mBorra, a1);
+    }
+    const foco = this.efeitos > 1 ? this.foco : 0;
     this.mJunta.uniforms.ao!.value = a1.texture;
+    this.mJunta.uniforms.comAo!.value = contato ? 1 : 0;
+    this.mJunta.uniforms.antes!.value = antes.texture;
+    this.mJunta.uniforms.rastro!.value = foco > 0 && this.emenda ? this.rastro : 0;
     this.passo(r, this.mJunta, j0);
     let pronto = j0;
-    if (this.foco > 0) {
+    if (foco > 0) {
       this.mFoco.uniforms.t!.value = j0.texture;
-      this.mFoco.uniforms.foco!.value = this.foco;
+      this.mFoco.uniforms.foco!.value = foco;
       this.passo(r, this.mFoco, j1);
       pronto = j1;
+      // O quadro limpo de agora é o de antes do próximo.
+      this.junta = [antes, j1, j0];
     }
-    this.brilho.render(r, j0, pronto, dt, false);
+    this.emenda = foco > 0;
+    if (this.efeitos > 0) this.brilho.render(r, j0, pronto, dt, false);
     this.mFinal.uniforms.t!.value = pronto.texture;
     this.passo(r, this.mFinal, null);
     r.shadowMap.autoUpdate = auto;
@@ -410,7 +406,6 @@ export class Luz3D {
   readonly acabamento: Acabamento;
   private readonly focos: THREE.DirectionalLight[] = [];
   private readonly rumos: THREE.Vector3[] = [];
-  private readonly torres;
   private readonly ceu: THREE.Mesh;
   readonly noite: boolean;
 
@@ -434,9 +429,7 @@ export class Luz3D {
     cena.background = null;
     cena.fog = new THREE.FogExp2(linear(r.nevoa[0]).getHex(), r.nevoa[1]);
     cena.add(new THREE.HemisphereLight(r.difusa[0], r.difusa[1], r.difusa[2]));
-    const densa = { limpo: 0.1, chuva: 0.2, neve: 0.2, neblina: 0.42 }[a.tempo];
-    this.torres = fazerTorres(this.noite || a.tempo !== "limpo", this.noite ? densa : densa * 0.25);
-    cena.add(this.torres.grupo);
+    cena.add(fazerTorres(this.noite || a.tempo !== "limpo"));
     const rumos: [number, number, number][] = this.noite
       ? [[-44, 38, 40], [44, 38, 40], [44, -38, 40], [-44, -38, 40]] // prettier-ignore
       : [r.sol];
@@ -456,7 +449,7 @@ export class Luz3D {
   }
 
   /** A sombra acompanha o lance; de perto, ela fica mais nítida. */
-  seguir(x: number, y: number, abre: number, t: number, baixa: boolean) {
+  seguir(x: number, y: number, abre: number) {
     this.focos.forEach((l, i) => {
       l.target.position.set(x, y, 0);
       l.position.copy(this.rumos[i]!).add(l.target.position);
@@ -469,9 +462,16 @@ export class Luz3D {
         c.updateProjectionMatrix();
       }
     });
-    this.torres.tempo.value = t;
-    // Da câmera da TV, alta, o facho passaria na frente do lance.
-    this.torres.fachos.visible = baixa;
+  }
+  /** As sombras: 0 sem; 1 pequena e, à noite, só de dois refletores; 3 a mais nítida. */
+  sombrear(nivel: 0 | 1 | 2 | 3) {
+    const lado = [0, 1024, 2048, this.noite ? 3072 : 4096][nivel]!;
+    this.focos.forEach((l, i) => {
+      l.castShadow = nivel > 0 && (nivel > 1 || i % 2 === 0);
+      l.shadow.mapSize.setScalar(lado || 512);
+      l.shadow.map?.dispose();
+      l.shadow.map = null;
+    });
   }
   descartar() {
     this.cena.environment?.dispose();

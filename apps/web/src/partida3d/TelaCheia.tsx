@@ -15,6 +15,8 @@ import {
 } from "react";
 import type { LadoCampo, OpcoesPartida, ResultadoPartida } from "@newbras/engine";
 import type { Ambiente } from "./materia3d";
+import { Compasso } from "./video3d";
+import { OpcoesDeVideo } from "../opcoes/OpcoesDeVideo";
 import { locale, t } from "@newbras/textos";
 import { Botao } from "../editor/ui";
 import { Comando } from "../partida/Comando";
@@ -116,6 +118,8 @@ export function TelaCheia({
       { casa: times.casa.cores, fora: times.fora.cores },
       { leve, filme, semInterprete: true, ambiente },
     );
+    let { video } = preferencias();
+    cena.porVideo(video);
     const caber = () => {
       cena.tamanho(innerWidth, innerHeight);
       regente.mudou();
@@ -149,10 +153,23 @@ export function TelaCheia({
         return;
       }
       let antes = performance.now();
+      const compasso = new Compasso();
+      let [contados, desde] = [0, antes];
       const volta = (agora: number) => {
+        pedido = requestAnimationFrame(volta);
+        const v = preferencias().video;
+        if (v !== video) {
+          video = v;
+          cena.porVideo(v);
+        }
+        if (!compasso.bate(agora, v.limite)) return;
         quadro(Math.min(0.05, (agora - antes) / 1000));
         antes = agora;
-        pedido = requestAnimationFrame(volta);
+        contados++;
+        if (agora - desde < 500) return;
+        if (contador.current)
+          contador.current.textContent = `${Math.round((contados * 1000) / (agora - desde))} fps`;
+        [contados, desde] = [0, agora];
       };
       pedido = requestAnimationFrame(volta);
     });
@@ -176,6 +193,7 @@ export function TelaCheia({
     return () => void trava?.release().catch(() => null);
   }, []);
 
+  const contador = useRef<HTMLParagraphElement>(null);
   const avisou = useRef(false);
   useEffect(() => {
     if (!terminada || avisou.current) return;
@@ -308,6 +326,12 @@ export function TelaCheia({
           <span className="mt-0.5 h-0 w-0 border-x-[5px] border-t-[6px] border-x-transparent" />
         </div>
       </div>
+      {prefs.video.mostrarFps && (
+        <p
+          ref={contador}
+          className="pointer-events-none absolute bottom-1 left-1 z-10 rounded-sm bg-placar/70 px-1.5 text-xs font-bold tabular-nums"
+        />
+      )}
       {!pronta && (
         <p className="absolute inset-0 flex items-center justify-center font-placar text-2xl font-bold">
           {t("Preparando os jogadores...")}
@@ -769,7 +793,7 @@ function OpcoesDaPartida({ regente, onFechar }: { regente: Regente; onFechar: ()
       <div
         role="dialog"
         aria-label={t("Opções")}
-        className="max-h-full w-full max-w-sm overflow-y-auto rounded-md bg-placar p-5"
+        className="max-h-full w-full max-w-md overflow-y-auto rounded-md bg-placar p-5"
       >
         <h2 className="mb-2 font-placar text-2xl font-bold leading-tight">{t("Opções")}</h2>
         {linha(t("Som"), prefs.sons, (sons) => mudarPreferencias({ sons }))}
@@ -809,6 +833,8 @@ function OpcoesDaPartida({ regente, onFechar }: { regente: Regente; onFechar: ()
             ))}
           </div>
         </div>
+        <h3 className="mb-1 mt-3 font-placar text-xl font-bold leading-tight">{t("Vídeo")}</h3>
+        <OpcoesDeVideo />
         <Botao variante="primario" className="mt-3" onClick={onFechar}>
           {t("Voltar ao jogo")}
         </Botao>

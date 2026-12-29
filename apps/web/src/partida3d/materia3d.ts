@@ -11,6 +11,8 @@ export interface Ambiente {
 
 /** O que a partida de agora tem (a cena escolhe antes de montar o estádio). */
 export const agora: { ambiente: Ambiente | null } = { ambiente: null };
+/** As lâmpadas ficam nesta camada: a câmera vê, o reflexo do campo molhado não (viravam manchas de luz). */
+export const LAMPADAS = 1;
 const molhado = () => agora.ambiente?.tempo === "chuva";
 const nevando = () => agora.ambiente?.tempo === "neve";
 

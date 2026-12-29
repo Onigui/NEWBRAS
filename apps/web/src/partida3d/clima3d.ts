@@ -86,7 +86,7 @@ function respingos(noite: boolean) {
         float r = max((.012 + .028 * v), d * fino * .8); vec3 p = vec3(b, .008) + lado * position.x * r + vec3(0., 0., position.y * max(.045 * sin(v * 3.14), d * fino * .8));
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
     fragmentShader: `uniform vec3 cor; varying vec2 vQ; varying float vV;
-      void main(){ float c = abs(vQ.x); float a = smoothstep(.28, 0., abs(vQ.y - c * c)) * (1. - vV); gl_FragColor = vec4(cor, a * .5); }`,
+      void main(){ float c = abs(vQ.x); float a = smoothstep(.28, 0., abs(vQ.y - c * c)) * (1. - vV); gl_FragColor = vec4(cor, a * .32); }`,
   });
   const malha = new THREE.Mesh(g, m);
   malha.frustumCulled = false;
@@ -94,11 +94,69 @@ function respingos(noite: boolean) {
   return { malha, u };
 }
 
+/** O papel picado do gol, nas cores do time, caindo devagar perto de quem comemora. */
+export class PapelPicado {
+  readonly malha: THREE.Mesh;
+  private readonly u = {
+    tempo: { value: 0 },
+    centro: { value: new THREE.Vector3() },
+    corA: { value: new THREE.Color() },
+    corB: { value: new THREE.Color() },
+    clara: { value: 1 },
+  };
+  constructor(noite: boolean) {
+    const N = 900;
+    const g = new THREE.InstancedBufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); // prettier-ignore
+    const s = new Float32Array(N * 4);
+    let k = 31;
+    for (let i = 0; i < s.length; i++)
+      s[i] = (k = (Math.imul(k, 1664525) + 1013904223) >>> 0) / 4294967296;
+    g.setAttribute("onde", new THREE.InstancedBufferAttribute(s, 4));
+    g.instanceCount = N;
+    this.u.clara.value = noite ? 0.8 : 1;
+    const m = new THREE.ShaderMaterial({
+      side: THREE.DoubleSide,
+      uniforms: this.u,
+      vertexShader: `attribute vec4 onde; uniform float tempo; uniform vec3 centro, corA, corB; varying vec3 vC;
+        void main(){
+          // Cada um sai na sua hora e desce rodando; o tapete anda com quem comemora.
+          float t = tempo - onde.w * 1.2; float cai = 1.1 + .7 * onde.z;
+          vec2 lo = centro.xy - 11.; vec3 p = vec3(lo + mod(onde.xy * 22. - lo, 22.), 3. + onde.z * 7. - cai * max(t, 0.));
+          p.xy += vec2(sin(t * 2.1 + onde.x * 40.), cos(t * 1.7 + onde.y * 40.)) * .45;
+          float chao = step(p.z, .02); p.z = max(p.z, .015);
+          float a = t * (3. + 4. * onde.x) * (1. - chao) + onde.y * 6.28, b = t * (2. + 5. * onde.y) * (1. - chao);
+          vec3 lado = vec3(cos(a), sin(a), 0.), cima = mix(vec3(-sin(a) * cos(b), cos(a) * cos(b), sin(b)), vec3(-sin(a), cos(a), 0.), chao);
+          p += (lado * position.x * .045 + cima * position.y * .07) * step(0., t);
+          float luz = .72 + .28 * abs(cima.z); vC = (onde.w < .42 ? corA : onde.w < .8 ? corB : vec3(.95)) * luz;
+          gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
+        }`,
+      fragmentShader: `varying vec3 vC; uniform float clara; void main(){ gl_FragColor = vec4(vC * clara, 1.); }`,
+    });
+    this.malha = new THREE.Mesh(g, m);
+    this.malha.frustumCulled = false;
+    this.malha.visible = false;
+  }
+  soltar(cores: readonly [string, string]) {
+    this.u.tempo.value = 0;
+    this.u.corA.value.set(cores[0]);
+    this.u.corB.value.set(cores[1]);
+    this.malha.visible = true;
+  }
+  avancar(dt: number, lance: THREE.Vector3) {
+    if (!this.malha.visible) return;
+    this.u.tempo.value += dt;
+    this.u.centro.value.copy(lance);
+  }
+}
+
 export class Clima3D {
   private readonly partes: ReturnType<typeof queda>[] = [];
   private readonly espelho: THREE.WebGLRenderTarget | null = null;
   private readonly virada = new THREE.PerspectiveCamera();
   private readonly v = new THREE.Vector3();
+  private vez = 0;
+  private nivel = 2;
 
   constructor(
     cena: THREE.Scene,
@@ -139,9 +197,17 @@ export class Clima3D {
     }
   }
 
+  /** O reflexo da água: 0 desligado, 1 simples, 2 completo. */
+  refletirEm(nivel: 0 | 1 | 2) {
+    this.nivel = nivel;
+    this.gramado.reflete.value = nivel ? 1 : 0;
+    this.espelho?.setSize(nivel < 2 ? 512 : 1024, nivel < 2 ? 288 : 576);
+  }
+
   /** Desenha a cena de cabeça para baixo, para a água refletir. */
   refletir(r: THREE.WebGLRenderer, cena: THREE.Scene, c: THREE.PerspectiveCamera) {
-    if (!this.espelho) return;
+    // No simples, a água reflete um quadro sim, outro não.
+    if (!this.espelho || !this.nivel || (this.nivel < 2 && this.vez++ % 2)) return;
     const w = this.virada;
     w.projectionMatrix.copy(c.projectionMatrix);
     w.projectionMatrixInverse.copy(c.projectionMatrixInverse);

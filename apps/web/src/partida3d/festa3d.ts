@@ -24,5 +24,6 @@ export function tomadaDaFesta(g: Jogo3D): Tomada | null {
     alvo: [x, y, 1.1],
     pontos: [[x - 0.9, y - 0.9, 0], [x + 0.9, y + 0.9, 2.5], ...perto, [x, y, 1.1]],
     fluida: true,
+    time: autor.time,
   };
 }

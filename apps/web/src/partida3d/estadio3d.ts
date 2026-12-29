@@ -1,6 +1,6 @@
 /** O estádio no estilo do jogo: gramado com pixel fino, medidas oficiais, torcida em blocos, bandeiras e luz de fim de tarde. */
 import * as THREE from "three";
-import { agora, emendar, fosco } from "./materia3d";
+import { agora, emendar, fosco, LAMPADAS } from "./materia3d";
 import { montarGramado, type Gramado } from "./gramado3d";
 
 /** Sorteio fixo: o estádio sai sempre igual. */
@@ -273,6 +273,11 @@ function torcida(
   const g = new THREE.Group();
   const r = sorteio(soLado ? 9 : 5);
   const todos = lugares(r, soLado).filter(() => r() < densidade);
+  // Fora de ordem: com menos gente, os buracos ficam espalhados.
+  for (let i = todos.length - 1; i > 0; i--) {
+    const k = Math.floor(r() * (i + 1));
+    [todos[i], todos[k]] = [todos[k]!, todos[i]!];
+  }
   const peles = ["#d2a482", "#a5734f", "#6d4b39", "#e2bd9d"];
   const corpo = new THREE.BoxGeometry(0.42, 0.27, 0.72).translate(0, 0, 0.36);
   const cabeca = new THREE.BoxGeometry(0.2, 0.2, 0.24).translate(0, 0, 0.84);
@@ -287,6 +292,7 @@ function torcida(
   const mat = mexer(fosco(new THREE.Color().setScalar(penumbra())), pulo);
   const c = new THREE.Color();
   const m4 = new THREE.Matrix4();
+  const encher: ((quanto: number) => void)[] = [];
   const por = (geo: THREE.BufferGeometry, lista: Lugar[], cor: (i: number) => string) => {
     const im = new THREE.InstancedMesh(geo, mat, lista.length);
     lista.forEach((p, i) => {
@@ -295,6 +301,7 @@ function torcida(
       im.setColorAt(i, c.set(cor(i)));
     });
     im.frustumCulled = false;
+    encher.push((quanto) => (im.count = Math.round(lista.length * quanto)));
     g.add(im);
   };
   const roupa = todos.map((p) => {
@@ -312,6 +319,7 @@ function torcida(
       (i) => pele[eles[i]!.i]!,
     );
   if (agora.ambiente?.hora === "noite") g.add(celulares(todos.filter(() => r() < 0.03)));
+  g.userData.encher = (quanto: number) => encher.forEach((f) => f(quanto));
   return g;
 }
 
@@ -354,19 +362,19 @@ function arquibancada(soLado = false): THREE.Group {
   );
   g.add(teto);
   const noite = agora.ambiente?.hora === "noite";
-  g.add(
-    caixas(
-      Array.from({ length: 12 }, (_, i): Caixa => [
-        -66 + i * 12,
-        34.6 + fim,
-        alto + 6.5,
-        3.4,
-        0.4,
-        0.7,
-      ]),
-      new THREE.MeshBasicMaterial({ color: noite ? new THREE.Color(5, 4.8, 4.2) : "#fff6dc" }),
-    ),
+  const luzes = caixas(
+    Array.from({ length: 12 }, (_, i): Caixa => [
+      -66 + i * 12,
+      34.6 + fim,
+      alto + 6.5,
+      3.4,
+      0.4,
+      0.7,
+    ]),
+    new THREE.MeshBasicMaterial({ color: noite ? new THREE.Color(5, 4.8, 4.2) : "#fff6dc" }),
   );
+  if (agora.ambiente) luzes.layers.set(LAMPADAS);
+  g.add(luzes);
   return g;
 }
 
@@ -502,7 +510,13 @@ export function montarEstadio(
     /** Quantos lugares ocupados (0 a 1): menos gente em aparelho fraco. */
     densidade?: number;
   },
-): { redes: Rede[]; perto: THREE.Group; gramado: Gramado | null } {
+): {
+  redes: Rede[];
+  perto: THREE.Group;
+  gramado: Gramado | null;
+  /** Quanto da torcida aparece (0 a 1). */
+  encher: (quanto: number) => void;
+} {
   const [a, b] = mandante;
   const claro = (cor: string, k: number) =>
     `#${new THREE.Color(cor).lerp(new THREE.Color("#8d857d"), k).getHexString()}`;
@@ -519,7 +533,9 @@ export function montarEstadio(
   // Mais apagada que os jogadores: o olho fica no campo.
   const povo = (p: string, q: string) =>
     [p, p, p, q, q, "#77706a", "#58617a"].map((c, i) => claro(c, 0.22 + (i % 3) * 0.1));
-  cena.add(torcida(povo(a, b), povo(...visitante), densidade));
+  const la = torcida(povo(a, b), povo(...visitante), densidade);
+  cena.add(la);
+  const ca = torcida(povo(a, b), povo(...visitante), densidade, true);
   const vara = caixas(
     [52.5, -52.5].flatMap((x) =>
       [-34, 34].map((y): Caixa => [x, y, 0, 0.05, 0.05, 1.5, "#f4f0dc"]),
@@ -530,15 +546,11 @@ export function montarEstadio(
   cena.add(vara);
   // O lado de cá, onde a câmera da TV fica: só aparece quando ela está dentro do campo.
   const perto = new THREE.Group();
-  perto.add(
-    arquibancada(true),
-    placas(true),
-    bancos(),
-    bandeiras(a, b, visitante, true),
-    torcida(povo(a, b), povo(...visitante), densidade, true),
-  );
+  perto.add(arquibancada(true), placas(true), bancos(), bandeiras(a, b, visitante, true), ca);
   perto.rotation.z = Math.PI;
   perto.visible = false;
   cena.add(perto);
-  return { redes: gols.map((g) => g.rede), perto, gramado: campo };
+  const encher = (quanto: number) =>
+    [la, ca].forEach((g) => (g.userData.encher as (q: number) => void)(quanto));
+  return { redes: gols.map((g) => g.rede), perto, gramado: campo, encher };
 }
