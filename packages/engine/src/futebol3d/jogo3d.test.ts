@@ -39,6 +39,7 @@ describe("partida com corpo: 11 contra 11", () => {
   it("vai do apito inicial ao final sem salto da bola nem dos jogadores, e respeita as cobranças", () => {
     const vistas: Partial<Record<TipoDeParada, number>> = {};
     let chutes = 0;
+    let passes = 0;
     for (const semente of ["regras-1", "regras-2", "regras-3"]) {
       const g = novo(semente);
       let bola = { ...g.bola.p };
@@ -83,9 +84,11 @@ describe("partida com corpo: 11 contra 11", () => {
       // A bola mais rápida anda uns 40 cm em 10 ms; o corpo, no máximo uns 17.
       expect(salto).toBeLessThan(0.5);
       expect(maior).toBeLessThan(0.18);
-      expect(g.eventos.filter((e) => e.tipo === "passe").length).toBeGreaterThan(90);
+      passes += g.eventos.filter((e) => e.tipo === "passe").length;
       chutes += g.eventos.filter((e) => e.tipo === "chute" || e.tipo === "cabeceio").length;
     }
+    // Na média: há jogo de mais condução e jogo de mais toque.
+    expect(passes / 3).toBeGreaterThan(90);
     expect(chutes).toBeGreaterThan(15);
     for (const tipo of ["saida", "lateral", "meta", "escanteio", "falta"] as const)
       expect(vistas[tipo] ?? 0).toBeGreaterThan(0);

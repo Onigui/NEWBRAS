@@ -153,4 +153,102 @@ describe("partida com corpo: jogar com ideia", () => {
     for (const j of g.jogadores)
       if (j.goleiro) expect(j.corpo.fisico.altura).toBeGreaterThan(media(alturas));
   });
+
+  it("companheiro nenhum fica na frente de quem está com a bola", () => {
+    let [n, atrapalha] = [0, 0];
+    for (const semente of ["frente-a", "frente-b", "frente-c"]) {
+      const g = novo(semente);
+      while (!g.arbitro.acabou && g.t < 400) {
+        g.umPasso();
+        const j = g.jogadores[g.ultimo];
+        if (g.passo % 10 || g.arbitro.fase !== "jogo" || !j || j.goleiro) continue;
+        const c = j.corpo;
+        if (Math.hypot(g.bola.p.x - c.x, g.bola.p.y - c.y) > 1.5 || c.velocidade < 1) continue;
+        n++;
+        const [dx, dy] = [c.vx / c.velocidade, c.vy / c.velocidade];
+        const naFrente = g.doTime(j.time).some((o) => {
+          if (o === j || o.goleiro) return false;
+          const [x, y] = [o.corpo.x - c.x, o.corpo.y - c.y];
+          const ao = x * dx + y * dy;
+          return ao > 0 && ao < 4 && Math.abs(y * dx - x * dy) < 1.3;
+        });
+        if (naFrente) atrapalha++;
+      }
+    }
+    expect(n).toBeGreaterThan(500);
+    // Era 4% do tempo, trinta vezes por jogo.
+    expect(atrapalha / n).toBeLessThan(0.025);
+  }, 120_000);
+
+  it("ao parar ou girar, quem domina bem fica com a bola; quem domina mal vê ela escapar", () => {
+    const foge = (tecnica: number) => {
+      let [n, longe] = [0, 0];
+      for (const semente of ["sola-a", "sola-b", "sola-c", "sola-d", "sola-e"]) {
+        const g = novo(semente);
+        for (const j of g.jogadores) j.notas.tecnica = j.base.tecnica = tecnica;
+        let lidos = 0;
+        let toque: { i: number; t: number; max: number } | null = null;
+        while (!g.arbitro.acabou && g.t < 400) {
+          g.umPasso();
+          if (g.arbitro.fase !== "jogo") {
+            toque = null;
+            lidos = g.eventos.length;
+            continue;
+          }
+          if (toque) {
+            const c = g.jogadores[toque.i]!.corpo;
+            toque.max = Math.max(toque.max, Math.hypot(g.bola.p.x - c.x, g.bola.p.y - c.y));
+          }
+          for (; lidos < g.eventos.length; lidos++) {
+            const e = g.eventos[lidos]!;
+            if (toque) {
+              n++;
+              if (toque.max > 1.25) longe++;
+              toque = null;
+            }
+            const j = g.jogadores[e.jogador];
+            if (e.tipo !== "toque" || !j || j.goleiro) continue;
+            if (Math.hypot(j.corpo.quer.x, j.corpo.quer.y) < 3.2)
+              toque = { i: j.i, t: g.t, max: 0 };
+          }
+        }
+      }
+      expect(n).toBeGreaterThan(80);
+      return longe / n;
+    };
+    const craque = foge(0.98);
+    expect(craque).toBeLessThan(0.03);
+    expect(foge(0.3)).toBeGreaterThan(craque + 0.01);
+  }, 240_000);
+
+  it("com o buraco aberto na frente, ele leva a bola em vez de devolver para trás", () => {
+    let leva = 0;
+    for (let k = 0; k < 8; k++) {
+      const g = novo(`buraco-${k}`);
+      while (g.arbitro.fase !== "jogo") g.umPasso();
+      const s = g.ataca[0];
+      const j = g.doTime(0).find((o) => o.vaga.posicao === "A")!;
+      const rumo = s > 0 ? Math.PI / 2 : -Math.PI / 2;
+      // Todo mundo atrás da linha da bola, menos dois zagueiros longe.
+      g.jogadores.forEach((o, i) => {
+        if (o.goleiro || o === j) return;
+        const x = o.time === 0 ? -8 - (i % 5) * 4 : i % 11 > 8 ? 34 : -6 - (i % 6) * 3;
+        o.corpo.colocar(x * s, -26 + (i % 11) * 5.2, rumo);
+      });
+      j.corpo.colocar(4 * s, 3, rumo);
+      j.corpo.embalar({ x: 5 * s, y: 0 });
+      g.naMao = -1;
+      g.bola.p = { x: 4.8 * s, y: 3, z: 0.11 };
+      g.bola.tocar({ x: 5.4 * s, y: 0, z: 0 });
+      g.ultimo = j.i;
+      g.ultimoEm = g.t;
+      g.ultimoToque = "toque";
+      g.posse = 0;
+      const de = g.eventos.length;
+      for (let q = 0; q < 200; q++) g.umPasso();
+      const passou = g.eventos.slice(de).some((e) => e.tipo === "passe" && e.jogador === j.i);
+      if (!passou && g.q(0, j.corpo).x > 13) leva++;
+    }
+    expect(leva).toBeGreaterThanOrEqual(6);
+  }, 60_000);
 });
