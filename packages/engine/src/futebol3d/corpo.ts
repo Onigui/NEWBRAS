@@ -145,6 +145,10 @@ export class Corpo {
   /** Perto do lance (0 a 1): fica de joelhos dobrados, pronto para sair. */
   alerta = 1;
 
+  /** Quanto a chuteira agarra no gramado de hoje (1: não escorrega), e o que ele ainda desliza (m/s). */
+  agarra = 1;
+  private desliza: V2 = { x: 0, y: 0 };
+
   constructor(readonly fisico: Fisico) {
     this.clipe = clipe("templates/idleD000");
     amostrar(this.clipe, 0, this.pose);
@@ -171,6 +175,7 @@ export class Corpo {
     this.ajuste = { x: 0, y: 0 };
     this.quer = { x: 0, y: 0 };
     this.empurrao = { x: 0, y: 0 };
+    this.desliza = { x: 0, y: 0 };
     this.passeia = false;
     this.anda = 0;
     amostrar(this.clipe, 0, this.pose);
@@ -325,6 +330,8 @@ export class Corpo {
   }
 
   executar(j: JeitoDeTocar) {
+    // Para tocar na bola ele firma o pé de apoio: não chega escorregando.
+    this.desliza = { x: 0, y: 0 };
     this.comecar(j.clipe, j.rumo, j.escala, j.taxa, 0.09);
     this.acao = j.clipe;
     this.tocaEm = j.clipe.toque!.quadro;
@@ -457,6 +464,13 @@ export class Corpo {
       melhor ??
       clipe(this.comBola ? "movement_special/idle/special/000_holdball" : "templates/idleD000");
     if (!melhor) rumoDoMelhor = frente;
+    if (this.agarra < 1 && v > 3) {
+      // O pé não agarra: na freada e na virada, parte da velocidade de antes ainda leva o corpo.
+      const s = gira(c.vx1 * escala, c.vy1 * escala, rumoDoMelhor);
+      const [dx, dy] = [this.vx - s.x, this.vy - s.y];
+      const k = (1 - this.agarra) * (1.5 - 0.9 * this.fisico.agil);
+      if (Math.hypot(dx, dy) > 2) this.desliza = { x: dx * k, y: dy * k };
+    }
     this.comecar(c, rumoDoMelhor, Math.sqrt(escala), Math.sqrt(escala), 0.1);
   }
 
@@ -503,6 +517,12 @@ export class Corpo {
     }
     this.x += d.x + this.empurrao.x * n;
     this.y += d.y + this.empurrao.y * n;
+    if (this.agarra < 1) {
+      this.x += this.desliza.x * h;
+      this.y += this.desliza.y * h;
+      this.desliza.x *= 0.96 ** n;
+      this.desliza.y *= 0.96 ** n;
+    }
     this.empurrao.x *= 0.8 ** n;
     this.empurrao.y *= 0.8 ** n;
     this.quadro = f1;

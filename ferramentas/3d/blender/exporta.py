@@ -19,7 +19,7 @@ Q[3]=abre(P[3],P[4]); Q[4]=abre(P[4],m); Q[5]=abre(P[5],P[6]); Q[6]=abre(P[6],mm
 def pesos(nome,m):
     V=np.array(m.v); x,y,f=V.T; W=np.zeros((len(V),13)); esq=x>0; ax=np.abs(x)
     def tronco(resto=1.):
-        t=_s(-540,-430,-y); W[:,1]+=t*resto; W[:,0]+=(1-t)*resto
+        t=_s(-492,-395,-y); W[:,1]+=t*resto; W[:,0]+=(1-t)*resto
     if nome in('cabeca',) or nome.startswith(('cabelo','barba','faixa')):
         w=_s(-214,-178,-y); W[:,2]=w; W[:,1]=1-w; return W
     o=np.array(OM,float); e=np.array(CO,float); a=(e-o); L=np.linalg.norm(a); a/=L; t=(np.c_[ax,y,f]-o)@a
@@ -29,7 +29,8 @@ def pesos(nome,m):
         return W
     if nome=='camisa':
         manga={i for q,c in zip(m.f,m.c) if c in(5,6) for i in q}; ma=np.array([i in manga and ax[i]>60 for i in range(len(V))])
-        w=_s(-30,40,t)*np.where(ma,1,.6)*(ax>70)*(y<385); W[esq,3]=w[esq]; W[~esq,5]=w[~esq]; tronco(1-w); return W
+        # o tronco não vai atrás do braço: do peito para baixo, a lateral fica parada quando ele abre
+        w=_s(-30,40,t)*np.where(ma,1,.6*(1-_s(255,300,y)))*(ax>70)*(y<385); W[esq,3]=w[esq]; W[~esq,5]=w[~esq]; tronco(1-w); return W
     if nome=='calcao':
         w=_s(515,628,y)*np.clip(ax/26,0,1); W[esq,7]=w[esq]; W[~esq,10]=w[~esq]; b=_s(-540,-430,-y); W[:,0]=1-w; return W
     if nome=='pernas':

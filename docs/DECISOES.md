@@ -4685,14 +4685,54 @@ A última linha foi medida um pouco antes do ajuste final do peixinho. Continua 
 
 ### Luz, clima e efeitos do 3D (aprovado pelo dono, 29/12/2026)
 
-Lista que o dono trouxe: ruído procedural, mapa de normais, mapa de rugosidade, oclusão de ambiente, céu HDRI, sombras suaves, reflexo planar, dispersão de luz, partículas, luz volumétrica, desfoque de movimento e correção de cor. O dono aprovou todas e a ordem fica por nossa conta:
+Lista que o dono trouxe: ruído procedural, mapa de normais, mapa de rugosidade, oclusão de ambiente, céu HDRI, sombras suaves, reflexo planar, dispersão de luz, partículas, luz volumétrica, desfoque de movimento e correção de cor. O dono aprovou todas, viu as imagens e mandou deixar definitivo. Como ficou:
 
-1. **Luz de base:** correção de cor, sombra suave, contato com o chão e gramado com relevo.
-2. **Noite:** céu, holofotes acesos com fachos simulados e várias sombras fracas por jogador.
-3. **Chuva, neve e neblina:** partículas, campo molhado que brilha, poças e neve acumulada. O reflexo planar fica só para aparelho forte.
-4. **Extras do replay:** desfoque de movimento e papel picado.
+- **Luz de base:** correção de cor por hora do dia, sombra que amacia, escurecido no contato com o chão, pele que deixa a luz passar na beirada e cada material com a sua rugosidade.
+- **Gramado:** relevo, listras que mudam com o lado de onde se olha, desgaste na boca do gol e no meio, e lâminas de grama de verdade quando a câmera está baixa.
+- **Dia, fim de tarde e noite:** o céu é desenhado por nós (sem imagem de fora) e também ilumina a cena. À noite acendem quatro torres e a cobertura, cada jogador tem quatro sombras, a arquibancada fica na penumbra e os celulares piscam.
+- **Chuva:** gotas, respingos, campo molhado e poças que refletem a cena. **Neve:** flocos, campo coberto com as linhas varridas e bola laranja. **Neblina:** o fundo do estádio some.
+- **Replay e comemoração:** o fundo sai de foco e quem corre deixa um rastro leve no replay; no gol, papel picado nas cores do time.
+- **Fachos de luz recusados (dono, 29/12/2026):** os fachos dos refletores e as lâmpadas refletidas na grama pareciam laser. Saíram os dois: fica só o clarão em volta das lâmpadas.
 
-**O alvo é o PC da Steam:** o navegador é só para testar, e o celular vem depois, com uma versão mais leve se precisar. Então o jogo mira a qualidade alta, com níveis para PC fraco. O clima segue só visual (decisão anterior). Antes de entrar no jogo, imagens lado a lado para o dono aprovar.
+**Como se escolhe:** na página de teste, hora e tempo, ou sorteio pela semente da partida (limpo 62%, chuva 22%, neblina 9%, neve 7%). No jogo, o clima vai seguir a cidade e a época do ano quando o motor novo assumir (etapa 6).
+
+**O alvo é o PC da Steam:** o navegador é só para testar, e o celular vem depois, com uma versão mais leve se precisar. O jogo mira a qualidade alta.
+
+**Opções de vídeo (pedido do dono, 29/12/2026):** como em qualquer jogo da Steam. Qualidade geral (automática, baixa, média, alta, ultra ou personalizada) e, à parte, resolução, sombras, reflexo na água, lâminas de grama, torcida e brilho e foco; limite de quadros (30, 60, 120, 144 ou o do monitor) e contador na tela. Tudo vale na hora. A automática começa na alta e desce sozinha se o computador não der conta. O cálculo da partida roda sempre a 100 passos por segundo, separado da imagem: os quadros não mudam o resultado, e entre um passo e outro a imagem é suavizada.
+
+### O gramado pesa um pouco (pedido do dono, 29/12/2026)
+
+Muda a decisão de o clima ser só visual. O dono quis a bola e os jogadores sentindo o gramado, desde que não passe de uns 5% da jogabilidade nem piore o jogo.
+
+- **Molhado:** a bola rola uns 5% menos e quica mais baixo; a chuteira agarra um pouco menos.
+- **Neve:** a bola rola uns 8% menos, quem freia ou vira correndo desliza um pouco e, de vez em quando, alguém perde o pé. O ágil escorrega bem menos, e quem está com a bola pisa com cuidado: ninguém a perde por isso.
+- **Seco:** nada muda.
+
+Medido em 43 pares de partidas com a mesma semente (metade no máximo, metade em 75), contra o seco:
+
+|                          | Molhado            | Neve  |
+| ------------------------ | ------------------ | ----- |
+| Velocidade média da bola | -0,6%              | -1,2% |
+| Corrida dos jogadores    | -0,5%              | -0,5% |
+| Passes                   | +2,2% (margem 2,2) | +0,1% |
+| Desarmes                 | -5,4% (margem 2,9) | -4,8% |
+| Escorregões por jogo     | 1,9                | 4,7   |
+
+Gols e finalizações variam demais de um jogo para o outro para medir 5% com essa amostra; nada indicou mudança clara.
+
+### O corpo sem as pontas embaixo do braço (reclamação do dono, 29/12/2026)
+
+A lateral do peito da camisa estava 60% presa ao osso do braço: quando ele abria o braço, o tronco ia atrás e formava uma ponta. Agora ela fica parada, a cava da manga subiu, o tronco ficou mais fino e a barra da camisa não briga mais com o calção.
+
+### Abertura, menu, trilha e sons (pedidos do dono, 29/12/2026, para a reta final)
+
+O PES 2013 é a grande referência do dono: para ele, o melhor jogo de futebol já feito. Muito do que ele imagina para o nosso vem de lá. Vale como inspiração de clima e de organização; nome, marca, arte, músicas e sons dele não entram.
+
+- **Abertura:** nome da empresa, nome do jogo e um clipe da partida em 3D antes do menu, tudo com opção de pular.
+- **Menu:** clássico, no espírito daquele, no lugar do menu cru de hoje. Entra junto com o visual novo de plantel, formação e menus, e a proposta vem antes como imagem.
+- **Trilha:** músicas próprias, feitas pelo dono no Suno, tocando no menu e entre as partidas, com volume separado, nome da música na tela e botão de pular. Antes de vender: guardar o comprovante do plano que dá uso comercial.
+- **Sons da partida:** refazer todos (apito, chute, trave, rede, torcida, gol, lamento, vaia). Hoje soam amadores. Só entram sons com licença que permita vender (domínio público, bibliotecas livres, gravados por nós): som tirado de outro jogo ou de transmissão tem dono, mesmo curto.
+- **Quando:** depois da ordem já combinada (editor de aparência, 3D como padrão). Em seguida, uma releitura geral de tudo o que foi pedido e planejado, para achar o que falta e o que ficou para trás.
 
 ### Plantel, formação e menus com o 3D (pedido do dono, 26/12/2026, para conversar depois)
 

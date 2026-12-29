@@ -16,6 +16,15 @@ import { timeDeExibicao, timePerfeito } from "@newbras/engine/futebol3d";
 import { t } from "@newbras/textos";
 import { IDEIA_DO_ESTILO, NOME_DO_ESTILO } from "../components/PainelDeTatica";
 import { Botao, Campo, estiloCampo } from "../editor/ui";
+import {
+  ambienteDaPartida,
+  HORAS,
+  pisoDoTempo,
+  TEMPOS,
+  type Hora,
+  type Tempo,
+} from "../partida3d/tempo3d";
+import type { Ambiente } from "../partida3d/materia3d";
 import { aplicarNoDocumento } from "../opcoes/preferencias";
 import { aparenciaDe } from "../partida3d/aparencia3d";
 import type { Uniforme } from "../partida3d/jogador3d";
@@ -67,7 +76,12 @@ interface Escolhas {
   mataMata: boolean;
   /** Os dois times com tudo no máximo: o que sair ruim é defeito do jogo. */
   perfeitos: boolean;
+  /** Sem escolha, sai no sorteio. */
+  hora: Hora | null;
+  tempo: Tempo | null;
 }
+const horaDoEndereco = () => HORAS.find((h) => h === url.get("hora")) ?? null;
+const tempoDoEndereco = () => TEMPOS.find((h) => h === url.get("tempo")) ?? null;
 const doEndereco = (chave: string): EstiloPronto =>
   ESTILOS_PRONTOS.find((e) => e === url.get(chave)) ?? "equilibrado";
 
@@ -95,10 +109,17 @@ function montar(e: Escolhas, semente: string): OpcoesPartida {
     casa: time("casa"),
     fora: time("fora"),
     gravarMapas: true,
+    piso: pisoDoTempo(ambienteDaPartida(semente, e).tempo),
     ...(e.perfeitos ? { neutro: true, diaNormal: true } : {}),
     ...(e.mataMata ? { desempate: "prorrogacao" as const } : {}),
   };
 }
+
+const comecar = (e: Escolhas, semente: string) => ({
+  humano: e.humano,
+  opcoes: montar(e, semente),
+  ambiente: ambienteDaPartida(semente, e),
+});
 
 function Preparar({ onComecar }: { onComecar: (e: Escolhas) => void }) {
   const [e, setE] = useState<Escolhas>({
@@ -107,7 +128,20 @@ function Preparar({ onComecar }: { onComecar: (e: Escolhas) => void }) {
     fora: doEndereco("fora"),
     mataMata: false,
     perfeitos: true,
+    hora: horaDoEndereco(),
+    tempo: tempoDoEndereco(),
   });
+  const horas: Record<Hora, string> = {
+    dia: t("Dia"),
+    tarde: t("Fim de tarde"),
+    noite: t("Noite"),
+  };
+  const tempos: Record<Tempo, string> = {
+    limpo: t("Tempo limpo"),
+    chuva: t("Chuva"),
+    neblina: t("Neblina"),
+    neve: t("Neve"),
+  };
   const quem = [
     ["casa", NOMES.casa],
     ["fora", NOMES.fora],
@@ -185,6 +219,39 @@ function Preparar({ onComecar }: { onComecar: (e: Escolhas) => void }) {
             </select>
           </Campo>
         ))}
+        <Campo rotulo={t("Hora do jogo")}>
+          <select
+            className={estiloCampo}
+            value={e.hora ?? ""}
+            onChange={(ev) => setE({ ...e, hora: (ev.target.value || null) as Hora | null })}
+          >
+            <option value="">{t("Sortear")}</option>
+            {HORAS.map((h) => (
+              <option key={h} value={h}>
+                {horas[h]}
+              </option>
+            ))}
+          </select>
+        </Campo>
+        <Campo
+          rotulo={t("Tempo")}
+          dica={t(
+            "Com chuva, a bola corre um pouco menos; com neve, os jogadores também escorregam.",
+          )}
+        >
+          <select
+            className={estiloCampo}
+            value={e.tempo ?? ""}
+            onChange={(ev) => setE({ ...e, tempo: (ev.target.value || null) as Tempo | null })}
+          >
+            <option value="">{t("Sortear")}</option>
+            {TEMPOS.map((h) => (
+              <option key={h} value={h}>
+                {tempos[h]}
+              </option>
+            ))}
+          </select>
+        </Campo>
       </div>
       <label className="flex items-center gap-2 font-bold">
         <input
@@ -210,28 +277,29 @@ function Preparar({ onComecar }: { onComecar: (e: Escolhas) => void }) {
 
 function Teste() {
   const filme = url.has("filme");
-  const [jogo, setJogo] = useState<{ humano: LadoCampo | null; opcoes: OpcoesPartida } | null>(
-    () => {
-      if (!filme) return null;
-      const h = url.get("humano");
-      const e: Escolhas = {
-        humano: h === "casa" || h === "fora" ? h : null,
-        casa: doEndereco("casa"),
-        fora: doEndereco("fora"),
-        mataMata: url.has("matamata"),
-        perfeitos: !url.has("normais"),
-      };
-      return { humano: e.humano, opcoes: montar(e, url.get("semente") ?? "natal") };
-    },
-  );
+  const [jogo, setJogo] = useState<{
+    humano: LadoCampo | null;
+    opcoes: OpcoesPartida;
+    ambiente: Ambiente;
+  } | null>(() => {
+    if (!filme) return null;
+    const h = url.get("humano");
+    const e: Escolhas = {
+      humano: h === "casa" || h === "fora" ? h : null,
+      casa: doEndereco("casa"),
+      fora: doEndereco("fora"),
+      mataMata: url.has("matamata"),
+      perfeitos: !url.has("normais"),
+      hora: horaDoEndereco() ?? "dia",
+      tempo: tempoDoEndereco() ?? "limpo",
+    };
+    return comecar(e, url.get("semente") ?? "natal");
+  });
   if (!jogo)
     return (
       <Preparar
         onComecar={(e) =>
-          setJogo({
-            humano: e.humano,
-            opcoes: montar(e, url.get("semente") ?? `teste-${Math.floor(performance.now())}`),
-          })
+          setJogo(comecar(e, url.get("semente") ?? `teste-${Math.floor(performance.now())}`))
         }
       />
     );
@@ -243,6 +311,7 @@ function Teste() {
       times={TIMES}
       aspecto={ASPECTO}
       filme={filme}
+      ambiente={jogo.ambiente}
       {...(filme && { cenas: url.has("cenas") })}
       rotuloSair={t("Outra partida")}
       onSair={() => {

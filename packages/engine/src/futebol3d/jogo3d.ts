@@ -19,6 +19,7 @@ import type { Desempate, Humor, JogadorPartida, TimePartida } from "../partida/t
 import { alcanceNoLance, perdeNoAlto, saltando, verDisputa, type Disputa } from "./alto3d";
 import { Arbitro } from "./arbitro3d";
 import { cansar, comEsp, disfarceDe, nivel, reacaoDe, type NotasDoCorpo } from "./atributos3d";
+import { CHAO, type Chao, type Piso } from "./piso3d";
 import { alturaEm, Bola, forcaDoPasse, LATERAL, LINHA, mirar, PASSO, RAIO } from "./bola";
 import { Cabeca } from "./cabeca3d";
 import {
@@ -214,6 +215,8 @@ export interface OpcoesDoJogo3D {
   fora: TimePartida;
   /** A altura de cada jogador (m), quando se sabe. */
   altura?: (id: string) => number;
+  /** Como está o gramado (sem ele, seco). */
+  piso?: Piso;
   /** Todo mundo no dia normal: para comparar times e táticas sem a sorte do dia. */
   diaNormal?: boolean;
   /** Campo neutro: ninguém joga em casa. */
@@ -283,7 +286,12 @@ export class Jogo3D {
 
   private readonly altura: ((id: string) => number) | undefined;
 
+  /** O gramado de hoje. */
+  readonly chao: Chao;
+
   constructor(o: OpcoesDoJogo3D) {
+    this.chao = CHAO[o.piso ?? "seco"];
+    this.bola.chao = this.chao;
     this.altura = o.altura;
     this.rng = new Rng(`jogo3d-${o.semente}`);
     this.rngDoDia = o.diaNormal ? null : new Rng(`dia-${o.semente}`);
@@ -462,6 +470,8 @@ export class Jogo3D {
 
   /** O que muda devagar: o cansaço, a lesão e os números de cada um (dez vezes por segundo). */
   private passar10(j: Jogador3) {
+    j.corpo.agarra = this.chao.agarra;
+    if (this.chao.escorrega) this.verEscorregao(j);
     const { arbitro } = this;
     const time = this.times[j.time];
     const dt = 10 * PASSO;
@@ -1637,6 +1647,21 @@ export class Jogo3D {
       }
     }
   }
+
+  /** No gramado escorregadio, quem freia ou vira correndo às vezes perde o pé; o ágil, bem menos. */
+  private verEscorregao(j: Jogador3) {
+    const c = j.corpo;
+    if (this.arbitro.fase !== "jogo" || j.goleiro || !c.livre || c.velocidade < 4.5) return;
+    // Quem está com a bola pisa com cuidado.
+    if (this.ultimo === j.i && dist(c, this.bola.p) < 2.5) return;
+    const quer = Math.hypot(c.quer.x, c.quer.y);
+    const vira =
+      quer > 1 ? Math.abs(volta(rumoDe(c.quer.x, c.quer.y) - rumoDe(c.vx, c.vy))) > 1 : true;
+    if (!vira || !this.rngDoCorpo.chance(this.chao.escorrega * (1.6 - c.fisico.agil))) return;
+    this.escorregoes++;
+    this.derrubar(j, { x: c.vx, y: c.vy }, 1);
+  }
+  escorregoes = 0;
 
   derrubar(j: Jogador3, de: V2, forca: 1 | 2 | 3) {
     const c = j.corpo;

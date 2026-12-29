@@ -1,4 +1,5 @@
 export * from "./bola";
+export * from "./piso3d";
 export * from "./clipes";
 export * from "./corpo";
 export * from "./esqueleto";

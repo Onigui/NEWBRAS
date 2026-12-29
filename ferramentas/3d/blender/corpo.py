@@ -52,17 +52,17 @@ def camisa():
     R.append(m.ring(anel(n,203,52,F(481),F(567),p=2.0,ty=17)))
     R.append(m.ring(anel(n,210,84,F(473),F(580),p=2.2,ty=13)))
     R.append(m.ring(anel(n,236,113,F(461),F(592),p=2.3,ty=5)))
-    R.append(m.ring(anel(n,268,107,F(449),F(598),p=2.5)))
-    R.append(m.ring(anel(n,312,105,F(438),F(594),p=2.6,ty=3)))
-    R.append(m.ring(anel(n,356,98,F(439),F(586),p=2.5)))
-    R.append(m.ring(anel(n,408,94,F(440),F(576),p=2.4)))
-    R.append(m.ring(anel(n,458,97,F(437),F(577),p=2.5)))
-    R.append(m.ring(anel(n,499,101,F(437),F(585),p=2.6,ty=6)))
+    R.append(m.ring(anel(n,262,104,F(449),F(598),p=2.5)))
+    R.append(m.ring(anel(n,296,97,F(438),F(594),p=2.5,ty=3)))
+    R.append(m.ring(anel(n,326,91,F(439),F(588),p=2.4)))
+    R.append(m.ring(anel(n,392,89,F(441),F(576),p=2.3)))
+    R.append(m.ring(anel(n,452,92,F(439),F(576),p=2.4)))
+    R.append(m.ring(anel(n,499,97,F(438),F(584),p=2.5,ty=6)))
     for r in R:
         for i,v in enumerate(r): m.u[v]=i/12
     for s in (3,9):
         x,y,f=m.v[R[3][s]]; m.v[R[3][s]]=(math.copysign(127,x),221,f)
-        x,y,f=m.v[R[6][s]]; m.v[R[6][s]]=(math.copysign(100,x),346,f)
+        x,y,f=m.v[R[6][s]]; m.v[R[6][s]]=(math.copysign(90,x),317,f)
     # dobras grandes do pano, iguais dos dois lados: da axila para a barriga e no meio das costas
     D={(6,0):(0,2,-5),(6,1):(3,4,3),(7,0):(0,4,4),(7,1):(5,8,-4),(7,2):(2,3,5),(8,0):(0,-2,-3),(8,1):(-3,-5,4),(8,2):(3,6,-2),
        (9,1):(2,1,-3),(5,1):(5,-2,1),(7,5):(5,6,-4),(7,6):(0,2,4),(8,6):(0,4,-5),(8,5):(-3,-5,3),(6,6):(0,0,5)}
@@ -138,7 +138,7 @@ def pele_bracos():
 # ---------------- CALÇÃO
 def calcao():
     m=M(); n=12
-    R=[m.ring(anel(n,488,92,F(447),F(576),p=2.6)),m.ring(anel(n,512,99,F(445),F(583),p=2.7)),m.ring(anel(n,545,105,F(447),F(576),p=2.8)),m.ring(anel(n,572,109,F(450),F(570),p=2.9))]
+    R=[m.ring(anel(n,484,84,F(454),F(568),p=2.5)),m.ring(anel(n,514,96,F(447),F(580),p=2.6)),m.ring(anel(n,545,105,F(447),F(576),p=2.8)),m.ring(anel(n,572,109,F(450),F(570),p=2.9))]
     # costura central entra um pouco
     for r,k in ((R[2],3),(R[3],9)):
         for i in (0,6):

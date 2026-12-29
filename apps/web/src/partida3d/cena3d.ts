@@ -13,6 +13,11 @@ import { balancarRede, montarEstadio, vida, type Rede } from "./estadio3d";
 import { carregarModelo, Jogador3D, type Aparencia, type Modelo, type Uniforme } from "./jogador3d";
 import { enquadrarPontos, type Ponto3 } from "./escanteio3d";
 import { LinhasNoCampo } from "./linhas3d";
+import { agora as materia, fosco, LAMPADAS, type Ambiente } from "./materia3d";
+import { Luz3D } from "./luz3d";
+import { ajustesDe, VIDEO_PADRAO, type Video } from "./video3d";
+import { Clima3D, PapelPicado } from "./clima3d";
+import type { Gramado } from "./gramado3d";
 
 export interface QuemJoga {
   id: string;
@@ -58,6 +63,8 @@ export interface Tomada {
   pontos?: readonly Ponto3[];
   /** Anda macio de um quadro para o outro e, no fim, desliza até a câmera da TV, sem corte. */
   fluida?: boolean;
+  /** De quem é a festa (0 é o time da casa). */
+  time?: 0 | 1;
   /** Também chega deslizando, de onde a câmera da TV estava. */
   desliza?: boolean;
 }
@@ -124,7 +131,7 @@ function fazerBola(): THREE.Mesh {
   return m;
 }
 
-/** Do mais bonito ao mais leve: resolução da tela, da sombra e quanto da torcida aparece. */
+/** Sem ambiente (a cena antiga), do mais bonito ao mais leve: resolução da tela, da sombra e quanto da torcida aparece. */
 const QUALIDADES = [
   { pixels: 2, sombra: 4096 },
   { pixels: 1.25, sombra: 2048 },
@@ -188,6 +195,18 @@ export class Cena3D {
   private readonly redes: Rede[];
   /** A arquibancada do lado da câmera da TV: some quando a câmera está atrás dela. */
   private readonly perto: THREE.Group;
+  private readonly gramado: Gramado | null;
+  private readonly luz: Luz3D | null = null;
+  private readonly clima: Clima3D | null = null;
+  private readonly papel: PapelPicado | null = null;
+  private altura = 720;
+  /** Só para as imagens de teste: uma câmera posta à mão. */
+  livre: {
+    olho: [number, number, number];
+    alvo: [number, number, number];
+    fov: number;
+    foco?: boolean;
+  } | null = null;
   private bonecos: (Jogador3D | null)[] = [];
   private quem: (string | null)[] = [];
   private interprete: Interprete | null = null;
@@ -213,14 +232,21 @@ export class Cena3D {
 
   constructor(
     canvas: HTMLCanvasElement,
-    cores: { casa: readonly [string, string]; fora: readonly [string, string] },
+    private readonly cores: { casa: readonly [string, string]; fora: readonly [string, string] },
     {
       leve = false,
       filme = false,
       semInterprete = false,
-    }: { leve?: boolean; filme?: boolean; semInterprete?: boolean } = {},
+      ambiente = null,
+    }: {
+      leve?: boolean;
+      filme?: boolean;
+      semInterprete?: boolean;
+      ambiente?: Ambiente | null;
+    } = {},
   ) {
     this.semInterprete = semInterprete;
+    materia.ambiente = ambiente;
     this.r = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
@@ -229,12 +255,15 @@ export class Cena3D {
     });
     this.r.shadowMap.enabled = true;
     this.r.shadowMap.type = THREE.PCFShadowMap;
-    this.qualidade = leve ? 1 : 0;
-    this.cena.background = this.ceu();
-    // Sol dourado de um lado e sombra azulada do outro.
-    this.cena.add(new THREE.HemisphereLight("#d3e0ff", "#a39e86", 2));
+    this.qualidade = leve ? (ambiente ? 2 : 1) : 0;
+    if (ambiente) this.luz = new Luz3D(this.r, this.cena, ambiente);
+    else {
+      this.cena.background = this.ceu();
+      // Sol dourado de um lado e sombra azulada do outro.
+      this.cena.add(new THREE.HemisphereLight("#d3e0ff", "#a39e86", 2));
+    }
     const { sol } = this;
-    sol.castShadow = true;
+    sol.castShadow = !ambiente;
     Object.assign(sol.shadow.camera, {
       left: -40,
       right: 40,
@@ -245,15 +274,28 @@ export class Cena3D {
     });
     sol.shadow.normalBias = 0.03;
     sol.shadow.bias = -0.0004;
-    this.cena.add(sol, sol.target, this.bola, this.linhas.grupo);
+    if (!ambiente) this.cena.add(sol, sol.target);
+    this.cena.add(this.bola, this.linhas.grupo);
+    // Na neve, a bola laranja.
+    if (ambiente?.tempo === "neve")
+      this.bola.material = fosco("#ff7a1c", { vertexColors: true, rugoso: 0.4 });
+    else if (ambiente) this.bola.material = fosco("#ffffff", { vertexColors: true, rugoso: 0.35 });
     const estadio = montarEstadio(this.cena, {
       mandante: cores.casa,
       visitante: cores.fora,
-      densidade: leve ? 0.55 : 1,
+      densidade: leve && !ambiente ? 0.55 : 1,
     });
     this.redes = estadio.redes;
     this.perto = estadio.perto;
+    this.gramado = estadio.gramado;
+    this.encher = estadio.encher;
+    if (ambiente && this.gramado) this.clima = new Clima3D(this.cena, ambiente, this.gramado);
+    if (ambiente) {
+      this.papel = new PapelPicado(ambiente.hora === "noite");
+      this.cena.add(this.papel.malha);
+    }
     this.camera.up.set(0, 0, 1);
+    this.camera.layers.enable(LAMPADAS);
     this.aplicarQualidade();
     void aquecer3D().then((m) => (this.corpos = m));
   }
@@ -278,7 +320,29 @@ export class Cena3D {
     return t;
   }
 
+  /** As opções de vídeo da pessoa. */
+  porVideo(v: Video) {
+    this.video = v;
+    this.aplicarQualidade();
+    const { x, y } = this.r.getSize(new THREE.Vector2());
+    this.tamanho(x, y);
+  }
+  private video: Video = VIDEO_PADRAO;
+  private encher: ((quanto: number) => void) | null = null;
+
   private aplicarQualidade() {
+    if (this.luz) {
+      const a = ajustesDe(this.video, this.qualidade);
+      // Tela de celular tem pontos demais: o dobro já basta.
+      this.r.setPixelRatio((Math.min(2, window.devicePixelRatio || 1) * a.resolucao) / 100);
+      this.luz.sombrear(a.sombras);
+      this.luz.acabamento.efeitos = a.efeitos;
+      this.luz.acabamento.alisar(a.efeitos > 0 ? 4 : 2);
+      this.clima?.refletirEm(a.reflexos);
+      this.gramado?.laminas([0, 0.45, 1][a.grama]!);
+      this.encher?.([0.45, 0.75, 1][a.torcida]!);
+      return;
+    }
     const q = QUALIDADES[this.qualidade]!;
     this.r.setPixelRatio(
       Math.min(q.pixels, window.devicePixelRatio || 1) * (q.pixels < 1 ? q.pixels : 1),
@@ -293,6 +357,9 @@ export class Cena3D {
   tamanho(w: number, h: number) {
     if (!w || !h) return;
     this.r.setSize(w, h, false);
+    const p = this.r.getDrawingBufferSize(new THREE.Vector2());
+    this.altura = p.y;
+    this.luz?.acabamento.tamanho(p.x, p.y);
     this.camera.aspect = w / h;
     // Na tela em pé o campo precisa caber na largura.
     this.aberturaDaTv = w / h < 1.2 ? 34 : 24;
@@ -470,8 +537,71 @@ export class Cena3D {
     vida.festa.value += (festa - vida.festa.value) * (1 - Math.exp(-dt * 3));
     this.enquadrar(q, noMotor ?? [q.bola.x + 52.5, q.bola.y + 34], dt);
     this.perto.visible = this.camera.position.y > -36.5;
-    this.r.render(this.cena, this.camera);
+    this.focar(q, dt);
+    this.desenharTudo(dt);
     this.medir(dt);
+  }
+
+  /** Onde está o que a câmera mostra: a sombra, a grama e o foco vão com ele. */
+  private readonly lance = new THREE.Vector3();
+
+  /** De perto (o replay e a festa), o fundo sai de foco; no replay, quem corre deixa um rastro leve. */
+  private focar(q: CenaPronta, dt: number) {
+    const a = this.luz?.acabamento;
+    // Numa câmera posta, o que interessa é o último ponto dela (quem comemora, a bola da cobrança).
+    const ponto = q.tomada?.pontos?.at(-1);
+    if (ponto) this.lance.set(...ponto);
+    else this.lance.copy(this.alvo);
+    this.soltarPapel(q, dt);
+    if (!a) return;
+    const replay = q.tomada?.chave === "replay" && !q.linhas;
+    const festa = q.tomada?.chave.startsWith("festa") ?? false;
+    const p = replay ? this.bola.position : this.lance;
+    const longe = this.camera.position.distanceTo(p);
+    a.foco = (replay || festa) && longe < 48 ? longe : 0;
+    a.rastro = replay ? 0.35 : 0;
+  }
+
+  /** No gol, o papel picado cai na comemoração; some quando a câmera vai embora. */
+  private soltarPapel(q: CenaPronta, dt: number) {
+    const { papel } = this;
+    if (!papel) return;
+    const festa = q.tomada?.chave === "festa";
+    if (festa && !papel.malha.visible) {
+      const dono = q.tomada!.time === 1 ? this.cores.fora : this.cores.casa;
+      papel.soltar(dono);
+    }
+    if (!festa) papel.malha.visible = false;
+    papel.avancar(dt, this.lance);
+  }
+
+  private desenharTudo(dt: number) {
+    const { luz, r, cena, camera: c, livre } = this;
+    if (livre) {
+      c.position.set(...livre.olho);
+      this.alvo.set(...livre.alvo);
+      this.abrir(livre.fov);
+      c.lookAt(this.alvo);
+      this.lance.copy(this.alvo);
+      this.perto.visible = c.position.y > -36.5;
+      this.sol.target.position.set(this.alvo.x, this.alvo.y, 0);
+      this.sol.position.set(this.alvo.x - 46, this.alvo.y - 34, 36);
+    }
+    if (!luz) {
+      r.render(cena, c);
+      return;
+    }
+    c.updateMatrixWorld();
+    const t = vida.t.value;
+    const { x, y } = this.lance;
+    const longe = c.position.distanceTo(this.lance);
+    const abre = Math.min(40, Math.max(11, longe * Math.tan((c.fov * Math.PI) / 360) * 2.6));
+    luz.seguir(x, y, abre);
+    this.gramado?.avancar(c, this.lance, t);
+    this.clima?.avancar(c, this.lance, t, this.altura);
+    this.clima?.refletir(r, cena, c);
+    if (livre) luz.acabamento.foco = livre.foco ? longe : 0;
+    luz.acabamento.pintar(r, cena, c, dt);
   }
 
   private porBola(p: { x: number; y: number; z: number }, some: boolean) {
@@ -575,17 +705,18 @@ export class Cena3D {
     this.sol.position.set(cx - 46, cy - 34, 36);
   }
 
-  /** Aparelho que não dá conta: baixa a qualidade um degrau por vez. */
+  /** Aparelho que não dá conta: no automático, baixa a qualidade um degrau por vez. */
   private medir(dt: number) {
-    if (dt >= 0.099) return;
+    if (dt >= 0.099 || (this.luz && this.video.nivel !== "auto")) return;
     this.medidos++;
-    if (dt > 0.029) this.lentos++;
+    // Com o limite em 30 quadros, 33 ms é o normal.
+    if (dt > (this.video.limite === 30 ? 0.045 : 0.029)) this.lentos++;
     if (this.medidos < 90) return;
     if (this.lentos > 45 && this.qualidade < QUALIDADES.length - 1) {
       this.qualidade++;
       const { x, y } = this.r.getSize(new THREE.Vector2());
       this.aplicarQualidade();
-      this.r.setSize(x, y, false);
+      this.tamanho(x, y);
     }
     this.medidos = this.lentos = 0;
   }
@@ -601,6 +732,8 @@ export class Cena3D {
         m.dispose();
       }
     });
+    this.luz?.descartar();
+    this.clima?.descartar();
     this.r.dispose();
   }
 }

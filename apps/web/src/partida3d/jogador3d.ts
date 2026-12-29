@@ -4,6 +4,7 @@
  * poses do motor.
  */
 import * as THREE from "three";
+import { materialDoCorpo, TOQUE } from "./materia3d";
 import { JUNTAS, type Pose } from "@newbras/engine/futebol3d";
 
 interface Peca {
@@ -143,13 +144,12 @@ function pano(u: Uniforme, numero: number): THREE.CanvasTexture {
   return t;
 }
 
-const matCor = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-
 export class Jogador3D {
   readonly grupo = new THREE.Group();
   private readonly lixo: { dispose(): void }[] = [];
   private readonly ossos: THREE.Bone[] = [];
   private readonly escala: number;
+  private readonly matCor = materialDoCorpo();
 
   constructor(
     private readonly modelo: Modelo,
@@ -223,6 +223,7 @@ export class Jogador3D {
       const pesos = new Float32Array(n * 4);
       const cor = new Float32Array(n * 3);
       const uv = new Float32Array(n * 2);
+      const toque = new Float32Array(n * 2);
       const tinta = new THREE.Color();
       let k = 0;
       for (const [nome, f] of formas)
@@ -247,6 +248,7 @@ export class Jogador3D {
                 : cores[f.cor[i]!]!;
           tinta.set(c).multiplyScalar(TOM[f.tom[i]!]! ** 1.6);
           cor.set([tinta.r, tinta.g, tinta.b], k * 3);
+          toque.set(TOQUE[nome === "maos" && goleiro ? 0 : f.cor[i]!] ?? [0.8, 0], k * 2);
           if (f.uv) uv.set([f.uv[i * 2]!, f.uv[i * 2 + 1]!], k * 2);
           k++;
         }
@@ -255,28 +257,20 @@ export class Jogador3D {
       g.setAttribute("skinIndex", new THREE.BufferAttribute(osso, 4));
       g.setAttribute("skinWeight", new THREE.BufferAttribute(pesos, 4));
       g.setAttribute("color", new THREE.BufferAttribute(cor, 3));
+      g.setAttribute("toque", new THREE.BufferAttribute(toque, 2));
       if (doPano) g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
       g.computeVertexNormals();
       return g;
     };
     const malhas: [THREE.BufferGeometry, THREE.Material][] = [
-      [juntar(pecas, false), matCor],
-      [
-        juntar(["camisa"], true),
-        new THREE.MeshLambertMaterial({
-          vertexColors: true,
-          side: THREE.DoubleSide,
-          map: pano(uniforme, numero),
-        }),
-      ],
+      [juntar(pecas, false), this.matCor],
+      [juntar(["camisa"], true), materialDoCorpo({ map: pano(uniforme, numero) })],
     ];
     for (const [g, m] of malhas) {
       this.lixo.push(g);
-      if (m !== matCor) {
-        this.lixo.push(m);
-        const { map } = m as THREE.MeshLambertMaterial;
-        if (map) this.lixo.push(map);
-      }
+      this.lixo.push(m);
+      const { map } = m as THREE.MeshLambertMaterial;
+      if (map) this.lixo.push(map);
       const malha = new THREE.SkinnedMesh(g, m);
       malha.bind(esqueleto, new THREE.Matrix4());
       malha.castShadow = true;

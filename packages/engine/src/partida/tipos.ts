@@ -160,6 +160,8 @@ export interface OpcoesPartida {
   neutro?: boolean;
   /** Todo mundo no dia normal, sem a sorte do dia (testes; só na partida com corpo). */
   diaNormal?: boolean;
+  /** Como está o gramado: molhado ou com neve pesa um pouco (só na partida com corpo). */
+  piso?: "seco" | "molhado" | "neve";
   /** Máximo de substituições por time (padrão 5, em até 3 paradas fora do intervalo). */
   substituicoes?: number;
   /**

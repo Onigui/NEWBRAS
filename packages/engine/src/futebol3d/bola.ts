@@ -1,4 +1,5 @@
 /** A bola da partida em 3D: solta de verdade, com peso, ar, efeito, quique e atrito na grama. */
+import { CHAO, type Chao } from "./piso3d";
 import { type V3 } from "./vetor";
 
 export const PASSO = 0.01;
@@ -20,11 +21,13 @@ export interface EstadoDaBola {
   /** Efeito: giro em torno do eixo vertical (curva) e para a frente (cai antes), em rad/s. */
   curva: number;
   mergulho: number;
+  /** O gramado de hoje (sem ele, o seco). */
+  chao?: Chao;
 }
 
 /** Um passo da bola. Devolve o que ela bateu, se bateu. */
 export function andarBola(b: EstadoDaBola, dt = PASSO): "trave" | "rede" | null {
-  const { p, v } = b;
+  const { p, v, chao = CHAO.seco } = b;
   const vel = Math.hypot(v.x, v.y, v.z);
   const noAr = p.z > RAIO + 0.005 || v.z > 0.05;
   const k = ARRASTO * vel;
@@ -45,7 +48,7 @@ export function andarBola(b: EstadoDaBola, dt = PASSO): "trave" | "rede" | null 
     // Rolando: a grama segura, mais quanto mais devagar ela vai em proporção.
     const h = Math.hypot(v.x, v.y);
     if (h > 0) {
-      const freio = Math.min(h, (0.75 + 0.16 * h) * dt);
+      const freio = Math.min(h, (0.75 + 0.16 * h) * chao.segura * dt);
       v.x -= (v.x / h) * freio;
       v.y -= (v.y / h) * freio;
     }
@@ -59,9 +62,9 @@ export function andarBola(b: EstadoDaBola, dt = PASSO): "trave" | "rede" | null 
   if (p.z < RAIO) {
     p.z = RAIO;
     if (v.z < -0.7) {
-      v.z = -v.z * 0.56;
-      v.x *= 0.8;
-      v.y *= 0.8;
+      v.z = -v.z * chao.quica;
+      v.x *= chao.guarda;
+      v.y *= chao.guarda;
       b.curva *= 0.6;
       b.mergulho *= 0.3;
     } else v.z = 0;
@@ -185,6 +188,7 @@ const copia = (b: EstadoDaBola): EstadoDaBola => ({
   v: { ...b.v },
   curva: b.curva,
   mergulho: b.mergulho,
+  ...(b.chao && { chao: b.chao }),
 });
 
 export class Bola implements EstadoDaBola {
@@ -192,6 +196,7 @@ export class Bola implements EstadoDaBola {
   v: V3 = { x: 0, y: 0, z: 0 };
   curva = 0;
   mergulho = 0;
+  chao: Chao = CHAO.seco;
   private caminho: V3[] = [];
   private ponta: EstadoDaBola | null = null;
 

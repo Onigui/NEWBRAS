@@ -3,6 +3,7 @@
  * Leitura e escrita protegidas, porque o armazenamento do navegador pode faltar.
  */
 import { useSyncExternalStore } from "react";
+import { VIDEO_PADRAO, type Video } from "../partida3d/video3d";
 
 export type VelocidadeDaPartida = "lenta" | "normal" | "rapida";
 export type VelocidadeDoAvanco = "lenta" | "normal" | "rapida";
@@ -40,6 +41,8 @@ export interface Preferencias {
   cenas25d: boolean;
   /** Na tela cheia em 3D: o nome em cima de quem está com a bola. */
   nomeNaBola: boolean;
+  /** Na tela cheia em 3D: a qualidade da imagem e o limite de quadros. */
+  video: Video;
   /** Motor da partida ao vivo: o novo, em tempo real (padrão), ou o antigo, por lances. */
   motorPartida: MotorDaPartida;
 }
@@ -59,6 +62,7 @@ export const PADRAO: Preferencias = {
   camera25d: "tv",
   cenas25d: true,
   nomeNaBola: true,
+  video: VIDEO_PADRAO,
   motorPartida: "tempo-real",
 };
 
@@ -69,7 +73,9 @@ let atual: Preferencias = ler();
 function ler(): Preferencias {
   try {
     const bruto = globalThis.localStorage?.getItem(CHAVE);
-    return bruto ? { ...PADRAO, ...(JSON.parse(bruto) as Partial<Preferencias>) } : PADRAO;
+    if (!bruto) return PADRAO;
+    const lido = JSON.parse(bruto) as Partial<Preferencias>;
+    return { ...PADRAO, ...lido, video: { ...VIDEO_PADRAO, ...lido.video } };
   } catch {
     return PADRAO;
   }
