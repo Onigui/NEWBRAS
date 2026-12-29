@@ -4676,6 +4676,24 @@ A última linha foi medida um pouco antes do ajuste final do peixinho. Continua 
 - **Altura:** a do campo é a da ficha do jogador. Na página de teste todos tinham quase a mesma, inclusive os goleiros.
 - **Comemorações:** seis, cada uma com o seu tempo (10 a 12 s) e com botão para pular; a câmera chega perto. Cada jogador tem a sua, sempre a mesma. A lista (`comemoracao3d.ts`) já está pronta para receber as que forem vendidas depois; a escolha entra junto com o editor de aparência.
 
+### Quem está com a bola manda na jogada (pedidos do dono, 29/12/2026, manhã)
+
+- **Coragem de conduzir:** a conta da chance de perder a bola foi refeita com o que acontece em campo. Ter gente perto não é perder a bola.
+- **Campo aberto:** ele enxerga até uns 18 m à frente e vale o lugar aonde chega, não só o próximo passo. Quem achou o buraco na zaga segue nele.
+- **Companheiro abre caminho:** quem está na frente de quem conduz abre para o lado; quem ia cruzar espera ele passar.
+- **Bola colada na parada e no giro:** depende da técnica. Com domínio alto a sola segura; com domínio baixo a bola ainda escapa.
+
+### Luz, clima e efeitos do 3D (aprovado pelo dono, 29/12/2026)
+
+Lista que o dono trouxe: ruído procedural, mapa de normais, mapa de rugosidade, oclusão de ambiente, céu HDRI, sombras suaves, reflexo planar, dispersão de luz, partículas, luz volumétrica, desfoque de movimento e correção de cor. O dono aprovou todas e a ordem fica por nossa conta:
+
+1. **Luz de base:** correção de cor, sombra suave, contato com o chão e gramado com relevo.
+2. **Noite:** céu, holofotes acesos com fachos simulados e várias sombras fracas por jogador.
+3. **Chuva, neve e neblina:** partículas, campo molhado que brilha, poças e neve acumulada. O reflexo planar fica só para aparelho forte.
+4. **Extras do replay:** desfoque de movimento e papel picado.
+
+**O alvo é o PC da Steam:** o navegador é só para testar, e o celular vem depois, com uma versão mais leve se precisar. Então o jogo mira a qualidade alta, com níveis para PC fraco. O clima segue só visual (decisão anterior). Antes de entrar no jogo, imagens lado a lado para o dono aprovar.
+
 ### Plantel, formação e menus com o 3D (pedido do dono, 26/12/2026, para conversar depois)
 
 - **O jogo inteiro reflete a partida em 3D:** plantel, formação e menus mudam de visual, agora que os jogadores existem em 3D.

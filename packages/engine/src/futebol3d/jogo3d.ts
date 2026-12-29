@@ -573,6 +573,7 @@ export class Jogo3D {
   }
 
   /** Quem está com a bola não passa por cima dela: a chuteira ajeita e ela volta para a frente do pé. */
+  private solaEm = -9;
   private ajeitarNoPe() {
     const j = this.jogadores[this.ultimo];
     const b = this.bola;
@@ -580,6 +581,20 @@ export class Jogo3D {
     if (this.ultimoToque !== "toque" && this.ultimoToque !== "desarme") return;
     const c = j.corpo;
     if (c.deitado || (c.tocaEm >= 0 && c.faltaParaTocar < 0.1)) return;
+    const longe = dist(b.p, c);
+    if (this.t - this.solaEm < 0.8 && longe > 0.6 && longe < 1.7) {
+      // Quem tem domínio não deixa a bola fugir na parada nem no giro: ela sai do pé com efeito e
+      // morre perto dele. Quem não tem vê a bola escapar.
+      const tec = limita(j.notas.tecnica, 0, 1) ** 2;
+      const k = 1 - Math.exp(-13 * tec * limita((longe - 0.6) / 0.3, 0, 1) * PASSO);
+      const foge = (b.p.x - c.x) * (b.v.x - c.vx) + (b.p.y - c.y) * (b.v.y - c.vy) > 0;
+      if (foge) {
+        b.v.x += (c.vx - b.v.x) * k;
+        b.v.y += (c.vy - b.v.y) * k;
+        b.esquecer();
+      }
+      return;
+    }
     const f = doRumo(c.velocidade > 1.2 ? rumoDe(c.vx, c.vy) : c.frente);
     const dx = b.p.x - c.x;
     const dy = b.p.y - c.y;
@@ -1453,6 +1468,9 @@ export class Jogo3D {
     // Ela sai para onde o corpo vai estar, um passo à frente: quem freia deixa a bola perto, quem
     // embala joga na frente. Assim ela não foge e ele não passa dela.
     c.quer = { x: f.x * quer, y: f.y * quer };
+    // Parar, girar ou levar devagar é bola colada: a sola segura.
+    const colada = quer < 3.6 || Math.abs(volta(rumo - rumoDe(c.vx, c.vy))) > 0.9;
+    this.solaEm = colada ? this.t : -9;
     const HORIZONTE = 0.45;
     const la = c.daquiA(HORIZONTE);
     const corre = dist(la, c) / HORIZONTE;

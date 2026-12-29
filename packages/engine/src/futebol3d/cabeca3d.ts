@@ -305,6 +305,7 @@ export class Cabeca {
       }
       j.intencao = null;
       this.desmarcar(j, meu);
+      this.abrirCaminho(j, meu);
       return;
     }
     // Nas mãos do goleiro deles não há o que disputar: cada um volta para o seu lugar.
@@ -688,6 +689,36 @@ export class Cabeca {
     const enrola =
       g.ultimo === j.i ? limita((g.t - g.donoDesde - 2.2 + 1.8 * alarme) / 3, 0, 1.5) : 0;
     const sozinho = limita((-p.x - 22) / 14, 0, 1) * limita((chegam - 0.8) / 0.6, 0, 1);
+    // O campo aberto: até onde dá para levar a bola em cada direção antes de alguém chegar, e o que ele
+    // ganha indo até lá. É o que faz quem achou o buraco seguir nele em vez de tocar para o lado.
+    const pique = c.fisico.maxima * comABolaNoPe(n.tecnica);
+    const abertas = Array.from({ length: 15 }, (_, i) => {
+      const f = doRumo(aoGol + (i - 7) * 0.42);
+      if (Math.abs(i - 7) > 4 || p.x < -30) return { sobra: 0, ganha: 0 };
+      const atraso = 0.1 + 0.16 * Math.abs(volta(aoGol + (i - 7) * 0.42 - frente));
+      let ate = 0;
+      for (let t = 0.3; t <= 2.4; t += 0.3) {
+        const x = p.x + f.x * pique * 0.92 * t;
+        const y = p.y + f.y * pique * 0.92 * t;
+        if (x > LINHA - 5 || Math.abs(y) > 32) break;
+        const alvo = { x: x * s, y: y * s };
+        if (
+          v.deles.some(
+            (o) =>
+              !o.j.corpo.deitado &&
+              Math.hypot(o.x - x, o.y - y) < 12 &&
+              o.j.corpo.tempoAte(alvo) < t + atraso - 0.05,
+          )
+        )
+          break;
+        ate = pique * 0.92 * t;
+      }
+      const q = { x: p.x + f.x * ate, y: p.y + f.y * ate };
+      return {
+        sobra: limita((ate - 5) / 7, 0, 1),
+        ganha: ate > 5 ? Math.max(0, la(q) - aqui) : 0,
+      };
+    });
     // Com a cabeça erguida ele também pode só segurar a bola no pé e esperar alguém aparecer.
     const passos = [0.8, 2.6, 5, c.fisico.maxima * comABolaNoPe(n.tecnica)];
     // No próprio campo não se leva a bola para trás: ou segura, ou toca. Só gira quem está cercado.
@@ -695,6 +726,7 @@ export class Cabeca {
     for (let k = -7; k <= 7; k++) {
       const rumo = aoGol + k * 0.42;
       const f_ = doRumo(rumo);
+      const aberta = abertas[k + 7]!;
       const vira = Math.abs(volta(rumo - frente));
       // Levar para dentro ou ficar aberto é da função (o ponta invertido corta, o ponta vai ao fundo).
       const corta =
@@ -716,8 +748,12 @@ export class Cabeca {
             sobra = Math.min(sobra, o.j.corpo.tempoAte(onde) - (t + largada) * 0.8);
           }
         }
+        const sai = limita(1 / (1 + Math.exp(-(sobra + 0.06) / 0.12)), 0.03, 1);
+        // Ter gente perto não é perder a bola: quem conduz bem protege e segue. Sem este piso ele se
+        // via desarmado em quase toda corrida e se livrava da bola com o campo aberto.
+        const protege = 0.3 * (0.5 + 0.5 * n.tecnica);
         const mantem =
-          limita(1 / (1 + Math.exp(-(sobra + 0.06) / 0.12)), 0.03, 1) *
+          (protege + (1 - protege) * sai) *
           (0.87 + 0.12 * n.tecnica) *
           // No pique a bola fica mais solta.
           (1 - 0.036 * (1.4 - n.tecnica) * Math.max(0, rapidez - 3)) *
@@ -736,6 +772,8 @@ export class Cabeca {
               recua * Math.max(0, -f_.x) * (0.4 + 0.12 * rapidez) +
               // Sozinho lá atrás, ele não fica plantado: leva a bola para a frente até alguém sair nele.
               0.02 * sozinho * f_.x * limita(rapidez / 3, 0, 1) +
+              // O buraco está aberto: vale o lugar aonde ele chega, não só o próximo passo.
+              aberta.ganha * aberta.sobra * limita(rapidez / 7, 0, 1) * (0.6 + 0.4 * n.visao) +
               // Na cara do gol, vai direto e rápido, antes que a zaga volte.
               0.05 * caminho * Math.cos(k * 0.42) * (rapidez / 8) -
               0.01 * prende * limita(1.3 - sobra, 0.15, 1) -
@@ -1015,6 +1053,42 @@ export class Cabeca {
   }
 
   /** Sem a bola: sai do lugar da tática para onde dá para receber, sem ficar impedido. */
+  /**
+   * Ninguém cruza a frente do companheiro que está com a bola: quem está no caminho dele abre para o
+   * lado, e quem ia passar ali espera ele passar.
+   */
+  private abrirCaminho(j: Jogador3, dono: Jogador3 | null) {
+    const g = this.jogo;
+    if (!dono || dono === j || g.destinatario === j.i || !j.corpo.livre) return;
+    const a = dono.corpo;
+    const c = j.corpo;
+    if (dist(a, c) > 9) return;
+    const i = dono.intencao;
+    const d = doRumo(
+      i?.tipo === "conduzir" ? i.rumo : a.velocidade > 1.2 ? rumoDe(a.vx, a.vy) : a.frente,
+    );
+    const ritmo = Math.max(a.velocidade, i?.tipo === "conduzir" ? 0.7 * i.rapidez : 0);
+    let atrapalha = false;
+    for (let t = 0; t <= 1.21 && !atrapalha; t += 0.3) {
+      const x = c.x + mistura(c.vx, c.quer.x, 0.7) * t - a.x - d.x * ritmo * t;
+      const y = c.y + mistura(c.vy, c.quer.y, 0.7) * t - a.y - d.y * ritmo * t;
+      const ao = x * d.x + y * d.y;
+      const lado = Math.abs(y * d.x - x * d.y);
+      atrapalha = (ao > -0.6 && ao < 6.5 && lado < 2) || Math.hypot(x, y) < 1.8;
+    }
+    if (!atrapalha) return;
+    const ao = (c.x - a.x) * d.x + (c.y - a.y) * d.y;
+    const lado = (c.y - a.y) * d.x - (c.x - a.x) * d.y;
+    // Abre para o lado em que já está; no meio do caminho, para longe da lateral.
+    const para = Math.abs(lado) > 0.4 ? Math.sign(lado) : Math.sign(-c.y * d.x + c.x * d.y) || 1;
+    const segue = ao > 1 ? 0.85 * Math.min(ritmo, 6) : 0.35 * ritmo;
+    const abre = ao > 1 ? 4.6 : 2.4;
+    c.quer = {
+      x: d.x * segue - d.y * para * abre,
+      y: d.y * segue + d.x * para * abre,
+    };
+  }
+
   private desmarcar(j: Jogador3, dono: Jogador3 | null) {
     const g = this.jogo;
     const r = g.rng;

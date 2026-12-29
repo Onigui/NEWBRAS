@@ -111,3 +111,26 @@ As amostras vão de 2 a 30 jogos, e as linhas de cara a cara e de bola nas costa
 - O juiz fica a uns 12 a 18 m da bola, do lado ou atrás do lance, nunca no meio dos jogadores.
 - Gol do FC: uns 12 s de comemoração, com a câmera perto e a turma chegando, e depois o replay.
 - Quem recebe domina para o lado aberto, com a bola na frente do pé.
+
+## Quarta parte: quem está com a bola (29/12/2026)
+
+O dono, com tudo no máximo, viu três coisas: companheiro que cruza na frente de quem conduz, bola perdida sozinho ao pisar ou girar, e o toque sem sentido com o campo aberto.
+
+**A causa do toque sem sentido era uma conta errada.** Antes de conduzir, o jogador calcula a chance de ficar com a bola. Ele esperava ficar com ela em 47% a 73% das vezes, mas ficava em 81% a 96%. Com medo de perder, se livrava da bola mesmo com espaço.
+
+| Quem está mais perto ao conduzir  | O jogador esperava | Acontecia |
+| --------------------------------- | ------------------ | --------- |
+| Rival a menos de 2,5 m, na frente | 47%                | 81%       |
+| Rival a menos de 2,5 m, atrás     | 66%                | 86%       |
+| Rival a 3 a 5 m, na frente        | 52%                | 86%       |
+| Ninguém a menos de 5 m            | 73%                | 96%       |
+
+| Medida, times com tudo no máximo                          | Antes | Depois |
+| --------------------------------------------------------- | ----- | ------ |
+| Companheiro na frente de quem conduz, do tempo com a bola | 4,2%  | 1,2%   |
+| Bola que foge ao parar conduzindo                         | 4%    | 0%     |
+| Passes sem sentido com o campo aberto, por jogo           | 1,7   | 0,2    |
+| Passes por jogo                                           | 148   | 113    |
+| Finalizações do 85 contra o 75                            | 7,2   | 8,8    |
+
+Passe sem sentido é o que vai para trás, ou para um companheiro marcado e sem ganho, com pelo menos 9 m livres na frente.
