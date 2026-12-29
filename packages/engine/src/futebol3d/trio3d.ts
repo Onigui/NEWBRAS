@@ -7,6 +7,7 @@
 import { LATERAL, LINHA } from "./bola";
 import { clipesDoTipo, POR_QUADRO, type Pose } from "./clipes";
 import { Corpo } from "./corpo";
+import { apontar } from "./gesto3d";
 import type { Jogo3D, Lado } from "./jogo3d";
 import { dist, limita, rumoDe, volta, type V2, type V3 } from "./vetor";
 
@@ -20,66 +21,13 @@ interface Gesto {
 }
 
 const JUIZ = 0;
+/** A distância que o juiz guarda dos jogadores (m). */
+const ABRE = 4;
 /** O assistente do lado longe da câmera cuida da metade direita; o de perto, da esquerda. */
 const LADOS = [
   { x: 1, y: LATERAL + 1.1 },
   { x: -1, y: -LATERAL - 1.1 },
 ] as const;
-/** O ombro e o cotovelo de cada braço. */
-const BRACOS = { direito: [5, 6], esquerdo: [3, 4] } as const;
-const DESCANSO: V3 = { x: 0, y: 0, z: -1 };
-
-type Quat = [number, number, number, number];
-const vezes = (a: Quat, b: Quat): Quat => [
-  a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
-  a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
-  a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
-  a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
-];
-const girar = (q: Quat, v: V3): V3 => {
-  const [x, y, z] = vezes(vezes(q, [v.x, v.y, v.z, 0]), [-q[0], -q[1], -q[2], q[3]]);
-  return { x, y, z };
-};
-const daPose = (p: Pose, j: number): Quat => {
-  const q = 3 + j * 4;
-  return [p[q]!, p[q + 1]!, p[q + 2]!, p[q + 3]!];
-};
-const levar = (p: Pose, j: number, alvo: Quat, k: number) => {
-  const q = 3 + j * 4;
-  const a = daPose(p, j);
-  const s = a[0] * alvo[0] + a[1] * alvo[1] + a[2] * alvo[2] + a[3] * alvo[3] < 0 ? -1 : 1;
-  const m = a.map((v, i) => v * (1 - k) + alvo[i]! * s * k);
-  const n = Math.hypot(...m) || 1;
-  for (let i = 0; i < 4; i++) p[q + i] = m[i]! / n;
-};
-
-/** Estica um braço na direção `para` (no campo), o quanto `k` (0 a 1) manda. */
-export function apontar(
-  pose: Pose,
-  rumo: number,
-  para: V3,
-  k: number,
-  braco: keyof typeof BRACOS = "direito",
-) {
-  if (k <= 0) return;
-  const n = Math.hypot(para.x, para.y, para.z) || 1;
-  const [c, s] = [Math.cos(-rumo), Math.sin(-rumo)];
-  const noClipe = {
-    x: (para.x * c - para.y * s) / n,
-    y: (para.x * s + para.y * c) / n,
-    z: para.z / n,
-  };
-  const peito = vezes(daPose(pose, 0), daPose(pose, 1));
-  const d = girar([-peito[0], -peito[1], -peito[2], peito[3]], noClipe);
-  // O giro mais curto do braço caído até lá.
-  const w = 1 + DESCANSO.z * d.z;
-  const q: Quat = w < 1e-4 ? [1, 0, 0, 0] : [-DESCANSO.z * d.y, DESCANSO.z * d.x, 0, w];
-  const m = Math.hypot(...q);
-  const [ombro, cotovelo] = BRACOS[braco];
-  levar(pose, ombro, [q[0] / m, q[1] / m, q[2] / m, q[3] / m], k);
-  levar(pose, cotovelo, [0, 0, 0, 1], k);
-}
-
 const mostra = clipesDoTipo("especial").find((c) => c.nome.includes("showcard"));
 
 export class Trio {
@@ -130,6 +78,67 @@ export class Trio {
     this.cartao = null;
   }
 
+  /** O lugar que ele escolheu, relativo à bola, e até quando vale. */
+  private escolhido: { dx: number; dy: number; ate: number } | null = null;
+
+  /**
+   * De onde se vê o lance sem atrapalhar: em volta da bola, na diagonal, mas longe de quem joga e fora
+   * das linhas de passe. Ele olha para onde cada um vai estar, e só troca de lugar por um bem melhor.
+   */
+  private ondeNaoAtrapalha(ideal: V2): V2 {
+    const g = this.jogo;
+    const c = this.corpos[JUIZ]!;
+    const b = g.bola;
+    const bola = { x: b.p.x + limita(b.v.x, -12, 12) * 0.5, y: b.p.y + limita(b.v.y, -9, 9) * 0.5 };
+    const s = g.ataca[g.posse];
+    const gente = g.jogadores
+      .filter((j) => !j.fora)
+      .map((j) => ({
+        x: j.corpo.x + j.corpo.vx * 0.7,
+        y: j.corpo.y + j.corpo.vy * 0.7,
+        nosso: j.time === g.posse && !j.goleiro,
+      }));
+    const nota = (q: V2) => {
+      if (Math.abs(q.x) > LINHA - 6 || Math.abs(q.y) > LATERAL - 2.5) return -99;
+      let x = -0.16 * dist(q, ideal) - 0.05 * dist(q, c);
+      // Na frente da bola ele fica no caminho do ataque.
+      x -= 0.12 * limita((q.x - bola.x) * s + 2, 0, 12);
+      const [bx, by] = [q.x - bola.x, q.y - bola.y];
+      x -= 0.5 * Math.max(0, 9 - Math.hypot(bx, by));
+      for (const o of gente) {
+        const d = dist(o, q);
+        if (d < 6) x -= 0.45 * (6 - d) ** 1.4;
+        if (!o.nosso) continue;
+        // Entre a bola e um companheiro de quem está com ela é linha de passe.
+        const [ox, oy] = [o.x - bola.x, o.y - bola.y];
+        const n = Math.hypot(ox, oy);
+        if (n < 4 || n > 32) continue;
+        const ao = (bx * ox + by * oy) / n;
+        if (ao < 2 || ao > n) continue;
+        x -= 0.9 * Math.max(0, 1 - Math.abs(bx * oy - by * ox) / n / 2.6);
+      }
+      return x;
+    };
+    const atual = this.escolhido;
+    const onde = atual && { x: bola.x + atual.dx, y: bola.y + atual.dy };
+    if (onde && atual && g.t < atual.ate && nota(onde) > -2.5) return onde;
+    let melhor = ideal;
+    let maior = nota(ideal);
+    if (onde) {
+      const x = nota(onde) + 0.8;
+      if (x > maior) [maior, melhor] = [x, onde];
+    }
+    for (const r of [12, 15, 18.5])
+      for (let k = 0; k < 20; k++) {
+        const a = (k * Math.PI) / 10;
+        const q = { x: bola.x + Math.cos(a) * r, y: bola.y + Math.sin(a) * r };
+        const x = nota(q);
+        if (x > maior) [maior, melhor] = [x, q];
+      }
+    this.escolhido = { dx: melhor.x - bola.x, dy: melhor.y - bola.y, ate: g.t + 0.7 };
+    return melhor;
+  }
+
   /** Na diagonal, atrás do lance, e nunca no caminho da bola. */
   private lugarDoJuiz(): V2 {
     const g = this.jogo;
@@ -163,9 +172,13 @@ export class Trio {
     return { x: x * s, y };
   }
 
+  /** O quanto alguém está em cima dele agora (0 a 1). */
+  private apuro = 0;
+
   /** Abre espaço para a bola que vem nele e para quem passa perto. */
   private desviar(p: V2): V2 {
     const g = this.jogo;
+    this.apuro = 0;
     const c = this.corpos[JUIZ]!;
     let { x, y } = p;
     const b = g.bola;
@@ -180,14 +193,27 @@ export class Trio {
         y = c.y + ux * s * 4;
       }
     }
+    // Contorna quem está no caminho, antes de chegar nele: olha onde os dois vão estar daqui a pouco.
     for (const j of g.jogadores) {
       if (j.fora) continue;
-      const d = dist(j.corpo, c);
-      if (d > 2.4 || d < 0.05) continue;
-      x += ((c.x - j.corpo.x) / d) * (2.4 - d) * 2;
-      y += ((c.y - j.corpo.y) / d) * (2.4 - d) * 2;
+      let d = 99;
+      let ux = 0;
+      let uy = 0;
+      for (const t of [0, 0.35, 0.7, 1]) {
+        const dx = c.x + c.vx * t - j.corpo.x - j.corpo.vx * t;
+        const dy = c.y + c.vy * t - j.corpo.y - j.corpo.vy * t;
+        const n = Math.hypot(dx, dy) + t;
+        if (n < d) [d, ux, uy] = [n, dx, dy];
+      }
+      if (d > ABRE) continue;
+      this.apuro = Math.max(this.apuro, 1 - d / ABRE);
+      const n = Math.hypot(ux, uy);
+      if (n < 0.2) [ux, uy] = [c.y - j.corpo.y, j.corpo.x - c.x];
+      const m = Math.hypot(ux, uy) || 1;
+      x += (ux / m) * (ABRE - d) * 4;
+      y += (uy / m) * (ABRE - d) * 4;
     }
-    return { x, y };
+    return { x: limita(x, -LINHA + 3, LINHA - 3), y: limita(y, -LATERAL + 2, LATERAL - 2) };
   }
 
   private gesto(k: number, para: V3, espera: number, dura: number) {
@@ -203,7 +229,8 @@ export class Trio {
         // Segundo amarelo: mostra direto o vermelho.
         this.mostrar = { cor: e.tipo, quem: e.jogador, desde: g.t };
       if (e.tipo === "impedimento") {
-        this.bandeira = e.x > 0 ? 1 : 2;
+        // Quem marca é o assistente do lado para onde o time do impedido ataca.
+        this.bandeira = g.ataca[g.jogadores[e.jogador]!.time] === LADOS[0].x ? 1 : 2;
         this.gesto(this.bandeira, { x: 0, y: 0, z: 1 }, 0.1, 1.8);
       }
     }
@@ -280,10 +307,18 @@ export class Trio {
   private levarJuiz() {
     const g = this.jogo;
     const c = this.corpos[JUIZ]!;
-    const p = this.desviar(this.lugarDoJuiz());
+    const ideal = this.lugarDoJuiz();
+    const p = this.desviar(g.arbitro.fase === "jogo" ? this.ondeNaoAtrapalha(ideal) : ideal);
     const falta = dist(c, p);
+    // Ninguém tromba nele: colado num jogador, ele sai de lado.
+    for (const j of g.jogadores) {
+      const d = dist(j.corpo, c);
+      if (j.fora || d > 1.3 || d < 0.01) continue;
+      c.empurrao.x += ((c.x - j.corpo.x) / d) * (1.3 - d) * 0.05;
+      c.empurrao.y += ((c.y - j.corpo.y) / d) * (1.3 - d) * 0.05;
+    }
     // Sem correr atrás de cada metro: anda, trota e só dá o pique quando fica para trás.
-    if (falta < 2) c.parar(g.bola.p);
-    else c.irPara(p, limita(0.2 + falta * 0.075, 0.2, 1), g.bola.p);
+    if (falta < 1.2) c.parar(g.bola.p);
+    else c.irPara(p, limita(0.2 + falta * 0.075 + 0.6 * this.apuro, 0.2, 1), g.bola.p);
   }
 }

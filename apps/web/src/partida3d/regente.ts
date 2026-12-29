@@ -26,7 +26,6 @@ export type Momento = "intervalo" | "prorrogacao" | "penaltis" | "fim";
 export interface Aspecto {
   uniforme: (lado: LadoCampo, goleiro: boolean) => Uniforme;
   aparencia: (id: string) => Aparencia;
-  altura: (id: string) => number;
 }
 
 export class Regente {
@@ -62,7 +61,7 @@ export class Regente {
     /** Mostra a entrada, a saída e a volta do intervalo e o fim. */
     private readonly comCenas = false,
   ) {
-    this.partida = new Partida3D(opcoes, aspecto.altura);
+    this.partida = new Partida3D(opcoes);
     this.tela = new JogoNaTela(this.partida.jogo);
     if (comCenas) this.abrirCena("entrada");
     if (humano) this.partida.decidirNaHora(humano, true);
@@ -142,6 +141,13 @@ export class Regente {
   }
   pularReplay() {
     this.tela.pularReplay();
+  }
+  get comemorando() {
+    return !this.cena && !this.pausado && this.tela.comemorando;
+  }
+  pularComemoracao() {
+    this.tela.pularComemoracao();
+    this.mudou();
   }
   /** Sai do intervalo, ou da decisão que parou o jogo. */
   seguir() {

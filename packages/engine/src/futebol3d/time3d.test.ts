@@ -144,7 +144,7 @@ describe("partida com corpo: o time joga junto", () => {
   it("a zaga é uma linha: mesma altura e sem buraco no meio dela", () => {
     const altura: number[] = [];
     const vao: number[] = [];
-    for (const semente of ["zaga-a", "zaga-b", "zaga-c"]) {
+    for (const semente of ["zaga-a", "zaga-b", "zaga-c", "zaga-d", "zaga-e", "zaga-f", "zaga-g"]) {
       const g = novo(semente);
       while (!g.arbitro.acabou && g.t < 220) {
         g.umPasso();

@@ -17,7 +17,8 @@ import {
   type Lado,
   type TipoDoToque,
 } from "./jogo3d";
-import { dist, limita, rumoDe, type V2 } from "./vetor";
+import { comemoracaoDe, porBracos, type Comemoracao } from "./comemoracao3d";
+import { dist, limita, mistura, rumoDe, type V2 } from "./vetor";
 
 export type TipoDeParada =
   "saida" | "lateral" | "meta" | "escanteio" | "falta" | "indireto" | "penalti" | "bola-ao-chao";
@@ -47,7 +48,12 @@ export interface Parada {
   curto: number;
   /** Lateral: quem se oferece para receber, e em que lugar. */
   oferece: Map<number, V2>;
+  /** Onde vai ficar a linha de impedimento da cobrança (no quadro de quem cobra), e quando foi calculada. */
+  linha: { x: number; em: number } | null;
 }
+
+/** Nestas o passe para quem está adiantado é impedimento. */
+const VALE_IMPEDIMENTO: readonly TipoDeParada[] = ["falta", "indireto", "bola-ao-chao"];
 
 /**
  * Cada tempo tem 4 minutos de bola rolando. O relógio da tela só anda com a bola em jogo: a saída, a
@@ -84,6 +90,8 @@ const DO_SUSPENSE = 2;
 const REACAO = 2.6;
 const REACAO_LONGA = 3.8;
 const RAIO_LIVRE = 9.15;
+/** Quanto o jogo espera no gol sem comemoração, como o gol contra (s). */
+const DEMORA_DO_GOL = 4.5;
 /** Quanto o lance ainda corre depois do apito, para a pessoa ver o que houve (s). */
 const DEIXA_VER: Readonly<Record<TipoDeParada, number>> = {
   saida: 0,
@@ -129,6 +137,8 @@ function efeitoDoChute(g: Jogo3D, e: EventoDoJogo): Pick<Repeticao, "efeito"> {
   return gesto ? { efeito: { gesto, em: e.t, ponto: { x: e.x, y: e.y }, quem: e.jogador } } : {};
 }
 
+const alegre = () => clipesDoTipo("comemoracao").find((q) => /happy_normal/.test(q.nome))!;
+
 export class Arbitro {
   fase: "jogo" | "parada" | "gol" | "intervalo" | "fim" = "parada";
   parada: Parada | null = null;
@@ -137,6 +147,11 @@ export class Arbitro {
   /** Segundos de bola rolando neste tempo. */
   relogio = 0;
   acrescimo = 0;
+  /** A comemoração de quem fez o gol, enquanto ela dura (null: gol contra, ou não é gol). */
+  comemora: Comemoracao | null = null;
+  private garcom = -1;
+  private ladoDaFesta = 0;
+  private parouEm = 0;
   /** O que a tela pode repetir no próximo corte (null: nada que valha a pena). */
   repetir: Repeticao | null = null;
   /** Quem cobrou e ainda não pode tocar de novo (outro precisa tocar antes). */
@@ -337,7 +352,8 @@ export class Arbitro {
       this.verTempo();
     } else if (this.fase === "parada") this.andarParada();
     else if (this.fase === "gol") {
-      if (g.t - this.faseEm > 4) this.parar("saida", outro(this.timeDoGol), { x: 0, y: 0 });
+      if (g.t - this.faseEm > (this.comemora?.dura ?? DEMORA_DO_GOL))
+        this.parar("saida", outro(this.timeDoGol), { x: 0, y: 0 });
     } else if (this.fase === "intervalo" && g.t - this.faseEm > 3) {
       if (this.periodo === 1 || this.periodo === 3) this.novoPeriodo(this.periodo === 1 ? 2 : 4);
       else if (this.periodo === 2 && this.desempate === "prorrogacao") this.novoPeriodo(3);
@@ -544,6 +560,7 @@ export class Arbitro {
       curto: -1,
       marcam: new Map(),
       oferece: new Map(),
+      linha: null,
     };
     this.parada = p;
     p.cobrador = this.quemCobra(p).i;
@@ -848,8 +865,11 @@ export class Arbitro {
       return g.q(p.time, q);
     }
     if (j.time === p.time) {
-      // No tiro livre com barreira, o companheiro também guarda 1 m dela (e sai da frente do chute).
-      return a;
+      if (!VALE_IMPEDIMENTO.includes(p.tipo) || j.goleiro) return a;
+      // Ninguém espera a cobrança impedido: quem ataca fica um passo atrás do último defensor.
+      const q = g.q(j.time, a);
+      const teto = this.linhaDaCobranca(p) - 1;
+      return q.x > teto ? g.q(j.time, { x: teto, y: q.y }) : a;
     }
     if (p.tipo === "meta" && g.naAreaDe(p.time, a, folga + 0.4)) {
       const q = g.q(p.time, a);
@@ -874,6 +894,47 @@ export class Arbitro {
       x: limita(p.ponto.x + u.x * (raio + folga), -LINHA + 0.4, LINHA - 0.4),
       y: limita(p.ponto.y + u.y * (raio + folga), -LATERAL + 0.4, LATERAL - 0.4),
     };
+  }
+
+  /** A linha de impedimento de quando a bola rolar: pelo lugar para onde a zaga está indo. */
+  private linhaDaCobranca(p: Parada): number {
+    const g = this.jogo;
+    if (!p.linha || g.t - p.linha.em > 0.3) {
+      const xs = g
+        .doTime(outro(p.time))
+        .map((o) => {
+          const agora = g.q(p.time, o.corpo).x;
+          const vai = this.lugar(o);
+          // Depois de arrumada vale o mais recuado: onde ele está ou onde vai ficar.
+          return vai
+            ? p.arrumada
+              ? Math.min(agora, g.q(p.time, vai).x)
+              : g.q(p.time, vai).x
+            : agora;
+        })
+        .sort((a, b) => b - a);
+      p.linha = { x: Math.max(0, xs[1] ?? 0, g.q(p.time, p.ponto).x), em: g.t };
+    }
+    return p.linha.x;
+  }
+
+  /**
+   * Falta longe do nosso gol: o time inteiro volta para o próprio campo e espera arrumado, com a zaga
+   * na frente da área e as linhas perto umas das outras. Quem pressiona alto deixa os da frente mais
+   * adiantados.
+   */
+  private recolher(j: Jogador3, p: Parada, base: V2): V2 {
+    const g = this.jogo;
+    const longe = limita((g.q(j.time, p.ponto).x + 14) / 14, 0, 1);
+    if (!longe) return base;
+    const q = g.q(j.time, base);
+    const { plano } = g.times[j.time];
+    const { min, max } = plano.faixa(true);
+    const u = limita((plano.vaga(j, true).x - min) / Math.max(1, max - min), 0, 1);
+    const { bloco } = plano.tatica.instrucoes;
+    const fundo = -25 + 3 * bloco;
+    const x = fundo + u * (24 + 4 * bloco);
+    return g.q(j.time, { x: mistura(q.x, Math.min(q.x, x), longe), y: q.y });
   }
 
   /** Está em lugar proibido para esta cobrança? */
@@ -966,6 +1027,7 @@ export class Arbitro {
         };
       }
     }
+    if (!ataca && (p.tipo === "falta" || p.tipo === "indireto")) base = this.recolher(j, p, base);
     return this.respeitar(j, base);
   }
 
@@ -1148,6 +1210,8 @@ export class Arbitro {
     const passou = g.t - this.faseEm;
     const autor = g.jogadores[this.autorDoGol];
     if (this.disputa && !this.disputa.acabou) return this.reagir(j, passou);
+    const festa = this.comemora;
+    if (festa && j === autor) return this.comemorar(j, festa, passou);
     if (Math.abs(c.x) > LINHA - 0.6 && !j.goleiro) {
       c.irPara(this.contornar(j, { x: Math.sign(c.x) * (LINHA - 4), y: c.y }), 0.7);
       return;
@@ -1189,6 +1253,25 @@ export class Arbitro {
         c.agir(clipesDoTipo("comemoracao").find((q) => /happy_normal/.test(q.nome))!);
       return;
     }
+    if (festa && autor) {
+      // Cada um chega por um lado, e a roda se fecha em volta de quem fez o gol.
+      const vez = (j.i * 7) % 10;
+      // O lado do campo fica aberto, para a câmera ver quem fez o gol.
+      const fora = Math.atan2((Math.sign(autor.corpo.y) || 1) * 0.58, Math.sign(autor.corpo.x));
+      const a = fora + (vez / 9 - 0.5) * 3.7;
+      const r = 1.2 + 0.85 * (vez % 2);
+      const p = {
+        x: limita(autor.corpo.x + Math.cos(a) * r, -LINHA + 0.8, LINHA - 0.8),
+        y: limita(autor.corpo.y + Math.sin(a) * r, -LATERAL + 0.6, LATERAL - 0.6),
+      };
+      const d = dist(c, p);
+      // Os zagueiros ficam na metade do caminho; ninguém deixa o campo vazio.
+      const fica = j.vaga.posicao === "Z" && dist(c, autor.corpo) > 38;
+      if (passou < 0.3 + (j.i % 5) * 0.12) c.parar(autor.corpo);
+      else if (d < 0.9 || fica) c.agir(alegre(), rumoDe(autor.corpo.x - c.x, autor.corpo.y - c.y));
+      else c.irPara(p, d > 6 ? 0.85 : 0.5, d > 6 ? null : autor.corpo);
+      return;
+    }
     const a = autor && autor.time === j.time ? autor.corpo : g.bola.p;
     if (dist(c, a) < 3 || (passou > 3 && !this.disputa))
       c.agir(clipesDoTipo("comemoracao").find((q) => /happy_normal/.test(q.nome))!);
@@ -1197,6 +1280,49 @@ export class Arbitro {
         { x: limita(a.x, -LINHA + 2, LINHA - 2), y: a.y },
         dist(c, a) > 30 && !this.disputa ? 0.6 : 0.9,
       );
+  }
+
+  /** Quem fez o gol segue a comemoração dele até o fim. */
+  private comemorar(j: Jogador3, festa: Comemoracao, passou: number) {
+    const g = this.jogo;
+    const c = j.corpo;
+    const s = g.ataca[j.time];
+    this.ladoDaFesta ||= Math.sign(c.y) || 1;
+    // De dentro do gol ele sai pela frente, sem atravessar a rede.
+    if (Math.abs(c.x) > LINHA - 0.6 && Math.abs(c.y) < TRAVE + 1)
+      return c.irPara(this.contornar(j, { x: s * (LINHA - 4), y: c.y }), 0.8);
+    const dono = g.jogadores[this.garcom];
+    const p = festa.corre({
+      s,
+      y: this.ladoDaFesta,
+      de: c,
+      passou,
+      garcom: dono && !dono.fora ? dono.corpo : null,
+    });
+    const chega = dist(c, p) < (festa.id === "garcom" ? 1.4 : 1.8);
+    if (!chega && !this.parouEm) return c.irPara(p, festa.ritmo);
+    const agora = !this.parouEm;
+    this.parouEm ||= g.t;
+    if (agora && festa.salta && c.velocidade > 3.5) {
+      c.agir(
+        clipesDoTipo("comemoracao").find((q) => /extreme/.test(q.nome))!,
+        rumoDe(c.vx, c.vy),
+      );
+      return;
+    }
+    // Já parado, ele olha para a torcida; a turma chega em volta.
+    c.parar({ x: s * (LINHA + 20), y: this.ladoDaFesta * 40 });
+  }
+
+  /** Os braços da comemoração, por cima do movimento do corpo (a cada passo, depois de ele andar). */
+  gesticular() {
+    const festa = this.comemora;
+    const autor = this.jogo.jogadores[this.autorDoGol];
+    if (this.fase !== "gol" || !festa || !autor || autor.corpo.acao) return;
+    const { t } = this.jogo;
+    const desde = this.parouEm || this.faseEm + 0.5;
+    const b = this.parouEm ? festa.bracos.parado : festa.bracos.correndo;
+    porBracos(autor, b, limita((t - desde) / 0.35, 0, 1));
   }
 
   // ---------- o que ele vê com a bola rolando
@@ -1391,6 +1517,10 @@ export class Arbitro {
     };
     this.fase = "gol";
     this.faseEm = g.t;
+    this.comemora = autor && autor.time === time && !this.disputa ? comemoracaoDe(autor) : null;
+    const passe = g.eventos.findLast((e) => e.tipo === "passe" || e.tipo === "cruzamento");
+    this.ladoDaFesta = this.parouEm = 0;
+    this.garcom = passe?.outro === this.autorDoGol && g.t - passe.t < 12 ? passe.jogador : -1;
     for (const j of g.jogadores) j.intencao = null;
   }
 

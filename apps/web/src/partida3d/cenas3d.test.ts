@@ -1,7 +1,7 @@
 import type { LadoCampo, OpcoesPartida } from "@newbras/engine";
 import { Jogo3D, LATERAL, pontoDaJunta, timeDeExibicao } from "@newbras/engine/futebol3d";
 import { describe, expect, it } from "vitest";
-import { alturaDe, aparenciaDe } from "./aparencia3d";
+import { aparenciaDe } from "./aparencia3d";
 import type { Cena3D, CorpoNaTela } from "./cena3d";
 import { CenaDeCampo } from "./cenas3d";
 import { Regente } from "./regente";
@@ -93,7 +93,6 @@ describe("cenas fora do lance", () => {
       {
         uniforme: (_: LadoCampo) => roupa,
         aparencia: (id) => aparenciaDe(undefined, id),
-        altura: (id) => alturaDe(undefined, id),
       },
       null,
       true,

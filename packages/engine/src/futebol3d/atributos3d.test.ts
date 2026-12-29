@@ -172,7 +172,7 @@ describe("partida com corpo: os atributos valem", () => {
 
   it("o craque aparece: o time o procura e ele dribla mais que os outros", () => {
     const conta = { craque: { recebe: 0, dribla: 0 }, outros: { recebe: 0, dribla: 0 } };
-    for (let k = 0; k < 12; k++) {
+    for (let k = 0; k < 24; k++) {
       const g = new Jogo3D({
         diaNormal: true,
         neutro: true,
@@ -191,7 +191,7 @@ describe("partida com corpo: os atributos valem", () => {
     // São 2 craques e 18 outros de linha.
     expect(conta.craque.recebe / 2).toBeGreaterThan((1.2 * conta.outros.recebe) / 18);
     expect(conta.craque.dribla / 2).toBeGreaterThan((3 * conta.outros.dribla) / 18);
-  }, 120000);
+  }, 240000);
 
   it("noção de perigo: apertado na própria área e sem passe, o zagueiro tira dali", () => {
     let tirou = 0;

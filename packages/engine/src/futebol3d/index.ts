@@ -10,5 +10,7 @@ export * from "./arbitro3d";
 export * from "./oficial3d";
 export { caminhada, emPe } from "./passo3d";
 export { pontaDoCorpo, type LinhasDoImpedimento } from "./impedimento3d";
-export { apontar, Trio, type Cartao } from "./trio3d";
+export { Trio, type Cartao } from "./trio3d";
+export { apontar } from "./gesto3d";
+export { COMEMORACOES, type Comemoracao, type IdDaComemoracao } from "./comemoracao3d";
 export { NOME_DO_LADO, Sumula, type Feitos } from "./sumula3d";

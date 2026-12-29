@@ -256,6 +256,7 @@ export function TelaCheia({
         e.preventDefault();
         if (naCena) regente.pularCena();
         else if (regente.noReplay) regente.pularReplay();
+        else if (regente.comemorando) regente.pularComemoracao();
         else if (!painel) regente.pausar();
         mostrar();
         return;
@@ -288,6 +289,7 @@ export function TelaCheia({
         onClick={() => {
           if (naCena) regente.pularCena();
           else if (regente.noReplay) regente.pularReplay();
+          else if (regente.comemorando) regente.pularComemoracao();
           else if (mexeu && matchMedia("(pointer: coarse)").matches) setMexeu(false);
           else mostrar();
         }}
@@ -336,6 +338,15 @@ export function TelaCheia({
           onClick={() => regente.pularReplay()}
         >
           {t("Replay: toque para pular")}
+        </button>
+      )}
+      {regente.comemorando && !painel && (
+        <button
+          type="button"
+          className="absolute left-1/2 top-3 -translate-x-1/2 rounded bg-canarinho px-4 py-1.5 text-sm font-bold text-placar"
+          onClick={() => regente.pularComemoracao()}
+        >
+          {t("Comemoração: toque para pular")}
         </button>
       )}
 

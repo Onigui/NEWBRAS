@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { LadoCampo, OpcoesPartida } from "@newbras/engine";
 import { timeDeExibicao } from "@newbras/engine/futebol3d";
-import { alturaDe, aparenciaDe } from "./aparencia3d";
+import { aparenciaDe } from "./aparencia3d";
 import type { Cena3D } from "./cena3d";
 import { Regente, type Aspecto } from "./regente";
 
@@ -16,7 +16,6 @@ const roupa = {
 const aspecto: Aspecto = {
   uniforme: () => roupa,
   aparencia: (id) => aparenciaDe(undefined, id),
-  altura: (id) => alturaDe(undefined, id),
 };
 /** Uma cena que só conta o que mandaram pintar. */
 function palco() {

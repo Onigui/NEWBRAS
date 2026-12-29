@@ -2,6 +2,7 @@
  * Como cada jogador é na partida em 3D. Enquanto o editor de aparência não chega, sai do próprio
  * jogador (sempre igual para o mesmo id): pele, cabelo, barba, corpo, altura e chuteira.
  */
+import { alturaDoJogador } from "@newbras/data";
 import type { JogadorPartida } from "@newbras/engine";
 import type { Aparencia, Corte, Uniforme } from "./jogador3d";
 
@@ -55,11 +56,9 @@ const CHUTEIRAS: readonly (readonly [string, number])[] = [
   ["#7ad151", 4],
 ];
 
+/** A altura em metros: a mesma que a ficha do jogador mostra. */
 export function alturaDe(j: JogadorPartida | undefined, id: string): number {
-  // O zagueiro e o goleiro costumam ser mais altos; quem salta e ganha no corpo, também.
-  const base = j?.posicao === "G" ? 1.89 : j?.posicao === "Z" ? 1.86 : 1.78;
-  const fisico = ((j?.atributos.forcaFisica ?? 60) - 60) / 1400;
-  return Math.min(2.02, Math.max(1.64, base + fisico + (sorte(id, 1) - 0.5) * 0.16));
+  return j ? alturaDoJogador(j).cm / 100 : 1.7 + sorte(id, 1) * 0.18;
 }
 
 export function aparenciaDe(j: JogadorPartida | undefined, id: string): Aparencia {

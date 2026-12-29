@@ -17,7 +17,7 @@ describe("bicicleta, voleio e peixinho no jogo de verdade", () => {
   it("quem arrisca costuma chegar na bola: a zaga não tira todas antes", () => {
     let tentou = 0;
     let pegou = 0;
-    for (let k = 0; k < 6; k++) {
+    for (let k = 0; k < 14; k++) {
       const g = novo(`ac${k}`, 95, 65, 1);
       while (!g.arbitro.acabou && g.t < 900) g.umPasso();
       for (const [i, e] of g.eventos.entries()) {
@@ -31,9 +31,9 @@ describe("bicicleta, voleio e peixinho no jogo de verdade", () => {
         expect(gestoDoChute(g.eventos, chute)).toBe(ORDEM_DOS_GESTOS[e.valor!]);
       }
     }
-    expect(tentou).toBeGreaterThanOrEqual(3);
+    expect(tentou, `${pegou}/${tentou}`).toBeGreaterThanOrEqual(3);
     expect(pegou / tentou).toBeGreaterThan(0.3);
-  }, 180_000);
+  }, 400_000);
 
   it("no duelo com o marcador pesa o talento dos dois", () => {
     const g = novo("duelo", 80, 80, 0);

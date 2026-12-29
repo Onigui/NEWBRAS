@@ -17,7 +17,7 @@ import { t } from "@newbras/textos";
 import { IDEIA_DO_ESTILO, NOME_DO_ESTILO } from "../components/PainelDeTatica";
 import { Botao, Campo, estiloCampo } from "../editor/ui";
 import { aplicarNoDocumento } from "../opcoes/preferencias";
-import { alturaDe, aparenciaDe } from "../partida3d/aparencia3d";
+import { aparenciaDe } from "../partida3d/aparencia3d";
 import type { Uniforme } from "../partida3d/jogador3d";
 import { entrarEmTelaCheia, TelaCheia, type PropsDaTelaCheia } from "../partida3d/TelaCheia";
 import "../styles.css";
@@ -58,7 +58,6 @@ const uniforme = (lado: LadoCampo, goleiro: boolean): Uniforme => {
 const ASPECTO: PropsDaTelaCheia["aspecto"] = {
   uniforme,
   aparencia: (id) => aparenciaDe(undefined, id),
-  altura: (id) => alturaDe(undefined, id),
 };
 
 interface Escolhas {
