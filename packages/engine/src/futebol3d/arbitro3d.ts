@@ -125,6 +125,8 @@ export interface Repeticao {
   ponto: V2;
   /** Quem a câmera segue (-1: a bola). */
   quem: number;
+  /** De onde saiu o chute do gol. */
+  chute?: V2;
   /** Impedimento: as linhas traçadas, no instante do passe. */
   linhas?: LinhasDoImpedimento;
   /** Jogada de efeito: quando e onde foi o contato, para a câmera chegar perto e quase parar nele. */
@@ -1513,7 +1515,8 @@ export class Arbitro {
       ate: g.t + 0.7,
       ponto: { x: g.bola.p.x, y: g.bola.p.y },
       quem: -1,
-      ...(chute && g.t - chute.t < 4 && efeitoDoChute(g, chute)),
+      ...(chute &&
+        g.t - chute.t < 4 && { chute: { x: chute.x, y: chute.y }, ...efeitoDoChute(g, chute) }),
     };
     this.fase = "gol";
     this.faseEm = g.t;

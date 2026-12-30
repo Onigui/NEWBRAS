@@ -1,7 +1,7 @@
 import { Jogo3D, timeDeExibicao } from "@newbras/engine/futebol3d";
 import { describe, expect, it } from "vitest";
 import { JogoNaTela } from "./jogoNaTela";
-import { CONGELA, tracado } from "./replay3d";
+import { CONGELA, tomadaDoReplay, tracado } from "./replay3d";
 
 describe("replay do impedimento", () => {
   it("para no instante do passe, traça a linha da defesa, depois a do ataque, e segue", () => {
@@ -49,5 +49,30 @@ describe("replay do impedimento", () => {
     expect(tracado(0)).toEqual({ defesa: 0, ataque: 0 });
     expect(tracado(1.1)).toEqual({ defesa: 1, ataque: 0 });
     expect(tracado(2)).toEqual({ defesa: 1, ataque: 1 });
+  });
+});
+
+describe("replay do gol de longe e de falta", () => {
+  it("a câmera fica atrás de quem bate, com o gol na imagem do começo ao fim", () => {
+    for (const lado of [1, -1])
+      for (const y of [-9, 0, 9]) {
+        const chute = { x: 30 * lado, y };
+        const ponto = { x: 53 * lado, y: 2 };
+        for (let k = 0; k <= 1; k += 0.25) {
+          const bola = { x: chute.x + (ponto.x - chute.x) * k, y: y + (2 - y) * k, z: 1.5 };
+          const { olho, alvo } = tomadaDoReplay(
+            { tipo: "gol", de: 0, ate: 4, quem: -1, ponto, chute },
+            [],
+            bola,
+          );
+          // Olha para o gol: a bola e o centro dele ficam à frente, dentro do quadro.
+          const mira = Math.atan2(alvo[1] - olho[1], (alvo[0] - olho[0]) * lado);
+          for (const q of [bola, { x: 52.5 * lado, y: 0 }]) {
+            const la = Math.atan2(q.y - olho[1], (q.x - olho[0]) * lado);
+            expect(Math.abs(la - mira)).toBeLessThan(0.45);
+          }
+          expect(olho[0] * lado).toBeLessThan(bola.x * lado);
+        }
+      }
   });
 });

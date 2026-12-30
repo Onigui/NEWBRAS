@@ -175,3 +175,29 @@ Times com tudo no máximo, 24 jogos de cada versão do motor:
 | Gols por jogo                                               | 3,3   | 2,0    |
 
 Continua aberto: o atacante do lado oposto ao da bola fica com espaço, e quem recebe entre as linhas ainda tem tempo em cerca de um lance em dez.
+
+## Sétima parte: domínio de bola alta e longa (30/12/2026)
+
+Primeiro estudo de um assunto só (ver `PLANO-DE-ESTUDOS.md`).
+
+**No PES 2013** (dois lançamentos do goleiro, quadro a quadro): quem recebe chega antes ao ponto da queda e espera de corpo aberto, com o marcador preso atrás dele; amortece com o peito, a bola cai na frente e do lado oposto ao do marcador, e ele já gira para sair. Cabeceia quem está na disputa, não quem está sozinho. A bola que passa por cima, com ele correndo, é controlada com o pé.
+
+**No FC 26**, a EA descreve por escrito o que decide um domínio: a velocidade da bola em relação ao jogador, a altura, o ângulo em que ele quer sair, a pressão, a parte do corpo, o quanto precisa se esticar e os atributos de controle e frieza. Dominar com cuidado custa velocidade, e o mais forte segura o rival longe da bola que vem pelo alto, desde que já esteja bem colocado. Fonte: notas de jogabilidade do EA SPORTS FC 26, em ea.com.
+
+Os vídeos dos FIFA mais novos não puderam ser vistos desta vez (o navegador não liberou a imagem); deles ficou só o texto da EA.
+
+**O que estava errado no nosso:** bastava um rival por perto para o motor mandar saltar; longe do gol, o salto virava uma cabeçada para a frente; a três décimos da chegada, ele esquecia a bola alta e corria para onde ela ia quicar; a bola saía do peito mais devagar do que o jogador e ficava para trás; e o goleiro lançava com a mão numa altura entre o pé e o joelho.
+
+Times com tudo no máximo; bolas altas com o rival a mais de 2,5 m:
+
+| Medida                                                         | Antes  | Depois |
+| -------------------------------------------------------------- | ------ | ------ |
+| Salta para cabecear, sozinho                                   | 18%    | 7%     |
+| Salta para cabecear, entre 18 e 40 m do gol (com ou sem rival) | 78%    | 45%    |
+| Dois segundos depois, a bola ainda está com ele                | 42%    | 57%    |
+| Lançamento do goleiro com a mão: altura do toque               | 1,48 m | 0,65 m |
+| O time ainda tem a bola 1,5 s depois desse lançamento          | 86%    | 98%    |
+
+Antes: 12 jogos; depois: 24. Os lançamentos do goleiro são de 24 jogos de cada versão, com times de nota 80.
+
+Em disputas montadas (160 de cada), iguais dividem (47%) e quem salta muito mais ganha 94%. Parado e sozinho, a bola foge mais de 1,8 m em 8% das matadas de quem tem nota 50 e em nenhuma das de nota 80.

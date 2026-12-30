@@ -90,6 +90,8 @@ export interface PedidoDeToque {
   filtro?: (c: Clipe) => boolean;
   /** Diferença de altura aceita (m). */
   altura?: number;
+  /** O quanto pesa perder velocidade no gesto (0: tanto faz). */
+  embalado?: number;
   /** Até que altura ele alcança saltando (m): o corpo sobe a diferença. */
   alcancaAte?: number;
 }
@@ -304,6 +306,7 @@ export class Corpo {
       filtro,
       altura = 0.3,
       alcancaAte = 0,
+      embalado = 0,
     } = pedido;
     let melhor: JeitoDeTocar | null = null;
     const v = this.velocidade;
@@ -360,6 +363,7 @@ export class Corpo {
           const fim = volta(rumo + c.olha1);
           const vd = Math.hypot(depois.x, depois.y);
           if (vd > 0.5) custo += Math.abs(volta(fim - rumoDe(depois.x, depois.y))) * 0.35;
+          custo += embalado * Math.max(0, Math.min(v, vd) - Math.hypot(s.x, s.y) - 1);
         }
         if (c.esticado) custo += 0.7;
         custo += tempo * 0.35;

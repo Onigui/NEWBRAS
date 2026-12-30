@@ -15,8 +15,10 @@ import {
   alcanceDasMaos,
   caminhoDoSalto,
   encontroDoGoleiro,
+  ondeDominar,
   queda,
   rivalNoAlto,
+  saltando,
   type Disputa,
 } from "./alto3d";
 import { nivel } from "./atributos3d";
@@ -293,7 +295,13 @@ export class Cabeca {
     }
     if (prepararEfeito(g, j, meu === j)) return;
     const d = g.disputa;
-    if (d && d.quem[j.time] === j.i && (d.dividida || this.querDeCabeca(j, d))) {
+    j.sobe =
+      !!d &&
+      d.quem[j.time] === j.i &&
+      (saltando(j) ||
+        this.querDeCabeca(j, d) ||
+        (d.dividida && (this.temQueTirar(j, d) || this.temQueCortar(j, d) || !ondeDominar(g, j))));
+    if (d && j.sobe) {
       this.disputar(j, d);
       return;
     }
@@ -336,6 +344,24 @@ export class Cabeca {
     return p.x < -34 && Math.abs(p.y) < 18 && this.quandoChegam(this.visao(j.time), d.ponto) < 1.5;
   }
 
+  /** Perto do próprio gol, com alguém deles chegando, não se inventa: tira de cabeça. */
+  private temQueTirar(j: Jogador3, d: Disputa): boolean {
+    const p = this.jogo.q(j.time, d.ponto);
+    return p.x < -26 && Math.abs(p.y) < 24;
+  }
+
+  /** O lançamento é deles e o rival está ali para receber: quem marca sobe e corta. */
+  private temQueCortar(j: Jogador3, d: Disputa): boolean {
+    const g = this.jogo;
+    const o = g.jogadores[d.quem[outro(j.time)]];
+    return (
+      g.posse !== j.time &&
+      !!o &&
+      !(j.escora && j.escoraEm === g.ultimoEm) &&
+      dist(o.corpo, d.ponto) < 5
+    );
+  }
+
   /** Sobe para a bola: chega na hora do salto, com embalo, sabendo o que fazer com ela. */
   private disputar(j: Jogador3, d: Disputa) {
     const g = this.jogo;
@@ -352,9 +378,12 @@ export class Cabeca {
       j.intencao =
         passe && passe.chance! > (aoGol < 24 ? 0.4 : 0.6)
           ? passe
-          : aoGol < 18
+          : aoGol < 14
             ? { tipo: "chute", alvo: { ...this.ondeChutar(j, p), z: 1 } }
-            : { tipo: "afastar", rumo: this.ladoDoChutao(j, d.ponto, 14) };
+            : p.x > -12
+              ? // Longe do gol não adianta cabecear para a frente: ajeita no chão e continua a jogada.
+                { tipo: "afastar", rumo: g.ladoDoDesarme(j, 5), ajeita: 5 }
+              : { tipo: "afastar", rumo: this.ladoDoChutao(j, d.ponto, 14) };
     }
     const c = j.corpo;
     const { p: vai, v } = caminhoDoSalto(g, j, d);
@@ -422,7 +451,12 @@ export class Cabeca {
       c.olhar = null;
       return;
     }
-    if (d < 1.2 && (g.chegada[j.i]?.t ?? 0) > 0.45) c.irPara(p, 0.6, b.p);
+    const em = g.chegada[j.i]?.t ?? 0;
+    // Bola pelo alto: acerta a corrida para chegar junto com ela, em vez de passar do ponto e frear.
+    if (b.p.z > 1.3 && em > 0.35 && d > 0.6) {
+      const ritmo = d / Math.max(0.1, em);
+      c.irPara(p, limita(ritmo / c.fisico.maxima, 0.3, 1), b.p);
+    } else if (d < 1.2 && em > 0.45) c.irPara(p, 0.6, b.p);
     else c.irPara({ x: p.x + (p.x - c.x) * 0.3, y: p.y + (p.y - c.y) * 0.3 }, 1);
   }
 
@@ -1480,9 +1514,11 @@ export class Cabeca {
       const k = Math.min(recuo, d - 0.5) / d;
       return { x: x + (gol.x - x) * k, y: y + (gol.y - y) * k };
     };
+    // Quem marca bem adivinha o caminho; quem marca mal só percebe depois, e sai atrasado.
+    const demora = limita(0.6 * (0.7 - j.notas.marcacao), 0, 0.4) - 0.1;
     for (let t = 0.15; t < 2.6; t += 0.25) {
       const p = ponto(t);
-      if (j.corpo.tempoAte(p) <= t + 0.1) return { t, p };
+      if (j.corpo.tempoAte(p) + demora <= t) return { t, p };
     }
     const p = ponto(1.8);
     return { t: 2.6 + dist(j.corpo, ponto(2.6)) / j.corpo.fisico.maxima, p };
