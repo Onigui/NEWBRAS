@@ -1467,13 +1467,42 @@ export class Cabeca {
     return nova.lugar.get(j.i) ?? null;
   }
 
+  /**
+   * Onde e quando ele consegue se pôr entre quem leva a bola e o gol. Correr para onde o rival ESTÁ é
+   * chegar sempre atrás dele; aqui se procura o primeiro ponto do caminho em que dá para esperá-lo.
+   */
+  private cortar(j: Jogador3, a: V2 & { vx: number; vy: number }, recuo: number) {
+    const gol = this.jogo.golDe(outro(j.time));
+    const ponto = (t: number): V2 => {
+      const x = limita(a.x + a.vx * t, -LINHA + 1.5, LINHA - 1.5);
+      const y = a.y + a.vy * t;
+      const d = Math.max(1, Math.hypot(gol.x - x, gol.y - y));
+      const k = Math.min(recuo, d - 0.5) / d;
+      return { x: x + (gol.x - x) * k, y: y + (gol.y - y) * k };
+    };
+    for (let t = 0.15; t < 2.6; t += 0.25) {
+      const p = ponto(t);
+      if (j.corpo.tempoAte(p) <= t + 0.1) return { t, p };
+    }
+    const p = ponto(1.8);
+    return { t: 2.6 + dist(j.corpo, ponto(2.6)) / j.corpo.fisico.maxima, p };
+  }
+
   private defender(j: Jogador3, dono: Jogador3 | null, meu: Jogador3 | null) {
     const g = this.jogo;
     const time = j.time;
     const c = j.corpo;
     const b = g.bola.p;
     const naMao = g.naMao >= 0 && g.jogadores[g.naMao]!.time !== time;
-    if (g.t - this.pensouMarcacao[time] > 0.3) this.distribuir(time, dono, meu);
+    // Driblado o primeiro, o time não espera para mandar outro.
+    const primeiroHomem = g.jogadores[this.aperta[time]];
+    const driblado =
+      !!dono &&
+      !!primeiroHomem &&
+      primeiroHomem.time === time &&
+      dono.corpo.velocidade > 3 &&
+      g.q(time, primeiroHomem.corpo).x > g.q(time, dono.corpo).x + 0.5;
+    if (g.t - this.pensouMarcacao[time] > (driblado ? 0.12 : 0.3)) this.distribuir(time, dono, meu);
     const alvo = dono && g.visto(j, dono);
     const plano = g.times[time].plano;
     const vai = this.juntos[time].indexOf(j.i);
@@ -1488,10 +1517,11 @@ export class Cabeca {
         // Vai junto: cada um fecha um lado, para ele não ter por onde sair.
         const lado = Math.sign(Math.sin(Math.atan2(c.y - alvo.y, c.x - alvo.x) - aoGol)) || 1;
         const a = aoGol + (vai ? -lado : lado) * 1.35;
+        const em = limita(d / 7, 0.3, 1.2);
         c.irPara(
           {
-            x: alvo.x + alvo.vx * 0.3 + Math.cos(a) * 1.5,
-            y: alvo.y + alvo.vy * 0.3 + Math.sin(a) * 1.5,
+            x: alvo.x + alvo.vx * em + Math.cos(a) * 1.5,
+            y: alvo.y + alvo.vy * em + Math.sin(a) * 1.5,
           },
           d > 3 ? 1 : 0.88,
           b,
@@ -1522,6 +1552,14 @@ export class Cabeca {
         return;
       }
       const abre = primeiro ? 0 : (Math.sign(-alvo.y) || 1) * 1.6;
+      // Ficou para trás, ou ele vem embalado: não corre atrás, corre para onde dá para barrar o caminho.
+      const anda = Math.hypot(alvo.vx, alvo.vy);
+      const passou = dist(c, gol) > dist(alvo, gol) - 0.3;
+      if (anda > 2.5 && (passou || d > recuo + 2.5)) {
+        const x = this.cortar(j, alvo, recuo);
+        c.irPara({ x: x.p.x, y: x.p.y + abre }, primeiro || passou ? 1 : 0.85, b);
+        return;
+      }
       const p = {
         x: alvo.x + alvo.vx * 0.28 + Math.cos(aoGol) * recuo,
         y: alvo.y + alvo.vy * 0.28 + Math.sin(aoGol) * recuo + abre,
@@ -1650,7 +1688,10 @@ export class Cabeca {
     if (q.x > linha - 1 && q.x > 0) p = g.q(time, { x: Math.max(0, linha - 1), y: q.y });
     p.x = limita(p.x, -LINHA + 2, LINHA - 2);
     const urgente = !!m && perigo(g.q(outro(time), m.corpo)) > 0.05;
-    this.andarAte(j, this.espalhar(j, p), urgente || g.t - g.posseEm < 2.5, 0.75);
+    // A bola passou por ele: recompõe correndo, para voltar a ficar entre ela e o gol.
+    const passou = g.q(time, c).x > g.q(time, b).x + 1 && g.q(time, b).x < 12;
+    const depressa = passou || urgente || g.t - g.posseEm < 2.5;
+    this.andarAte(j, this.espalhar(j, p), depressa, passou ? 1.3 : 0.75);
   }
 
   /** A hora de partir para cima de quem está com a bola. */
@@ -1681,8 +1722,13 @@ export class Cabeca {
     if (d) {
       const gol = g.golDe(outro(time));
       // Quem está entre a bola e o gol aperta melhor do que quem vem de trás.
+      const veloz = Math.hypot(d.vx, d.vy) > 2.5;
       const custo = (q: Jogador3) => {
         const atras = dist(q.corpo, gol) > dist(d, gol) + 1 ? 3 : 0;
+        // Com ele parado conta a distância; embalado, quem consegue se pôr no caminho antes.
+        const longe = veloz
+          ? mistura(dist(q.corpo, d), 6.5 * this.cortar(q, d, 1.2).t, 0.75)
+          : dist(q.corpo, d);
         // Quem o técnico mandou pressionar sai antes; quem deve segurar a posição, depois.
         const ordem =
           3 * (q.ind.pressao ?? 0) + (par?.marcador === q.i ? (par.alvo === dono.i ? 9 : -9) : 0);
@@ -1697,7 +1743,7 @@ export class Cabeca {
               limita((dist(d, gol) - 27) / 7, 0, 1)
             : 0;
         return (
-          dist(q.corpo, d) +
+          longe +
           atras +
           espera +
           segura +

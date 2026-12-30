@@ -1,10 +1,11 @@
 /**
- * A passada de quem está solto (andando, trotando ou no pique), calculada a cada instante em vez de
- * tirada de um gesto pronto. O pé de apoio fica preso no chão e anda para trás na mesma velocidade em
- * que o corpo vai para a frente; o outro balança por cima da grama até o próximo passo. O tronco inclina
- * na arrancada, na freada e na curva, e os braços vão contra as pernas.
+ * A passada de quem está solto (andando, trotando ou no pique), lida de gravações de gente
+ * de verdade em várias velocidades (`passada.dados.ts`): pés, quadril, tronco, cabeça e braços vêm do mesmo
+ * passo, por isso andam juntos. Entre duas velocidades, mistura. O pé de apoio fica preso no chão, e por
+ * cima entram a arrancada, a freada, a curva e o olhar.
  */
 import { type Pose } from "./clipes";
+import { CICLOS, COLUNAS, QUADROS } from "./passada.dados";
 import { limita, mistura } from "./vetor";
 
 /** Quadril, coxa e canela do boneco (m). */
@@ -29,20 +30,61 @@ export interface Andamento {
   curva: number;
   /** Quanto está abaixado, pronto para sair (0 a 1). */
   baixo: number;
-  /** Quanto o tronco e a cabeça viram para a bola (rad). */
+  /** Quanto o tronco e, além dele, a cabeça viram para a bola (rad). */
   tronco: number;
+  cabeca?: number;
+  /** O jeito de correr de cada um (-1 a 1): braço mais solto ou mais fechado, ombro que gira mais ou menos. */
+  estilo?: number;
   /** O pé que vai buscar a bola: qual, onde (à frente e à esquerda, m) e o quanto (0 a 1). */
   busca?: { pe: 0 | 1; frente: number; lado: number; alto: number; k: number } | null;
 }
 
+/** Entre que ciclos gravados cai a velocidade `v`, e quanto do segundo. */
+function entre(v: number): [(typeof CICLOS)[number], (typeof CICLOS)[number], number] {
+  let i = 0;
+  while (i < CICLOS.length - 2 && v > CICLOS[i + 1]!.v) i++;
+  const [a, b] = [CICLOS[i]!, CICLOS[i + 1]!];
+  return [a, b, limita((v - a.v) / (b.v - a.v), 0, 1)];
+}
+
 /** O tamanho do passo a cada velocidade (m): curto andando, longo no pique. */
 export function passoDe(v: number): number {
-  if (v < 2.2) return 0.46 + 0.2 * v;
-  if (v < 3.4) return mistura(0.9, 1.16, (v - 2.2) / 1.2);
-  return 1.16 + 0.2 * (v - 3.4);
+  const [a, b, t] = entre(v);
+  // Mais devagar que a caminhada mais lenta, o passo encolhe.
+  return (mistura(a.ciclo, b.ciclo, t) / 2) * limita(0.35 + (0.65 * v) / CICLOS[0]!.v, 0.35, 1);
 }
 /** Quanto a passada avança por segundo (rad). */
 export const cadencia = (v: number) => (Math.PI * v) / passoDe(Math.max(v, 0.25));
+
+const TABELAS = new Map(CICLOS.map((c) => [c, Float64Array.from(c.t, (x) => x / 1000)]));
+const linha = new Float64Array(COLUNAS);
+/**
+ * Lê a passada gravada: velocidade `v` e ponto `c` do ciclo (0 a 1, com o pé pousando em 0). Do outro lado
+ * do corpo (`so`), só interessam o pé e o braço.
+ */
+function ler(v: number, c: number, so = false): Float64Array {
+  const [ca, cb, t] = entre(v);
+  const a = TABELAS.get(ca)!;
+  const b = TABELAS.get(cb)!;
+  const x = (c - Math.floor(c)) * QUADROS;
+  const i = Math.floor(x) % QUADROS;
+  const n = (i + 1) % QUADROS;
+  const f = x - Math.floor(x);
+  const [ai, bi] = [(1 - t) * (1 - f), (1 - t) * f];
+  const [ci, di] = [t * (1 - f), t * f];
+  const [i0, n0] = [i * COLUNAS, n * COLUNAS];
+  for (let k = 0; k < COLUNAS; k++) {
+    if (so && k === 4) k = 18;
+    linha[k] = a[i0 + k]! * ai + a[n0 + k]! * bi + b[i0 + k]! * ci + b[n0 + k]! * di;
+  }
+  return linha;
+}
+const quat = (l: Float64Array, k: number): Q => {
+  const n = Math.hypot(l[k]!, l[k + 1]!, l[k + 2]!, l[k + 3]!) || 1;
+  return [l[k]! / n, l[k + 1]! / n, l[k + 2]! / n, l[k + 3]! / n];
+};
+/** O mesmo giro do outro lado do corpo. */
+const noEspelho = (q: Q): Q => [q[0], -q[1], -q[2], q[3]];
 
 export type Q = [number, number, number, number];
 export const vezes = (a: Q, b: Q): Q => [
@@ -67,59 +109,6 @@ export function por(p: Pose, junta: number, alvo: Q, k: number) {
   }
   n = Math.sqrt(n) || 1;
   for (let i = 0; i < 4; i++) p[q + i] = p[q + i]! / n;
-}
-
-interface Pe {
-  /** À frente do quadril, para o lado, e a altura do tornozelo (m). */
-  frente: number;
-  alto: number;
-  /** A ponta para baixo (rad). */
-  ponta: number;
-}
-const suave = (t: number) => t * t * (3 - 2 * t);
-
-/** Quanto do ciclo cada pé passa no chão: mais da metade andando, bem menos correndo. */
-function apoio(v: number): { parte: number; atras: number; frente: number } {
-  const corre = limita((v - 2.1) / 1.1, 0, 1);
-  const L = passoDe(v);
-  // O alcance da perna manda: na frente do corpo o pé pousa perto, e sai lá atrás.
-  const total = mistura(Math.min(1.24 * L, 0.9), 0.7 + 0.022 * v, corre);
-  const frente = total * mistura(0.46, 0.34, corre);
-  return { parte: total / (2 * L), atras: total - frente, frente };
-}
-
-/** Onde está um pé no ponto `c` do ciclo dele (0 a 1): primeiro no chão, depois no ar. */
-function pe(c: number, v: number, a: ReturnType<typeof apoio>): Pe {
-  const corre = limita((v - 2.1) / 1.6, 0, 1);
-  // No fim do apoio o calcanhar sobe e a ponta empurra o chão.
-  const sobe = mistura(0.075, 0.12, corre);
-  if (c < a.parte) {
-    const t = c / a.parte;
-    const sai = suave(limita((t - 0.55) / 0.45, 0, 1));
-    const pousa = suave(limita(1 - t / 0.22, 0, 1));
-    return {
-      frente: mistura(a.frente, -a.atras, t),
-      alto: TORNOZELO + sobe * sai,
-      ponta: (52 * sai - mistura(16, 4, corre) * pousa) * GRAU,
-    };
-  }
-  const t = (c - a.parte) / (1 - a.parte);
-  // No ar: sai para trás com o embalo do chão, dobra o joelho e estica na frente para pousar.
-  const m = (-(a.atras + a.frente) / a.parte) * (1 - a.parte) * mistura(0.32, 0.42, corre);
-  const t2 = t * t;
-  const t3 = t2 * t;
-  const frente =
-    (2 * t3 - 3 * t2 + 1) * -a.atras +
-    (t3 - 2 * t2 + t) * m +
-    (-2 * t3 + 3 * t2) * a.frente +
-    (t3 - t2) * m;
-  const calcanhar = mistura(0.05 + 0.03 * v, 0.1 + 0.058 * v, corre);
-  const sobeAte = Math.sin(Math.PI * t ** 0.8) ** 1.15;
-  return {
-    frente,
-    alto: TORNOZELO + sobe * (1 - suave(limita(t / 0.7, 0, 1))) + calcanhar * sobeAte,
-    ponta: (mistura(52, -12, suave(limita(t / 0.75, 0, 1))) + 8 * sobeAte) * GRAU,
-  };
 }
 
 /** Em que ponto do ciclo está cada pé (0 esquerdo, 1 direito). */
@@ -180,38 +169,47 @@ export function passada(p: Pose, m: Andamento) {
   const { v } = m;
   const k = limita(m.k, 0, 1);
   const corre = limita((v - 2.1) / 1.6, 0, 1);
-  const a = apoio(Math.max(v, 0.3));
-  // O tronco vai para a frente na arrancada e para trás na freada; na curva o corpo todo deita para dentro.
-  const inclina =
-    (mistura(2, 6 + 0.9 * Math.max(0, v - 3), corre) + 9 * m.baixo * (1 - 0.5 * corre)) * GRAU +
-    limita(m.arranca * 0.028, -0.3, 0.26);
-  const deita = limita(Math.atan(m.curva / 9.8) * 0.8, -0.4, 0.4);
-  const quadril = inclina * 0.4;
-  // O corpo sobe e desce: correndo, mais baixo com o pé no chão; andando, o contrário.
-  const meio = Math.cos(2 * (m.fase - Math.PI * a.parte));
-  const altura =
-    -mistura(0.02, 0.055, corre) -
-    0.07 * m.baixo * (1 - 0.5 * corre) -
-    Math.min(0.05, 0.12 * Math.max(0, -m.arranca / 9)) -
-    QUADRIL * (1 - Math.cos(deita)) +
-    mistura(0.016, -0.028 - 0.002 * v, corre) * meio * k;
-  p[2] = p[2]! * (1 - k) + altura * k;
-  // Quem deita para dentro da curva gira em volta do pé, não do quadril.
-  por(p, 0, vezes(emY(-deita), emX(quadril)), k);
-  const h = QUADRIL + altura;
+  // Na arrancada o corpo vai à frente dos pés; na freada ele senta e os pés passam à frente.
+  const freia = Math.max(0, -m.arranca) / 8;
+  const inclina = limita(m.arranca * 0.022, -0.17, 0.24) + 9 * m.baixo * (1 - 0.5 * corre) * GRAU;
+  const deita = limita(Math.atan(m.curva / 9.8) * 0.72, -0.36, 0.36);
+  const ciclos = [cicloDoPe(m.fase, 0), cicloDoPe(m.fase, 1)] as const;
   const cd = Math.cos(m.desvio);
   const sd = Math.sin(m.desvio);
-  const passo = Math.sin(m.fase - Math.PI * a.parte + Math.PI / 2);
+  // Devagar demais para a gravação mais lenta, o passo encolhe junto.
+  const curto = limita(0.35 + (0.65 * v) / CICLOS[0]!.v, 0.35, 1);
+
+  const l = ler(v, ciclos[0]);
+  const altura =
+    l[4]! * mistura(1, curto, 0.5) -
+    0.045 * m.baixo * (1 - 0.4 * corre) -
+    0.06 * Math.min(1, freia) -
+    // Quem deita para dentro da curva gira em volta do pé, não do quadril.
+    QUADRIL * (1 - Math.cos(deita));
+  const quadril = vezes(emY(-deita), vezes(emX(inclina * 0.5), quat(l, 6)));
+  const estilo = m.estilo ?? 0;
+  const gravado = quat(l, 10);
+  // O giro do peito é o que mais distingue uma corrida da outra.
+  const peito = vezes(emZ(2 * Math.atan2(gravado[2], gravado[3]) * 0.35 * estilo), gravado);
+  const cabeca = quat(l, 14);
+  const bracos: [Q, number][] = [[quat(l, 18), l[22]!]];
+  const pes = [[l[0]!, l[1]!, l[2]!, l[3]!]];
+  const d = ler(v, ciclos[1], true);
+  bracos.push([noEspelho(quat(d, 18)), d[22]!]);
+  pes.push([d[0]!, -d[1]!, d[2]!, d[3]!]);
+
+  p[2] = p[2]! * (1 - k) + altura * k;
+  por(p, 0, quadril, k);
+  const h = QUADRIL + altura;
   for (const lado of [0, 1] as const) {
-    const f = pe(cicloDoPe(m.fase, lado), v, a);
-    // Para onde a perna balança, no quadro do quadril (a esquerda é x positivo).
-    let y = f.frente * cd;
-    let x = f.frente * sd;
-    let alto = f.alto;
-    let ponta = f.ponta * Math.abs(cd);
+    const f = pes[lado]!;
     const base = lado ? -0.087 : 0.087;
-    // Correndo os pés pousam quase na mesma linha; de lado, eles abrem.
-    x += base * mistura(-0.05, -0.55, corre) * Math.abs(cd) + base * 0.9 * Math.abs(sd);
+    // Para onde a perna balança (a esquerda é x positivo). O corpo que freia deixa os pés à frente.
+    const vai = f[0]! * curto + 0.1 * Math.min(1, freia) * cd - 0.09 * limita(m.arranca / 9, 0, 1);
+    let y = vai * cd;
+    let x = vai * sd + (f[1]! - base) * Math.abs(cd) + base * 0.9 * Math.abs(sd);
+    let alto = TORNOZELO + (f[2]! - TORNOZELO) * mistura(1, curto, 0.6);
+    let ponta = f[3]! * Math.abs(cd);
     const b = m.busca;
     if (b?.pe === lado && b.k > 0) {
       y = mistura(y, b.frente, b.k);
@@ -219,38 +217,67 @@ export function passada(p: Pose, m: Andamento) {
       alto = mistura(alto, TORNOZELO + b.alto, b.k);
       ponta = mistura(ponta, 0.12, b.k);
     }
-    porPerna(p, lado, { x, y, desce: h - alto }, ponta, quadril, k);
+    // O pé fica onde está no chão, qualquer que seja o giro do quadril.
+    porPernaNoMundo(p, lado, quadril, { x: x + base, y, z: alto - h }, deita, ponta, k);
   }
-  // O tronco gira contra as pernas e olha para a bola.
-  const contra = passo * mistura(5, 11, corre) * GRAU;
+  // O peito fica mais em pé do que as pernas na curva, e a cabeça quase não deita.
+  const olha = limita(m.tronco, -0.6, 0.6);
+  por(p, 1, vezes(emZ(olha), vezes(emY(deita * 0.35), vezes(emX(inclina * 0.5), peito))), k);
   por(
     p,
-    1,
-    vezes(emZ(limita(m.tronco, -0.75, 0.75) + contra), emX(inclina * 0.75 + 0.06 * m.baixo)),
+    2,
+    vezes(
+      emZ(limita(m.cabeca ?? m.tronco * 0.6, -0.95, 0.95)),
+      vezes(emY(deita * 0.45), vezes(emX(-inclina * 0.85), cabeca)),
+    ),
     k,
   );
-  por(p, 2, vezes(emZ(limita(m.tronco * 0.6, -0.8, 0.8) - contra), emX(-inclina * 0.9)), k);
-  const balanca = mistura(10 + 9 * Math.min(v, 2.2), 30 + 2.4 * v, corre) * GRAU;
-  const cotovelo = mistura(18, 82, corre) * GRAU;
+  // Equilíbrio: na curva fechada e na freada os braços abrem um pouco.
+  const abre = 11 * Math.min(1, Math.abs(m.curva) / 10 + freia * 0.8) * GRAU;
   for (const lado of [0, 1] as const) {
-    const vai = lado ? -passo : passo;
+    const [ombro, cotovelo] = bracos[lado]!;
     const braco = lado ? 5 : 3;
-    const fora = lado ? -1 : 1;
-    // Equilíbrio: na curva fechada e na freada os braços abrem.
-    const abre =
-      (7 + 5 * corre + 9 * Math.min(1, Math.abs(m.curva) / 9 + Math.max(0, -m.arranca) / 8)) * GRAU;
-    por(
-      p,
-      braco,
-      vezes(emY(-fora * abre), emX(vai * balanca + mistura(0.02, 0.16, corre) - inclina)),
-      k,
-    );
-    // O cotovelo fecha quando a mão vem à frente.
-    por(
-      p,
-      braco + 1,
-      vezes(emZ(-fora * 0.35 * corre), emX(-(cotovelo - vai * 16 * GRAU * corre))),
-      k,
-    );
+    const solto = 0.07 * estilo;
+    por(p, braco, vezes(emY(lado ? abre + solto : -abre - solto), ombro), k);
+    por(p, braco + 1, emX(-cotovelo * (1 - 0.14 * estilo)), k);
   }
+}
+
+/**
+ * A perna que leva o tornozelo a um ponto dado no quadro do corpo (e não no do quadril, que gira e
+ * inclina a cada passo). `alvo` sai do meio do quadril; `deita` é a inclinação da curva.
+ */
+function porPernaNoMundo(
+  p: Pose,
+  lado: 0 | 1,
+  quadril: Q,
+  alvo: { x: number; y: number; z: number },
+  deita: number,
+  ponta: number,
+  k: number,
+) {
+  // Na curva, os dois pés vão para fora junto com a inclinação do corpo.
+  const t = { x: alvo.x - Math.tan(deita) * alvo.z, y: -alvo.y, z: alvo.z };
+  const inv: Q = [-quadril[0], -quadril[1], -quadril[2], quadril[3]];
+  const r = vezes(vezes(inv, [t.x, t.y, t.z, 0]), quadril);
+  const junta = lado ? -0.087 : 0.087;
+  const [x, y, z] = [r[0] - junta, r[1], r[2] + 0.01];
+  // A abertura da perna no quadro do quadril, e depois duas barras no plano dela.
+  const abre = Math.atan2(x, -z);
+  const reto = Math.hypot(x, z);
+  const dist = limita(Math.hypot(reto, y), 0.3, COXA + CANELA - 0.004);
+  const rumo = Math.atan2(-y, reto);
+  const A = Math.acos(
+    limita((COXA * COXA + dist * dist - CANELA * CANELA) / (2 * COXA * dist), -1, 1),
+  );
+  const K =
+    Math.PI -
+    Math.acos(limita((COXA * COXA + CANELA * CANELA - dist * dist) / (2 * COXA * CANELA), -1, 1));
+  const coxa = -(rumo + A);
+  const perna = lado ? 10 : 7;
+  por(p, perna, vezes(emY(-abre), emX(coxa)), k);
+  por(p, perna + 1, emX(K), k);
+  // O pé aponta para onde a gravação manda, descontando o que o quadril já inclinou.
+  const tomba = 2 * Math.atan2(quadril[0], quadril[3]);
+  por(p, perna + 2, emX(ponta - (coxa + K) - tomba), k);
 }

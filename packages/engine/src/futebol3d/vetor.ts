@@ -10,7 +10,7 @@ export interface V3 extends V2 {
 
 export const limita = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 export const mistura = (a: number, b: number, t: number) => a + (b - a) * t;
-export const dist = (a: V2, b: V2) => Math.hypot(a.x - b.x, a.y - b.y);
+export const dist = (a: V2, b: V2) => Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2);
 /** Diferença de ângulo de -π a π. */
 export const volta = (a: number) => {
   const d = a % (2 * Math.PI);

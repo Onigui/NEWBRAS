@@ -173,6 +173,7 @@ function fazerBandeira(xadrez: boolean): THREE.Group {
   // De quina para o corpo: de qualquer câmera dá para ver o pano.
   const pano = new THREE.Group();
   pano.rotation.z = Math.PI / 4;
+  pano.name = "pano";
   metades.forEach((color, k) => {
     const m = new THREE.Mesh(
       new THREE.PlaneGeometry(0.19, 0.34),
@@ -183,7 +184,28 @@ function fazerBandeira(xadrez: boolean): THREE.Group {
     pano.add(m);
   });
   g.add(pano);
-  return g;
+  // Gira em volta da mão, e não do cotovelo.
+  g.position.z = 0.29;
+  const naMao = new THREE.Group();
+  naMao.position.z = -0.29;
+  naMao.add(g);
+  return naMao;
+}
+
+/**
+ * De braço caído, a bandeira vai enrolada, apontando para o chão ao lado da perna; no sinal, ela abre e
+ * segue o braço. Sem isso ela parece colada na mão.
+ */
+function segurarBandeira(bandeira: THREE.Object3D) {
+  const osso = bandeira.parent;
+  if (!osso) return;
+  osso.updateWorldMatrix(true, false);
+  // O braço aponta para -z do osso: 1 é para cima, -1 é para o chão.
+  const sobe = -osso.matrixWorld.elements[10]!;
+  const aberta = Math.min(1, Math.max(0, (sobe + 0.55) / 0.5));
+  bandeira.rotation.x = -0.5 * (1 - aberta);
+  const pano = bandeira.getObjectByName("pano");
+  if (pano) pano.scale.set(0.16 + 0.84 * aberta, 0.16 + 0.84 * aberta, 1);
 }
 
 export class Cena3D {
@@ -521,6 +543,7 @@ export class Cena3D {
       const tem = this.naMaoDoTrio[k];
       const mao = q.maos?.[k] ?? "direito";
       if (tem && tem.mao !== mao) b.segurar(tem.coisa, (tem.mao = mao));
+      if (k && tem && c?.presente) segurarBandeira(tem.coisa);
     });
     this.cartao.visible = !!q.cartao;
     if (q.cartao)

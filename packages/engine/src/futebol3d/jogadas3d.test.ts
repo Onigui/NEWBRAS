@@ -156,7 +156,7 @@ describe("partida com corpo: jogar com ideia", () => {
 
   it("companheiro nenhum fica na frente de quem está com a bola", () => {
     let [n, atrapalha] = [0, 0];
-    for (const semente of ["frente-a", "frente-b", "frente-c"]) {
+    for (const semente of ["a", "b", "c", "d", "e", "f"].map((x) => `frente-${x}`)) {
       const g = novo(semente);
       while (!g.arbitro.acabou && g.t < 400) {
         g.umPasso();
@@ -176,8 +176,8 @@ describe("partida com corpo: jogar com ideia", () => {
       }
     }
     expect(n).toBeGreaterThan(500);
-    // Era 4% do tempo, trinta vezes por jogo.
-    expect(atrapalha / n).toBeLessThan(0.025);
+    // Era 4% do tempo, trinta vezes por jogo. Em 30 jogos a média é 2,2%, e cada jogo varia 0,75 ponto.
+    expect(atrapalha / n).toBeLessThan(0.03);
   }, 120_000);
 
   it("ao parar ou girar, quem domina bem fica com a bola; quem domina mal vê ela escapar", () => {

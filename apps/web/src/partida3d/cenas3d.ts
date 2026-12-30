@@ -1,7 +1,8 @@
 /**
- * As cenas fora do lance, com os corpos da partida: a entrada em campo com os cumprimentos, a saída e a
- * volta do intervalo e o fim de jogo. Seguem a coreografia aprovada na 2.5D (`cenas25d.ts`). Não mexem
- * no jogo: cada um ganha um corpo só para a cena, e o motor fica parado enquanto ela passa.
+ * As cenas fora do lance, com os corpos da partida: a entrada em campo, a saída e a volta do intervalo e o
+ * fim de jogo. A entrada segue a ordem de transmissão que o dono pediu (a mesma do PES 2013): saída do
+ * túnel, os dois times perfilados e os capitães no meio. Quem anda, espera e cumprimenta usa movimento
+ * gravado de gente de verdade. Nada disso mexe no jogo: cada um ganha um corpo só para a cena.
  *
  * O túnel fica no meio da lateral de cá, a da câmera da TV.
  */
@@ -23,6 +24,7 @@ import {
   type V2,
 } from "@newbras/engine/futebol3d";
 import type { CorpoNaTela, Tomada } from "./cena3d";
+import { ESPERAS, gesto } from "./gravado3d";
 import type { Ponto3 } from "./escanteio3d";
 
 export type TipoDeCena3D = "entrada" | "intervalo" | "volta" | "fim";
@@ -30,16 +32,17 @@ export type TipoDeCena3D = "entrada" | "intervalo" | "volta" | "fim";
 const TUNEL: V2 = { x: 0, y: -LATERAL - 1.6 };
 /** Onde os times se perfilam, e a distância entre um e outro. */
 const FILA_Y = -20;
-const VAO = 1.12;
-/** O visitante passa à frente da fila, a um braço de distância. */
-const PASSA_Y = FILA_Y - 0.95;
-const DURA: Record<TipoDeCena3D, number> = { entrada: 21, intervalo: 9, volta: 6.4, fim: 13.6 };
+const VAO = 0.94;
+const DURA: Record<TipoDeCena3D, number> = { entrada: 20.4, intervalo: 9, volta: 6.4, fim: 13.6 };
 /** O escurecer do fim da cena (s). */
 const APAGA = 0.5;
-/** Na entrada: quando começam os cumprimentos, e de quanto em quanto tempo sai o próximo. */
-const CUMPRIMENTO = 9;
-const ENTRE = 0.72;
-const PASSEIO = 1.95;
+/** Na entrada: quando cada plano começa (s). */
+const PLANO = { campo: 4.6, casa: 9.4, fora: 13.1, capitaes: 16.8 };
+/** O passo de quem entra em campo (m/s), e a distância para o da frente. */
+const PASSEIO = 1.42;
+const ATRAS = 1.35;
+/** Quem é o capitão, a partir do goleiro. */
+const CAPITAO = 4;
 /** No fim: até quando dura a roda dos campeões, e quando todo mundo começa a sair (s). */
 const RODA = 6.6;
 const SAIDA = 9.6;
@@ -56,8 +59,8 @@ interface Ator {
   sorte: number;
   /** Quanto já entrou na roda do time (0 a 1). */
   naRoda: number;
-  /** Já está no lugar dele na fila. */
-  chegou: boolean;
+  /** Onde ele começa a partida. */
+  lugar: V2 & { frente: number };
   /** Já entrou no túnel. */
   sumiu: boolean;
 }
@@ -76,7 +79,7 @@ export class CenaDeCampo {
   /** Quanto a tela está apagada (0 a 1). */
   preto = 0;
   acabou = false;
-  private s = 0;
+  s = 0;
   private sobra = 0;
   private readonly atores: Ator[];
   private readonly felizes: Clipe[] = daComemoracao("happy");
@@ -93,7 +96,7 @@ export class CenaDeCampo {
     const doJogo = jogo.jogadores.map((j): Ator => {
       const k = j.fora ? 0 : contam[j.time]!++;
       // O goleiro é o primeiro da fila, ao lado do trio.
-      const x = (j.time ? 1 : -1) * (2.6 + k * VAO);
+      const x = (j.time ? 1 : -1) * (2.3 + k * VAO);
       const a = this.ator(j.time, k, { x, y: FILA_Y }, j.corpo.fisico.altura, j.corpo);
       a.sumiu = j.fora;
       return a;
@@ -109,7 +112,17 @@ export class CenaDeCampo {
       for (const a of this.atores) {
         const c = a.corpo;
         a.fila = tipo === "volta" ? { x: c.x, y: c.y } : a.fila;
-        c.colocar(a.lado === 2 ? (a.k - 1) * 0.8 : a.lado ? 1 : -1, TUNEL.y - 0.6, rumoDe(0, 1));
+        // Na entrada, o trio na frente e os dois times lado a lado, em fila.
+        const fila = a.lado === 2 ? 1.4 : -0.6 - a.k * ATRAS - a.sorte * 0.25;
+        c.colocar(
+          (a.lado === 2 ? [0, -0.85, 0.85][a.k]! : a.lado ? 0.95 : -0.95) + (a.sorte - 0.5) * 0.3,
+          TUNEL.y + (tipo === "entrada" ? fila : -0.6),
+          rumoDe(0, 1),
+        );
+        if (tipo === "entrada") {
+          c.embalar({ x: 0, y: PASSEIO });
+          c.noPasso(a.sorte);
+        }
       }
     }
     this.mostrar();
@@ -124,6 +137,7 @@ export class CenaDeCampo {
   ): Ator {
     const corpo = new Corpo({ maxima: MAXIMA, agil: 0.6, altura });
     corpo.alerta = 0;
+    corpo.estilo = 2 * sorteDe(k + 3, lado) - 1;
     corpo.colocar(em.x, em.y, em.frente);
     corpo.respirar((k * 0.37 + lado * 0.21) % 1);
     const na = { presente: false, x: 0, y: 0, rumo: 0, pose: new Float32Array(POR_QUADRO) };
@@ -135,7 +149,7 @@ export class CenaDeCampo {
       na,
       sorte: sorteDe(k, lado),
       naRoda: 0,
-      chegou: false,
+      lugar: { x: em.x, y: em.y, frente: em.frente },
       sumiu: false,
     };
   }
@@ -176,69 +190,79 @@ export class CenaDeCampo {
       na.rumo = c.rumo;
       na.pose.set(c.pose);
       if (!na.presente) continue;
-      if (c.livre) this.bracos(a);
+      if (this.tipo === "entrada") this.gravar(a);
+      else if (c.livre) this.bracos(a);
     }
   }
 
   // ---------- a entrada
 
-  private saiEm(a: Ator): number {
-    if (this.tipo === "volta") return a.k * 0.09;
-    return a.lado === 2 ? a.k * 0.12 : 0.7 + a.k * 0.34;
+  /** Parado na entrada, cada um tem o movimento de uma gravação, no seu ponto dela. */
+  private gravar(a: Ator) {
+    const { na } = a;
+    if (!this.armado) return;
+    if (this.armado === "capitaes" && a.k === CAPITAO && a.lado !== 2) {
+      // Os dois vêm, apertam a mão e se afastam: gravados juntos, um de frente para o outro.
+      const p = gesto(
+        a.lado ? "aperta2" : "aperta1",
+        (this.s - PLANO.capitaes - 0.1) * 0.85,
+        na.pose,
+      );
+      // A gravação anda no eixo y; a cena, no eixo x.
+      na.x = -p.y;
+      na.y = p.x;
+      na.rumo = Math.PI / 2;
+      return;
+    }
+    const nome = ESPERAS[(a.k * 2 + a.lado) % ESPERAS.length]!;
+    const p = gesto(nome, this.s * (0.9 + 0.2 * a.sorte) + a.sorte * 9, na.pose, a.k % 3 === 1);
+    const f = Math.cos(na.rumo);
+    const g = Math.sin(na.rumo);
+    na.x += p.x * f - p.y * g;
+    na.y += p.x * g + p.y * f;
   }
+
   private jaSaiu(a: Ator): boolean {
-    if (this.tipo !== "entrada" && this.tipo !== "volta") return true;
-    return this.s >= this.saiEm(a);
+    if (this.tipo === "volta") return this.s >= a.k * 0.09;
+    return this.tipo !== "entrada" || a.corpo.y > TUNEL.y - 0.7;
   }
-  /** O visitante já deixou o lugar para cumprimentar. */
-  private passando(a: Ator): boolean {
-    return a.lado === 1 && this.s > CUMPRIMENTO + a.k * ENTRE;
+  /** O plano de agora da entrada. */
+  private get plano(): "tunel" | keyof typeof PLANO {
+    const { s } = this;
+    return s < PLANO.campo
+      ? "tunel"
+      : s < PLANO.casa
+        ? "campo"
+        : s < PLANO.fora
+          ? "casa"
+          : s < PLANO.capitaes
+            ? "fora"
+            : "capitaes";
   }
+  private armado: string | null = null;
 
   private entrar(a: Ator) {
     const c = a.corpo;
-    if (!this.jaSaiu(a)) return;
-    if (this.passando(a)) {
-      // Dá um passo à frente e segue pela fila, do trio até passar do último da casa.
-      const desce = c.y > PASSA_Y + 0.12 && c.x > 2.2;
-      if (c.x > -17)
-        this.caminhar(
-          a,
-          desce ? { x: c.x - 1.4, y: PASSA_Y } : { x: c.x - 3, y: PASSA_Y },
-          PASSEIO,
-        );
+    const { plano } = this;
+    if (plano === "tunel" || plano === "campo") {
+      // Andam todos no mesmo compasso, cada um no seu passo, e olham em volta.
+      this.caminhar(a, { x: c.x + (a.sorte - 0.5) * 0.02, y: c.y + 3 }, PASSEIO);
+      const olha = Math.sin(this.s * (0.5 + 0.5 * a.sorte) + a.sorte * 11);
+      c.vista = rumoDe(0, 1) + (a.lado === 1 ? 1 : -1) * 0.9 * Math.max(0, olha * 1.6 - 0.5);
       return;
     }
-    const falta = Math.hypot(a.fila.x - c.x, a.fila.y - c.y);
-    if (falta > 0.12 && !a.chegou) {
-      // Reto até perto da fila e então abre para o lugar, como quem segue o da frente.
-      const abre = c.y < FILA_Y - 7 ? 0.35 : 1;
-      this.caminhar(
-        a,
-        { x: c.x + (a.fila.x - c.x) * abre, y: a.fila.y },
-        Math.min(2.6, 0.6 + falta * 2),
-      );
-      return;
-    }
-    a.chegou = true;
-    c.parar({ x: c.x, y: c.y - 10 });
-    // O trio e quem espera o cumprimento olham quem vem; os outros, a torcida e o companheiro do lado.
-    const vem = this.quemVem();
-    if (vem && a.lado !== 1 && Math.hypot(vem.x - c.x, vem.y - c.y) < 7)
-      c.vista = rumoDe(vem.x - c.x, vem.y - c.y);
+    c.parar();
+    if (this.armado === plano) return;
+    // A câmera cortou: cada um já aparece no lugar.
+    if (plano === "casa" || plano === "fora") c.colocar(a.fila.x, a.fila.y, 0);
+    else if (a.lado === 2) c.colocar([0, -1.5, 1.5][a.k]!, 1.5 + (a.k ? 0.15 : 0), 0);
+    else if (a.k === CAPITAO) c.colocar(0, 0, a.lado ? -Math.PI / 2 : Math.PI / 2);
     else {
-      const passeia = Math.sin(this.s * (0.35 + 0.3 * a.sorte) + a.sorte * 9);
-      c.vista = rumoDe(0, -1) + 0.8 * Math.tanh(3 * passeia - 1.2);
+      c.colocar(a.lugar.x, a.lugar.y, a.lugar.frente);
+      // Quem começaria colado aos capitães taparia a câmera.
+      a.sumiu ||= Math.hypot(a.lugar.x, a.lugar.y + 2) < 6;
     }
-  }
-
-  /** Quem puxa a fila dos cumprimentos. */
-  private quemVem(): V2 | null {
-    let menor: Ator | null = null;
-    for (const o of this.atores)
-      if (this.passando(o) && !o.sumiu && o.corpo.x > -14 && (!menor || o.corpo.x < menor.corpo.x))
-        menor = o;
-    return menor?.corpo ?? null;
+    if (a === this.atores.at(-1)) this.armado = plano;
   }
 
   /** Vai andando, sem correr, na direção de `p`. */
@@ -366,15 +390,6 @@ export class CenaDeCampo {
 
   private bracos(a: Ator) {
     const { corpo: c, na } = a;
-    if (this.tipo === "entrada") {
-      const outro = this.maoDe(a);
-      if (outro) {
-        const d = Math.hypot(outro.x - c.x, outro.y - c.y);
-        const k = suave((1.5 - d) / 0.42);
-        apontar(na.pose, na.rumo, { x: outro.x - c.x, y: outro.y - c.y, z: -0.42 }, k);
-      }
-      return;
-    }
     if (this.tipo === "intervalo" || (this.tipo === "fim" && this.s > SAIDA)) {
       // Cansado: a cabeça baixa de uns, a mão na cintura de outros.
       if (a.lado !== 2 && a.sorte > 0.35 && a.sorte < 0.6) cabisbaixo(na.pose, 0.6);
@@ -412,26 +427,6 @@ export class CenaDeCampo {
     palmas(na.pose, this.s + a.sorte * 5, 1, k);
   }
 
-  /** Quem está de frente com ele no cumprimento. */
-  private maoDe(a: Ator): V2 | null {
-    if (this.s < CUMPRIMENTO) return null;
-    const passa = this.passando(a) && a.corpo.y < PASSA_Y + 0.35;
-    if (a.lado === 1 && !passa) return null;
-    let perto: V2 | null = null;
-    let menor = 1.5;
-    for (const o of this.atores) {
-      if (o === a || o.sumiu) continue;
-      const vale = passa ? o.lado !== 1 : this.passando(o) && o.corpo.y < PASSA_Y + 0.35;
-      if (!vale) continue;
-      const d = Math.hypot(o.corpo.x - a.corpo.x, o.corpo.y - a.corpo.y);
-      if (d < menor) {
-        menor = d;
-        perto = o.corpo;
-      }
-    }
-    return perto;
-  }
-
   // ---------- a câmera
 
   tomada(): Tomada {
@@ -451,47 +446,50 @@ export class CenaDeCampo {
       desliza,
     });
     if (this.tipo === "entrada") {
-      // 1. Do gramado, a boca do túnel: eles vêm na direção da câmera.
-      if (s < 4.6)
+      const { plano } = this;
+      const puxa = this.atores.at(-3)!.corpo;
+      // 1. Na boca do túnel, na altura dos olhos: o trio e os primeiros passam ao lado da câmera.
+      if (plano === "tunel")
         return uma(
           "tunel",
-          [6.5 - s * 0.5, -15.5, 2.1],
+          [4.1 + s * 0.08, -29.4 + s * 0.35, 1.62],
           [
-            [-2.4, -34, 0.2],
-            [2.6, -34, 2.3],
-            [0, FILA_Y - 6, 0.6],
+            [-1.6, TUNEL.y + 0.6 + s * 0.5, 0.25],
+            [1.3, TUNEL.y + 0.6 + s * 0.5, 2.05],
+            [0, TUNEL.y + 2.4 + s * 0.6, 1.1],
           ],
         );
-      // 2. Os dois times se perfilando, do alto da lateral de cá.
-      if (s < 7.6)
+      // 2. De frente, recuando com eles pelo gramado.
+      if (plano === "campo")
         return uma(
-          "fila",
-          [-3 + (s - 4.6) * 1.6, -43, 7],
+          "campo",
+          [-4.6 + (s - PLANO.campo) * 0.25, puxa.y + 5.6, 1.75],
           [
-            [-15, FILA_Y, 0],
-            [15, FILA_Y, 2],
+            [-1.9, puxa.y - 2.2, 0.1],
+            [1.9, puxa.y - 2.2, 2.1],
           ],
         );
-      // 3. Os rostos, passando pela fila da casa até o trio.
-      if (s < CUMPRIMENTO + 0.6) {
-        const x = 0.5 - (s - 7.6) * 3.4;
+      // 3 e 4. Os rostos de cada time, passando pela fila.
+      if (plano !== "capitaes") {
+        const l = plano === "casa" ? -1 : 1;
+        const t = suave((s - PLANO[plano]) / 4.4) * 0.8 + ((s - PLANO[plano]) / 3.7) * 0.2;
+        const x = l * (2.9 + t * 7.6);
         return uma(
-          "rostos",
-          [x + 1.5, FILA_Y - 5.6, 1.75],
+          plano,
+          [x - l * 0.9, FILA_Y - 4.1, 1.5],
           [
-            [x - 2.6, FILA_Y, 0.75],
-            [x + 2.6, FILA_Y, 2.05],
+            [x - 1.75, FILA_Y, 0.92],
+            [x + 1.75, FILA_Y, 2.02],
           ],
         );
       }
-      // 4. Os cumprimentos: a câmera acompanha quem puxa a fila.
-      const x = Math.max(-9, 1.5 - (s - CUMPRIMENTO - 0.6) * 1.15);
+      // 5. Os capitães no meio do campo, com o trio atrás.
       return uma(
-        "maos",
-        [x + 5.2, FILA_Y - 7.2, 2.5],
+        "capitaes",
+        [1.6 - (s - PLANO.capitaes) * 0.22, -5.2, 1.62],
         [
-          [x - 3.4, FILA_Y, 0.2],
-          [x + 3, FILA_Y, 2.1],
+          [-1.3, 0, 0.55],
+          [1.3, 0, 2.05],
         ],
       );
     }

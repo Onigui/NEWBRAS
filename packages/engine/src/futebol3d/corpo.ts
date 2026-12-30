@@ -149,9 +149,25 @@ export class Corpo {
   private arranca = 0;
   private curva = 0;
   private tronco = 0;
+  private pescoco = 0;
+  /** A aceleração de agora (m/s²), e a rapidez com que a inclinação e o giro estão mudando. */
+  private forca: V2 = { x: 0, y: 0 };
+  private readonly embaloDe = { arranca: 0, curva: 0, tronco: 0, pescoco: 0 };
+  /** Leva um valor do corpo até `alvo` sem passar dele: `rapidez` é a frequência do pêndulo (rad/s). */
+  private pesar(o: keyof typeof this.embaloDe, alvo: number, h: number, rapidez = 9) {
+    const w = this.embaloDe;
+    w[o] += (rapidez * rapidez * (alvo - this[o]) - 2 * rapidez * w[o]) * h;
+    this[o] += w[o] * h;
+  }
   /** Como ele espera, parado longe do lance, e há quanto tempo (s). */
   jeito: Jeito = "solto";
   private relogio = 0;
+  /** O jeito de correr dele (-1 a 1) e o tamanho do passo: ninguém corre igual a ninguém. */
+  estilo = 0;
+  /** Começa a andar noutro ponto da passada (0 a 1): sem isso uma fila marcha junto. */
+  noPasso(quanto: number) {
+    this.passada = quanto * 2 * Math.PI;
+  }
   /** Para onde ele olha sem virar o corpo (rad): correndo, a cabeça vai na bola. */
   vista: number | null = null;
   /** O goleiro que se abre na frente de quem vai chutar, e quanto já se abriu (0 a 1). */
@@ -161,6 +177,10 @@ export class Corpo {
   private passo: { falta: number; total: number; pe: 0 | 1; onde: V3 } | null = null;
   /** Perto do lance (0 a 1): fica de joelhos dobrados, pronto para sair. */
   alerta = 1;
+
+  /** Está longe do lance: o jogo avisa. */
+  longe = false;
+  private pulou = false;
 
   /** Quanto a chuteira agarra no gramado de hoje (1: não escorrega). */
   agarra = 1;
@@ -193,7 +213,9 @@ export class Corpo {
     this.empurrao = { x: 0, y: 0 };
     this.passeia = false;
     this.passo = null;
-    this.anda = this.arranca = this.curva = this.tronco = 0;
+    this.anda = this.arranca = this.curva = this.tronco = this.pescoco = 0;
+    this.forca = { x: 0, y: 0 };
+    Object.assign(this.embaloDe, { arranca: 0, curva: 0, tronco: 0, pescoco: 0 });
     amostrar(this.clipe, 0, this.pose);
   }
 
@@ -395,10 +417,14 @@ export class Corpo {
     }
     const n = Math.ceil(Math.max(0, t - resta) / 0.06);
     const h = n ? (t - resta) / n : 0;
+    const f = this.passeia ? { ...this.forca } : { x: 0, y: 0 };
+    const pega = 1 - Math.exp(-h / 0.06);
     for (let k = 0; k < n; k++) {
       const a = this.embalo(p.vx, p.vy);
-      p.vx += a.x * h;
-      p.vy += a.y * h;
+      f.x += (a.x - f.x) * pega;
+      f.y += (a.y - f.y) * pega;
+      p.vx += f.x * h;
+      p.vy += f.y * h;
       p.x += p.vx * h;
       p.y += p.vy * h;
     }
@@ -436,7 +462,7 @@ export class Corpo {
     const alvo = querV * teto * (1 - custa) + aFavor * custa;
     // Longe do lance ele freia sem pressa; no lance, crava o pé.
     const freio = (5 + 2 * this.alerta + 2.6 * agil * this.alerta) * this.agarra;
-    const vira = (7.5 + 2 * this.alerta + 5.5 * agil) * this.agarra;
+    const vira = (5.6 + 1.6 * this.alerta + 4.4 * agil) * this.agarra;
     const frente = limita((alvo - v) / 0.11, -freio, forca);
     const lado = limita(deLado / 0.13, -vira, vira);
     return { x: ux * frente - uy * lado, y: uy * frente + ux * lado, frente, lado };
@@ -580,7 +606,7 @@ export class Corpo {
     const [a, b] = antes.map((p) => gira(p.x, p.y, giro)) as [V2, V2];
     this.comecar(clipe("templates/idleD000"), f, 1, 1, fusao);
     if (fusao === 0) this.fundir = 0;
-    Object.assign(this, { vx, vy, passeia: true });
+    Object.assign(this, { vx, vy, passeia: true, forca: { x: 0, y: 0 } });
     this.reto = 0;
     const v = this.velocidade;
     this.anda = quantoAnda(v);
@@ -607,8 +633,12 @@ export class Corpo {
     const n = h / PASSO;
     if (!this.passeia) this.soltar();
     const a = this.embalo(this.vx, this.vy);
-    this.vx += a.x * h;
-    this.vy += a.y * h;
+    // O músculo leva um instante para mudar a força: a aceleração não salta de um lado para o outro.
+    const pega = 1 - Math.exp(-h / 0.06);
+    this.forca.x += (a.x - this.forca.x) * pega;
+    this.forca.y += (a.y - this.forca.y) * pega;
+    this.vx += this.forca.x * h;
+    this.vy += this.forca.y * h;
     this.x += this.vx * h + this.empurrao.x * n;
     this.y += this.vy * h + this.empurrao.y * n;
     this.empurrao.x *= 0.8 ** n;
@@ -636,16 +666,21 @@ export class Corpo {
     this.rumo = volta(this.rumo + virou);
     // Quem vira parado troca os pés: ninguém roda no lugar como um boneco.
     const mexe = Math.max(v, Math.min(1.1, (Math.abs(virou) / h) * 0.5));
-    this.passada += cadencia(mexe) * h;
+    this.passada += cadencia(mexe) * (1 + 0.03 * this.estilo) * h;
     if (this.passada > 2 * Math.PI) this.passada -= 2 * Math.PI;
-    const k = 1 - 0.9 ** n;
     this.relogio += h;
-    this.arranca += (a.frente - this.arranca) * k;
-    this.curva += (a.lado - this.curva) * k;
+    // O corpo tem peso: a inclinação chega aos poucos e sem balançar, como um pêndulo bem amortecido.
+    const vv = Math.max(v, 0.5);
+    const [ux, uy] = v > 0.3 ? [this.vx / vv, this.vy / vv] : [Math.sin(anda), -Math.cos(anda)];
+    this.pesar("arranca", this.forca.x * ux + this.forca.y * uy, h);
+    this.pesar("curva", this.forca.y * ux - this.forca.x * uy, h);
     this.anda += (quantoAnda(mexe) - this.anda) * (1 - 0.88 ** n);
     this.reto += (1 - 0.6 * this.alerta - this.reto) * (1 - 0.95 ** n);
     const vira = this.vista === null ? 0 : limita(volta(this.vista - this.frente), -1.15, 1.15);
-    this.tronco += (vira * 0.5 - this.tronco) * (1 - 0.94 ** n);
+    // Correndo, os ombros seguem o corpo e quem procura a bola é a cabeça.
+    const ombros = mistura(0.5, 0.16, limita((v - 1.5) / 3, 0, 1));
+    this.pesar("tronco", vira * ombros, h, 7);
+    this.pesar("pescoco", vira * (0.95 - ombros), h, 10);
     this.aberto += ((this.cresce ? 1 : 0) - this.aberto) * (1 - 0.9 ** n);
     let toque = false;
     if (this.passo) {
@@ -654,6 +689,9 @@ export class Corpo {
       toque = antes > 0 && this.passo.falta <= 0;
       if (this.passo.falta < -0.12) this.passo = null;
     }
+    // Longe da bola a pose sai a cada dois passos (50 por segundo): na tela não muda, e poupa conta.
+    this.pulou = this.longe && !this.pulou && !this.fundir && !this.passo;
+    if (this.pulou) return toque;
     this.posar();
     if (this.fundir > 0) {
       this.fundir = Math.max(0, this.fundir - h / this.duracaoDaFusao);
@@ -694,6 +732,8 @@ export class Corpo {
       curva: -this.curva,
       baixo: this.alerta * limita(1 - v / 5, 0, 1),
       tronco: this.tronco,
+      cabeca: this.pescoco,
+      estilo: this.estilo,
       busca,
     });
     crescer(this.pose, this.aberto);
@@ -848,9 +888,10 @@ export class Corpo {
   tempoAte(p: V2): number {
     const dx = p.x - this.x;
     const dy = p.y - this.y;
-    const d = Math.max(0, Math.hypot(dx, dy) - 0.5);
-    if (d === 0) return 0;
-    const n = Math.hypot(dx, dy);
+    // Chamada milhares de vezes por segundo: a raiz direta é bem mais leve que o hypot.
+    const n = Math.sqrt(dx * dx + dy * dy);
+    const d = n - 0.5;
+    if (d <= 0) return 0;
     const aFavor = (this.vx * dx + this.vy * dy) / n;
     const vmax = this.fisico.maxima;
     const atraso =
