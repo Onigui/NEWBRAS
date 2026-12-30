@@ -57,8 +57,6 @@ export interface Tomada {
   chave: string;
   olho: readonly [number, number, number];
   alvo: readonly [number, number, number];
-  /** Continua por mais este tempo depois da cobrança (s). */
-  segura?: number;
   /** O que tem de caber na tela: o olhar e a abertura saem daqui, e não do `alvo`. */
   pontos?: readonly Ponto3[];
   /** Anda macio de um quadro para o outro e, no fim, desliza até a câmera da TV, sem corte. */
@@ -75,6 +73,8 @@ export interface CenaPronta {
   /** O juiz e os dois assistentes, e o cartão que o juiz tem na mão. */
   trio?: readonly CorpoNaTela[];
   cartao?: Cartao | null;
+  /** A mão em que cada um do trio leva o que tem (a bandeira troca de mão). */
+  maos?: readonly ("direito" | "esquerdo")[];
   bola: { x: number; y: number; z: number };
   /** As linhas do impedimento, no replay: quanto cada uma já foi traçada (0 a 1). */
   linhas?: { l: LinhasDoImpedimento; defesa: number; ataque: number } | null;
@@ -212,6 +212,7 @@ export class Cena3D {
   private interprete: Interprete | null = null;
   private corpos: Modelo | null = null;
   private trio: Jogador3D[] = [];
+  private naMaoDoTrio: { coisa: THREE.Object3D; mao: "direito" | "esquerdo" }[] = [];
   private readonly cartao = fazerCartao();
   private readonly linhas = new LinhasNoCampo();
   private estado = estadoInicial();
@@ -383,7 +384,9 @@ export class Cena3D {
         goleiro: false,
         altura: 1.8,
       });
-      b.segurar(k ? fazerBandeira(k === 2) : this.cartao);
+      const coisa = k ? fazerBandeira(k === 2) : this.cartao;
+      this.naMaoDoTrio[k] = { coisa, mao: "direito" };
+      b.segurar(coisa);
       this.cena.add(b.grupo);
       return b;
     });
@@ -515,6 +518,9 @@ export class Cena3D {
       const c = q.trio?.[k];
       b.grupo.visible = !!c?.presente;
       if (c?.presente) b.posar(c.pose, c.x, c.y, c.rumo);
+      const tem = this.naMaoDoTrio[k];
+      const mao = q.maos?.[k] ?? "direito";
+      if (tem && tem.mao !== mao) b.segurar(tem.coisa, (tem.mao = mao));
     });
     this.cartao.visible = !!q.cartao;
     if (q.cartao)

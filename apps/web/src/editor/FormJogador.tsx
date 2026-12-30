@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { lazy, Suspense, useState, type FormEvent } from "react";
 import {
   FAMILIA_POSICAO,
   NOME_POSICAO_CAMPO,
@@ -20,6 +20,7 @@ import {
   type Detalhe,
   type Detalhes,
   type Atributos,
+  type Clube,
   type Jogador as JogadorT,
   type Posicao,
   type Problema,
@@ -30,6 +31,9 @@ import { idade, nascimentoParaIdade } from "./datas";
 import { Botao, Campo, Dialogo, ListaProblemas, estiloCampo } from "./ui";
 import { t } from "@newbras/textos";
 import { CampoNumerico } from "../components/CampoNumerico";
+
+/** O 3D pesa: só baixa quando alguém abre. */
+const EditorAparencia = lazy(() => import("./EditorAparencia"));
 
 const estiloAtributo = `${estiloCampo.replace("w-full", "w-[4.5rem]")} shrink-0 py-1 text-right`;
 
@@ -42,14 +46,25 @@ const gruposDe = (posicao: Posicao): Readonly<Partial<Record<Atributo, readonly 
 interface Props {
   jogador: JogadorT;
   novo: boolean;
+  /** O clube dele, para vestir a camisa certa no editor de aparência. */
+  clube?: Clube | undefined;
   paises: { codigo: string; nome: string }[];
   dataReferencia: string;
   onSalvar: (j: JogadorT) => void;
   onFechar: () => void;
 }
 
-export function FormJogador({ jogador, novo, paises, dataReferencia, onSalvar, onFechar }: Props) {
+export function FormJogador({
+  jogador,
+  novo,
+  clube,
+  paises,
+  dataReferencia,
+  onSalvar,
+  onFechar,
+}: Props) {
   const [j, setJ] = useState<JogadorT>(jogador);
+  const [naAparencia, setNaAparencia] = useState(false);
   const [problemas, setProblemas] = useState<Problema[]>([]);
   // A força digitada só vale ao sair do campo: escalar a cada tecla (4, depois 40) achataria o perfil.
   const [forcaDigitada, setForcaDigitada] = useState<string>();
@@ -172,6 +187,21 @@ export function FormJogador({ jogador, novo, paises, dataReferencia, onSalvar, o
   };
 
   const anos = idade(j.nascimento, dataReferencia);
+
+  if (naAparencia)
+    return (
+      <Suspense fallback={null}>
+        <EditorAparencia
+          jogador={j}
+          clube={clube}
+          onFechar={() => setNaAparencia(false)}
+          onUsar={(aparencia) => {
+            setJ(({ aparencia: _, ...resto }) => (aparencia ? { ...resto, aparencia } : resto));
+            setNaAparencia(false);
+          }}
+        />
+      </Suspense>
+    );
 
   return (
     <Dialogo
@@ -371,6 +401,15 @@ export function FormJogador({ jogador, novo, paises, dataReferencia, onSalvar, o
             ))}
           </select>
         </Campo>
+
+        <div className="col-span-full flex flex-wrap items-center gap-3 rounded-lg border border-placar-borda p-3 text-sm">
+          <Botao onClick={() => setNaAparencia(true)}>{t("Editar aparência em 3D")}</Botao>
+          <span className="min-w-0 flex-1 text-suave">
+            {j.aparencia
+              ? t("Aparência escolhida por você.")
+              : t("Aparência sugerida pelo jogo: cabelo, corpo, acessórios e comemoração.")}
+          </span>
+        </div>
 
         <fieldset className="col-span-full rounded-lg border border-placar-borda p-3">
           <legend className="px-1 text-sm text-suave">

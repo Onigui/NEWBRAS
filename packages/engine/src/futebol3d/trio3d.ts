@@ -7,9 +7,9 @@
 import { LATERAL, LINHA } from "./bola";
 import { clipesDoTipo, POR_QUADRO, type Pose } from "./clipes";
 import { Corpo } from "./corpo";
-import { apontar } from "./gesto3d";
+import { apontar, bracoPara } from "./gesto3d";
 import type { Jogo3D, Lado } from "./jogo3d";
-import { dist, limita, rumoDe, volta, type V2, type V3 } from "./vetor";
+import { dist, doRumo, limita, rumoDe, volta, type V2, type V3 } from "./vetor";
 
 export type Cartao = "amarelo" | "vermelho";
 /** O que os braços fazem: apontar para onde vai a cobrança, ou a bandeira no alto. */
@@ -18,7 +18,11 @@ interface Gesto {
   para: V3;
   de: number;
   ate: number;
+  /** O braço que faz o gesto: o do lado para onde ele aponta. */
+  braco: "direito" | "esquerdo" | null;
 }
+/** O quanto ele precisa estar virado para o lado que aponta (rad): mais que isso, o ombro não deixa. */
+const DE_LADO = 1.15;
 
 const JUIZ = 0;
 /** A distância que o juiz guarda dos jogadores (m). */
@@ -37,6 +41,8 @@ export class Trio {
   /** O cartão que está na mão do juiz agora. */
   cartao: Cartao | null = null;
   private readonly gestos: (Gesto | null)[] = [null, null, null];
+  /** A mão em que cada um leva a bandeira (ou o cartão). */
+  readonly maos: ("direito" | "esquerdo")[] = ["direito", "direito", "esquerdo"];
   private lidos = 0;
   private cortes = -1;
   private paradaDesde = -1;
@@ -218,7 +224,20 @@ export class Trio {
 
   private gesto(k: number, para: V3, espera: number, dura: number) {
     const { t } = this.jogo;
-    this.gestos[k] = { para, de: t + espera, ate: t + espera + dura };
+    this.gestos[k] = { para, de: t + espera, ate: t + espera + dura, braco: null };
+  }
+
+  /** Para onde olhar enquanto aponta: para o lance, mas virado o bastante para o braço alcançar. */
+  private olharDoGesto(k: number, olha: V2): V2 {
+    const c = this.corpos[k]!;
+    const q = this.gestos[k];
+    if (!q || Math.hypot(q.para.x, q.para.y) < 0.1) return olha;
+    const vai = rumoDe(q.para.x, q.para.y);
+    const v = rumoDe(olha.x - c.x, olha.y - c.y);
+    const sobra = volta(vai - v);
+    if (Math.abs(sobra) <= DE_LADO) return olha;
+    const f = doRumo(vai - Math.sign(sobra) * DE_LADO);
+    return { x: c.x + f.x * 5, y: c.y + f.y * 5 };
   }
 
   private lerLances() {
@@ -247,7 +266,7 @@ export class Trio {
     // A bandeira diz de quem é a bola.
     if (p.tipo === "lateral") this.gesto(perto, { x: s, y: 0, z: 0.75 }, 0.1, 1.2);
     else if (p.tipo === "meta")
-      this.gesto(perto, { x: 0, y: -Math.sign(p.ponto.y || 1), z: 0 }, 0.2, 1.2);
+      this.gesto(perto, { x: 0, y: -Math.sign(LADOS[perto - 1]!.y), z: 0 }, 0.2, 1.2);
     else if (p.tipo === "escanteio") this.gesto(perto, { x: s, y: 0, z: -0.6 }, 0.2, 1.2);
   }
 
@@ -271,7 +290,9 @@ export class Trio {
         this.mostrar = null;
         this.gestos[JUIZ] = null;
       } else juiz.irPara({ x: punido.x + u.x * 2.4, y: punido.y + u.y * 2.4 }, 1, punido);
-    } else this.levarJuiz();
+    } else if (this.gestos[JUIZ] && g.t < this.gestos[JUIZ].ate)
+      juiz.parar(this.olharDoGesto(JUIZ, g.bola.p));
+    else this.levarJuiz();
     for (const k of [1, 2]) {
       const c = this.corpos[k]!;
       const p = this.lugarDoAssistente(k);
@@ -279,7 +300,7 @@ export class Trio {
       const olha = { x: c.x + (g.bola.p.x - c.x) * 0.4, y: 0 };
       const marca = this.gestos[k];
       // Marcando, ele fica parado onde viu.
-      if (falta < 0.4 || (marca && g.t < marca.ate)) c.parar(olha);
+      if (falta < 0.4 || (marca && g.t < marca.ate)) c.parar(this.olharDoGesto(k, olha));
       else c.irPara(p, limita(0.25 + falta * 0.18, 0.25, 1), olha);
     }
     this.corpos.forEach((c, k) => {
@@ -291,13 +312,16 @@ export class Trio {
       const q = this.gestos[k];
       if (!q) return;
       if (g.t > q.ate + 0.3) this.gestos[k] = null;
-      else
-        apontar(
-          pose,
-          c.rumo,
-          q.para,
-          limita((g.t - q.de) / 0.25, 0, 1) * limita((q.ate + 0.3 - g.t) / 0.3, 0, 1),
-        );
+      else if (g.t >= q.de) {
+        // Escolhe o braço uma vez só; com a bandeira no alto, fica na mão em que ela já está.
+        q.braco ??=
+          Math.hypot(q.para.x, q.para.y) < 0.1 ? this.maos[k]! : bracoPara(c.frente, q.para);
+        this.maos[k] = k === JUIZ ? "direito" : q.braco;
+        const sobe = limita((g.t - q.de) / 0.3, 0, 1);
+        const desce = limita((q.ate + 0.3 - g.t) / 0.3, 0, 1);
+        const v = sobe * desce;
+        apontar(pose, c.rumo, q.para, v * v * (3 - 2 * v), q.braco);
+      }
     });
     // O cartão só aparece com a mão já subindo.
     const m = this.mostrando;

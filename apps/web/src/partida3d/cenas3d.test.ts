@@ -66,7 +66,7 @@ describe("cenas fora do lance", () => {
     expect(longe(saida.jogadores)).toBeLessThan(antes * 0.75);
 
     const fim = new CenaDeCampo("fim", g, TRIO, 0);
-    for (let k = 0; k < 150; k++) fim.andar(0.04);
+    for (let k = 0; k < 212; k++) fim.andar(0.04);
     // As mãos no alto: aplaudem a torcida.
     const maos = (c: CorpoNaTela) => pontoDaJunta(c.pose, 6, 0, 0, -0.27).z;
     const alto = (l: readonly CorpoNaTela[]) => l.filter((c) => maos(c) > 1.7).length;

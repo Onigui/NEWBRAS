@@ -4,6 +4,13 @@
  * poses do motor.
  */
 import * as THREE from "three";
+import {
+  CORTES_SEM_LACO,
+  type Aparencia as DaFicha,
+  type Corte,
+  type LadoDaPeca,
+} from "@newbras/data";
+import { panoDaTatuagem, temTatuagem, uvDoBraco } from "./tatuagem3d";
 import { materialDoCorpo, TOQUE } from "./materia3d";
 import { JUNTAS, type Pose } from "@newbras/engine/futebol3d";
 
@@ -62,28 +69,30 @@ export interface Uniforme {
   numero: string;
   estilo: "lisa" | "listras" | "argolas" | "diagonal" | "metades" | "mangas";
 }
-export type Corte =
-  | "careca"
-  | "maquina"
-  | "curto"
-  | "topete"
-  | "cacheado"
-  | "black"
-  | "moicano"
-  | "coque"
-  | "comprido";
-export interface Aparencia {
+/** A aparência já resolvida: o que a ficha manda e, no resto, o que o jogo sugere (`aparencia3d.ts`). */
+export interface Aparencia extends Omit<
+  DaFicha,
+  "pele" | "corte" | "cabelo" | "chuteira" | "porte" | "comemoracao"
+> {
   pele: string;
   cabelo: string;
   corte: Corte;
   chuteira: string;
-  barba?: "curta" | "cheia";
-  faixa?: boolean;
   /** 1 é o corpo base: mais fino ou mais largo, e só os ombros. */
   peso?: number;
-  ombros?: number;
-  barriga?: number;
 }
+/** O tecido justo que vai por baixo do uniforme e a luva de frio, quando ninguém escolhe a cor. */
+const TERMICA = "#1b1d22";
+const PANO_BRANCO = "#f1efe8";
+/** Onde o laço e o elástico prendem em cada corte: altura e quanto para trás (m), e a inclinação. */
+const PRENDE: Partial<Record<Corte, readonly [z: number, y: number, inclina: number]>> = {
+  coque: [1.838, 0.05, 0.3],
+  rabo: [1.727, 0.088, 0.2],
+};
+const NO_ALTO = [1.782, 0.07, 0.5] as const;
+/** Onde ficou a origem do laço no arquivo das peças (m). */
+const ORIGEM = 1.9241;
+const temCor = (c: string | undefined): c is string => !!c && c !== "sem";
 
 /** Os três tons de uma cor: é o que faz as facetas aparecerem, como no desenho aprovado. */
 const TOM = [0.93, 1, 1.05];
@@ -157,7 +166,9 @@ export class Jogador3D {
     aparencia: Aparencia,
     { numero, goleiro, altura }: { numero: number; goleiro: boolean; altura: number },
   ) {
-    const { peso = 1, ombros = 1, barriga = 0 } = aparencia;
+    const { peso = 1, ombros: pct = 100, barriga: pctBarriga = 0 } = aparencia;
+    const ombros = pct / 100;
+    const barriga = pctBarriga * 0.00075;
     // O mesmo corpo, mais largo ou mais fino. A cabeça não muda.
     const molda = (x: number, y: number, z: number): [number, number, number] => {
       const corpo = 1 - suave(1.5, 1.58, z);
@@ -193,7 +204,6 @@ export class Jogador3D {
       mundo.map((m) => m.clone().invert()),
     );
 
-    const camisaDeGoleiro = goleiro ? uniforme.camisa : null;
     const manga = uniforme.estilo === "mangas" ? uniforme.detalhe : uniforme.camisa;
     // Na ordem das cores do corpo: camisa, pele, calção, meias, chuteira, mangas, punhos, cabelo, faixa.
     const cores = [
@@ -206,18 +216,93 @@ export class Jogador3D {
       uniforme.detalhe,
       aparencia.cabelo,
       "#f1efe8",
+      "#8fb4c4",
     ];
-    const pecas = ["cabeca", "bracos", "maos", "pernas", "camisa", "calcao", "meioes", "chuteiras"];
+    const pecas = ["cabeca", "bracos", "maos", "pernas", "camisa", "calcao", "chuteiras"];
+    if (aparencia.meiaBaixa) pecas.push("meias_baixas", "canelas");
+    else pecas.push("meioes");
     if (aparencia.corte !== "careca") pecas.push(`cabelo_${aparencia.corte}`);
-    if (aparencia.barba) pecas.push(`barba_${aparencia.barba}`);
-    if (aparencia.faixa) pecas.push("faixa");
+    const a = aparencia;
+    if (a.barba && a.barba !== "sem") pecas.push(`barba_${a.barba}`);
+    if (temCor(a.faixa)) pecas.push("faixa");
+    // Óculos e máscara ocupam o mesmo lugar: a máscara fica.
+    if (temCor(a.mascara)) pecas.push("mascara");
+    else if (temCor(a.oculos)) pecas.push("oculos");
+    const enfeite = a.enfeite ?? "sem";
+    const preso = PRENDE[a.corte];
+    const prende = preso ?? NO_ALTO;
+    if (enfeite === "laco" && !CORTES_SEM_LACO.includes(a.corte)) pecas.push("laco");
+    if (enfeite !== "sem" && preso) pecas.push("elastico");
+    // Até onde o cabelo vai para trás, na altura do laço.
+    let atras = 0;
+    const doCabelo = modelo.pecas.get(`cabelo_${a.corte}`)?.pos;
+    if (doCabelo && enfeite === "laco")
+      for (let i = 0; i < doCabelo.length; i += 3)
+        if (Math.abs(doCabelo[i]!) < 0.035 && Math.abs(doCabelo[i + 2]! - prende[0]) < 0.045)
+          atras = Math.max(atras, doCabelo[i + 1]!);
+    const luvaLonga = !goleiro && a.luvas === "longa";
+    if (luvaLonga) pecas.push("punho_da_luva");
+    /** As peças que podem ir de um lado só. */
+    const lados: Record<string, LadoDaPeca | undefined> = {
+      // Uma coisa só em cada punho: a luva longa, a atadura, a munhequeira.
+      atadura_punho: luvaLonga ? "sem" : a.bandagemPunho,
+      munhequeira: luvaLonga ? "sem" : a.munhequeira,
+      atadura_antebraco: a.bandagemAntebraco,
+      atadura_joelho: a.bandagemJoelho,
+      atadura_coxa: a.bandagemCoxa,
+    };
+    for (const [nome, l] of Object.entries(lados)) if (l && l !== "sem") pecas.push(nome);
+    const desteLado = (nome: string, x: number) => {
+      const l = lados[nome];
+      if (!l) return true;
+      const meu = x > 0 ? "esquerdo" : "direito";
+      if (nome === "munhequeira") {
+        const p = a.bandagemPunho;
+        if (p === "os-dois" || p === meu) return false;
+      }
+      return l === "os-dois" || l === meu;
+    };
+    const { manga: usa = goleiro ? "comprida" : "curta" } = a;
+    const nua = usa === "curta" || usa === "dobrada";
+    const daTermica = a.corDaTermica ?? TERMICA;
+    // A cor de quem não segue a tabela: roupa por baixo, luva, sola e acessórios.
+    const corDe = (nome: string, f: Forma, i: number): string => {
+      const base = cores[f.cor[i]!]!;
+      if (f.cor[i] === 9) return base;
+      if (nome === "bracos") return nua ? base : usa === "termica" ? daTermica : manga;
+      if (nome === "pernas" || nome === "canelas") return a.termica ? daTermica : base;
+      if (nome === "maos")
+        return goleiro
+          ? (a.corDaLuva ?? "#e9ecee")
+          : a.luvas && a.luvas !== "sem"
+            ? (a.corDaLuva ?? TERMICA)
+            : base;
+      if (nome === "punho_da_luva") return a.corDaLuva ?? TERMICA;
+      if (nome === "chuteiras") return a.sola && f.pos[i * 3 + 2]! < 0.05 ? a.sola : base;
+      if (nome.startsWith("barba")) return a.corDaBarba ?? base;
+      if (nome.startsWith("atadura")) return a.corDaBandagem ?? PANO_BRANCO;
+      if (nome === "munhequeira") return a.corDaMunhequeira ?? PANO_BRANCO;
+      if (nome === "laco" || nome === "elastico") return a.corDoEnfeite ?? "#d8323c";
+      if (nome === "faixa") return a.faixa!;
+      if (nome === "oculos") return a.oculos!;
+      if (nome === "mascara") return a.mascara!;
+      return base;
+    };
+    const tatuado = nua && temTatuagem(a);
 
-    const juntar = (lista: string[], doPano: boolean) => {
+    /** A camisa e o braço tatuado têm desenho: cada um é uma malha com o seu pano. O resto vai numa só. */
+    const juntar = (lista: string[], qual: "liso" | "camisa" | "tatuagem") => {
       const formas = lista.map((n) => [n, modelo.pecas.get(n)!] as const);
-      const usa = (f: Forma, i: number, n: string) => (n === "camisa" && f.cor[i] === 0) === doPano;
+      const vai = (f: Forma, i: number, n: string) =>
+        desteLado(n, f.pos[Math.floor(i / 3) * 9]!) &&
+        (n === "camisa" && f.cor[i] === 0
+          ? "camisa"
+          : n === "bracos" && tatuado
+            ? "tatuagem"
+            : "liso") === qual;
       let n = 0;
       for (const [nome, f] of formas)
-        for (let i = 0; i < f.tom.length; i++) if (usa(f, i, nome)) n++;
+        for (let i = 0; i < f.tom.length; i++) if (vai(f, i, nome)) n++;
       const pos = new Float32Array(n * 3);
       const osso = new Uint8Array(n * 4);
       const pesos = new Float32Array(n * 4);
@@ -228,7 +313,7 @@ export class Jogador3D {
       let k = 0;
       for (const [nome, f] of formas)
         for (let i = 0; i < f.tom.length; i++) {
-          if (!usa(f, i, nome)) continue;
+          if (!vai(f, i, nome)) continue;
           let [x, y, z] = [f.pos[i * 3]!, f.pos[i * 3 + 1]!, f.pos[i * 3 + 2]!];
           if (nome === "maos" && goleiro) {
             // A luva: a mesma mão, maior.
@@ -237,19 +322,32 @@ export class Jogador3D {
             y = -0.01 + (y + 0.01) * 1.28;
             z = 0.955 + (z - 0.955) * 1.16;
           }
+          if (nome === "camisa" && usa === "dobrada" && Math.abs(x) > 0.24) {
+            // A manga sobe pelo braço, até perto do ombro.
+            const t = (Math.abs(x) - 0.235) * 0.49 + (1.44 - z) * 0.87;
+            const sobe = Math.max(0, t - 0.02) * 0.45;
+            x -= Math.sign(x) * sobe * 0.49;
+            z += sobe * 0.87;
+          }
+          if (nome === "faixa" && a.formaDaFaixa === "larga") z = 1.728 + (z - 1.728) * 2.1;
+          if (nome === "laco" || nome === "elastico") {
+            // A peça vem com o nó na origem: inclina com a cabeça e vai para onde prende.
+            const alto = z - ORIGEM;
+            const [c, s] = [Math.cos(prende[2]), Math.sin(prende[2])];
+            [y, z] = [prende[1] - y * c - alto * s, prende[0] + alto * c - y * s];
+            // O laço fica por fora do cabelo, qualquer que seja o volume dele.
+            if (nome === "laco") y += atras - prende[1] + 0.006;
+          }
+          if (qual === "tatuagem") uv.set(uvDoBraco(f.pos, i), k * 2);
           pos.set(molda(x, y, z), k * 3);
           osso.set(f.osso.subarray(i * 4, i * 4 + 4), k * 4);
           for (let q = 0; q < 4; q++) pesos[k * 4 + q] = f.peso[i * 4 + q]! / 255;
-          const c =
-            nome === "maos" && goleiro
-              ? "#e9ecee"
-              : nome === "bracos" && camisaDeGoleiro
-                ? camisaDeGoleiro
-                : cores[f.cor[i]!]!;
-          tinta.set(c).multiplyScalar(TOM[f.tom[i]!]! ** 1.6);
+          tinta.set(corDe(nome, f, i)).multiplyScalar(TOM[f.tom[i]!]! ** 1.6);
           cor.set([tinta.r, tinta.g, tinta.b], k * 3);
-          toque.set(TOQUE[nome === "maos" && goleiro ? 0 : f.cor[i]!] ?? [0.8, 0], k * 2);
-          if (f.uv) uv.set([f.uv[i * 2]!, f.uv[i * 2 + 1]!], k * 2);
+          // Coberto de pano, o braço e a mão deixam de ter o brilho da pele.
+          const coberto = f.cor[i] === 1 && corDe(nome, f, i) !== aparencia.pele;
+          toque.set(TOQUE[coberto ? 0 : f.cor[i]!] ?? [0.8, 0], k * 2);
+          if (f.uv && qual === "camisa") uv.set([f.uv[i * 2]!, f.uv[i * 2 + 1]!], k * 2);
           k++;
         }
       const g = new THREE.BufferGeometry();
@@ -258,14 +356,16 @@ export class Jogador3D {
       g.setAttribute("skinWeight", new THREE.BufferAttribute(pesos, 4));
       g.setAttribute("color", new THREE.BufferAttribute(cor, 3));
       g.setAttribute("toque", new THREE.BufferAttribute(toque, 2));
-      if (doPano) g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+      if (qual !== "liso") g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
       g.computeVertexNormals();
       return g;
     };
     const malhas: [THREE.BufferGeometry, THREE.Material][] = [
-      [juntar(pecas, false), this.matCor],
-      [juntar(["camisa"], true), materialDoCorpo({ map: pano(uniforme, numero) })],
+      [juntar(pecas, "liso"), this.matCor],
+      [juntar(["camisa"], "camisa"), materialDoCorpo({ map: pano(uniforme, numero) })],
     ];
+    if (tatuado)
+      malhas.push([juntar(["bracos"], "tatuagem"), materialDoCorpo({ map: panoDaTatuagem(a) })]);
     for (const [g, m] of malhas) {
       this.lixo.push(g);
       this.lixo.push(m);
@@ -298,8 +398,8 @@ export class Jogador3D {
   }
 
   /** Põe uma coisa na mão direita. */
-  segurar(coisa: THREE.Object3D) {
-    this.ossos[6]!.add(coisa);
+  segurar(coisa: THREE.Object3D, mao: "direito" | "esquerdo" = "direito") {
+    this.ossos[mao === "direito" ? 6 : 4]!.add(coisa);
   }
 
   descartar() {

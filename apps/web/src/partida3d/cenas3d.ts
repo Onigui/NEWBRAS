@@ -7,16 +7,18 @@
  */
 import {
   apontar,
-  caminhada,
+  aVontade,
+  cabisbaixo,
   clipesDoTipo,
   Corpo,
-  emPe,
   LATERAL,
+  palmas,
   PASSO,
   POR_QUADRO,
-  doRumo,
+  pulinho,
   rumoDe,
   type Clipe,
+  type Jeito,
   type Jogo3D,
   type V2,
 } from "@newbras/engine/futebol3d";
@@ -31,13 +33,16 @@ const FILA_Y = -20;
 const VAO = 1.12;
 /** O visitante passa à frente da fila, a um braço de distância. */
 const PASSA_Y = FILA_Y - 0.95;
-const DURA: Record<TipoDeCena3D, number> = { entrada: 21, intervalo: 9, volta: 5.6, fim: 11.5 };
+const DURA: Record<TipoDeCena3D, number> = { entrada: 21, intervalo: 9, volta: 6.4, fim: 13.6 };
 /** O escurecer do fim da cena (s). */
 const APAGA = 0.5;
 /** Na entrada: quando começam os cumprimentos, e de quanto em quanto tempo sai o próximo. */
 const CUMPRIMENTO = 9;
 const ENTRE = 0.72;
 const PASSEIO = 1.95;
+/** No fim: até quando dura a roda dos campeões, e quando todo mundo começa a sair (s). */
+const RODA = 6.6;
+const SAIDA = 9.6;
 
 interface Ator {
   corpo: Corpo;
@@ -47,15 +52,19 @@ interface Ator {
   k: number;
   fila: V2;
   na: CorpoNaTela;
-  /** A passada da caminhada (rad), o quanto ele está andando (0 a 1) e a rapidez (m/s). */
-  passada: number;
-  anda: number;
-  rapidez: number;
+  /** O jeito de cada um (0 a 1): o passo, a pressa, para onde olha. */
+  sorte: number;
+  /** Quanto já entrou na roda do time (0 a 1). */
+  naRoda: number;
   /** Já está no lugar dele na fila. */
   chegou: boolean;
   /** Já entrou no túnel. */
   sumiu: boolean;
 }
+
+const MAXIMA = 7.4;
+/** Um número de 0 a 1 para cada um, sempre o mesmo. */
+const sorteDe = (k: number, lado: number) => (k * 0.618034 + lado * 0.37 + 0.13) % 1;
 
 const daComemoracao = (nome: string) =>
   clipesDoTipo("comemoracao").filter((c) => c.nome.includes(nome));
@@ -113,7 +122,8 @@ export class CenaDeCampo {
     altura: number,
     em: V2 & { frente: number },
   ): Ator {
-    const corpo = new Corpo({ maxima: 7.4, agil: 0.6, altura });
+    const corpo = new Corpo({ maxima: MAXIMA, agil: 0.6, altura });
+    corpo.alerta = 0;
     corpo.colocar(em.x, em.y, em.frente);
     corpo.respirar((k * 0.37 + lado * 0.21) % 1);
     const na = { presente: false, x: 0, y: 0, rumo: 0, pose: new Float32Array(POR_QUADRO) };
@@ -123,9 +133,8 @@ export class CenaDeCampo {
       k,
       fila,
       na,
-      passada: k,
-      anda: 0,
-      rapidez: 0,
+      sorte: sorteDe(k, lado),
+      naRoda: 0,
       chegou: false,
       sumiu: false,
     };
@@ -143,14 +152,12 @@ export class CenaDeCampo {
       this.s += PASSO;
       for (const a of this.atores) {
         if (a.sumiu) continue;
-        a.rapidez = 0;
+        a.corpo.vista = null;
         if (this.tipo === "entrada") this.entrar(a);
-        else if (this.tipo === "volta") a.corpo.irPara(a.fila, 0.92);
-        else if (this.tipo === "intervalo") this.sair(a, 0.2 + (a.k % 5) * 0.22);
+        else if (this.tipo === "volta") this.voltar(a);
+        else if (this.tipo === "intervalo") this.sair(a, 0.3 + a.sorte * 1.8);
         else this.terminar(a);
         a.corpo.andar();
-        a.anda += (Math.min(1, a.rapidez / 1.2) - a.anda) * 0.07;
-        a.passada += a.rapidez * 4.3 * PASSO;
       }
     }
     const fim = DURA[this.tipo];
@@ -169,9 +176,7 @@ export class CenaDeCampo {
       na.rumo = c.rumo;
       na.pose.set(c.pose);
       if (!na.presente) continue;
-      if (c.livre && c.velocidade < 0.6) emPe(na.pose);
-      caminhada(na.pose, a.passada, a.anda, a.rapidez);
-      this.bracos(a);
+      if (c.livre) this.bracos(a);
     }
   }
 
@@ -216,14 +221,24 @@ export class CenaDeCampo {
       return;
     }
     a.chegou = true;
-    this.virar(c, rumoDe(0, -1), 0.06);
+    c.parar({ x: c.x, y: c.y - 10 });
+    // O trio e quem espera o cumprimento olham quem vem; os outros, a torcida e o companheiro do lado.
+    const vem = this.quemVem();
+    if (vem && a.lado !== 1 && Math.hypot(vem.x - c.x, vem.y - c.y) < 7)
+      c.vista = rumoDe(vem.x - c.x, vem.y - c.y);
+    else {
+      const passeia = Math.sin(this.s * (0.35 + 0.3 * a.sorte) + a.sorte * 9);
+      c.vista = rumoDe(0, -1) + 0.8 * Math.tanh(3 * passeia - 1.2);
+    }
   }
 
-  /** Vira o corpo para o rumo `para` (rad), um pouco por passo. */
-  private virar(c: Corpo, para: number, k: number) {
-    let d = para - c.frente;
-    d = Math.atan2(Math.sin(d), Math.cos(d));
-    c.rumo += d * k;
+  /** Quem puxa a fila dos cumprimentos. */
+  private quemVem(): V2 | null {
+    let menor: Ator | null = null;
+    for (const o of this.atores)
+      if (this.passando(o) && !o.sumiu && o.corpo.x > -14 && (!menor || o.corpo.x < menor.corpo.x))
+        menor = o;
+    return menor?.corpo ?? null;
   }
 
   /** Vai andando, sem correr, na direção de `p`. */
@@ -242,57 +257,99 @@ export class CenaDeCampo {
       if (ao > 0 && ao < 0.95 && lado < 0.42)
         freio = Math.min(freio, Math.max(0.15, (ao - 0.45) * 2));
     }
-    a.rapidez = v * freio;
-    c.quer = { x: 0, y: 0 };
-    c.x += (dx / d) * a.rapidez * PASSO;
-    c.y += (dy / d) * a.rapidez * PASSO;
-    this.virar(c, rumoDe(dx, dy), 0.07);
+    const vai = v * freio;
+    c.quer = { x: (dx / d) * vai, y: (dy / d) * vai };
+    c.olhar = null;
+  }
+
+  /** Do túnel para o seu lugar, trotando, cada um no seu ritmo. */
+  private voltar(a: Ator) {
+    if (!this.jaSaiu(a)) return;
+    const c = a.corpo;
+    const falta = Math.hypot(a.fila.x - c.x, a.fila.y - c.y);
+    if (falta < 0.6) return c.parar({ x: 0, y: 0 });
+    this.caminhar(a, a.fila, Math.min(3.3 + 2 * a.sorte, 0.7 + falta * 1.2));
   }
 
   // ---------- a saída
 
   private sair(a: Ator, em: number) {
     const c = a.corpo;
-    if (this.s < em) return c.parar();
     if (!c.livre) return;
-    this.caminhar(a, { x: TUNEL.x + ((a.k % 4) - 1.5) * 0.7, y: TUNEL.y - 1 }, 2.3);
+    if (this.s < em) return c.parar();
+    // Uns trotam, a maioria anda; cada um olha um companheiro ou o adversário mais perto.
+    const v = a.sorte > 0.75 ? 3.1 : 1.6 + a.sorte;
+    this.caminhar(a, { x: TUNEL.x + ((a.k % 4) - 1.5) * 0.7, y: TUNEL.y - 1 }, v);
+    const o = this.vizinho(a);
+    if (o && Math.sin(this.s * 0.8 + a.sorte * 12) > 0.2) c.vista = rumoDe(o.x - c.x, o.y - c.y);
     if (c.y < TUNEL.y + 0.3 && Math.abs(c.x) < 3) a.sumiu = true;
   }
 
-  /** Segundos em que ele ainda está na festa (ou no lamento) antes de aplaudir e sair. */
+  private vizinho(a: Ator): V2 | null {
+    let perto: V2 | null = null;
+    let menor = 4;
+    for (const o of this.atores) {
+      if (o === a || o.sumiu) continue;
+      const d = Math.hypot(o.corpo.x - a.corpo.x, o.corpo.y - a.corpo.y);
+      if (d < menor) [menor, perto] = [d, o.corpo];
+    }
+    return perto;
+  }
+
+  /** A roda dos campeões, o lamento de quem perdeu ou o aperto de mão do empate; depois, a saída. */
   private terminar(a: Ator) {
     const c = a.corpo;
-    if (this.s > 7.4) return this.sair(a, 7.4 + (a.k % 4) * 0.25);
-    const ganhou = a.lado === this.vencedor;
-    if (a.lado !== 2 && this.vencedor !== null && this.s < (ganhou ? 4.6 : 7)) {
-      if (!c.livre) return;
-      const lista = ganhou ? this.felizes : this.tristes;
-      const clipe = lista[a.k % lista.length];
-      // Quem perdeu lamenta uma vez e fica de cabeça baixa; quem ganhou festeja junto.
-      if (ganhou) {
-        const meio = this.centro(a.lado);
-        // Cada um tem o seu lugar numa roda bem fechada: ninguém entra em ninguém.
-        const giro = a.k * 2.4;
-        const raio = 0.75 + 0.62 * Math.sqrt(a.k);
-        const lugar = { x: meio.x + Math.cos(giro) * raio, y: meio.y + Math.sin(giro) * raio };
-        if (Math.hypot(lugar.x - c.x, lugar.y - c.y) > 0.9 && this.s < 2.6)
-          return void c.irPara(lugar, 0.8);
-        if (clipe) c.agir(clipe);
-      } else if (clipe && this.s > 0.2 + (a.k % 5) * 0.3 && this.s < 2) c.agir(clipe);
-      else c.parar();
+    if (this.s > SAIDA) return this.sair(a, SAIDA + a.sorte);
+    if (a.lado === 2) return c.parar({ x: 0, y: -30 });
+    if (this.vencedor === null) {
+      // Vão para perto do meio e agradecem à torcida.
+      const junta = { x: c.x * 0.3 + (a.lado === 1 ? 2.5 : -2.5), y: c.y * 0.3 - 3 };
+      if (this.s < 4.5 && Math.hypot(junta.x - c.x, junta.y - c.y) > 1)
+        return this.caminhar(a, junta, 1.9 + a.sorte);
+      return c.parar({ x: c.x, y: c.y - 10 });
+    }
+    if (a.lado === this.vencedor) return this.festejar(a);
+    // Quem perdeu: uns caem no chão, outros ficam com as mãos na cabeça ou na cintura.
+    if (!c.livre) return;
+    const clipe = this.tristes[a.k % this.tristes.length];
+    if (a.sorte < 0.34 && clipe && this.s > 0.2 + a.sorte && this.s < 1.6) return c.agir(clipe);
+    if (a.sorte > 0.7 && this.s > 1 + a.sorte) {
+      this.caminhar(a, { x: c.x + (c.x > 0 ? -3 : 3), y: c.y - 2 }, 0.9);
       return;
     }
-    // Empate (ou o fim da festa): se juntam no meio e agradecem à torcida.
-    const junta = { x: c.x * 0.3 + (a.lado === 1 ? 2.5 : -2.5), y: c.y * 0.3 - 3 };
-    if (
-      a.lado !== 2 &&
-      this.vencedor === null &&
-      this.s < 4.5 &&
-      Math.hypot(junta.x - c.x, junta.y - c.y) > 1
-    )
-      return this.caminhar(a, junta, 2.6);
     c.parar();
-    this.virar(c, rumoDe(0, -1), 0.05);
+  }
+
+  private festejar(a: Ator) {
+    const c = a.corpo;
+    if (!c.livre) return;
+    const meio = (this.meioDaRoda ??= this.centro(a.lado as 0 | 1));
+    const n = this.atores.filter((o) => o.lado === a.lado && !o.sumiu).length;
+    // Uma roda fechada, ombro com ombro, na ordem em que eles já estão em volta do meio.
+    const vez = this.ordemNaRoda(a.lado as 0 | 1).indexOf(a);
+    const giro = (vez / n) * 2 * Math.PI - Math.PI;
+    const raio = Math.max(1, (n * 0.66) / (2 * Math.PI));
+    const lugar = { x: meio.x + Math.cos(giro) * raio, y: meio.y + Math.sin(giro) * raio };
+    const falta = Math.hypot(lugar.x - c.x, lugar.y - c.y);
+    if (this.s > RODA) return c.parar({ x: c.x, y: c.y - 10 });
+    if (falta > 0.35) {
+      c.irPara(lugar, 0.62 + 0.3 * a.sorte);
+      return;
+    }
+    a.naRoda = Math.min(1, a.naRoda + PASSO / 0.35);
+    c.parar(meio);
+  }
+  private meioDaRoda: V2 | null = null;
+  private roda: Ator[] | null = null;
+  private ordemNaRoda(lado: 0 | 1): Ator[] {
+    const m = this.meioDaRoda!;
+    return (this.roda ??= this.atores
+      .filter((o) => o.lado === lado && !o.sumiu)
+      .sort(
+        (p, q) =>
+          Math.atan2(p.corpo.y - m.y, p.corpo.x - m.x) -
+          Math.atan2(q.corpo.y - m.y, q.corpo.x - m.x),
+      ));
   }
 
   /** O meio do time, sem o goleiro. */
@@ -318,32 +375,41 @@ export class CenaDeCampo {
       }
       return;
     }
-    if (this.tipo !== "fim" || a.lado === 2 || !c.livre) return;
-    // Palmas para a torcida, no alto.
-    const aplaude = this.vencedor === null || a.lado === this.vencedor;
-    const k =
-      suave((this.s - (this.vencedor === null ? 1.2 : 4.7)) / 0.4) * suave((9.4 - this.s) / 0.4);
-    if (!aplaude || k <= 0) return;
-    // Para onde ele olha, e o lado esquerdo dele.
-    const f = doRumo(c.frente);
-    const bate = 0.1 + 0.22 * Math.abs(Math.sin(this.s * 8.5 + a.k * 1.7));
-    for (const [braco, s] of [
-      ["direito", 1],
-      ["esquerdo", -1],
-    ] as const) {
-      const lado = { x: -f.y * s, y: f.x * s };
-      apontar(
-        na.pose,
-        na.rumo,
-        {
-          x: f.x * 0.45 + lado.x * (0.32 - bate),
-          y: f.y * 0.45 + lado.y * (0.32 - bate),
-          z: 0.85,
-        },
-        k,
-        braco,
-      );
+    if (this.tipo === "intervalo" || (this.tipo === "fim" && this.s > SAIDA)) {
+      // Cansado: a cabeça baixa de uns, a mão na cintura de outros.
+      if (a.lado !== 2 && a.sorte > 0.35 && a.sorte < 0.6) cabisbaixo(na.pose, 0.6);
+      return;
     }
+    if (this.tipo !== "fim" || a.lado === 2) return;
+    const perdeu = this.vencedor !== null && a.lado !== this.vencedor;
+    if (perdeu) {
+      const jeito: Jeito = a.sorte < 0.55 ? "maos-na-cabeca" : "cintura";
+      const parado = suave((this.s - 0.5) / 0.5) * suave(1 - c.velocidade / 0.6);
+      const ainda = jeito === "cintura" ? 1 : suave((4.6 - this.s) / 0.5);
+      aVontade(na.pose, this.s + a.sorte * 9, jeito, parado * ainda);
+      cabisbaixo(na.pose, suave((this.s - 1) / 0.8));
+      return;
+    }
+    if (a.naRoda > 0 && this.s < RODA + 0.3) {
+      // Todos pulam juntos, com os braços nos ombros dos vizinhos.
+      const k = suave(a.naRoda) * suave((RODA + 0.3 - this.s) / 0.3);
+      const sobe = Math.abs(Math.sin(this.s * 6.6 + a.sorte * 0.5));
+      pulinho(na.pose, 0.2 * sobe * sobe, k);
+      const roda = this.roda!;
+      const vez = roda.indexOf(a);
+      for (const [braco, o] of [
+        ["esquerdo", roda.at(vez - 1)!],
+        ["direito", roda[(vez + 1) % roda.length]!],
+      ] as const) {
+        const d = { x: o.corpo.x - c.x, y: o.corpo.y - c.y, z: -0.05 };
+        if (Math.hypot(d.x, d.y) < 1.3) apontar(na.pose, na.rumo, d, k * o.naRoda, braco);
+      }
+      return;
+    }
+    // Palmas para a torcida, no alto.
+    const de = this.vencedor === null ? 1.4 : RODA + 0.3;
+    const k = suave((this.s - de - a.sorte * 0.6) / 0.4) * suave((SAIDA + 1 - this.s) / 0.4);
+    palmas(na.pose, this.s + a.sorte * 5, 1, k);
   }
 
   /** Quem está de frente com ele no cumprimento. */
@@ -429,7 +495,7 @@ export class CenaDeCampo {
         ],
       );
     }
-    if (this.tipo === "fim" && s < 7.4) {
+    if (this.tipo === "fim" && s < SAIDA) {
       const quem = this.vencedor;
       const grupo = quem === null ? vivos : vivos.filter((a) => a.lado === quem && a.k > 0);
       const meio = quem === null ? { x: 0, y: -3 } : this.centro(quem);

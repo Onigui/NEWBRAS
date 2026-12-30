@@ -300,6 +300,29 @@ def cabelo(tipo):
         m=casca([60,60,74,98,116,132,138],lambda k,t:4.5); bola(m,(0,34,-30),17,7,ruido=.08); return m
     if tipo=='comprido':
         m=casca([62,63,82,112,150,196,204],lambda k,t:8+ (6*t if k>3 else 2),linhas=7,ruido=1.6,semente=11); return m
+    if tipo=='degrade':  # baixo dos lados, volume em cima
+        return casca([64,64,74,80,100,116,130],lambda k,t:({0:15,1:15,2:11,3:5,4:5,5:8,6:9}[k])*(1-.6*t),linhas=5,ruido=1.3,semente=13)
+    if tipo=='para-tras':  # penteado para trás, com a testa livre
+        m=casca([56,57,70,96,124,146,150],lambda k,t:{0:10,1:10,2:8,3:5,4:8,5:12,6:13}[k]*(.75+.35*t if k>3 else 1-.3*t),linhas=6,ruido=.8,semente=15); return m
+    if tipo=='ondulado':  # cobre a orelha e a nuca
+        return casca([72,68,84,126,150,166,170],lambda k,t:12+3*math.sin(t*9+k),linhas=7,ruido=2.4,semente=17)
+    if tipo=='rabo':
+        m=casca([60,60,74,98,116,132,138],lambda k,t:4.5)
+        L=[(66,-40,8),(64,-56,12),(84,-68,14),(118,-68,12),(152,-60,8),(174,-54,3)]
+        rs=[m.ring([(r*math.sin(2*math.pi*i/6),y,f+r*.8*math.cos(2*math.pi*i/6)) for i in range(6)]) for y,f,r in L]
+        m.cap(rs[0],7); [m.bridge(a,b,7,fase=k) for k,(a,b) in enumerate(zip(rs,rs[1:]))]; m.cap(rs[-1],7,inv=True); return m
+    if tipo in('trancas','dreads'):
+        gr=tipo=='dreads'; m=casca(N if not gr else [64,64,78,104,120,136,140],lambda k,t:5 if not gr else 9,ruido=.6 if not gr else 1.6,semente=19)
+        rng=np.random.default_rng(23)
+        for ang in np.linspace(84,276,12 if gr else 15):
+            a=math.radians(ang); sx,cf=math.sin(a),math.cos(a); y0=104 if abs(sx)>.75 else 112
+            col=min(6,max(0,round((ang if ang<=180 else 360-ang)/30))); x,f=sup(col,y0); x=math.copysign(max(x,2),sx) if col not in(0,6) else x
+            comp=(66 if gr else 84)*(1+rng.uniform(-.12,.12)); r=7.6 if gr else 4.2; an=[]
+            for t,e in ((0,1),(.35,1.05),(.75,.95),(1,.6)):
+                o=1+.10*t; an.append(m.ring([(x*o+sx*3+r*e*math.cos(2*math.pi*i/4+.6),y0-14+comp*t,f*o+cf*3-4*t+r*e*math.sin(2*math.pi*i/4+.6)) for i in range(4)]))
+            for a_,b_ in zip(an,an[1:]): m.bridge(a_,b_,7)
+            m.cap(an[-1],7,inv=True)
+        return m
 def faixa(cor=8):
     m=M(); r=[]
     for y,g in ((70,9),(80,9)): r.append(m.ring([((1 if i<7 else -1)*(sup(i if i<7 else 12-i,y)[0]+g*.8),y+(6 if 3<=i<=9 else 0),sup(i if i<7 else 12-i,y)[1]*(1+g/62)) for i in range(12)]))
@@ -319,6 +342,104 @@ def barba(vol=6,cor=7):
     for a,b in zip(rs,rs[1:]):
         for i in range(6): m.quad(a[i],a[i+1],b[i+1],b[i],cor,i<3)
     return m
+def bigode(cor=7):
+    m=M(); rs=[]
+    for y,g in ((137,1),(140,5),(147,5.5),(150,1)):
+        rs.append(m.ring([(s*x,y+(3 if x>12 else 0),f+g) for s,x,f in ((1,20,60),(1,10,66),(1,0,69),(-1,10,66),(-1,20,60))]))
+    for a,b in zip(rs,rs[1:]):
+        for i in range(4): m.quad(a[i],a[i+1],b[i+1],b[i],cor,i<2)
+    return m
+def cavanhaque(cor=7):
+    """bigode fino, os lados da boca e o queixo"""
+    m=bigode(cor); rs=[]
+    for y,x,f,g in ((160,13,64,2),(166,15,63,6),(180,14,60,7),(190,9,55,6),(194,5,48,1)):
+        rs.append(m.ring([(s*x*k,y,f+g-(4 if k>.9 else 0)) for s,k in ((1,1),(1,.5),(1,0),(-1,.5),(-1,1))]))
+    for a,b in zip(rs,rs[1:]):
+        for i in range(4): m.quad(a[i],a[i+1],b[i+1],b[i],cor,i<2)
+    for s in(1,-1):
+        a=m.ring([(s*16,146,64),(s*21,147,60),(s*21,147,55)]); b=m.ring([(s*13,170,66),(s*18,171,61),(s*18,171,56)])
+        for i in range(2): m.quad(a[i],a[i+1],b[i+1],b[i],cor)
+    return m
+def barba_longa():
+    m=barba(10); 
+    for i,(x,y,f) in enumerate(m.v):
+        if y>168: m.v[i]=(x*.92,y+(y-168)*1.15,f+4)
+    return m
+def oculos(cor=8):
+    """óculos de jogo: lente larga e tira em volta da cabeça"""
+    m=M(); R=[]
+    for y,g in ((92,3),(110,3)):
+        R.append(m.ring([((1 if i<7 else -1)*(sup(i if i<7 else 12-i,y)[0]+g*.8),y+(4 if 2<i<10 else 0)*(1 if y<100 else -1),sup(i if i<7 else 12-i,y)[1]*(1+g/62)) for i in range(12)]))
+    m.bridge(R[0],R[1],cor)
+    for s in(1,-1):
+        a=m.ring([(s*6,92,74),(s*32,93,60),(s*34,108,58),(s*8,111,74)]); b=m.ring([(s*8,95,78),(s*30,96,65),(s*31,106,63),(s*10,108,78)])
+        m.bridge(a,b,cor); m.quad(*b,9)
+    return m
+def mascara(cor=8):
+    """a proteção do rosto de quem quebrou o nariz: testa, contorno dos olhos e maçãs"""
+    m=M(); C=[]
+    for y,L in ((82,((0,72),(20,69),(41,50),(48,14))),(92,((0,75),(20,70),(42,53),(49,14))),(118,((0,84),(16,70),(41,54),(48,14))),(134,((0,84),(15,69),(38,51),(44,16)))):
+        C.append(m.ring([(-x,y,f) for x,f in L[:0:-1]]+[(x,y,f) for x,f in L]))
+    for k,(a,b) in enumerate(zip(C,C[1:])):
+        for i in range(6):
+            if k==1 and i in(1,4): continue
+            m.quad(a[i],a[i+1],b[i+1],b[i],cor,i<3)
+    for s in(1,-1):
+        a=m.ring([(s*48,92,14),(s*48,100,14)]); b=m.ring([(s*42,92,-36),(s*42,100,-36)]); m.quad(a[0],a[1],b[1],b[0],cor)
+    return m
+def munhequeira(cor=8):
+    m=M(); L=[((231,457),(.5,.87),25,27,F(530)),((233,460),(.5,.87),27,29,F(529)),((246,484),(.48,.88),21.5,26,F(517)),((248,487),(.48,.88),19,24,F(516))]
+    rs=[m.ring(tubo_braco(1,*l,rot=.5)) for l in L]
+    for k,(a,b) in enumerate(zip(rs,rs[1:])): m.bridge(b,a,cor,fase=k)
+    return m.espelhar()
+def _no_braco(L,cor=8):
+    """uma peça em volta do braço, dos dois lados: (centro, eixo, meia largura, meia espessura, frente)"""
+    m=M(); rs=[m.ring(tubo_braco(1,*l,rot=.5)) for l in L]
+    for k,(a,b) in enumerate(zip(rs,rs[1:])): m.bridge(b,a,cor,fase=k)
+    return m.espelhar()
+def _braco(y,folga):
+    """o braço na altura y, um pouco mais grosso"""
+    T=[(346,163,(.5,.87),30,33,549),(372,181,(.55,.84),30,30,551),(386,191,(.55,.84),32,28,553),(410,205,(.5,.87),31,27,546),(440,221,(.5,.87),27,26,538),(474,241,(.5,.87),18.5,22,523),(490,250,(.45,.89),17,22,515)]
+    i=lambda k:float(np.interp(y,[t[0] for t in T],[t[k] for t in T]))
+    return ((i(1),y),(.5,.87),i(3)+folga,i(4)+folga,F(i(5)))
+def _enfaixa(ys,vol=3.2):
+    """voltas de atadura: uma por cima da outra, com degrau"""
+    L=[_braco(ys[0]-1,.5)]
+    for k,(a,b) in enumerate(zip(ys,ys[1:])): L+=[_braco(a,vol+.6),_braco(b,vol-.7)]
+    return _no_braco(L+[_braco(ys[-1]+1,.5)])
+def punho_da_luva(): return _no_braco([_braco(454,1),_braco(456,5.5),_braco(472,4.6),_braco(489,3.6),_braco(491,1)])
+def atadura_punho(): return _enfaixa((462,471,480,490))
+def atadura_antebraco(): return _enfaixa((408,421,434,447,460))
+def _na_perna(L,cor=8):
+    m=M(); pilha(m,1,L,cor,rot=.5); return m.espelhar()
+def _perna(y,g):
+    T=[(630,24,112,464,556),(664,24,109,465,554),(688,31,106,473,550),(708,35,103,476,549),(728,40,102,479,550),(745,42,104,487,558),(762,43,104,494,561)]
+    i=lambda k:float(np.interp(y,[t[0] for t in T],[t[k] for t in T])); return (y,i(1)-g,i(2)+g,F(i(3)-g),F(i(4)+g))
+def _volta_na_perna(ys,vol=3.4):
+    L=[_perna(ys[0]-1,.5)]
+    for a,b in zip(ys,ys[1:]): L+=[_perna(a,vol+.6),_perna(b,vol-.8)]
+    return _na_perna(L+[_perna(ys[-1]+1,.5)])
+def atadura_joelho(): return _volta_na_perna((692,706,720,734,746))
+def atadura_coxa(): return _volta_na_perna((640,653,666,679))
+def laco(cor=8):
+    """o laço, com o nó na origem e as pontas para baixo; quem põe no lugar é o jogo"""
+    m=M()
+    for s in(1,-1):
+        a=m.ring([(s*3,-4,2),(s*3,4,2),(s*3,4,-2),(s*3,-4,-2)]); b=m.ring([(s*17,-11,5),(s*17,8,5),(s*17,8,-4),(s*17,-11,-4)]); c=m.ring([(s*24,-7,3),(s*24,5,3),(s*24,5,-2),(s*24,-7,-2)])
+        m.bridge(a,b,cor); m.bridge(b,c,cor,fase=1); m.cap(c,cor)
+        p=m.ring([(s*1,3,1),(s*6,3,1),(s*13,26,-3),(s*6,28,-3)]); q=m.ring([(s*1,3,-1),(s*6,3,-1),(s*13,26,-5),(s*6,28,-5)]); m.bridge(p,q,cor); m.quad(*p,cor); m.quad(*q,cor)
+    n=m.ring([(5*math.cos(t),5*math.sin(t),5) for t in np.linspace(0,2*math.pi,6,endpoint=False)]); o=m.ring([(5*math.cos(t),5*math.sin(t),-3) for t in np.linspace(0,2*math.pi,6,endpoint=False)]); m.bridge(n,o,cor); m.cap(n,cor); m.cap(o,cor,inv=True)
+    return m
+def elastico(cor=8):
+    m=M(); rs=[]
+    for d,r_ in((-3,9),(-2,12),(2,12),(3,9)): rs.append(m.ring([(r_*math.cos(t),r_*math.sin(t),d) for t in np.linspace(0,2*math.pi,8,endpoint=False)]))
+    for a,b in zip(rs,rs[1:]): m.bridge(a,b,cor)
+    return m
+def canelas():
+    """a perna de quem joga de meia arriada"""
+    m=M(); pilha(m,1,[(764,42,106,F(500),F(560)),(796,37,115,F(503),F(572)),(818,38,116,F(505),F(571)),(845,45,113,F(509),F(566)),(882,58,110,F(514),F(562)),(908,66,105,F(519),F(558))],1,rot=.5); return m.espelhar()
+def meias_baixas():
+    m=M(); pilha(m,1,[(862,53,112,F(511),F(566)),(858,46,116,F(503),F(574)),(876,50,117,F(502),F(575)),(884,56,112,F(508),F(568)),(908,66,106,F(515),F(562)),(940,71,101,F(522),F(556))],3,rot=.5); return m.espelhar()
 def luvas():
     """luva: a própria mão, mais grossa, com punho"""
     m=pele_bracos(); return m
@@ -333,12 +454,14 @@ def deforma(m,larg=1.,barriga=0.,ombro=1.,cab=1.):
         if y<=200 and cab!=1: k=1-t; X*=1+(cab-1)*k; Fv*=1+(cab-1)*k
         out.append((X,y,Fv))
     m.v=out; return m
-def tudo(cab='careca',bar=0,fx=False,**k):
+def tudo(cab='careca',bar=0,fx=False,mais=(),baixa=False,**k):
     d=dict(cabeca=cabeca(),bracos=pele_bracos(),pernas=pernas(),camisa=camisa(),calcao=calcao(),meioes=meioes(),chuteiras=chuteiras())
     c=cabelo(cab)
     if c: d['cabelo']=c
     if bar: d['barba']=barba(bar)
     if fx: d['faixa']=faixa()
+    for n in mais: d[n]=globals()[n]()
+    if baixa: d['meioes']=meias_baixas(); d['canelas']=canelas()
     for m in d.values(): deforma(m,**k)
     return d
 

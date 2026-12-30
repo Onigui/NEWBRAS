@@ -79,8 +79,19 @@ describe("trio de arbitragem", () => {
     for (let k = 0; k < 5 && cartoes < 6; k++) {
       const g = novo(`cartao-${k}`);
       const trio = new Trio(g);
-      while (!g.arbitro.acabou && g.t < 700 && cartoes < 6) {
+      let proxima = 12;
+      while (!g.arbitro.acabou && g.t < 400 && cartoes < 6) {
         const de = g.eventos.length;
+        // Cartão é raro numa partida limpa: aqui a falta feia vem por encomenda.
+        if (g.t > proxima && g.arbitro.fase === "jogo") {
+          proxima = g.t + 12;
+          const dono = g.jogadores[g.ultimo]!;
+          const perto = g
+            .doTime(dono.time ? 0 : 1)
+            .filter((j) => !j.goleiro)
+            .sort((a, b) => dist(a.corpo, dono.corpo) - dist(b.corpo, dono.corpo))[0]!;
+          g.arbitro.falta(perto, dono, { carrinho: true, porTras: true });
+        }
         g.umPasso();
         trio.andar();
         const e = g.eventos.slice(de).find((o) => o.tipo === "amarelo" || o.tipo === "vermelho");

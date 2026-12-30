@@ -15,15 +15,9 @@ import {
 import type { CenaPronta, CorpoNaTela, Tomada } from "./cena3d";
 import { tomadaDaFesta } from "./festa3d";
 import { abracar, tomadaDaDisputa } from "./disputa3d";
+import { CameraDaFalta } from "./falta3d";
 import { CameraDoEscanteio } from "./escanteio3d";
-import {
-  andamento,
-  CONGELA,
-  Gravador,
-  tomadaDaCobranca,
-  tomadaDoReplay,
-  tracado,
-} from "./replay3d";
+import { andamento, CONGELA, Gravador, tomadaDoReplay, tracado } from "./replay3d";
 
 /** Quanto a bola leva para sumir e aparecer quando é reposta em outro lugar (s). */
 const TROCA = 0.16;
@@ -57,7 +51,7 @@ export class JogoNaTela {
     replay: { r: Repeticao; de: number; ate: number } | null;
   } | null = null;
   private acende = 0;
-  private ultimaTomada: { t: Tomada; ate: number } | null = null;
+  private ultimaTomada: Tomada | null = null;
   /** A pessoa pode desligar os replays. */
   comReplay = true;
 
@@ -264,6 +258,7 @@ export class JogoNaTela {
       corpos: this.corpos,
       trio: this.trioNaTela,
       cartao: this.trio.cartao,
+      maos: this.trio.maos,
       bola,
       aparece,
       velocidade: [g.bola.v.x, g.bola.v.y],
@@ -279,6 +274,7 @@ export class JogoNaTela {
     };
   }
   private readonly escanteio = new CameraDoEscanteio();
+  private readonly falta = new CameraDaFalta();
   private cortou = false;
   private olhando = -1;
   private visto = 0;
@@ -291,23 +287,23 @@ export class JogoNaTela {
     return this.jogo.eventos.findLast((e) => e.tipo === "falta")?.outro ?? -1;
   }
 
-  /** A câmera da cobrança; no pênalti e na falta direta ela ainda segura o chute por um instante. */
+  /** A câmera do lance: a disputa, a festa, o escanteio, a bandeira, a falta perto da área. */
   private tomada(): Tomada | null {
     const g = this.jogo;
     if (g.arbitro.disputa) {
       // Se a tela apaga logo depois, continua no que estava mostrando.
       const t = tomadaDaDisputa(g);
-      this.ultimaTomada = t && { t, ate: 0 };
+      this.ultimaTomada = t;
       return t;
     }
     const festa = this.comemorando ? tomadaDaFesta(g) : null;
     if (festa) {
-      this.ultimaTomada = { t: festa, ate: 0 };
+      this.ultimaTomada = festa;
       return festa;
     }
     const canto = this.escanteio.tomada(g);
     if (canto) {
-      this.ultimaTomada = { t: canto, ate: 0 };
+      this.ultimaTomada = canto;
       return canto;
     }
     // O assistente de perto fica embaixo da câmera: ela recua para mostrar a bandeira.
@@ -327,16 +323,12 @@ export class JogoNaTela {
         fluida: true,
         desliza: true,
       };
-      this.ultimaTomada = { t, ate: 0 };
+      this.ultimaTomada = t;
       return t;
     }
-    const t = tomadaDaCobranca(g);
-    if (t) {
-      this.ultimaTomada = { t, ate: g.t + (t.segura ?? 0) };
-      return t;
-    }
-    if (this.ultimaTomada && g.t < this.ultimaTomada.ate) return this.ultimaTomada.t;
-    return (this.ultimaTomada = null);
+    const t = this.falta.tomada(g);
+    this.ultimaTomada = t;
+    return t;
   }
 
   /** Um quadro com o jogo parado: apagando a tela ou passando o replay. */
@@ -348,7 +340,7 @@ export class JogoNaTela {
     let tomada: Tomada | null;
     if (p.fase === "apaga") {
       bola = this.gravador.mostrar(Infinity, this.corpos);
-      tomada = this.ultimaTomada?.t ?? null;
+      tomada = this.ultimaTomada;
       preto = Math.min(1, p.em / APAGA);
       if (p.em >= APAGA) {
         this.congelado = 0;

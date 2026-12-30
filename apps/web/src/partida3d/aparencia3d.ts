@@ -1,10 +1,10 @@
 /**
- * Como cada jogador é na partida em 3D. Enquanto o editor de aparência não chega, sai do próprio
- * jogador (sempre igual para o mesmo id): pele, cabelo, barba, corpo, altura e chuteira.
+ * Como cada jogador é na partida em 3D: o que a ficha dele manda e, no que ela não diz, uma sugestão que
+ * sai do próprio jogador (sempre igual para o mesmo id).
  */
-import { alturaDoJogador } from "@newbras/data";
+import { alturaDoJogador, TATUAGENS, type Aparencia as DaFicha, type Corte } from "@newbras/data";
 import type { JogadorPartida } from "@newbras/engine";
-import type { Aparencia, Corte, Uniforme } from "./jogador3d";
+import type { Aparencia, Uniforme } from "./jogador3d";
 
 /** Um número de 0 a 1 que depende só do id e do assunto. */
 function sorte(id: string, assunto: number): number {
@@ -25,7 +25,8 @@ function escolhe<T>(lista: readonly (readonly [T, number])[], r: number): T {
   return lista[0]![0];
 }
 
-const PELES = [
+/** Os tons de pele do jogo, do mais claro ao mais escuro. */
+export const PELES = [
   "#ebc3a4",
   "#dfb08c",
   "#cf9a72",
@@ -35,17 +36,26 @@ const PELES = [
   "#64412f",
   "#4e342a",
 ];
-const CORTES: readonly (readonly [Corte, number])[] = [
-  ["curto", 26],
-  ["maquina", 24],
-  ["topete", 15],
-  ["cacheado", 11],
-  ["careca", 7],
-  ["black", 5],
-  ["moicano", 4],
-  ["comprido", 4],
-  ["coque", 4],
+/** Os cortes que o jogo sugere, e o peso de cada um. */
+const SUGERIDOS: readonly (readonly [Corte, number])[] = [
+  ["curto", 20],
+  ["maquina", 18],
+  ["degrade", 17],
+  ["topete", 10],
+  ["cacheado", 8],
+  ["careca", 6],
+  ["para-tras", 5],
+  ["black", 4],
+  ["trancas", 4],
+  ["ondulado", 4],
+  ["comprido", 3],
+  ["coque", 3],
+  ["dreads", 3],
+  ["moicano", 2],
+  ["rabo", 1],
 ];
+/** Trança e dread aparecem em quem tem o cabelo crespo; o resto serve a todos. */
+const CRESPOS = new Set<Corte>(["trancas", "dreads", "black"]);
 const CHUTEIRAS: readonly (readonly [string, number])[] = [
   ["#2b2b30", 34],
   ["#f2f2f2", 22],
@@ -61,10 +71,27 @@ export function alturaDe(j: JogadorPartida | undefined, id: string): number {
   return j ? alturaDoJogador(j).cm / 100 : 1.7 + sorte(id, 1) * 0.18;
 }
 
-export function aparenciaDe(j: JogadorPartida | undefined, id: string): Aparencia {
+/** Poucos têm tatuagem, e quase sempre num braço só. */
+function tatuagemSugerida(r: number): Partial<Aparencia> {
+  const desenhos = TATUAGENS.filter((d) => d !== "sem");
+  const qual = desenhos[Math.floor(r * 97) % desenhos.length]!;
+  if (r < 0.35) return { tatuagemAntebracoE: qual };
+  if (r < 0.7) return { tatuagemAntebracoD: qual };
+  if (r < 0.88) return { tatuagemBracoD: qual, tatuagemAntebracoD: "fechada" };
+  return { tatuagemAntebracoE: qual, tatuagemAntebracoD: qual };
+}
+
+/** O que o jogo sugere para ele, sem olhar a ficha de aparência. */
+export function aparenciaSugerida(
+  j: Pick<JogadorPartida, "atributos"> | undefined,
+  id: string,
+): Aparencia {
   const tom = Math.floor(sorte(id, 2) * PELES.length);
   const clara = tom < 3;
-  const corte = escolhe(CORTES, sorte(id, 3));
+  const corte = escolhe(
+    clara ? SUGERIDOS.filter(([c]) => !CRESPOS.has(c)) : SUGERIDOS,
+    sorte(id, 3),
+  );
   const cabelo = clara
     ? escolhe(
         [
@@ -93,15 +120,36 @@ export function aparenciaDe(j: JogadorPartida | undefined, id: string): Aparenci
     corte,
     chuteira: escolhe(CHUTEIRAS, sorte(id, 7)),
     peso: Math.min(1.16, Math.max(0.89, largura)),
-    ombros: 1 + Math.max(0, forte) * 0.12,
+    ombros: Math.round(100 + Math.max(0, forte) * 12),
     ...(pelos < 0.17
       ? { barba: "cheia" as const }
       : pelos < 0.4
         ? { barba: "curta" as const }
         : {}),
-    ...(corte === "comprido" && sorte(id, 8) < 0.6 ? { faixa: true } : {}),
+    ...((corte === "comprido" || corte === "ondulado") && sorte(id, 8) < 0.5
+      ? { faixa: "#f1efe8" }
+      : {}),
+    ...(sorte(id, 9) < 0.2 ? tatuagemSugerida(sorte(id, 10)) : {}),
+    ...(sorte(id, 11) < 0.08
+      ? { munhequeira: sorte(id, 13) < 0.5 ? ("esquerdo" as const) : ("direito" as const) }
+      : {}),
+    ...(sorte(id, 12) < 0.07 ? { manga: "termica" as const } : {}),
   };
 }
+
+/** A ficha por cima da sugestão. */
+export function vestir(sugerida: Aparencia, ficha: DaFicha | undefined): Aparencia {
+  if (!ficha) return sugerida;
+  const { porte, comemoracao, ...resto } = ficha;
+  void comemoracao;
+  const r: Aparencia = { ...sugerida };
+  for (const [k, v] of Object.entries(resto)) if (v !== undefined) Object.assign(r, { [k]: v });
+  if (porte !== undefined) r.peso = porte / 100;
+  return r;
+}
+
+export const aparenciaDe = (j: JogadorPartida | undefined, id: string): Aparencia =>
+  vestir(aparenciaSugerida(j, id), j?.aparencia);
 
 const CORES_DO_TRIO = ["#17191d", "#f2d21b", "#d6336c", "#35b7c9"];
 const canais = (cor: string) => [1, 3, 5].map((k) => parseInt(cor.slice(k, k + 2), 16));
