@@ -129,7 +129,7 @@ export default function Campo3D(props: PropsDoCampo3D) {
       const nova = ev?.tipo === "falta" && ev.x !== undefined && ev.y !== undefined;
       if (nova) falta.current = { x: ev.x!, y: ev.y!, ate: agora + 1700, n };
       else falta.current.n = n;
-      if (nova) el.textContent = ev.vantagem ? t("Vantagem") : t("Falta");
+      if (nova) el.textContent = ev.vantagem ? t("Vantagem") : ev.mao ? t("Mão") : t("Falta");
     }
     const f = falta.current;
     const onde = agora < f.ate ? c.naTela(f.x, f.y, 2.5) : null;

@@ -81,6 +81,22 @@ export function placaDoLance(
     case "impedimento":
       return { tipo: "aviso", lado, titulo: t("Impedimento"), texto: jogador, dura: 3 };
     case "falta":
+      if (e.mao)
+        return {
+          tipo: "aviso",
+          lado,
+          titulo:
+            e.mao === "gol-anulado"
+              ? t("Gol anulado")
+              : e.vantagem
+                ? t("Mão, com vantagem")
+                : t("Mão na bola"),
+          texto:
+            e.mao === "gol-anulado"
+              ? t("A bola bateu no braço de {nome}", { nome: jogador })
+              : jogador,
+          dura: e.mao === "gol-anulado" ? 4.5 : 3,
+        };
       return {
         tipo: "aviso",
         lado,

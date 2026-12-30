@@ -201,3 +201,19 @@ Times com tudo no máximo; bolas altas com o rival a mais de 2,5 m:
 Antes: 12 jogos; depois: 24. Os lançamentos do goleiro são de 24 jogos de cada versão, com times de nota 80.
 
 Em disputas montadas (160 de cada), iguais dividem (47%) e quem salta muito mais ganha 94%. Parado e sozinho, a bola foge mais de 1,8 m em 8% das matadas de quem tem nota 50 e em nenhuma das de nota 80.
+
+## Oitava parte: bola na mão (30/12/2026)
+
+Pedido do dono, segundo estudo da lista. Aqui a referência não é um jogo, é a Regra 12 da IFAB, edição 2026/27 (theifab.com e thefa.com): o braço começa na linha de baixo da axila; nem todo toque é infração; é falta quando a mão vai na bola ou quando o braço deixa o corpo maior sem que o movimento justifique; e não vale o gol marcado com o braço, ou logo depois de a bola tocar no braço de quem o faz, mesmo sem querer.
+
+**No nosso, antes:** a bola passava pelo braço de alguém 5,5 vezes por jogo e nada acontecia, na maioria logo depois da matada no peito.
+
+**Agora:**
+
+| Por jogo, times iguais (20 jogos de cada nota) | Nota 50 | Nota 75 | Nota 95 |
+| ---------------------------------------------- | ------- | ------- | ------- |
+| Bate no braço e o jogo segue                   | 2,45    | 1,10    | 1,15    |
+| Falta de mão                                   | 0,30    | 0,15    | 0       |
+| Gol anulado por mão                            | 0,05    | 0       | 0       |
+
+O que segue, nos 28 toques olhados um a um com times de nota 90, é quase sempre braço colado ou a cabeçada do rival no mesmo instante.

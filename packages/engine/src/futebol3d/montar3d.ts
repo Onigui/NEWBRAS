@@ -143,6 +143,7 @@ export function criarJogador(j: JogadorPartida, o: NovoJogador, rng: Rng | null)
     sobe: false,
     escora: false,
     escoraEm: -9,
+    bracoEm: -9,
     marca: -1,
     destino: { x: 0, y: 0 },
     infiltra: 0,

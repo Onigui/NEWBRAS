@@ -4791,6 +4791,15 @@ O dono viu a versão com a corrida calculada e apontou: braço e perna fora de s
 - **O relógio do placar começa em 0** e conta minutos completos. O gol aos 30 segundos continua sendo "no 1º minuto", como no futebol.
 - **Replay de falta e de chute de longe:** a câmera fica atrás de quem bate e vai com a bola, com o gol na imagem.
 
+### Bola na mão (pedido do dono, 30/12/2026)
+
+- **O contato é de verdade:** a bola contra o osso do braço, onde ele está naquele instante (`mao3d.ts`).
+- **O jogador evita:** quem tem frieza, domínio e reação tira o braço a tempo. Perto do próprio gol, com a bola na frente, o zagueiro cuidadoso põe os braços para trás; quem mata no peito os recolhe enquanto a bola desce.
+- **O juiz decide pela Regra 12, sem sorteio:** contam contra o braço aberto, a mão acima do ombro e o chute ou cruzamento; contam a favor o braço colado, a corrida e o salto, e a bola que veio de muito perto. O mesmo lance dá sempre a mesma decisão, e ele não deixa passar por não ter visto.
+- **Punição:** tiro livre direto, ou pênalti na própria área. Tirar com o braço um chute que ia no gol é amarelo na área e vermelho fora dela; cortar um ataque bom fora da área é amarelo. Há vantagem, como nas outras faltas.
+- **Gol logo depois da mão** de quem o fez não vale, mesmo sem querer. A tela avisa por quê.
+- Fora daqui: a mão intencional de propósito (o jogador que mete a mão para salvar o gol) e o goleiro que pega fora da área, que ainda não sai com a bola nas mãos.
+
 ### Plantel, formação e menus com o 3D (pedido do dono, 26/12/2026, para conversar depois)
 
 - **O jogo inteiro reflete a partida em 3D:** plantel, formação e menus mudam de visual, agora que os jogadores existem em 3D.

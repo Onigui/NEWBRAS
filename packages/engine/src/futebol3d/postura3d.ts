@@ -96,6 +96,14 @@ export function aVontade(p: Pose, t: number, jeito: Jeito, k: number) {
   por(p, 1, vezes(emY(-cai * 1.3), emX(0.02 - 0.015 * respira)), k);
 }
 
+/** O braço junto do corpo, para a bola não bater nele: parado, para trás; andando, só colado. */
+export function recolherBracos(p: Pose, parado: boolean, k: number) {
+  const b = parado
+    ? BRACOS["para-tras"]
+    : { umero: v(0.08, -0.12, -1), antebraco: v(-0.12, 0.45, -0.75) };
+  for (const braco of ["direito", "esquerdo"] as const) porBraco(p, braco, b, k * 0.9);
+}
+
 /** A cabeça baixa de quem perdeu. */
 export function cabisbaixo(p: Pose, k: number) {
   if (k <= 0) return;

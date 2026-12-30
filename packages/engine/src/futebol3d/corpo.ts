@@ -18,7 +18,7 @@ import { pontoDaJunta, PE_DIREITO, PE_ESQUERDO } from "./esqueleto";
 import type { Bola } from "./bola";
 import { PASSO } from "./bola";
 import { cadencia, cicloDoPe, crescer, passada } from "./passada3d";
-import { aVontade, type Jeito } from "./postura3d";
+import { aVontade, recolherBracos, type Jeito } from "./postura3d";
 import { emPe, quantoAnda } from "./passo3d";
 import { doRumo, gira, limita, mistura, rumoDe, volta, type V2, type V3 } from "./vetor";
 
@@ -180,6 +180,10 @@ export class Corpo {
   /** Perto do lance (0 a 1): fica de joelhos dobrados, pronto para sair. */
   alerta = 1;
 
+  /** Quer o braço junto do corpo (0 a 1): na frente do chute e na matada. Chega lá aos poucos. */
+  guarda = 0;
+  /** O quanto o braço já está recolhido agora. */
+  private recolhido = 0;
   /** Está longe do lance: o jogo avisa. */
   longe = false;
   private pulou = false;
@@ -740,6 +744,8 @@ export class Corpo {
       estilo: this.estilo,
       busca,
     });
+    this.recolhido += limita(this.guarda - this.recolhido, -0.05, 0.09);
+    if (this.recolhido > 0.01) recolherBracos(this.pose, this.velocidade < 2.4, this.recolhido);
     crescer(this.pose, this.aberto);
   }
 

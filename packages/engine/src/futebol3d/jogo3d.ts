@@ -16,6 +16,7 @@ import type { Instrucoes } from "../partida/tatica";
 import type { Personalidade } from "../tempo-real/personalidade";
 import type { Vaga } from "../partida/formacoes";
 import type { Desempate, Humor, JogadorPartida, TimePartida } from "../partida/tipos";
+import { cuidadoComOBraco, ehInfracao, tiraOBraco, tocaNoBraco } from "./mao3d";
 import { alcanceNoLance, perdeNoAlto, saltando, verDisputa, type Disputa } from "./alto3d";
 import { Arbitro } from "./arbitro3d";
 import { cansar, comEsp, disfarceDe, nivel, reacaoDe, type NotasDoCorpo } from "./atributos3d";
@@ -112,6 +113,8 @@ export interface Jogador3 {
   /** Segurou o marcador com o corpo para dominar a bola alta, e em qual toque isso foi decidido. */
   escora: boolean;
   escoraEm: number;
+  /** Quando a bola bateu no braço dele pela última vez. */
+  bracoEm: number;
   decideEm: number;
   /** Quando ele escolheu o que está fazendo com a bola. */
   ideiaEm: number;
@@ -180,6 +183,8 @@ export type TipoDeEventoDoJogo =
   | "efeito"
   | "falta"
   | "vantagem"
+  | "braco"
+  | "mao-na-bola"
   | "trave"
   | "agarrou"
   | "gol"
@@ -522,6 +527,7 @@ export class Jogo3D {
     const dt = 10 * PASSO;
     cansar(j, dt, time.plano.esforco * j.comp.desgaste, time.grito?.fator ?? 1);
     if (!j.ativo) return;
+    j.corpo.guarda = this.guardaDe(j);
     this.sumula.passou(j, dt);
     // O músculo cede mais em quem está cansado e em quem tem risco (idade, físico, recaída).
     const risco = MUSCULO * (j.dados.risco ?? 1) * (1.15 - j.gas) ** 2;
@@ -590,11 +596,12 @@ export class Jogo3D {
       b.esquecer();
       return;
     }
+    const antes = { ...b.p };
     const bateu = b.andar();
     if (bateu === "trave" && this.arbitro.fase === "jogo") this.evento("trave", this.ultimo);
     if (this.arbitro.fase === "jogo") {
       this.ajeitarNoPe();
-      this.baterNosCorpos();
+      if (!this.baterNosBracos(antes)) this.baterNosCorpos();
       this.arbitro.verLinhas();
     }
   }
@@ -662,6 +669,75 @@ export class Jogo3D {
     b.v.x = f.x * sai - f.y * abre;
     b.v.y = f.y * sai + f.x * abre;
     b.esquecer();
+  }
+
+  /** Quem deve ter o braço junto do corpo agora (0 a 1), conforme o cuidado de cada um. */
+  private guardaDe(j: Jogador3): number {
+    if (this.arbitro.fase !== "jogo" || this.naMao >= 0 || j.goleiro || !j.corpo.livre) return 0;
+    const b = this.bola.p;
+    const c = j.corpo;
+    const d = dist(c, b);
+    // Acabou de matar no peito: a bola ainda desce na frente dele.
+    const desce = this.ultimo === j.i && b.z > 0.45 && d < 1.2;
+    // Na frente do chute ou do cruzamento, perto do próprio gol.
+    const naFrente =
+      this.posse !== j.time && d < 11 && c.velocidade < 4 && this.naAreaDe(j.time, c, 3);
+    return desce || naFrente ? limita((cuidadoComOBraco(j) - 0.38) / 0.3, 0, 1) : 0;
+  }
+
+  /** Em qual toque cada um já decidiu se tirava o braço (e se tirou). */
+  private readonly tirou = new Map<number, { em: number; livre: boolean }>();
+
+  /**
+   * A bola que bate no braço. Quem tem cuidado o tira a tempo; se bate, o juiz olha: falta (ou pênalti), ou
+   * segue o jogo com a bola desviada.
+   */
+  private baterNosBracos(antes: V3): boolean {
+    const b = this.bola;
+    if (b.p.z < 0.4 || b.p.z > 2.6) return false;
+    for (const j of this.jogadores) {
+      if (j.fora || !j.ativo || j.corpo.deitado || dist(j.corpo, b.p) > 1.05) continue;
+      if (j.goleiro && this.naAreaDe(j.time, b.p)) continue;
+      // Quem acabou de cobrar o lateral ainda está com as mãos perto dela.
+      // E a bola que ainda está no peito, na hora da matada, roça o braço do próprio gesto: não é mão.
+      if (this.ultimo === j.i && (this.ultimoToque === "mao" || this.t - this.ultimoEm < 0.14))
+        continue;
+      if (this.t < j.bracoEm + 0.6) continue;
+      const m = tocaNoBraco(j.corpo, antes, b.p);
+      if (!m) continue;
+      let vez = this.tirou.get(j.i);
+      if (vez?.em !== this.ultimoEm) {
+        vez = { em: this.ultimoEm, livre: tiraOBraco(this, j) };
+        this.tirou.set(j.i, vez);
+      }
+      if (vez.livre) {
+        j.corpo.guarda = 1;
+        continue;
+      }
+      j.bracoEm = this.t;
+      if (ehInfracao(this, j, m)) {
+        if (this.arbitro.mao(j)) return true;
+        continue;
+      }
+      this.evento("braco", j.i);
+      this.arbitro.encostou = { quem: j.i, em: this.t };
+      // Segue o jogo: ela perde força e desvia.
+      const n = Math.hypot(b.p.x - m.ponto.x, b.p.y - m.ponto.y, b.p.z - m.ponto.z) || 1;
+      const u = {
+        x: (b.p.x - m.ponto.x) / n,
+        y: (b.p.y - m.ponto.y) / n,
+        z: (b.p.z - m.ponto.z) / n,
+      };
+      const vn = Math.min(0, b.v.x * u.x + b.v.y * u.y + b.v.z * u.z);
+      b.tocar({
+        x: (b.v.x - 1.3 * vn * u.x) * 0.7,
+        y: (b.v.y - 1.3 * vn * u.y) * 0.7,
+        z: (b.v.z - 1.3 * vn * u.z) * 0.7,
+      });
+      if (this.ultimo !== j.i) this.tocou(j, "bloqueio");
+      return true;
+    }
+    return false;
   }
 
   /** A bola que acerta alguém no caminho: canela, coxa, peito. */
