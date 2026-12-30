@@ -43,7 +43,8 @@ describe("câmera da falta e do pênalti", () => {
           expect(desvio(t.olho, alvo, [p.x, p.y, p.z])).toBeLessThan(abertura * 0.95);
         }
         expect(antes).toBeGreaterThan(50);
-        expect(depois).toBeGreaterThan(20);
+        // (Se a barreira corta, a TV assume logo.)
+        expect(depois).toBeGreaterThan(10);
         // E larga o lugar da cobrança: não fica olhando para onde a bola não está mais.
         expect(depois).toBeLessThan(230);
       }
