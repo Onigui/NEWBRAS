@@ -200,7 +200,7 @@ Times com tudo no máximo; bolas altas com o rival a mais de 2,5 m:
 
 Antes: 12 jogos; depois: 24. Os lançamentos do goleiro são de 24 jogos de cada versão, com times de nota 80.
 
-Em disputas montadas (160 de cada), iguais dividem (47%) e quem salta muito mais ganha 94%. Parado e sozinho, a bola foge mais de 1,8 m em 8% das matadas de quem tem nota 50 e em nenhuma das de nota 80.
+Em disputas montadas (160 de cada), iguais dividem (47%) e quem salta muito mais ganha 94%. Sozinho, a bola foge mais de 1,9 m em 40% das matadas de quem tem nota 45, 18% com 60, 3% com 75 e nenhuma com 92 (parado); trotando, em 60%, 38%, 20% e 3%.
 
 ## Oitava parte: bola na mão (30/12/2026)
 

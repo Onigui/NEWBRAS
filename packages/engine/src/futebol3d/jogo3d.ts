@@ -1774,7 +1774,7 @@ export class Jogo3D {
     const esta = dist(b.p, c) > 0.15 ? rumoDe(b.p.x - c.x, b.p.y - c.y) : c.frente;
     const sai = esta + limita(volta(rumo - esta), -1.25, 1.25);
     const f = doRumo(sai + r.normal(0, 0.06 + 0.9 * erro));
-    const adiante = 0.38 + 0.02 * c.velocidade + 2.6 * erro * r.float(0.2, 1);
+    const adiante = 0.38 + 0.02 * c.velocidade + 4.2 * erro * r.float(0.25, 1);
     b.tocar({
       x: (la.x + f.x * adiante - b.p.x) / cai,
       y: (la.y + f.y * adiante - b.p.y) / cai,
