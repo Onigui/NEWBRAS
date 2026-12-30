@@ -1345,6 +1345,7 @@ export function jogadorParaPartida(j: Jogador, e: EstadoJogador, data?: string):
     ...(j.posicoesCampo ? { posicoesCampo: j.posicoesCampo } : {}),
     ...(j.numero !== undefined ? { numero: j.numero } : {}),
     ...(j.altura !== undefined ? { altura: j.altura } : {}),
+    ...(j.aparencia ? { aparencia: j.aparencia } : {}),
     ...(data || j.detalhes?.frieza !== undefined ? { frieza: friezaDoJogador(j, data) } : {}),
     detalhes: detalhesDoJogador(j, data),
     especialidades: especialidadesDoJogador(j, data, e.especialidades),

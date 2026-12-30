@@ -1,6 +1,5 @@
 /** A partida em 3D dentro da tela ao vivo. Carregada só quando é usada (o three.js pesa). */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { Clube } from "@newbras/data";
 import type { Evento, GestoTR, JogadorPartida } from "@newbras/engine";
 import { t } from "@newbras/textos";
 import type { CorTime } from "../partida/MiniCampo";
@@ -8,6 +7,7 @@ import type { Instantaneo } from "../partida/usePartidaAoVivo";
 import { alturaDe, aparenciaDe } from "./aparencia3d";
 import { Cena3D, type QuemJoga } from "./cena3d";
 import type { Uniforme } from "./jogador3d";
+import { uniformeDeLinha, uniformeDoGoleiro } from "./uniforme3d";
 
 export interface PropsDoCampo3D {
   anterior: Instantaneo;
@@ -43,48 +43,13 @@ const corLivre = (usadas: readonly string[]) =>
     (a, b) =>
       Math.min(...usadas.map((u) => longe(b, u))) - Math.min(...usadas.map((u) => longe(a, u))),
   )[0]!;
-const escura = (h: string) =>
-  `#${rgb(h)
-    .map((v) =>
-      Math.round(v * 0.62)
-        .toString(16)
-        .padStart(2, "0"),
-    )
-    .join("")}`;
-
-type Padrao = NonNullable<Clube["camisas"]>[number]["padrao"];
-const ESTILO: Record<Padrao, Uniforme["estilo"]> = {
-  lisa: "lisa",
-  "listras-verticais": "listras",
-  "listras-horizontais": "argolas",
-  "faixa-diagonal": "diagonal",
-  metades: "metades",
-  "gola-contraste": "lisa",
-};
-
 function uniformes(cores: PropsDoCampo3D["cores"]): Record<"casa" | "fora", [Uniforme, Uniforme]> {
   const usadas = [cores.casa.fundo, cores.fora.fundo];
   const g1 = corLivre(usadas);
   const g2 = corLivre([...usadas, g1]);
-  const linha = (c: CorTime): Uniforme => ({
-    camisa: c.fundo,
-    detalhe: c.calcao ?? c.texto,
-    calcao: c.calcao ?? c.fundo,
-    meias: c.fundo,
-    numero: c.padrao && c.padrao !== "lisa" && c.calcao ? c.calcao : c.texto,
-    estilo: ESTILO[c.padrao ?? "lisa"],
-  });
-  const goleiro = (g: string): Uniforme => ({
-    camisa: g,
-    detalhe: escura(g),
-    calcao: escura(g),
-    meias: g,
-    numero: "#f4f0e8",
-    estilo: "lisa",
-  });
   return {
-    casa: [linha(cores.casa), goleiro(g1)],
-    fora: [linha(cores.fora), goleiro(g2)],
+    casa: [uniformeDeLinha(cores.casa), uniformeDoGoleiro(g1)],
+    fora: [uniformeDeLinha(cores.fora), uniformeDoGoleiro(g2)],
   };
 }
 

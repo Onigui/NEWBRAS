@@ -10,7 +10,7 @@ import type { V3 } from "./vetor";
 export type Jeito = "solto" | "cintura" | "para-tras" | "maos-na-cabeca";
 
 /** A direção de cada parte do braço no quadro do peito: para fora, para a frente e para cima. */
-interface Braco {
+export interface Braco {
   umero: V3;
   antebraco: V3;
 }

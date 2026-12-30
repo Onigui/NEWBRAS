@@ -79,6 +79,7 @@ Aceitam vírgula ou ponto e vírgula (o padrão do Excel em português) e nomes 
 Colunas extras de jogador:
 
 - `altura` (cm), `pe` (D, E ou A; aceita "destro", "canhoto", "ambidestro", "right", "left") e `perna_ruim` (1 a 5).
+- `aparencia`: como ele é na partida em 3D, numa célula só, com pares separados por espaço: `pele=#cf9a72 corte=dreads cabelo=#1c1614 barba=curta tatuagemAntebracoD=tribal comemoracao=coracao`. O que não vem é sugerido pelo jogo. As opções estão em `packages/data/src/aparencia.ts`.
 - Um sub-atributo por coluna, com `sub_` e o nome em snake_case. Linha: `sub_aceleracao, sub_pique, sub_folego, sub_recuperacao, sub_forca, sub_impulsao, sub_agressividade, sub_finalizacao, sub_posicionamento, sub_voleio, sub_chute_longe, sub_forca_do_chute, sub_precisao_de_cabeca, sub_tempo_de_bola, sub_drible, sub_controle, sub_agilidade, sub_equilibrio, sub_passe_curto, sub_passe_longo, sub_cruzamento, sub_efeito, sub_visao, sub_reacao, sub_desarme, sub_carrinho, sub_marcacao, sub_interceptacao`. Goleiro: `sub_reflexo, sub_elasticidade, sub_colocacao, sub_encaixe, sub_saida, sub_penalti, sub_reposicao`. Para todos: `sub_frieza`; só linha: `sub_cobranca_de_falta, sub_batida_de_penalti`.
 - Sub-atributos informados ficam cravados no jogador, e o atributo do grupo vira a média deles (velocidade = média de aceleração e pique). Os sub-atributos que não vierem saem do atributo, fechando a média.
 

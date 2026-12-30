@@ -4755,6 +4755,19 @@ O dono listou o que ainda travava a partida: cenas duras, bola enfiada que mata 
 
 **O que ficou de fora, para a grande releitura:** o time muito mais fraco (65 contra 88) quase não finaliza; a troca de ideia de quem está com a bola ainda é alta (umas 2 por segundo); e a afinação automática dos pesos.
 
+### Editor de aparência (pedido do dono, 29/12/2026)
+
+Fica no editor de equipes, dentro da ficha do jogador ("Editar aparência em 3D"). O jogador aparece em 3D, gira com o mouse e muda na hora, parado, correndo ou comemorando.
+
+- **O que dá para mudar:** 15 cortes de cabelo, cor livre, elástico e laço; barba com cor própria; pele, porte, ombros e barriga; manga curta, dobrada, comprida ou térmica, calça térmica, meia arriada, chuteira e sola; luvas curtas ou de punho longo; faixa fina ou larga, óculos, máscara, munhequeira; atadura no punho, no antebraço, na coxa e no joelho, de um lado ou dos dois; tatuagem em cada braço e antebraço, com sete desenhos e cor da tinta; e a comemoração de gol, entre dez.
+- **Não muda a partida.** É só aparência: força, velocidade, altura e contato continuam vindo da ficha. O rosto segue apenas sugerido.
+- **O que ninguém mexe é sugestão do jogo**, sempre a mesma para o mesmo jogador. Só o que a pessoa escolhe vai para a ficha, para os pacotes da comunidade e para a planilha (uma coluna, `aparencia`).
+- **Peças que se atravessam não ficam juntas:** óculos e máscara; luva de punho longo com munhequeira ou atadura no punho; elástico só em cabelo preso.
+- **Tatuagem é forma grande,** desenhada no pano que veste o braço (`tatuagem3d.ts`). Rosto, letra e traço fino não combinam com o corpo de facetas.
+- **Peso:** o corpo tem uns 2.300 triângulos; um corte tem de 160 a 580, e um acessório, de 24 a 224. As peças entram na mesma malha. Só a tatuagem acrescenta uma, e só em quem tem.
+- **Onde aparece:** em toda partida em 3D. A comemoração escolhida vale no motor com corpo, que entra no jogo na etapa 6.
+- **Depois:** luvas de goleiro com formatos, uniforme com mais detalhes e as comemorações vendidas à parte.
+
 ### Plantel, formação e menus com o 3D (pedido do dono, 26/12/2026, para conversar depois)
 
 - **O jogo inteiro reflete a partida em 3D:** plantel, formação e menus mudam de visual, agora que os jogadores existem em 3D.

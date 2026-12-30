@@ -3,6 +3,7 @@
  * estatísticas, notas e, se pedido, os quadros para o mini-campo).
  */
 import type {
+  Aparencia,
   Detalhes,
   Especialidade,
   Especialidades,
@@ -65,6 +66,8 @@ export interface JogadorPartida {
   frieza?: number;
   /** Altura em cm; sem ela, a estimada pelo perfil (a mesma que a ficha do jogador mostra). */
   altura?: number;
+  /** Como ele é na partida em 3D; só para mostrar, nada disso muda o jogo. */
+  aparencia?: Aparencia;
   /**
    * Sub-atributos (aceleração, pique, visão, impulsão...). Sem eles, o motor tira dos atributos
    * (a média de cada grupo bate com o atributo). Cada lance usa os sub-atributos que pesam nele.

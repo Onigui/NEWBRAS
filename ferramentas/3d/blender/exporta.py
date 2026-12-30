@@ -20,10 +20,10 @@ def pesos(nome,m):
     V=np.array(m.v); x,y,f=V.T; W=np.zeros((len(V),13)); esq=x>0; ax=np.abs(x)
     def tronco(resto=1.):
         t=_s(-492,-395,-y); W[:,1]+=t*resto; W[:,0]+=(1-t)*resto
-    if nome in('cabeca',) or nome.startswith(('cabelo','barba','faixa')):
-        w=_s(-214,-178,-y); W[:,2]=w; W[:,1]=1-w; return W
+    if nome in('cabeca',) or nome.startswith(('cabelo','barba','faixa','oculos','mascara','laco','elastico')):
+        w=np.ones(len(V)) if nome in('laco','elastico') else _s(-214,-178,-y); W[:,2]=w; W[:,1]=1-w; return W
     o=np.array(OM,float); e=np.array(CO,float); a=(e-o); L=np.linalg.norm(a); a/=L; t=(np.c_[ax,y,f]-o)@a
-    if nome in('bracos','maos'):
+    if nome in('bracos','maos','munhequeira','punho_da_luva','atadura_punho','atadura_antebraco'):
         w=_s(L-22,L+22,t)
         for l,k in((esq,3),(~esq,5)): W[l,k]=(1-w)[l]; W[l,k+1]=w[l]
         return W
@@ -33,11 +33,11 @@ def pesos(nome,m):
         w=_s(-30,40,t)*np.where(ma,1,.6*(1-_s(255,300,y)))*(ax>70)*(y<385); W[esq,3]=w[esq]; W[~esq,5]=w[~esq]; tronco(1-w); return W
     if nome=='calcao':
         w=_s(515,628,y)*np.clip(ax/26,0,1); W[esq,7]=w[esq]; W[~esq,10]=w[~esq]; b=_s(-540,-430,-y); W[:,0]=1-w; return W
-    if nome=='pernas':
+    if nome in('pernas','atadura_joelho','atadura_coxa'):
         w=_s(694,740,y)
         for l,k in((esq,7),(~esq,10)): W[l,k]=(1-w)[l]; W[l,k+1]=w[l]
         return W
-    if nome=='meioes':
+    if nome in('meioes','canelas','meias_baixas'):
         W[esq,8]=1; W[~esq,11]=1; return W
     if nome=='chuteiras':
         w=1-.6*_s(-928,-908,-y)
@@ -48,7 +48,7 @@ br=corpo.pele_bracos(); mao=[all(br.v[i][1]>=488 for i in q) for q in br.f]
 def parte(m,ok):
     n=corpo.M(); n.v=m.v; n.f=[q for q,o in zip(m.f,ok) if o]; n.c=[c for c,o in zip(m.c,ok) if o]; return n
 pec={'cabeca':corpo.cabeca(),'bracos':parte(br,[not o for o in mao]),'maos':parte(br,mao),'pernas':corpo.pernas(),'camisa':corpo.camisa(),'calcao':corpo.calcao(),'meioes':corpo.meioes(),'chuteiras':corpo.chuteiras(),
-     **{'cabelo_'+t:corpo.cabelo(t) for t in('curto','maquina','topete','cacheado','black','moicano','coque','comprido')},'barba_curta':corpo.barba(4),'barba_cheia':corpo.barba(9),'faixa':corpo.faixa()}
+     **{'cabelo_'+t:corpo.cabelo(t) for t in('curto','maquina','topete','cacheado','black','moicano','coque','comprido','degrade','para-tras','ondulado','rabo','trancas','dreads')},'barba_curta':corpo.barba(4),'barba_cheia':corpo.barba(9),'barba_bigode':corpo.bigode(),'barba_cavanhaque':corpo.cavanhaque(),'barba_longa':corpo.barba_longa(),'faixa':corpo.faixa(),'oculos':corpo.oculos(),'mascara':corpo.mascara(),'munhequeira':corpo.munhequeira(),'canelas':corpo.canelas(),'meias_baixas':corpo.meias_baixas(),**{n:getattr(corpo,n)() for n in('punho_da_luva','atadura_punho','atadura_antebraco','atadura_joelho','atadura_coxa','laco','elastico')}}
 def certa(m):
     """todas as faces viradas para fora"""
     import bpy, bmesh

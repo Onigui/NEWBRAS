@@ -241,6 +241,7 @@ export function Editor({ onBack }: { onBack: () => void }) {
         <FormJogador
           jogador={janela.jogador}
           novo={janela.novo}
+          clube={banco.clubes.find((c) => c.id === janela.jogador.clube)}
           paises={paisesNome}
           dataReferencia={dataReferencia}
           onFechar={fechar}

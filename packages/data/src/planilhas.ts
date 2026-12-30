@@ -2,6 +2,7 @@
  * Importação e exportação de clubes e jogadores em planilha (CSV).
  * É o caminho para atualizar elencos a cada janela sem digitar jogador por jogador no editor.
  */
+import { aparenciaDoTexto, aparenciaEmTexto } from "./aparencia";
 import {
   atributosDaPosicao,
   DATA_DO_BANCO,
@@ -77,6 +78,7 @@ export const COLUNAS_JOGADORES = [
   "altura",
   "pe",
   "perna_ruim",
+  "aparencia",
   ...TODOS_OS_DETALHES.map((d) => colunaDoDetalhe(d)),
   ...Object.values(COLUNA_DA_NOTA),
 ] as const;
@@ -291,6 +293,7 @@ export function importarJogadoresCsv(
       altura: numero(l.altura ?? ""),
       pe: peDoTexto(l.pe ?? ""),
       pernaRuim: numero(l.perna_ruim ?? ""),
+      aparencia: aparenciaDoTexto(l.aparencia ?? ""),
       detalhes,
       estrela: simNao(l.estrela ?? ""),
       clube: texto(l.clube),
@@ -411,6 +414,7 @@ function linhaDoJogador(j: JogadorT): string[] {
     altura: j.altura !== undefined ? String(j.altura) : "",
     pe: j.pe ?? "",
     perna_ruim: j.pernaRuim !== undefined ? String(j.pernaRuim) : "",
+    aparencia: aparenciaEmTexto(j.aparencia),
   };
   for (const a of Object.keys(COLUNA_DO_ATRIBUTO) as Atributo[]) {
     const v = j.atributos[a];

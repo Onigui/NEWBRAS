@@ -14,5 +14,5 @@ export { pontaDoCorpo, type LinhasDoImpedimento } from "./impedimento3d";
 export { Trio, type Cartao } from "./trio3d";
 export { aVontade, cabisbaixo, palmas, porBraco, pulinho, type Jeito } from "./postura3d";
 export { apontar, bracoPara, noAlcance } from "./gesto3d";
-export { COMEMORACOES, type Comemoracao, type IdDaComemoracao } from "./comemoracao3d";
+export { bracosNaPose, COMEMORACOES, comemoracaoDe, type Comemoracao } from "./comemoracao3d";
 export { NOME_DO_LADO, Sumula, type Feitos } from "./sumula3d";

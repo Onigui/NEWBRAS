@@ -116,4 +116,6 @@ export const TOQUE: readonly (readonly [number, number])[] = [
   [0.82, 0],
   [0.6, 0],
   [0.8, 0],
+  // A lente dos óculos.
+  [0.2, 0],
 ];

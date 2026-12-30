@@ -2152,7 +2152,7 @@ export class Cabeca {
         };
     const jeito = c.jeitoDeTocar(vista, {
       tipos: ["defesa"],
-      alcance: errado ? 1.2 : 0.02 + 0.3 * j.notas.reflexo + 0.05 * nivel(j, "pegadorDePenalti"),
+      alcance: errado ? 1.2 : -0.04 + 0.5 * j.notas.reflexo + 0.05 * nivel(j, "pegadorDePenalti"),
       ritmos: [1, 1.15, 1.3],
       altura: 0.45,
       esticado: true,
