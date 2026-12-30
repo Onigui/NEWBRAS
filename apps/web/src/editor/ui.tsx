@@ -70,7 +70,7 @@ export function Dialogo({
     const primeiro = caixa.current?.querySelector<HTMLElement>(
       "input, select, textarea, button[data-foco]",
     );
-    primeiro?.focus();
+    primeiro?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
