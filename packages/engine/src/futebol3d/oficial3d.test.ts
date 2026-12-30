@@ -77,7 +77,8 @@ describe("partida com corpo: o que a tela e a carreira usam", () => {
     expect(p.trocasRestantes("casa")).toBe(4);
     expect(p.trocasEsperando("casa")).toEqual([[sai, entra]]);
     expect(p.emCampo("casa")[9]).toBe(sai);
-    expect(ate(p, parada, 120)).toBe(true);
+    // Uma em cada trezentas vezes a bola rola mais de dois minutos sem parar.
+    expect(ate(p, parada, 300)).toBe(true);
     expect(p.emCampo("casa")[9]).toBe(entra);
     expect(p.vagas("casa")[9]).toEqual(vaga);
     expect(p.emCampo("casa").filter(Boolean)).toHaveLength(11);
