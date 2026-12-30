@@ -156,3 +156,22 @@ Times com tudo no máximo, de 12 a 24 jogos; os chutes de lado são cobranças m
 | Chute de lado, a 10 m da linha do gol e a 12 m do meio: é gol | 33%   | 38%    |
 | Chute de lado, a 6 m da linha do gol e a 12 m do meio: é gol  | 58%   | 18%    |
 | Cara a cara, de frente, a 11 m: é gol                         | 58%   | 62%    |
+
+## Sexta parte: a corrida, a entrada e a zaga do PES 2013 (30/12/2026)
+
+O que se vê no jogo: na entrada, o túnel de perto, o trio na frente, os times andando em duas filas e depois parados, com a câmera passando devagar na altura do peito; não há fila de cumprimentos, e os bandeirinhas levam a bandeira enrolada para baixo. Correndo, o tronco vai um pouco à frente e o quadril baixo. Na defesa, quem aperta fica a 1 ou 2 m, um segundo cobre 4 ou 5 m atrás, do lado do gol, e os quatro de trás cabem em uns 25 m, puxados para o lado da bola.
+
+Times com tudo no máximo, 24 jogos de cada versão do motor:
+
+| Quem conduz a bola                                          | Antes | Depois |
+| ----------------------------------------------------------- | ----- | ------ |
+| O marcador mais perto está entre ele e o gol, no meio-campo | 64%   | 71%    |
+| O mesmo, entre o meio-campo e a área                        | 60%   | 71%    |
+| O mesmo, na área                                            | 61%   | 74%    |
+| Mais de 8 m livres na direção do gol, no meio-campo         | 37%   | 30%    |
+| O mesmo, entre o meio-campo e a área                        | 25%   | 21%    |
+| Tempo com a bola na área                                    | 100   | 65     |
+| Finalizações por jogo                                       | 10,1  | 8,8    |
+| Gols por jogo                                               | 3,3   | 2,0    |
+
+Continua aberto: o atacante do lado oposto ao da bola fica com espaço, e quem recebe entre as linhas ainda tem tempo em cerca de um lance em dez.

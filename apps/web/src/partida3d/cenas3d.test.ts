@@ -27,30 +27,51 @@ function olha(c: CorpoNaTela) {
 }
 
 describe("cenas fora do lance", () => {
-  it("na entrada, perfilam de frente para a câmera e o visitante cumprimenta todo mundo", () => {
+  it("na entrada, andam em duas filas atrás do trio, perfilam e os capitães se cumprimentam", () => {
     const cena = new CenaDeCampo("entrada", jogo(), TRIO);
     const casa = cena.jogadores.slice(0, 11);
     const fora = cena.jogadores.slice(11, 22);
-    const cumprimentou = new Set<number>();
     let encosta = 9;
-    for (let t = 0; t < 20.4; t += 0.04) {
-      cena.andar(0.04);
-      if (t > 8.9 && t < 8.95) {
-        // Quem está perto do trio já está na fila, reto e de frente para a câmera (-y).
-        for (const c of [...cena.trio, ...casa.slice(0, 3), ...fora.slice(0, 3)]) {
-          expect(Math.abs(c.y - cena.trio[0]!.y)).toBeLessThan(0.3);
-          expect(olha(c).y).toBeLessThan(-0.85);
+    let maos = 9;
+    const ate = (fim: number) => {
+      while (cena.s < fim) {
+        cena.andar(0.04);
+        const todos = [...cena.jogadores, ...cena.trio].filter((c) => c.presente && c.y > -LATERAL);
+        if (cena.s < 16.8)
+          for (let a = 0; a < todos.length; a++)
+            for (let b = a + 1; b < todos.length; b++)
+              encosta = Math.min(encosta, dist(todos[a]!, todos[b]!));
+        else {
+          // A mão direita de um na mão direita do outro.
+          const mao = (c: CorpoNaTela) => {
+            const p = pontoDaJunta(c.pose, 6, 0, 0, -0.27);
+            const [co, se] = [Math.cos(c.rumo), Math.sin(c.rumo)];
+            return { x: c.x + p.x * co - p.y * se, y: c.y + p.x * se + p.y * co, z: p.z };
+          };
+          const [m, n] = [mao(casa[4]!), mao(fora[4]!)];
+          maos = Math.min(maos, Math.hypot(m.x - n.x, m.y - n.y, m.z - n.z));
         }
-        expect(casa[1]!.x).toBeLessThan(casa[0]!.x - 0.8);
-        expect(fora[1]!.x).toBeGreaterThan(fora[0]!.x + 0.8);
       }
-      const todos = [...cena.jogadores, ...cena.trio].filter((c) => c.presente && c.y > -LATERAL);
-      for (let a = 0; a < todos.length; a++)
-        for (let b = a + 1; b < todos.length; b++)
-          encosta = Math.min(encosta, dist(todos[a]!, todos[b]!));
-      if (t > 9) casa.forEach((c, i) => dist(c, fora[0]!) < 1.1 && cumprimentou.add(i));
+    };
+    ate(8);
+    const [da, db] = [casa, fora].map((l) => l.filter((c) => c.presente && c.y > -LATERAL));
+    expect(da!.length).toBeGreaterThan(3);
+    for (const [l, outro] of [
+      [da!, db!],
+      [db!, da!],
+    ])
+      for (const c of l!) {
+        // Cada time na sua fila, com o trio à frente.
+        expect(Math.sign(c.x)).toBe(-Math.sign(outro![0]!.x));
+        expect(c.y).toBeLessThan(cena.trio[0]!.y);
+      }
+    ate(11);
+    for (const c of casa.slice(0, 6)) {
+      expect(Math.abs(c.y - casa[0]!.y)).toBeLessThan(0.4);
+      expect(olha(c).y).toBeLessThan(-0.7);
     }
-    expect(cumprimentou.size).toBe(11);
+    ate(20.3);
+    expect(maos).toBeLessThan(0.25);
     // Ninguém atravessa ninguém.
     expect(encosta).toBeGreaterThan(0.3);
   });

@@ -4768,6 +4768,17 @@ Fica no editor de equipes, dentro da ficha do jogador ("Editar aparência em 3D"
 - **Onde aparece:** em toda partida em 3D. A comemoração escolhida vale no motor com corpo, que entra no jogo na etapa 6.
 - **Depois:** luvas de goleiro com formatos, uniforme com mais detalhes e as comemorações vendidas à parte.
 
+### Corrida de gente, entrada em campo e zaga que corta o caminho (reclamação do dono, 30/12/2026)
+
+O dono viu a versão com a corrida calculada e apontou: braço e perna fora de sincronia, corpo sem centro de gravidade ("boneco de posto") ao virar, entrada em campo robótica e zaga que deixa sempre os mesmos espaços. A referência é o PES 2013.
+
+- **A corrida sai de gravações de pessoas.** Os ciclos de andar, trotar e correr vêm do acervo de captura de movimento da CMU (crédito em `CREDITOS.md`). Pés, quadril, tronco, cabeça e braços saem do mesmo passo, por isso andam juntos. As gravações não ficam no repositório: `ferramentas/mocap` lê o acervo e gera só a tabela que o jogo usa. O pique mais rápido (acima de 5 m/s) é esticado da corrida mais veloz gravada.
+- **O corpo tem peso.** A força leva um instante para mudar de lado, e a inclinação, os ombros e a cabeça chegam aos poucos, sem balançar. Correndo, os ombros seguem o corpo e quem procura a bola é a cabeça.
+- **Ninguém corre igual a ninguém.** Cada jogador tem o seu jeito fixo (giro dos ombros, braço mais solto ou mais fechado, passada um pouco mais curta ou mais longa).
+- **Entrada em campo na ordem do PES 2013:** o túnel, os dois times andando em fila atrás do trio, a câmera passando pelos rostos de cada time e o cumprimento dos dois capitães, gravado com duas pessoas. A fila de cumprimentos saiu. Parado, cada um tem uma espera gravada diferente. A bandeira vai enrolada, apontando para baixo, e só abre na hora de marcar.
+- **A zaga corre para onde a jogada vai, não para onde ela está.** Quem sai na bola é quem consegue se pôr primeiro entre ela e o gol, contando o tempo de chegada de cada um. Driblado o primeiro, o time manda outro na hora. Quem ficou para trás da bola recompõe correndo. Medidas em `ESTUDO-YOUTUBE.md`.
+- **Mais leve.** Longe do lance, a pose sai 50 vezes por segundo em vez de 100, e a leitura da passada ficou mais barata.
+
 ### Plantel, formação e menus com o 3D (pedido do dono, 26/12/2026, para conversar depois)
 
 - **O jogo inteiro reflete a partida em 3D:** plantel, formação e menus mudam de visual, agora que os jogadores existem em 3D.

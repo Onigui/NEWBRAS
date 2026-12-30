@@ -89,6 +89,13 @@ export function criarJogador(j: JogadorPartida, o: NovoJogador, rng: Rng | null)
   // O jeito de jogar é dele, não do dia.
   const n = (k: string) => (cru as Record<string, number>)[k] ?? 50;
   const papel = papelNaVaga(j, o.vaga, o.escolhido);
+  const corpo = new Corpo({
+    maxima: maximaDe(base.velocidade),
+    agil: base.agilidade,
+    arranque: base.arranque,
+    altura: o.altura ?? alturaDoJogador(j).cm / 100,
+  });
+  corpo.estilo = jeitoDeCorrer(j.id);
   return {
     i: o.i,
     id: j.id,
@@ -128,12 +135,7 @@ export function criarJogador(j: JogadorPartida, o: NovoJogador, rng: Rng | null)
     driblouEm: -9,
     destaque: 0,
     efeito: { bola: -1, gesto: null, em: 0, ponto: { x: 0, y: 0 }, de: { x: 0, y: 0 } },
-    corpo: new Corpo({
-      maxima: maximaDe(base.velocidade),
-      agil: base.agilidade,
-      arranque: base.arranque,
-      altura: o.altura ?? alturaDoJogador(j).cm / 100,
-    }),
+    corpo,
     intencao: null,
     decideEm: 0,
     ideiaEm: 0,
@@ -154,6 +156,13 @@ export function criarJogador(j: JogadorPartida, o: NovoJogador, rng: Rng | null)
     ativo: true,
     fora: false,
   };
+}
+
+/** De -1 a 1, sempre o mesmo para o mesmo jogador. */
+function jeitoDeCorrer(id: string): number {
+  let h = 17;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 9973;
+  return (2 * h) / 9973 - 1;
 }
 
 /** Põe o jogador numa vaga, com a função que cabe nela e o que o técnico pediu só para ele. */

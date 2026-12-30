@@ -509,6 +509,7 @@ export class Jogo3D {
   /** O que muda devagar: o cansaço, a lesão e os números de cada um (dez vezes por segundo). */
   private passar10(j: Jogador3) {
     j.corpo.agarra = this.chao.agarra;
+    j.corpo.longe = dist(j.corpo, this.bola.p) > 12;
     if (this.chao.escorrega) this.verEscorregao(j);
     const { arbitro } = this;
     const time = this.times[j.time];
