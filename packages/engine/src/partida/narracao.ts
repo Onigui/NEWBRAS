@@ -226,6 +226,13 @@ export function textoDoEvento(e: Evento, c: ContextoNarracao): string {
     }
     case "falta": {
       const p = { quem, time, nome: nome(e.outro) };
+      if (e.mao === "gol-anulado")
+        return t("Gol anulado! A bola bateu no braço de {quem} ({time}) antes do chute.", p);
+      if (e.mao)
+        return escolher(e, [
+          () => t("Mão na bola de {quem} ({time}). O juiz marca.", p),
+          () => t("A bola bate no braço aberto de {quem} ({time}). É falta.", p),
+        ]);
       return escolher(e, [
         () => t("Falta de {quem} ({time}) em {nome}.", p),
         () => t("{quem} ({time}) chega atrasado e derruba {nome}.", p),

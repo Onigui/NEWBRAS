@@ -399,6 +399,15 @@ export class Sumula {
         this.de(o).faltasSofridas++;
         this.lance("falta", j, { outro: o.id, ...this.onde(e.x, e.y) });
         return;
+      case "mao-na-bola":
+        if (!j) return;
+        this.de(j).faltas++;
+        this.lance("falta", j, {
+          mao: e.valor ? "gol-anulado" : "falta",
+          ...(o ? { outro: o.id } : {}),
+          ...this.onde(e.x, e.y),
+        });
+        return;
       case "vantagem": {
         const falta = this.lances.findLast((l) => l.tipo === "falta");
         if (falta) falta.vantagem = true;

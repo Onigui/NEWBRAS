@@ -246,6 +246,8 @@ export interface Evento {
    * resultado.
    */
   especialidade?: { jogador: string; nome: Especialidade; nivel: number };
+  /** A falta foi de mão na bola, ou o gol foi anulado por ela. */
+  mao?: "falta" | "gol-anulado";
   /** O chute foi de pênalti (o mini-campo mostra o goleiro se jogando). */
   penalti?: boolean;
   /** O chute ou o gol saiu de uma jogada de efeito (motor com corpo). */

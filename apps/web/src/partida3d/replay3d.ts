@@ -188,8 +188,32 @@ export function tomadaDoReplay(
           : [dele.x + (ponto.x - dele.x) * 0.35, dele.y + (ponto.y - dele.y) * 0.35, 1.35],
     };
   }
-  // Chute e gol: da lateral da pequena área, acompanhando a bola.
   const s = Math.sign(r.tipo === "gol" ? r.ponto.x : bola.x) || 1;
+  // De longe (e de falta): por trás de quem bate, indo com a bola, sempre com o gol na imagem.
+  const de = r.chute ?? r.ponto;
+  if ((r.tipo === "chute" || r.chute) && LINHA - de.x * s > 13.5) {
+    const [dx, dy] = [LINHA * s - de.x, -de.y];
+    const n = Math.hypot(dx, dy);
+    const [ux, uy] = [dx / n, dy / n];
+    const foi = limita((bola.x - de.x) * ux + (bola.y - de.y) * uy, 0, n);
+    // Um pouco de lado, para o corpo de quem bate não tampar a bola.
+    const lado = de.y > 0 ? 1 : -1;
+    const atras = foi * 0.5 - 8.6;
+    return {
+      chave: "replay",
+      olho: [
+        de.x + ux * atras - uy * 3.3 * lado * s,
+        de.y + uy * atras + ux * 3.3 * lado * s,
+        2.6 + foi * 0.03,
+      ],
+      alvo: [
+        bola.x + (LINHA * s - bola.x) * 0.45,
+        bola.y * 0.55,
+        limita(bola.z * 0.55, 0.4, 1.6) + 0.6,
+      ],
+    };
+  }
+  // Chute e gol de perto: da lateral da pequena área, acompanhando a bola.
   const lado = r.tipo === "gol" ? -1 : -Math.sign(r.ponto.y || 1);
   return {
     chave: "replay",

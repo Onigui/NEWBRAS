@@ -584,7 +584,9 @@ function rotuloDoRelogio(regente: Regente): string {
   const r = partida.relogio;
   if (regente.momento === "fim") return t("Fim");
   if (r.periodo === 5) return t("Pênaltis");
-  return r.acrescimo ? `${r.minuto}+${r.acrescimo}'` : `${r.minuto}'`;
+  // O placar conta minutos completos: começa em 0. (O gol aos 30 segundos continua sendo "no 1º minuto".)
+  if (!r.acrescimo) return `${r.minuto - 1}'`;
+  return r.acrescimo > 1 ? `${r.minuto}+${r.acrescimo - 1}'` : `${r.minuto}'`;
 }
 
 function Placar({ regente, times }: { regente: Regente; times: Times }) {

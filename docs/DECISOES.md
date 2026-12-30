@@ -4779,6 +4779,27 @@ O dono viu a versão com a corrida calculada e apontou: braço e perna fora de s
 - **A zaga corre para onde a jogada vai, não para onde ela está.** Quem sai na bola é quem consegue se pôr primeiro entre ela e o gol, contando o tempo de chegada de cada um. Driblado o primeiro, o time manda outro na hora. Quem ficou para trás da bola recompõe correndo. Medidas em `ESTUDO-YOUTUBE.md`.
 - **Mais leve.** Longe do lance, a pose sai 50 vezes por segundo em vez de 100, e a leitura da passada ficou mais barata.
 
+### Estudar um assunto por vez, e a bola alta primeiro (pedido do dono, 30/12/2026)
+
+- **Método:** os jogos de referência passam a ser vistos um assunto por vez, na ordem de `PLANO-DE-ESTUDOS.md`. Os pontos que ainda não estavam bons (lado oposto, entre as linhas, poucos gols entre times iguais, pique) são estudos dessa lista.
+- **Dominar antes de saltar:** na bola alta, ele procura a primeira altura, do peito para baixo, em que chega antes de um rival. Só salta quando não dá, quando está na frente do gol ou quando precisa tirar da própria área.
+- **O marcador às costas:** ele pode segurá-lo com o corpo e matar no peito. É força e domínio contra a força e a marcação do outro, decidido uma vez por bola.
+- **Sem ganho em cabecear para a frente:** se a briga é no alto e longe do gol, ele ajeita no chão, para ele ou para um companheiro.
+- **A matada:** a bola perde a força e desce um passo à frente de onde ele vai estar, sem atravessar o corpo. O quanto ela foge depende da força com que veio, de quanto ele se esticou, da velocidade, da pressão e do domínio de cada um. Ele acerta a corrida para chegar junto com a bola, diminui e segue.
+- **O goleiro com a mão** põe a bola no chão antes, para ela chegar no pé.
+- **Zagueiro que marca mal** percebe o caminho mais tarde e sai atrasado.
+- **O relógio do placar começa em 0** e conta minutos completos. O gol aos 30 segundos continua sendo "no 1º minuto", como no futebol.
+- **Replay de falta e de chute de longe:** a câmera fica atrás de quem bate e vai com a bola, com o gol na imagem.
+
+### Bola na mão (pedido do dono, 30/12/2026)
+
+- **O contato é de verdade:** a bola contra o osso do braço, onde ele está naquele instante (`mao3d.ts`).
+- **O jogador evita:** quem tem frieza, domínio e reação tira o braço a tempo. Perto do próprio gol, com a bola na frente, o zagueiro cuidadoso põe os braços para trás; quem mata no peito os recolhe enquanto a bola desce.
+- **O juiz decide pela Regra 12, sem sorteio:** contam contra o braço aberto, a mão acima do ombro e o chute ou cruzamento; contam a favor o braço colado, a corrida e o salto, e a bola que veio de muito perto. O mesmo lance dá sempre a mesma decisão, e ele não deixa passar por não ter visto.
+- **Punição:** tiro livre direto, ou pênalti na própria área. Tirar com o braço um chute que ia no gol é amarelo na área e vermelho fora dela; cortar um ataque bom fora da área é amarelo. Há vantagem, como nas outras faltas.
+- **Gol logo depois da mão** de quem o fez não vale, mesmo sem querer. A tela avisa por quê.
+- Fora daqui: a mão intencional de propósito (o jogador que mete a mão para salvar o gol) e o goleiro que pega fora da área, que ainda não sai com a bola nas mãos.
+
 ### Plantel, formação e menus com o 3D (pedido do dono, 26/12/2026, para conversar depois)
 
 - **O jogo inteiro reflete a partida em 3D:** plantel, formação e menus mudam de visual, agora que os jogadores existem em 3D.

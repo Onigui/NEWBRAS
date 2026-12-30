@@ -96,11 +96,63 @@ export function alcanceNoLance(g: Jogo3D, j: Jogador3, d: Disputa): number {
     // Quem está entre o rival e a bola tem a frente: o de trás sobe torto.
     const dBola = dist(c, d.ponto) - dist(outro.corpo, d.ponto);
     corpo = limita(0.045 * f - 0.07 * dBola, -0.14, 0.05);
+    // O outro o segura com o corpo para matar a bola: ele quase não sai do chão.
+    if (outro.escora && outro.escoraEm === g.ultimoEm && !outro.sobe) corpo -= 0.24 - 0.1 * f;
   }
   // Na própria área, o dono dela; no ataque, o cabeceador: cada um tira o que o outro tem a mais.
   const defende = g.naAreaDe(j.time, d.ponto, 2);
   const especial = 0.04 * nivel(j, defende ? "donoDaArea" : "cabeceador", outro);
   return c.fisico.altura - 0.06 + salto * noTempo + corpo + especial;
+}
+
+/** A chance de `j` preferir segurar `o` com o corpo a saltar com ele. */
+function seguraria(j: Jogador3, o: Jogador3): number {
+  const eu = 0.5 * j.notas.forca + 0.5 * j.notas.tecnica;
+  const ele = 0.7 * o.notas.forca + 0.3 * o.notas.marcacao;
+  // Quem sobe mais que o outro vai buscar a bola lá em cima; quem sobe menos é que precisa do corpo.
+  const noAr =
+    alcanceDaCabeca(j, 2.5) - alcanceDaCabeca(o, 2.5) + 0.2 * (j.notas.cabeca - o.notas.cabeca);
+  return limita(0.5 + 0.9 * (eu - ele) - 2 * noAr, 0.05, 0.85);
+}
+
+/**
+ * Dá para dominar esta bola em vez de saltar nela? Ele procura, do peito para baixo, a primeira altura em
+ * que chega antes de alguém do outro time conseguir tocar. Se um marcador chega junto, ele pode segurá-lo
+ * com o corpo e matar no peito assim mesmo: é força e domínio contra a força do outro, decidido uma vez
+ * por bola. `null`: não dá, e ela se decide lá em cima.
+ */
+export function ondeDominar(g: Jogo3D, j: Jogador3): { t: number; p: V3 } | null {
+  const alto = j.corpo.fisico.altura;
+  let junto: { q: { t: number; p: V3 }; o: Jogador3 } | null = null;
+  for (const altura of [0.8 * alto, 0.5 * alto, 0.25 * alto]) {
+    const q = queda(g, altura);
+    if (!q || Math.abs(q.p.x) > 52 || Math.abs(q.p.y) > 33.6) continue;
+    if (j.corpo.tempoAte(q.p) > q.t + 0.15) continue;
+    let deles: Jogador3 | null = null;
+    let maos = false;
+    for (const o of g.doTime(j.time ? 0 : 1)) {
+      if (!o.ativo || o.fora || o.corpo.deitado || dist(o.corpo, q.p) > 16) continue;
+      const goleiro = o.goleiro && g.naAreaDe(o.time, q.p);
+      const la = queda(g, goleiro ? alcanceDasMaos(o) : alcanceDaCabeca(o, 2.5) - 0.08);
+      if (!la || o.corpo.tempoAte(la.p) > la.t + 0.04) continue;
+      deles = o;
+      maos ||= goleiro;
+    }
+    if (!deles) return q;
+    if (!maos) junto ??= { q, o: deles };
+  }
+  if (!junto) return null;
+  const { q, o } = junto;
+  if (j.escoraEm !== g.ultimoEm) {
+    // Um dos dois segura, ou ninguém: decide-se para os dois de uma vez, e nunca os dois juntos.
+    const [eu, ele] = [seguraria(j, o), seguraria(o, j)];
+    const u = g.rng.float(0, 1);
+    const meu = eu * (1 - ele / 2);
+    j.escora = u < meu;
+    o.escora = !j.escora && u < meu + ele * (1 - eu / 2);
+    j.escoraEm = o.escoraEm = g.ultimoEm;
+  }
+  return j.escora ? q : null;
 }
 
 /** Está no meio de um salto para a bola, com o toque ainda por vir. */

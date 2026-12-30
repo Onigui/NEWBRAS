@@ -16,6 +16,7 @@ import type { Instrucoes } from "../partida/tatica";
 import type { Personalidade } from "../tempo-real/personalidade";
 import type { Vaga } from "../partida/formacoes";
 import type { Desempate, Humor, JogadorPartida, TimePartida } from "../partida/tipos";
+import { cuidadoComOBraco, ehInfracao, tiraOBraco, tocaNoBraco } from "./mao3d";
 import { alcanceNoLance, perdeNoAlto, saltando, verDisputa, type Disputa } from "./alto3d";
 import { Arbitro } from "./arbitro3d";
 import { cansar, comEsp, disfarceDe, nivel, reacaoDe, type NotasDoCorpo } from "./atributos3d";
@@ -65,7 +66,8 @@ export type Intencao =
       /** Parte para cima deste adversário. */
       dribla?: number;
     }
-  | { tipo: "afastar"; rumo: number };
+  /** `ajeita`: de cabeça, no chão e perto, para ele mesmo ou um companheiro pegar. */
+  | { tipo: "afastar"; rumo: number; ajeita?: number };
 
 export interface Jogador3 {
   i: number;
@@ -106,6 +108,13 @@ export interface Jogador3 {
   chegouEm: number;
   corpo: Corpo;
   intencao: Intencao | null;
+  /** Vai na bola alta para saltar (senão, espera ela descer e domina). */
+  sobe: boolean;
+  /** Segurou o marcador com o corpo para dominar a bola alta, e em qual toque isso foi decidido. */
+  escora: boolean;
+  escoraEm: number;
+  /** Quando a bola bateu no braço dele pela última vez. */
+  bracoEm: number;
   decideEm: number;
   /** Quando ele escolheu o que está fazendo com a bola. */
   ideiaEm: number;
@@ -174,6 +183,8 @@ export type TipoDeEventoDoJogo =
   | "efeito"
   | "falta"
   | "vantagem"
+  | "braco"
+  | "mao-na-bola"
   | "trave"
   | "agarrou"
   | "gol"
@@ -516,6 +527,7 @@ export class Jogo3D {
     const dt = 10 * PASSO;
     cansar(j, dt, time.plano.esforco * j.comp.desgaste, time.grito?.fator ?? 1);
     if (!j.ativo) return;
+    j.corpo.guarda = this.guardaDe(j);
     this.sumula.passou(j, dt);
     // O músculo cede mais em quem está cansado e em quem tem risco (idade, físico, recaída).
     const risco = MUSCULO * (j.dados.risco ?? 1) * (1.15 - j.gas) ** 2;
@@ -584,11 +596,12 @@ export class Jogo3D {
       b.esquecer();
       return;
     }
+    const antes = { ...b.p };
     const bateu = b.andar();
     if (bateu === "trave" && this.arbitro.fase === "jogo") this.evento("trave", this.ultimo);
     if (this.arbitro.fase === "jogo") {
       this.ajeitarNoPe();
-      this.baterNosCorpos();
+      if (!this.baterNosBracos(antes)) this.baterNosCorpos();
       this.arbitro.verLinhas();
     }
   }
@@ -658,6 +671,75 @@ export class Jogo3D {
     b.esquecer();
   }
 
+  /** Quem deve ter o braço junto do corpo agora (0 a 1), conforme o cuidado de cada um. */
+  private guardaDe(j: Jogador3): number {
+    if (this.arbitro.fase !== "jogo" || this.naMao >= 0 || j.goleiro || !j.corpo.livre) return 0;
+    const b = this.bola.p;
+    const c = j.corpo;
+    const d = dist(c, b);
+    // Acabou de matar no peito: a bola ainda desce na frente dele.
+    const desce = this.ultimo === j.i && b.z > 0.45 && d < 1.2;
+    // Na frente do chute ou do cruzamento, perto do próprio gol.
+    const naFrente =
+      this.posse !== j.time && d < 11 && c.velocidade < 4 && this.naAreaDe(j.time, c, 3);
+    return desce || naFrente ? limita((cuidadoComOBraco(j) - 0.38) / 0.3, 0, 1) : 0;
+  }
+
+  /** Em qual toque cada um já decidiu se tirava o braço (e se tirou). */
+  private readonly tirou = new Map<number, { em: number; livre: boolean }>();
+
+  /**
+   * A bola que bate no braço. Quem tem cuidado o tira a tempo; se bate, o juiz olha: falta (ou pênalti), ou
+   * segue o jogo com a bola desviada.
+   */
+  private baterNosBracos(antes: V3): boolean {
+    const b = this.bola;
+    if (b.p.z < 0.4 || b.p.z > 2.6) return false;
+    for (const j of this.jogadores) {
+      if (j.fora || !j.ativo || j.corpo.deitado || dist(j.corpo, b.p) > 1.05) continue;
+      if (j.goleiro && this.naAreaDe(j.time, b.p)) continue;
+      // Quem acabou de cobrar o lateral ainda está com as mãos perto dela.
+      // E a bola que ainda está no peito, na hora da matada, roça o braço do próprio gesto: não é mão.
+      if (this.ultimo === j.i && (this.ultimoToque === "mao" || this.t - this.ultimoEm < 0.14))
+        continue;
+      if (this.t < j.bracoEm + 0.6) continue;
+      const m = tocaNoBraco(j.corpo, antes, b.p);
+      if (!m) continue;
+      let vez = this.tirou.get(j.i);
+      if (vez?.em !== this.ultimoEm) {
+        vez = { em: this.ultimoEm, livre: tiraOBraco(this, j) };
+        this.tirou.set(j.i, vez);
+      }
+      if (vez.livre) {
+        j.corpo.guarda = 1;
+        continue;
+      }
+      j.bracoEm = this.t;
+      if (ehInfracao(this, j, m)) {
+        if (this.arbitro.mao(j)) return true;
+        continue;
+      }
+      this.evento("braco", j.i);
+      this.arbitro.encostou = { quem: j.i, em: this.t };
+      // Segue o jogo: ela perde força e desvia.
+      const n = Math.hypot(b.p.x - m.ponto.x, b.p.y - m.ponto.y, b.p.z - m.ponto.z) || 1;
+      const u = {
+        x: (b.p.x - m.ponto.x) / n,
+        y: (b.p.y - m.ponto.y) / n,
+        z: (b.p.z - m.ponto.z) / n,
+      };
+      const vn = Math.min(0, b.v.x * u.x + b.v.y * u.y + b.v.z * u.z);
+      b.tocar({
+        x: (b.v.x - 1.3 * vn * u.x) * 0.7,
+        y: (b.v.y - 1.3 * vn * u.y) * 0.7,
+        z: (b.v.z - 1.3 * vn * u.z) * 0.7,
+      });
+      if (this.ultimo !== j.i) this.tocou(j, "bloqueio");
+      return true;
+    }
+    return false;
+  }
+
   /** A bola que acerta alguém no caminho: canela, coxa, peito. */
   private baterNosCorpos() {
     const { p, v } = this.bola;
@@ -666,7 +748,9 @@ export class Jogo3D {
     for (const j of this.jogadores) {
       if (j.fora || !j.ativo || (j.i === this.ultimo && this.t - this.ultimoEm < 0.45)) continue;
       const c = j.corpo;
-      if (c.deitado || (c.tocaEm >= 0 && c.faltaParaTocar < 0.12)) continue;
+      // Quem já está armando a matada não a rebate: o gesto é que decide.
+      const arma = c.acao?.tipo === "dominio" ? 0.35 : 0.12;
+      if (c.deitado || (c.tocaEm >= 0 && c.faltaParaTocar < arma)) continue;
       // Quem salta alcança mais alto, e deixa a bola rasteira passar por baixo.
       const pes = c.noSalto;
       if (p.z > c.fisico.altura - 0.12 + pes || p.z < pes - 0.1) continue;
@@ -779,8 +863,14 @@ export class Jogo3D {
           if (t < 1 && longe - 12 * t > 32 * t + 2) continue;
           const p = b.prever(t);
           // O goleiro na área pega lá em cima, com as mãos.
-          const teto = j.goleiro && this.naAreaDe(j.time, p) ? 2.7 : 1.95;
-          if (p.z > 1.05 && !(p.z < teto && t > 0.3)) continue;
+          // Quem é de linha espera ela chegar no peito; mais alto que isso é salto, e tem a sua vez.
+          const teto = j.goleiro && this.naAreaDe(j.time, p) ? 2.7 : 1.62;
+          // Em cima da hora, só quem já está ali embaixo dela.
+          if (
+            p.z > 1.05 &&
+            !(p.z < teto && (t > 0.3 || dist(j.corpo, p) < 1.2 + j.corpo.velocidade * t))
+          )
+            continue;
           if (Math.abs(p.x) > LINHA + 0.6 || Math.abs(p.y) > 34.6) break;
           if (j.corpo.tempoAte(p) <= t + le) {
             r = { t, p };
@@ -902,7 +992,7 @@ export class Jogo3D {
   private cabecear(j: Jogador3): boolean {
     const d = this.disputa;
     const i = j.intencao;
-    if (!d || d.quem[j.time] !== j.i || !i || i.tipo === "conduzir") return false;
+    if (!d || !j.sobe || d.quem[j.time] !== j.i || !i || i.tipo === "conduzir") return false;
     const b = this.bola;
     const c = j.corpo;
     if (b.prever(0.3).z < 1.35) return false;
@@ -995,8 +1085,11 @@ export class Jogo3D {
       ritmos: forte ? [0.9, 1, 1.15, 1.3] : [1, 1.15],
       altura: alta ? 0.32 : 0.26,
       esticado: !minha,
+      embalado: alta ? 0.35 : 0,
     });
-    if (jeito && jeito.custo < 2.4) {
+    // Pelo alto ele espera o melhor gesto enquanto há tempo, em vez de sair com o primeiro que serve.
+    const cedo = alta && !minha && b.prever(0.24).z > 0.75;
+    if (jeito && jeito.custo < (cedo ? 1.45 : 2.4)) {
       c.executar(jeito);
       return;
     }
@@ -1248,7 +1341,17 @@ export class Jogo3D {
     const rapidez = comOPe
       ? limita(10 + d * 0.24, 14, 25)
       : limita(5 + d * 0.42, 6.5, lateral ? 13.5 : 17);
-    const v = mirar(b.p, { x: ponto.x, y: ponto.y, z: comOPe ? 0.5 : 0.7 }, rapidez);
+    // Com a mão e de perto, o goleiro põe a bola no chão antes: ela chega rolando no pé.
+    const rola = !comOPe && !lateral && d < 26 ? limita(0.45 + d * 0.006, 0.45, 0.6) : 1;
+    const v = mirar(
+      b.p,
+      {
+        x: b.p.x + (ponto.x - b.p.x) * rola,
+        y: b.p.y + (ponto.y - b.p.y) * rola,
+        z: comOPe ? 0.5 : rola < 1 ? 0.12 : 0.7,
+      },
+      rapidez,
+    );
     const g = gira(v.x, v.y, erro);
     b.tocar({ x: g.x, y: g.y, z: v.z });
     this.tocou(j, comOPe ? "passe" : "mao", m?.i);
@@ -1275,7 +1378,9 @@ export class Jogo3D {
       this.defender(j, d, dz);
       return;
     }
-    if (d > 0.42 || dz > 0.45) {
+    // Na matada, a bola que pega no corpo fora do ponto ainda é dele: sai pior, não some.
+    const noPeito = tipo === "dominio" && onde.z > 0.6 && dist(b.p, c) < 0.55 && dz < 0.5;
+    if ((d > 0.42 || dz > 0.45) && !noPeito) {
       // Errou o tempo: a bola não estava mais ali.
       j.prontoEm = this.t + 0.25;
       return;
@@ -1409,6 +1514,14 @@ export class Jogo3D {
       this.passar(j, this.trocarPasse(j, i, natural), natural, aperto, d);
       return;
     }
+    if (i?.tipo === "afastar" && i.ajeita && cabeca) {
+      // Ajeita: amortece e põe no chão, no espaço. Quem cabeceia mal manda torta e forte demais.
+      const v = i.ajeita * r.float(0.9, 1.15 + 0.5 * (1 - n.cabeca));
+      const f = doRumo(i.rumo + r.normal(0, 0.1 + 0.4 * (1 - n.cabeca) + 0.15 * aperto));
+      b.tocar({ x: f.x * v, y: f.y * v, z: r.float(-0.6, 0.8) });
+      this.tocou(j, "toque");
+      return;
+    }
     // Afastar.
     const rumo = i?.tipo === "afastar" ? i.rumo : natural;
     const usa = natural + limita(volta(rumo - natural), -0.7, 0.7);
@@ -1488,7 +1601,7 @@ export class Jogo3D {
   }
 
   /** Para onde empurrar a bola no desarme: onde ele (ou um companheiro) chega antes dos rivais. */
-  private ladoDoDesarme(j: Jogador3, v: number): number {
+  ladoDoDesarme(j: Jogador3, v: number): number {
     const c = j.corpo;
     const p = this.bola.p;
     const anda = c.velocidade > 1 ? rumoDe(c.vx, c.vy) : c.frente;
@@ -1590,9 +1703,12 @@ export class Jogo3D {
     const pesado = r.chance(0.2 * Math.max(0, 1 - tec) ** 2) ? r.float(0.5, 1.2) : 0;
     // Com gente em cima, ele encurta o toque.
     const cerco = limita((aperto - 0.25) * 1.6, 0, 1);
+    const noAlto = b.p.z > 0.5;
     const quer = Math.min(
       i.tipo === "conduzir" ? i.rapidez : 2.2,
       mistura(9, 3.6 + 1.6 * tec, cerco),
+      // Matando a bola em movimento ele diminui para não a perder, sem parar.
+      noAlto ? Math.max(2.4, vaiA * (0.62 + 0.2 * tec)) : 9,
     );
     const f = doRumo(rumo);
     // Ela sai para onde o corpo vai estar, um passo à frente: quem freia deixa a bola perto, quem
@@ -1620,9 +1736,50 @@ export class Jogo3D {
     const v = Math.hypot(vai.x, vai.y);
     const grama = 1 + (0.17 + 0.035 * v + 0.0023 * v * v) / Math.max(1, v);
     if (i.tipo === "conduzir" && i.dribla !== undefined) this.driblar(j, this.jogadores[i.dribla]!);
-    if (b.p.z > 0.5) b.tocar({ x: s.x * 0.7 + f.x, y: s.y * 0.7 + f.y, z: 0.4 });
-    else b.tocar({ x: vai.x * grama, y: vai.y * grama, z: 0 });
+    if (noAlto) {
+      // Matar no peito com o marcador nas costas também é ganhar a disputa.
+      const o = primeiro && j.escora && j.escoraEm === this.ultimoEm ? this.maisPertoDe(j) : null;
+      if (o && dist(o.corpo, c) < 2) {
+        this.evento("disputa", j.i, { outro: o.i });
+        o.prontoEm = Math.max(o.prontoEm, this.t + 0.3);
+      }
+      this.amortecer(j, rumo, tec, aperto);
+    } else b.tocar({ x: vai.x * grama, y: vai.y * grama, z: 0 });
     this.tocou(j, "toque");
+  }
+
+  /**
+   * Mata a bola que vem pelo alto (peito, coxa): ela perde a força e cai um passo à frente de onde ele vai
+   * estar. O quanto ela obedece depende da força com que veio, da altura, de quanto ele se esticou, de
+   * quem está em cima e do domínio de cada um.
+   */
+  private amortecer(j: Jogador3, rumo: number, tec: number, aperto: number) {
+    const c = j.corpo;
+    const b = this.bola;
+    const r = this.rng;
+    const veio = Math.hypot(b.v.x - c.vx, b.v.y - c.vy, b.v.z);
+    const onde = c.pontoDoToque();
+    const torto = onde ? Math.hypot(b.p.x - onde.x, b.p.y - onde.y, b.p.z - onde.z) : 0.2;
+    const dificil =
+      0.55 * limita((veio - 7) / 14, 0, 1) +
+      0.3 * limita(torto / 0.45, 0, 1) +
+      0.3 * limita(aperto, 0, 1) +
+      0.15 * limita(c.velocidade / 8, 0, 1);
+    const erro = dificil * (1.15 - Math.min(1.1, tec)) * 1.5;
+    // Sobe um nada e cai: o tempo da queda diz com que velocidade ela sai.
+    const sobe = 0.3 + 1.6 * erro * r.float(0.4, 1);
+    const cai = (sobe + Math.sqrt(sobe * sobe + 19.6 * Math.max(0.05, b.p.z - 0.2))) / 9.8;
+    const la = c.daquiA(cai);
+    // Ela desce pela frente ou pelo lado do corpo, nunca através dele: para trás, ele gira e a busca.
+    const esta = dist(b.p, c) > 0.15 ? rumoDe(b.p.x - c.x, b.p.y - c.y) : c.frente;
+    const sai = esta + limita(volta(rumo - esta), -1.25, 1.25);
+    const f = doRumo(sai + r.normal(0, 0.06 + 0.9 * erro));
+    const adiante = 0.38 + 0.02 * c.velocidade + 4.2 * erro * r.float(0.25, 1);
+    b.tocar({
+      x: (la.x + f.x * adiante - b.p.x) / cai,
+      y: (la.y + f.y * adiante - b.p.y) / cai,
+      z: sobe,
+    });
   }
 
   /** O caminho fechou com a perna já no ar: toca em quem está livre para aquele lado, se houver. */

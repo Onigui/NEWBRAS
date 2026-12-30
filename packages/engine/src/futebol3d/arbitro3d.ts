@@ -125,6 +125,8 @@ export interface Repeticao {
   ponto: V2;
   /** Quem a câmera segue (-1: a bola). */
   quem: number;
+  /** De onde saiu o chute do gol. */
+  chute?: V2;
   /** Impedimento: as linhas traçadas, no instante do passe. */
   linhas?: LinhasDoImpedimento;
   /** Jogada de efeito: quando e onde foi o contato, para a câmera chegar perto e quase parar nele. */
@@ -154,6 +156,8 @@ export class Arbitro {
   private parouEm = 0;
   /** O que a tela pode repetir no próximo corte (null: nada que valha a pena). */
   repetir: Repeticao | null = null;
+  /** A bola encostou no braço dele, sem falta. Se ele fizer o gol logo depois, não vale. */
+  encostou: { quem: number; em: number } | null = null;
   /** Quem cobrou e ainda não pode tocar de novo (outro precisa tocar antes). */
   cobrou = -1;
   /** O pênalti que acabou de ser batido, e o que o goleiro adivinhou. */
@@ -574,6 +578,8 @@ export class Arbitro {
       const e = g.eventos[k]!;
       if (g.t - e.t > 5) break;
       const ponto = { x: e.x, y: e.y };
+      if (e.tipo === "mao-na-bola" && (p.tipo === "falta" || p.tipo === "penalti"))
+        return { tipo: "falta", de: e.t - 1.5, ate: e.t + 1.3, ponto, quem: e.jogador };
       if (e.tipo === "falta" && (p.tipo === "falta" || p.tipo === "penalti"))
         return { tipo: "falta", de: e.t - 1.5, ate: e.t + 1.3, ponto, quem: e.outro ?? -1 };
       if (e.tipo === "impedimento" && p.tipo === "indireto") {
@@ -1403,6 +1409,7 @@ export class Arbitro {
       this.cobrou = -1;
       this.semGolDireto = false;
     }
+    if (this.encostou && this.encostou.quem !== j.i) this.encostou = null;
     // Defesa e bola que bate no corpo não tiram ninguém do impedimento; a jogada do adversário, sim.
     if (j.time !== this.impedidosDe && (tipo === "bloqueio" || tipo === "defesa")) return;
     this.impedidos.clear();
@@ -1500,6 +1507,7 @@ export class Arbitro {
         }
       }
     }
+    if (autor && autor.time === time && this.golDeMao(autor)) return;
     g.placar[time]++;
     this.vantagem = null;
     this.timeDoGol = time;
@@ -1513,7 +1521,8 @@ export class Arbitro {
       ate: g.t + 0.7,
       ponto: { x: g.bola.p.x, y: g.bola.p.y },
       quem: -1,
-      ...(chute && g.t - chute.t < 4 && efeitoDoChute(g, chute)),
+      ...(chute &&
+        g.t - chute.t < 4 && { chute: { x: chute.x, y: chute.y }, ...efeitoDoChute(g, chute) }),
     };
     this.fase = "gol";
     this.faseEm = g.t;
@@ -1559,6 +1568,56 @@ export class Arbitro {
     // O grito de acalmar segura a mão de todo mundo.
     else if (r.chance(gravidade * (g.times[de.time].grito?.faltas ?? 1))) cartao = "amarelo";
     this.vantagem = { ate: g.t + 0.9, ponto, de, em, cartao };
+  }
+
+  /** O gol de quem teve a bola no braço logo antes, mesmo sem querer, não vale. */
+  private golDeMao(autor: Jogador3): boolean {
+    const g = this.jogo;
+    const m = this.encostou;
+    if (!m || m.quem !== autor.i || g.t - m.em > 3) return false;
+    this.encostou = null;
+    const e = g.eventos.findLast((q) => q.tipo === "braco" && q.jogador === autor.i);
+    const ponto = this.noCampo(e ? { x: e.x, y: e.y } : autor.corpo);
+    g.evento("mao-na-bola", autor.i, { valor: 1, x: ponto.x, y: ponto.y });
+    this.parar("falta", outro(autor.time), ponto);
+    return true;
+  }
+
+  /**
+   * Mão na bola. Tiro livre direto, ou pênalti na própria área. Cartão: tirar um gol certo é vermelho (na
+   * área, sem intenção, amarelo); cortar um ataque bom, amarelo, a não ser que já seja pênalti.
+   */
+  mao(j: Jogador3): boolean {
+    const g = this.jogo;
+    if (this.fase !== "jogo" || this.vantagem || this.disputa) return false;
+    const rival = outro(j.time);
+    const em = g
+      .doTime(rival)
+      .filter((o) => o.ativo && !o.goleiro)
+      .reduce((a, b) => (dist(b.corpo, g.bola.p) < dist(a.corpo, g.bola.p) ? b : a));
+    const ponto = this.noCampo(j.corpo);
+    const naArea = g.naAreaDe(j.time, ponto);
+    const ultimo = g.jogadores[g.ultimo];
+    const deles = ultimo?.time === rival;
+    let iaNoGol = false;
+    if (deles && g.ultimoToque === "chute")
+      for (let t = 0.05; t < 1.6 && !iaNoGol; t += 0.05) {
+        const p = g.bola.prever(t);
+        if (Math.abs(p.x) < LINHA) continue;
+        iaNoGol = Math.abs(p.y) < TRAVE && p.z < TRAVESSAO;
+        break;
+      }
+    const ataque = deles && g.ultimoToque !== "chute" && g.q(rival, ponto).x > 15;
+    const cartao = iaNoGol
+      ? naArea
+        ? "amarelo"
+        : "vermelho"
+      : ataque && !naArea
+        ? "amarelo"
+        : null;
+    g.evento("mao-na-bola", j.i, { outro: em.i, x: ponto.x, y: ponto.y });
+    this.vantagem = { ate: g.t + 0.5, ponto, de: j, em, cartao };
+    return true;
   }
 
   private verVantagem() {

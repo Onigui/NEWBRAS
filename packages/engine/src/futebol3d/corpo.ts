@@ -18,7 +18,7 @@ import { pontoDaJunta, PE_DIREITO, PE_ESQUERDO } from "./esqueleto";
 import type { Bola } from "./bola";
 import { PASSO } from "./bola";
 import { cadencia, cicloDoPe, crescer, passada } from "./passada3d";
-import { aVontade, type Jeito } from "./postura3d";
+import { aVontade, recolherBracos, type Jeito } from "./postura3d";
 import { emPe, quantoAnda } from "./passo3d";
 import { doRumo, gira, limita, mistura, rumoDe, volta, type V2, type V3 } from "./vetor";
 
@@ -90,6 +90,8 @@ export interface PedidoDeToque {
   filtro?: (c: Clipe) => boolean;
   /** Diferença de altura aceita (m). */
   altura?: number;
+  /** O quanto pesa perder velocidade no gesto (0: tanto faz). */
+  embalado?: number;
   /** Até que altura ele alcança saltando (m): o corpo sobe a diferença. */
   alcancaAte?: number;
 }
@@ -178,6 +180,10 @@ export class Corpo {
   /** Perto do lance (0 a 1): fica de joelhos dobrados, pronto para sair. */
   alerta = 1;
 
+  /** Quer o braço junto do corpo (0 a 1): na frente do chute e na matada. Chega lá aos poucos. */
+  guarda = 0;
+  /** O quanto o braço já está recolhido agora. */
+  private recolhido = 0;
   /** Está longe do lance: o jogo avisa. */
   longe = false;
   private pulou = false;
@@ -304,6 +310,7 @@ export class Corpo {
       filtro,
       altura = 0.3,
       alcancaAte = 0,
+      embalado = 0,
     } = pedido;
     let melhor: JeitoDeTocar | null = null;
     const v = this.velocidade;
@@ -360,6 +367,7 @@ export class Corpo {
           const fim = volta(rumo + c.olha1);
           const vd = Math.hypot(depois.x, depois.y);
           if (vd > 0.5) custo += Math.abs(volta(fim - rumoDe(depois.x, depois.y))) * 0.35;
+          custo += embalado * Math.max(0, Math.min(v, vd) - Math.hypot(s.x, s.y) - 1);
         }
         if (c.esticado) custo += 0.7;
         custo += tempo * 0.35;
@@ -736,6 +744,8 @@ export class Corpo {
       estilo: this.estilo,
       busca,
     });
+    this.recolhido += limita(this.guarda - this.recolhido, -0.05, 0.09);
+    if (this.recolhido > 0.01) recolherBracos(this.pose, this.velocidade < 2.4, this.recolhido);
     crescer(this.pose, this.aberto);
   }
 
