@@ -351,7 +351,11 @@ export class Cabeca {
   /** Sozinho na bola alta: de cabeça só no gol deles ou para tirar da própria área; senão, domina. */
   private querDeCabeca(j: Jogador3, d: Disputa): boolean {
     const p = this.jogo.q(j.time, d.ponto);
-    if (p.x > 38 && Math.abs(p.y) < 13) return true;
+    if (p.x > 38 && Math.abs(p.y) < 13) {
+      // Sozinho na área e sem estar em cima do gol, ele tem tempo de matar no peito e bater.
+      const folga = this.quandoChegam(this.visao(j.time), d.ponto) - (d.em - this.jogo.t);
+      return dist(p, GOL) < 8.5 || folga < 0.55;
+    }
     // Na própria área, com alguém deles chegando; sossegado, ele mata no peito e sai jogando.
     return p.x < -34 && Math.abs(p.y) < 18 && this.quandoChegam(this.visao(j.time), d.ponto) < 1.5;
   }
@@ -736,7 +740,8 @@ export class Cabeca {
           tipo: "passe",
           para: m.j.i,
           ponto: l.ponto,
-          alto: l.alto || cruza,
+          // Cruzamento também é o rasteiro para trás, quando ele passa.
+          alto: l.alto || (cruza && l.chance < 0.4),
           cruza,
           rapidez: l.rapidez,
           frente: l.frente,
