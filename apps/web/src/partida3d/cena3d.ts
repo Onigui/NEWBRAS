@@ -531,7 +531,7 @@ export class Cena3D {
       const boneco = this.bonecos[i];
       if (!boneco) return;
       // Quem passa colado na lente do replay não tapa o lance.
-      const olho = q.tomada?.chave === "replay" ? q.tomada.olho : null;
+      const olho = q.tomada?.chave.startsWith("replay") ? q.tomada.olho : null;
       const naLente = !!olho && Math.hypot(c.x - olho[0], c.y - olho[1]) < 3.6;
       boneco.grupo.visible = c.presente && !naLente;
       if (c.presente) boneco.posar(c.pose, c.x, c.y, c.rumo);
@@ -583,7 +583,7 @@ export class Cena3D {
     else this.lance.copy(this.alvo);
     this.soltarPapel(q, dt);
     if (!a) return;
-    const replay = q.tomada?.chave === "replay" && !q.linhas;
+    const replay = !!q.tomada?.chave.startsWith("replay") && !q.linhas;
     const festa = q.tomada?.chave.startsWith("festa") ?? false;
     const p = replay ? this.bola.position : this.lance;
     const longe = this.camera.position.distanceTo(p);
@@ -595,7 +595,7 @@ export class Cena3D {
   private soltarPapel(q: CenaPronta, dt: number) {
     const { papel } = this;
     if (!papel) return;
-    const festa = q.tomada?.chave === "festa";
+    const festa = q.tomada?.chave.startsWith("festa") ?? false;
     if (festa && !papel.malha.visible) {
       const dono = q.tomada!.time === 1 ? this.cores.fora : this.cores.casa;
       papel.soltar(dono);

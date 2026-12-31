@@ -1517,7 +1517,7 @@ export class Arbitro {
     const inicio = chute && g.t - chute.t < 4 ? chute.t : g.t - 1;
     this.repetir = {
       tipo: "gol",
-      de: inicio - 1.8,
+      de: inicio - 3,
       ate: g.t + 0.7,
       ponto: { x: g.bola.p.x, y: g.bola.p.y },
       quem: -1,

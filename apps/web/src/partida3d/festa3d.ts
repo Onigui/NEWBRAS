@@ -14,6 +14,25 @@ export function tomadaDaFesta(g: Jogo3D): Tomada | null {
     .doTime(autor.time)
     .filter((j) => j !== autor && Math.hypot(j.corpo.x - x, j.corpo.y - y) < 3.2)
     .map(({ corpo }): [number, number, number] => [corpo.x, corpo.y, 1.4]);
+  // No meio da festa a câmera troca de lado e chega mais perto, com os companheiros em volta.
+  if (g.t - arbitro.faseEm > 4.6)
+    return {
+      chave: "festa-perto",
+      olho: [
+        Math.max(-LINHA + 2, Math.min(LINHA - 2, x + s * 2.5)),
+        Math.max(-LATERAL + 2, Math.min(LATERAL - 2, y - lado * 7.2)),
+        1.5,
+      ],
+      alvo: [x, y, 1.15],
+      pontos: [
+        [x - 0.8, y - 0.8, 0.2],
+        [x + 0.8, y + 0.8, 2.3],
+        ...perto.slice(0, 2),
+        [x, y, 1.15],
+      ],
+      fluida: true,
+      time: autor.time,
+    };
   return {
     chave: "festa",
     olho: [

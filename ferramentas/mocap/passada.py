@@ -225,6 +225,17 @@ def tabela(m, inclina):
     )
 
 
+# O pé no ar de quem corre no máximo: ponto do ciclo, à frente do quadril (m), altura (m) e ponta (rad).
+VOO = [(0.235, -0.64, 0.23, 0.7), (0.3125, -0.74, 0.41, 1.05), (0.375, -0.66, 0.58, 1.35), (0.4375, -0.48, 0.68, 1.6),
+       (0.5, -0.26, 0.69, 1.6), (0.5625, -0.02, 0.63, 1.3), (0.625, 0.2, 0.55, 0.95), (0.6875, 0.4, 0.48, 0.6),
+       (0.75, 0.54, 0.4, 0.35), (0.8125, 0.6, 0.32, 0.15), (0.875, 0.57, 0.24, 0), (0.9375, 0.46, 0.16, -0.1), (1, 0.3, 0.11, -0.13)]
+
+
+def rotvec_de(q):
+    n = np.linalg.norm(q[:, :3], axis=1, keepdims=True); a = 2 * np.arctan2(n, q[:, 3:])
+    return q[:, :3] / np.maximum(n, 1e-9) * a
+
+
 def pique(t, v, D, apoio, inclina):
     """Mais rápido do que qualquer gravação: a mesma forma, com passo maior, pé mais alto e menos chão."""
     L = t["linhas"].copy(); a0 = t["apoio"]
@@ -234,6 +245,15 @@ def pique(t, v, D, apoio, inclina):
     e = D * apoio / (t["D"] * a0)
     M[:, 0] = np.where(True, M[:, 0] * e, 0)
     M[:, 2] = TORNOZELO + (M[:, 2] - TORNOZELO) * 1.12
+    # No pique a perna não fica para trás no alto: dobra logo, passa por baixo do quadril com o calcanhar
+    # junto dele, e o joelho sobe na frente. É o que separa o velocista de quem corre mais ou menos.
+    ps, xs, zs, bs = zip(*VOO)
+    ar = (c > apoio) * np.clip((c - apoio) / 0.06, 0, 1) * 0.8
+    for i, y in ((0, xs), (2, zs), (3, bs)):
+        M[:, i] = M[:, i] * (1 - ar) + np.interp(c, ps, y) * ar
+    # E o braço vai do quadril ao queixo.
+    o = rotvec_de(M[:, 18:22]); o = o.mean(0) + (o - o.mean(0)) * [1.3, 1, 1]
+    M[:, 18:22] = quat(matriz(o))
     g = np.radians(inclina - INCLINA[-1])
     for i, k in ((6, 0.55), (10, 0.45)):
         q = M[:, i:i + 4]; s, w = np.sin(g * k / 2), np.cos(g * k / 2)

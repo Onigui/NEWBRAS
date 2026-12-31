@@ -177,6 +177,18 @@ export class Corpo {
   aberto = 0;
   /** O toque dado na própria passada: quanto falta, com que pé e onde a bola vai estar. */
   private passo: { falta: number; total: number; pe: 0 | 1; onde: V3 } | null = null;
+  /** A finta de corpo em andamento: finge que vai para `lado` (1 esquerda, -1 direita). */
+  private finta: { lado: number; t: number; dura: number; pedala: boolean } | null = null;
+  /** Joga o corpo para um lado; pedalando, o pé passa por cima da bola. */
+  gingar(lado: number, dura: number, pedala = false) {
+    this.finta = { lado, t: 0, dura, pedala };
+  }
+  /** De que lado (1 esquerda, -1 direita) e quanto o rival encosta nele; o jogo avisa. */
+  encosta = 0;
+  private ombro = 0;
+  get gingando(): boolean {
+    return this.finta !== null;
+  }
   /** Perto do lance (0 a 1): fica de joelhos dobrados, pronto para sair. */
   alerta = 1;
 
@@ -690,6 +702,8 @@ export class Corpo {
     this.pesar("tronco", vira * ombros, h, 7);
     this.pesar("pescoco", vira * (0.95 - ombros), h, 10);
     this.aberto += ((this.cresce ? 1 : 0) - this.aberto) * (1 - 0.9 ** n);
+    this.ombro += (this.encosta - this.ombro) * (1 - 0.88 ** n);
+    if (this.finta && (this.finta.t += h) >= this.finta.dura) this.finta = null;
     let toque = false;
     if (this.passo) {
       const antes = this.passo.falta;
@@ -730,6 +744,19 @@ export class Corpo {
         k: t * t * (3 - 2 * t),
       };
     }
+    const f = this.finta;
+    const finge = f ? Math.sin((Math.PI * f.t) / f.dura) : 0;
+    if (f?.pedala && !busca) {
+      // O pé de fora faz a volta por cima da bola, de dentro para fora.
+      const u = f.t / f.dura;
+      busca = {
+        pe: (f.lado > 0 ? 0 : 1) as 0 | 1,
+        frente: 0.2 + 0.28 * finge,
+        lado: f.lado * (0.5 * u - 0.06),
+        alto: 0.24 * finge,
+        k: Math.min(1, finge * 1.5),
+      };
+    }
     aVontade(this.pose, this.relogio, this.jeito, this.reto * (1 - this.anda) * (1 - this.alerta));
     passada(this.pose, {
       fase: this.passada,
@@ -742,6 +769,8 @@ export class Corpo {
       tronco: this.tronco,
       cabeca: this.pescoco,
       estilo: this.estilo,
+      ombro: this.ombro,
+      ginga: f ? { lado: f.lado, k: finge } : null,
       busca,
     });
     this.recolhido += limita(this.guarda - this.recolhido, -0.05, 0.09);

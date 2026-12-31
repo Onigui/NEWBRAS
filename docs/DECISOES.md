@@ -4809,6 +4809,17 @@ O dono viu a versão com a corrida calculada e apontou: braço e perna fora de s
 - **Quem dispara nas costas da linha, com o passador livre,** leva o marcador junto. Com o passador apertado, a linha segura e deixa o impedimento.
 - **O número de gols não era para mudar, e não mudou:** com tudo no máximo há um pouco mais de finalizações (9,9 para 11,2 por jogo), com os mesmos gols. Quantos gols saem entre times iguais é o estudo 4.
 
+### Estudos 4 a 11, um depois do outro (pedido do dono, 31/12/2026)
+
+- **Sem parar entre eles:** o que se arruma num estudo aparece nos outros, e o dono avalia tudo no fim da lista.
+- **Proteger a bola é uma escolha:** com o marcador colado, ele compara correr, tocar e pôr o corpo no meio. Vale força e técnica contra força e desarme, e quem tem mais de um em cima segura menos.
+- **Bola colada não convida ao bote:** quanto melhor a condução, mais longe do pé ela pode ficar sem ninguém se atirar.
+- **A finta é do corpo e do atributo:** o lado fingido é sempre o contrário ao que ele vai. Só cai no chão quem é bem pior, e poucas vezes.
+- **Último passe:** com um companheiro de frente para a zaga e com campo, quem está na linha arranca na hora, e o passe difícil dali vale o risco.
+- **Cruzamento rasteiro** quando o caminho está aberto; pelo alto nos outros casos.
+- **Gols entre times médios:** ficaram na mesma ordem do PES 2013 para o mesmo tempo de bola rolando, e por isso não foram empurrados para cima. Se o dono achar pouco, o caminho é criar mais chances, e não piorar o goleiro.
+- **Faltas:** caíram de 5 para perto de 4 por jogo, porque há menos bote.
+
 ### Plantel, formação e menus com o 3D (pedido do dono, 26/12/2026, para conversar depois)
 
 - **O jogo inteiro reflete a partida em 3D:** plantel, formação e menus mudam de visual, agora que os jogadores existem em 3D.
