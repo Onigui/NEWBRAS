@@ -217,3 +217,29 @@ Pedido do dono, segundo estudo da lista. Aqui a referência não é um jogo, é 
 | Gol anulado por mão                            | 0,05    | 0       | 0       |
 
 O que segue, nos 28 toques olhados um a um com times de nota 90, é quase sempre braço colado ou a cabeçada do rival no mesmo instante.
+
+## Nona parte: marcação longe da bola (31/12/2026)
+
+Terceiro estudo da lista. Vistos quadro a quadro: PES 2013 com a câmera aberta (dois vídeos), FC 27 contra a máquina no nível lendário e FIFA 20.
+
+**No PES 2013:** o lateral do lado oposto fica 2 a 4 m por dentro do ponta, entre ele e o gol. Quem está entre as linhas tem um homem a 1 ou 2 m, do lado do gol. Perto da área, cinco ou seis se fecham em volta da bola, e as duas linhas ficam a uns 10 ou 12 m uma da outra.
+
+**No FC 27:** o mesmo princípio, um pouco mais solto: alguém a 1 a 3 m de cada atacante perto da área, e o lateral de lá 4 a 6 m por dentro.
+
+**No FIFA 20:** o centroavante marcado mata no peito dentro da área, de ombro no zagueiro, e chuta. O nosso só cabeceia ali; fica para outro estudo.
+
+**A causa no nosso:** durante o passe, quem ia receber passava a contar como dono da bola. O marcador dele perdia o homem dois ou três décimos depois do toque, voltava para a linha e abria de 4 para 13 m, enquanto outro saía de longe. Além disso, a linha inteira ia para o lado da bola, e o lateral do outro lado parava no meio do campo mesmo com um ponta aberto atrás dele.
+
+| A até 35 m do gol, durante o ataque                    | Máximo, antes | Máximo, depois | Nota 75, antes | Nota 75, depois |
+| ------------------------------------------------------ | ------------- | -------------- | -------------- | --------------- |
+| Atacante do lado oposto sem ninguém a 5 m, lado do gol | 78%           | 49%            | 75%            | 43%             |
+| O mesmo, entre as linhas                               | 42%           | 36%            | 44%            | 34%             |
+| Recebe entre as linhas com o rival a mais de 3,5 m     | 40%           | 33%            | 44%            | 42%             |
+| Finalizações por jogo                                  | 9,9           | 11,2           | 6,1            | 5,5             |
+| Gols por jogo                                          | 2,9           | 2,8            | 1,4            | 1,4             |
+
+Máximo: 60 jogos antes e 48 depois. Nota 75: 24 e 24.
+
+**O que custou:** a linha ficou menos reta. Entre o zagueiro mais adiantado e o mais recuado havia 3,4 m, e agora há 5,5 m, porque um deles sai para encostar. Os impedimentos continuam perto de 0,75 por jogo.
+
+**Continua aberto:** metade das vezes o atacante do lado oposto ainda não tem alguém a 5 m, quase sempre porque o lateral está voltando depois de o time perder a bola. O PES 2013 é mais fechado do que isso.

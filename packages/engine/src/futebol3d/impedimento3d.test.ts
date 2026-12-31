@@ -62,7 +62,8 @@ describe("impedimento como no VAR", () => {
 
   it("no jogo, todo impedimento marcado traz as linhas que o provam", () => {
     let marcados = 0;
-    for (let k = 0; k < 5; k++) {
+    // Sai perto de 0,75 por jogo: cinco jogos seguidos podem não ter nenhum, e aí ele vê mais alguns.
+    for (let k = 0; k < 5 || (marcados === 0 && k < 14); k++) {
       const g = novo(`var-${k}`);
       let visto = 0;
       while (!g.arbitro.acabou && g.t < 900) {
@@ -82,7 +83,7 @@ describe("impedimento como no VAR", () => {
       }
     }
     expect(marcados).toBeGreaterThan(0);
-  }, 180_000);
+  }, 300_000);
 });
 
 describe("o time joga junto, como nos jogos estudados", () => {
