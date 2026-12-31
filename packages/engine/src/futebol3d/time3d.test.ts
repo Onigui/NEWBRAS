@@ -143,6 +143,7 @@ describe("partida com corpo: o time joga junto", () => {
 
   it("a zaga é uma linha: mesma altura e sem buraco no meio dela", () => {
     const altura: number[] = [];
+    const deTras: number[] = [];
     const vao: number[] = [];
     for (const semente of ["zaga-a", "zaga-b", "zaga-c", "zaga-d", "zaga-e", "zaga-f", "zaga-g"]) {
       const g = novo(semente);
@@ -157,24 +158,27 @@ describe("partida com corpo: o time joga junto", () => {
           .doTime(0)
           .filter((j) => j.vaga.posicao === "Z" || j.vaga.posicao === "L")
           .map((j) => g.q(0, j.corpo));
-        const xs = linha.map((q) => q.x);
+        const xs = linha.map((q) => q.x).sort((p, q) => p - q);
         const ys = linha.map((q) => q.y).sort((p, q) => p - q);
-        altura.push(Math.max(...xs) - Math.min(...xs));
+        altura.push(xs.at(-1)! - xs[0]!);
+        deTras.push(xs.at(-2)! - xs[0]!);
         vao.push(Math.max(...ys.slice(1).map((y, k) => y - ys[k]!)));
       }
     }
     expect(altura.length).toBeGreaterThan(30);
-    // Antes de jogarem juntos: 8,6 m de desnível e 16 m de buraco.
-    expect(media(altura)).toBeLessThan(6);
+    // Antes de jogarem juntos: 8,6 m de desnível e 16 m de buraco. Desde o estudo da marcação longe da
+    // bola um deles sai da linha para encostar no homem dele, e os outros continuam na mesma altura.
+    expect(media(deTras)).toBeLessThan(4);
+    expect(media(altura)).toBeLessThan(6.8);
     expect(media(vao)).toBeLessThan(13.5);
   }, 120_000);
 
   it("com a bola no fundo, quem está em condição na área tem marcador perto", () => {
     let vistos = 0;
     let soltos = 0;
-    for (const semente of ["area-a", "area-b", "area-c", "area-d"]) {
+    for (const semente of ["area-a", "area-b", "area-c", "area-d", "area-e", "area-f"]) {
       const g = novo(semente);
-      while (!g.arbitro.acabou && g.t < 260) {
+      while (!g.arbitro.acabou && g.t < 480) {
         g.umPasso();
         if (g.passo % 20 || g.arbitro.fase !== "jogo" || g.t - g.posseEm < 1.5) continue;
         const ataca = g.posse;

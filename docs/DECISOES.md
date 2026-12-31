@@ -4800,6 +4800,15 @@ O dono viu a versão com a corrida calculada e apontou: braço e perna fora de s
 - **Gol logo depois da mão** de quem o fez não vale, mesmo sem querer. A tela avisa por quê.
 - Fora daqui: a mão intencional de propósito (o jogador que mete a mão para salvar o gol) e o goleiro que pega fora da área, que ainda não sai com a bola nas mãos.
 
+### Marcação longe da bola (estudo 3, 31/12/2026)
+
+- **Quem marca não larga o homem quando o passe sai para ele.** Era a causa de tanta gente receber livre: durante o voo da bola, quem ia receber passava a contar como dono dela, o marcador perdia o homem e voltava para a linha, e outro saía de longe. Agora ele é o primeiro a apertar e vai para onde a bola chega, do lado do gol.
+- **A linha de zaga se estica quando há um atacante aberto do outro lado:** o lateral de lá fica alguns metros por dentro dele, entre ele e o gol, em vez de se juntar aos outros no meio.
+- **O zagueiro com um homem à frente da linha sai até 6 m para encostar nele,** e volta quando ele vai embora. O vizinho fecha o espaço. Com alguém às costas, sai muito menos. O preço aceito: a linha fica menos reta do que antes.
+- **Marca-se pelo lado do gol:** a escolha de quem pega quem conta o caminho até o ponto entre o atacante e o gol, e troca de homem quando o time todo anda menos.
+- **Quem dispara nas costas da linha, com o passador livre,** leva o marcador junto. Com o passador apertado, a linha segura e deixa o impedimento.
+- **O número de gols não era para mudar, e não mudou:** com tudo no máximo há um pouco mais de finalizações (9,9 para 11,2 por jogo), com os mesmos gols. Quantos gols saem entre times iguais é o estudo 4.
+
 ### Plantel, formação e menus com o 3D (pedido do dono, 26/12/2026, para conversar depois)
 
 - **O jogo inteiro reflete a partida em 3D:** plantel, formação e menus mudam de visual, agora que os jogadores existem em 3D.
