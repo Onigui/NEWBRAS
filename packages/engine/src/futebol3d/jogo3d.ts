@@ -65,6 +65,8 @@ export type Intencao =
       mantem?: number;
       /** Parte para cima deste adversário. */
       dribla?: number;
+      /** De quem ele protege a bola com o corpo. */
+      guarda?: number;
     }
   /** `ajeita`: de cabeça, no chão e perto, para ele mesmo ou um companheiro pegar. */
   | { tipo: "afastar"; rumo: number; ajeita?: number };
@@ -93,6 +95,9 @@ export interface Jogador3 {
   enganadoAte: number;
   /** Quando tentou driblar pela última vez. */
   driblouEm: number;
+  /** Quando fingiu pela última vez, e para onde foi quem caiu na finta (no campo). */
+  gingouEm: number;
+  engana: V2;
   /** O quanto ele está acima do time (0 a 1,5): o craque é procurado e chama o jogo. */
   destaque: number;
   /** A jogada de efeito que ele prepara para a bola que vem. */
@@ -1117,7 +1122,9 @@ export class Jogo3D {
     const des = comEsp(j, j.notas.desarme, "desarmador", deles);
     const r = this.rng;
     const dRival = dist(deles.corpo, b.p);
-    const exposta = limita((dRival - 0.55) / 0.8, 0, 1);
+    // Quem conduz bem expõe menos: o mesmo palmo de grama entre o pé e a bola não convida ninguém.
+    const guarda = comEsp(deles, deles.notas.tecnica, "conducao", j);
+    const exposta = limita((dRival - 0.6 - 0.3 * guarda) / 0.8, 0, 1);
     const s = this.ataca[deles.time];
     const plano = this.times[j.time].plano;
     const agride =
@@ -1652,6 +1659,7 @@ export class Jogo3D {
     if (this.rng.chance(this.chanceDoDrible(j, rival))) {
       rival.enganadoAte = this.t + this.rng.float(0.55, 0.85);
       rival.prontoEm = Math.max(rival.prontoEm, rival.enganadoAte);
+      this.cairNaFinta(j, rival);
       this.evento("drible", j.i, { outro: rival.i });
       // Ficou para trás: às vezes segura ou calça, para não deixar ele ir embora.
       const segura =
@@ -1664,6 +1672,36 @@ export class Jogo3D {
       j.prontoEm = Math.max(j.prontoEm, this.t + 0.16);
       this.sumula.dribleErrado(j);
     }
+  }
+
+  /**
+   * A finta antes de sair: ele joga o corpo (ou pedala) para o lado contrário ao que vai. Cada um tem o seu
+   * jeito, e quem dribla melhor pedala mais.
+   */
+  gingar(j: Jogador3, rival: Jogador3, rumo: number) {
+    const c = j.corpo;
+    if (this.t - j.gingouEm < 2.4 || !c.livre || c.gingando || c.velocidade > 7.5) return;
+    const d = dist(c, rival.corpo);
+    if (d < 0.9 || d > 2.6) return;
+    j.gingouEm = this.t;
+    const lado = -Math.sign(volta(rumo - rumoDe(rival.corpo.x - c.x, rival.corpo.y - c.y))) || 1;
+    const pedala = this.rngDoCorpo.chance(limita(1.6 * (j.notas.drible - 0.45), 0, 0.65));
+    c.gingar(lado, pedala ? 0.46 : 0.38, pedala);
+  }
+  /** Quem cai na finta vai com o corpo para o lado errado; batido de longe pelo driblador, às vezes desaba. */
+  private cairNaFinta(j: Jogador3, rival: Jogador3) {
+    const [a, b] = [j.corpo, rival.corpo];
+    const d = dist(a, b) || 1;
+    const f = { x: (b.x - a.x) / d, y: (b.y - a.y) / d };
+    const i = j.intencao;
+    const sai = i?.tipo === "conduzir" ? Math.sign(volta(i.rumo - rumoDe(f.x, f.y))) || 1 : 1;
+    // Para o lado contrário ao que o driblador foi.
+    rival.engana = { x: f.y * sai, y: -f.x * sai };
+    const olha = doRumo(b.frente);
+    b.gingar(Math.sign(olha.x * rival.engana.y - olha.y * rival.engana.x) || 1, 0.55);
+    const sobra = j.notas.drible - 0.6 * rival.notas.marcacao - 0.4 * rival.notas.agilidade;
+    if (b.livre && this.rng.chance(limita(0.5 * sobra, 0, 0.16)))
+      this.derrubar(rival, rival.engana, 1);
   }
 
   /** O toque da condução: a bola sai na frente, mais perto do pé quanto melhor a técnica. */
@@ -1685,6 +1723,15 @@ export class Jogo3D {
         : i.tipo === "chute"
           ? rumoDe(i.alvo.x - b.p.x, i.alvo.y - b.p.y)
           : rumoDe(i.ponto.x - b.p.x, i.ponto.y - b.p.y);
+    // O primeiro toque já tira a bola do marcador, em vez de a pôr no pé dele: sai para o lado em que ele
+    // não está. Quem domina bem acha esse lado; o limitado, só às vezes.
+    const cola = primeiro ? this.maisPertoDe(j) : null;
+    if (cola && dist(cola.corpo, c) < 2.8 && !(i.tipo === "conduzir" && i.dribla === cola.i)) {
+      const doRival = rumoDe(cola.corpo.x - b.p.x, cola.corpo.y - b.p.y);
+      const erra = volta(rumo - doRival);
+      if (Math.abs(erra) < 1.25)
+        rumo += (Math.sign(erra) || 1) * (1.25 - Math.abs(erra)) * limita(0.35 + 0.65 * tec, 0, 1);
+    }
     const s = c.acao
       ? gira(c.clipe.vx1 * c.escala, c.clipe.vy1 * c.escala, c.rumo)
       : { x: c.vx, y: c.vy };
@@ -1692,7 +1739,13 @@ export class Jogo3D {
     // A bola não vai para um lado que o corpo não consegue acompanhar.
     if (vaiA > 1.5) {
       const corpo = rumoDe(s.x, s.y);
-      const abre = c.acao ? 0.45 : 0.5 + 0.35 * tec;
+      // Na hora de dominar, devagar, a bola pode sair bem de lado: o corpo gira em cima dela.
+      const abre = c.acao
+        ? 0.45
+        : Math.max(
+            0.5 + 0.35 * tec,
+            primeiro ? (0.6 + 0.5 * tec) * limita(1.75 - 0.19 * vaiA, 0, 1.4) : 0,
+          );
       rumo = corpo + limita(volta(rumo - corpo), -abre, abre);
     }
     // Bola forte dominada em plena corrida escapa mais, e do limitado escapa bem mais.
@@ -1728,9 +1781,11 @@ export class Jogo3D {
     const esta = rumoDe(b.p.x - c.x, b.p.y - c.y);
     const abre = limita(volta(rumo - esta), -VOLTA_NO_CORPO, VOLTA_NO_CORPO);
     const g = dist(b.p, c) > 0.12 ? doRumo(esta + abre) : f;
+    // Com o marcador ao lado, leva no pé de fora: o corpo fica entre ele e a bola.
+    const fora = this.peDeFora(j, f);
     const vai = {
-      x: (la.x + g.x * adiante - b.p.x) / HORIZONTE,
-      y: (la.y + g.y * adiante - b.p.y) / HORIZONTE,
+      x: (la.x + g.x * adiante - f.y * fora - b.p.x) / HORIZONTE,
+      y: (la.y + g.y * adiante + f.x * fora - b.p.y) / HORIZONTE,
     };
     // A grama segura a bola no caminho.
     const v = Math.hypot(vai.x, vai.y);
@@ -1746,6 +1801,24 @@ export class Jogo3D {
       this.amortecer(j, rumo, tec, aperto);
     } else b.tocar({ x: vai.x * grama, y: vai.y * grama, z: 0 });
     this.tocou(j, "toque");
+  }
+
+  /** Quanto (e para que lado) a bola sai do meio do caminho para ficar longe do marcador que o acompanha. */
+  private peDeFora(j: Jogador3, f: V2): number {
+    const o = this.maisPertoDe(j);
+    if (!o || o.time === j.time) return 0;
+    const c = j.corpo;
+    const d = dist(o.corpo, c);
+    if (d > 2.2 || d < 0.2) return 0;
+    const lado = ((o.corpo.y - c.y) * f.x - (o.corpo.x - c.x) * f.y) / d;
+    const cuida = 0.5 * j.notas.tecnica + 0.5 * j.notas.forca + 0.12 * nivel(j, "protegeABola", o);
+    return (
+      -Math.sign(lado) *
+      limita(Math.abs(lado) * 1.5, 0, 1) *
+      limita((2.2 - d) / 0.8, 0, 1) *
+      0.34 *
+      cuida
+    );
   }
 
   /**

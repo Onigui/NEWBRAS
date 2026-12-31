@@ -133,6 +133,8 @@ export function criarJogador(j: JogadorPartida, o: NovoJogador, rng: Rng | null)
     arranco: 1,
     enganadoAte: 0,
     driblouEm: -9,
+    gingouEm: -9,
+    engana: { x: 0, y: 0 },
     destaque: 0,
     efeito: { bola: -1, gesto: null, em: 0, ponto: { x: 0, y: 0 }, de: { x: 0, y: 0 } },
     corpo,

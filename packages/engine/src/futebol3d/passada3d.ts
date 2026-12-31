@@ -35,6 +35,8 @@ export interface Andamento {
   cabeca?: number;
   /** O jeito de correr de cada um (-1 a 1): braço mais solto ou mais fechado, ombro que gira mais ou menos. */
   estilo?: number;
+  /** A ginga: para que lado o corpo finge que vai (1 esquerda, -1 direita) e o quanto (0 a 1). */
+  ginga?: { lado: number; k: number } | null;
   /** O pé que vai buscar a bola: qual, onde (à frente e à esquerda, m) e o quanto (0 a 1). */
   busca?: { pe: 0 | 1; frente: number; lado: number; alto: number; k: number } | null;
 }
@@ -171,8 +173,15 @@ export function passada(p: Pose, m: Andamento) {
   const corre = limita((v - 2.1) / 1.6, 0, 1);
   // Na arrancada o corpo vai à frente dos pés; na freada ele senta e os pés passam à frente.
   const freia = Math.max(0, -m.arranca) / 8;
-  const inclina = limita(m.arranca * 0.022, -0.17, 0.24) + 9 * m.baixo * (1 - 0.5 * corre) * GRAU;
-  const deita = limita(Math.atan(m.curva / 9.8) * 0.72, -0.36, 0.36);
+  const sai = Math.max(0, m.arranca) / 9;
+  const inclina =
+    limita(Math.atan(m.arranca / 9.8) * (m.arranca > 0 ? 0.72 : 0.42), -0.3, 0.5) +
+    9 * m.baixo * (1 - 0.5 * corre) * (1 - Math.min(1, sai)) * GRAU;
+  // O corte: quem muda de direção em velocidade senta no pé de fora e abre os braços.
+  const corta = limita((Math.abs(m.curva) - 4) / 6, 0, 1) * corre;
+  const finge = m.ginga?.k ?? 0;
+  const paraLa = finge * (m.ginga?.lado ?? 0);
+  const deita = limita(Math.atan(m.curva / 9.8) * 0.72, -0.36, 0.36) - 0.27 * paraLa;
   const ciclos = [cicloDoPe(m.fase, 0), cicloDoPe(m.fase, 1)] as const;
   const cd = Math.cos(m.desvio);
   const sd = Math.sin(m.desvio);
@@ -183,7 +192,9 @@ export function passada(p: Pose, m: Andamento) {
   const altura =
     l[4]! * mistura(1, curto, 0.5) -
     0.045 * m.baixo * (1 - 0.4 * corre) -
-    0.06 * Math.min(1, freia) -
+    0.11 * Math.min(1, freia) -
+    0.06 * Math.max(corta, finge) -
+    0.03 * Math.min(1, sai) -
     // Quem deita para dentro da curva gira em volta do pé, não do quadril.
     QUADRIL * (1 - Math.cos(deita));
   const quadril = vezes(emY(-deita), vezes(emX(inclina * 0.5), quat(l, 6)));
@@ -205,7 +216,7 @@ export function passada(p: Pose, m: Andamento) {
     const f = pes[lado]!;
     const base = lado ? -0.087 : 0.087;
     // Para onde a perna balança (a esquerda é x positivo). O corpo que freia deixa os pés à frente.
-    const vai = f[0]! * curto + 0.1 * Math.min(1, freia) * cd - 0.09 * limita(m.arranca / 9, 0, 1);
+    const vai = f[0]! * curto + 0.17 * Math.min(1, freia) * cd - 0.2 * Math.min(1, sai);
     let y = vai * cd;
     let x = vai * sd + (f[1]! - base) * Math.abs(cd) + base * 0.9 * Math.abs(sd);
     let alto = TORNOZELO + (f[2]! - TORNOZELO) * mistura(1, curto, 0.6);
@@ -221,7 +232,7 @@ export function passada(p: Pose, m: Andamento) {
     porPernaNoMundo(p, lado, quadril, { x: x + base, y, z: alto - h }, deita, ponta, k);
   }
   // O peito fica mais em pé do que as pernas na curva, e a cabeça quase não deita.
-  const olha = limita(m.tronco, -0.6, 0.6);
+  const olha = limita(m.tronco + 0.4 * paraLa, -0.7, 0.7);
   por(p, 1, vezes(emZ(olha), vezes(emY(deita * 0.35), vezes(emX(inclina * 0.5), peito))), k);
   por(
     p,
@@ -233,7 +244,9 @@ export function passada(p: Pose, m: Andamento) {
     k,
   );
   // Equilíbrio: na curva fechada e na freada os braços abrem um pouco.
-  const abre = 11 * Math.min(1, Math.abs(m.curva) / 10 + freia * 0.8) * GRAU;
+  const abre =
+    (11 * Math.min(1, Math.abs(m.curva) / 10 + freia * 0.8) + 24 * Math.max(corta, 0.9 * finge)) *
+    GRAU;
   for (const lado of [0, 1] as const) {
     const [ombro, cotovelo] = bracos[lado]!;
     const braco = lado ? 5 : 3;
