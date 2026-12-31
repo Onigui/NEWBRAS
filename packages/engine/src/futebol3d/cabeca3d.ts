@@ -61,6 +61,11 @@ interface Visao {
   linha: number;
 }
 
+interface Direta {
+  em: number;
+  vai: boolean;
+}
+
 interface Combinado {
   ate: number;
   dono: number;
@@ -2604,6 +2609,11 @@ export class Cabeca {
     return melhor;
   }
 
+  /** Se a reposição de agora vai direto para o ataque (decidido uma vez, quando ele pega a bola). */
+  private readonly direta: [Direta, Direta] = [
+    { em: -1, vai: false },
+    { em: -1, vai: false },
+  ];
   /** Com a bola nas mãos: levanta a cabeça, anda até a frente da área e repõe. */
   private comABola(j: Jogador3) {
     const g = this.jogo;
@@ -2614,11 +2624,20 @@ export class Cabeca {
     const eu = { x: c.x * s, y: c.y * s };
     // Espera o time sair (menos quando é para contra-atacar: aí repõe logo).
     const espera = g.times[j.time].plano.recuperou === 1 ? 1.3 : 2.8;
+    // Time que joga direto, ou que não sai bem com a bola no chão, manda logo para a frente às vezes.
+    if (this.direta[j.time].em !== g.maosDesde) {
+      const zaga = v.meus.filter((o) => o.j.vaga.posicao === "Z" || o.j.vaga.posicao === "L");
+      const passe = zaga.reduce((x, o) => x + o.j.notas.passe, 0) / Math.max(1, zaga.length);
+      const chance =
+        0.12 + 0.9 * (0.6 - passe) + 0.3 * (g.times[j.time].plano.perfil.saidaLonga - 1);
+      this.direta[j.time] = { em: g.maosDesde, vai: g.rng.chance(limita(chance, 0.04, 0.7)) };
+    }
+    const direto = this.direta[j.time].vai;
     if (tem > espera && g.passo % 10 === j.i % 10) {
       let melhor: { x: number; m: Visto; p: V2 } | null = null;
       const rivais = v.deles.map((o) => o.j);
       for (const m of v.meus) {
-        if (m.j === j || m.x > Math.max(0, v.linha) + 0.2) continue;
+        if (direto || m.j === j || m.x > Math.max(0, v.linha) + 0.2) continue;
         const d = dist(eu, m);
         if (d < 8 || d > 34) continue;
         const p = { x: m.x + m.vx * 0.6 + 1.5, y: m.y + m.vy * 0.6 };
@@ -2647,7 +2666,7 @@ export class Cabeca {
           cruza: false,
         } as const;
         if (g.arremessar(j, passe)) return;
-      } else if (tem > espera + 1.8) {
+      } else if (direto || tem > espera + 1.8) {
         // Ninguém livre: chutão para o mais adiantado.
         const m = v.meus
           .filter((o) => o.j !== j && o.x < v.linha + 0.2)

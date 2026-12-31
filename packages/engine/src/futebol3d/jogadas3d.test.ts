@@ -22,7 +22,7 @@ describe("partida com corpo: jogar com ideia", () => {
     let impedidos = 0;
     let marcados = 0;
     const adiantados: number[] = [];
-    for (const semente of ["linha-a", "linha-b", "linha-c", "linha-d"]) {
+    for (const semente of ["linha-a", "linha-b", "linha-c", "linha-d", "linha-e", "linha-f"]) {
       const g = novo(semente);
       while (!g.arbitro.acabou && g.t < 520) {
         const p = g.arbitro.parada;
@@ -45,7 +45,7 @@ describe("partida com corpo: jogar com ideia", () => {
     expect(impedidos / faltas).toBeLessThan(0.15);
     expect(media(adiantados)).toBeLessThan(1.5);
     // Eram 8 por jogo, em série.
-    expect(marcados / 4).toBeLessThan(4);
+    expect(marcados / 6).toBeLessThan(4);
   }, 180_000);
 
   it("a bandeira sobe do lado para onde o time do impedido ataca", () => {

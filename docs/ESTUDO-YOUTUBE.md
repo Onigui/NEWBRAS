@@ -243,3 +243,33 @@ Máximo: 60 jogos antes e 48 depois. Nota 75: 24 e 24.
 **O que custou:** a linha ficou menos reta. Entre o zagueiro mais adiantado e o mais recuado havia 3,4 m, e agora há 5,5 m, porque um deles sai para encostar. Os impedimentos continuam perto de 0,75 por jogo.
 
 **Continua aberto:** metade das vezes o atacante do lado oposto ainda não tem alguém a 5 m, quase sempre porque o lateral está voltando depois de o time perder a bola. O PES 2013 é mais fechado do que isso.
+
+## Décima parte: do estudo 4 ao 11 (31/12/2026)
+
+O dono pediu para seguir sem parar e avaliar tudo no fim, porque um estudo mexe no outro. Vistos no PES 2013: Barcelona x Real no nível mais difícil, outro Real x Barcelona inteiro, gols e dribles do Cristiano Ronaldo de perto, seis gols de cabeça com a câmera aberta e quinze defesas.
+
+**Os números do próprio PES 2013**, na tela de estatísticas de duas partidas, levados para 500 s de bola rolando (o tamanho do nosso jogo). São só duas partidas: servem de ordem de grandeza.
+
+| Em 500 s              | PES 2013 | Nosso, antes (nota 75) | Nosso, depois (nota 75) |
+| --------------------- | -------- | ---------------------- | ----------------------- |
+| Finalizações          | 7 e 9    | 8,6                    | 9,3                     |
+| Gols                  | 0 e 1,6  | 1,6                    | 1,4                     |
+| Desarmes ganhos (PES) | 8 e 5    | 26                     | 20                      |
+
+"Desarme" no nosso conta também passe cortado. Tirada do pé de quem levava a bola, com times de nota 92: 18,6 por jogo antes, 9,0 depois. Medidas de 72 jogos de cada versão; a diferença de gols está dentro do acaso.
+
+**4. Criar perto da área.** Quem leva a bola com o marcador no ombro corre seis segundos sem a perder, ou para, põe o corpo no meio e espera. O nosso corria para cima do marcador e era desarmado: metade das bolas perdidas ali eram de alguém no pique com um rival a 1 m. Agora ele protege, leva no pé de fora e só arrisca quando há campo. Com tudo no máximo as finalizações subiram de 13,9 para 15,9 por jogo, com os mesmos gols.
+
+**5. Pique e arrancada.** O velocista dobra a perna logo que o pé sai do chão, passa com o calcanhar junto do quadril e sobe o joelho na frente; ao arrancar, o tronco vai uns 35 graus à frente. O nosso esticava a corrida média, com a perna sobrando atrás. O ciclo do pique foi refeito, a arrancada inclina de verdade, a freada senta e o corte baixa o quadril e abre os braços.
+
+**6. Condução e um contra um.** Antes de sair, o corpo finge para o outro lado, e o marcador vai junto, às vezes até o chão. O nosso passava sem fingir. Agora ele ginga ou pedala (quem dribla melhor pedala mais), e quem cai na finta dá o passo para o lado errado.
+
+**7. Primeiro toque.** Quem recebe espera meio de lado e já toca para longe do marcador. No nosso, com nota 92, o primeiro toque ia para cima do rival em 23% das vezes; agora, 13 a 19%. Com nota 75 mudou pouco, e assim deve ser: isso é técnica.
+
+**8. Cruzamento.** Há três ou quatro na área, um em cada zona, e boa parte das bolas vem rasteira para trás. No nosso já havia 3,3 na área, mas todo cruzamento saía pelo alto: quando a conta escolhia o rasteiro, ele era batido alto. Agora um em cada três ou quatro é rasteiro. Quem está sozinho na área também pode matar no peito e bater.
+
+**9. Goleiro.** Posição e saída já eram parecidas (3,5 m à frente da linha com a bola perto). O que faltava era variar a reposição: quem joga direto, ou não sabe sair jogando, às vezes manda o chutão.
+
+**10. Corpo a corpo.** Os dois abrem o braço e se apoiam no ombro. No nosso corriam lado a lado sem se encostar; agora se apoiam. **Não resolvido:** o time de nota 65 continua chutando 0,5 vez por jogo contra o de 88. Tentei fazê-lo soltar a bola antes, e não mudou nada; a diferença está na velocidade e no alcance de cada um.
+
+**11. Câmeras.** O gol tem festa em dois planos e replay com a jogada desde o começo. O nosso ganhou o segundo plano da festa, a jogada mais longa e o fim do gol visto de trás da rede.
