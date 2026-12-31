@@ -485,6 +485,7 @@ export class Jogo3D {
     if (this.arbitro.comemora) this.arbitro.gesticular();
     this.afastarCorpos();
     if (this.passo % CADA === 0) this.lembrar();
+    if (this.passo % 5 === 0) this.verOmbros();
     if (this.passo % 3 === 0) this.ajustarSaltos();
     this.moverBola();
     const minuto = Math.floor(this.arbitro.minuto);
@@ -492,6 +493,27 @@ export class Jogo3D {
       this.minutoVisto = minuto;
       this.aoMinuto?.(minuto);
     }
+  }
+  /** Quem leva a bola e quem o acompanha, lado a lado: os dois abrem o braço e se apoiam no ombro do outro. */
+  private readonly juntos: Jogador3[] = [];
+  private verOmbros() {
+    for (const j of this.juntos) j.corpo.encosta = 0;
+    this.juntos.length = 0;
+    const j = this.jogadores[this.ultimo];
+    if (!j || j.fora || j.goleiro || this.arbitro.fase !== "jogo" || this.naMao >= 0) return;
+    const o = this.maisPertoDe(j);
+    if (!o || j.corpo.velocidade < 1.2 || o.corpo.velocidade < 1.2) return;
+    const d = dist(j.corpo, o.corpo);
+    if (d > 1.3 || d < 0.1) return;
+    for (const [a, b] of [
+      [j.corpo, o.corpo],
+      [o.corpo, j.corpo],
+    ] as const) {
+      const f = doRumo(a.frente);
+      const lado = ((b.y - a.y) * f.x - (b.x - a.x) * f.y) / d;
+      a.encosta = lado * limita((1.3 - d) / 0.45, 0, 1);
+    }
+    this.juntos.push(j, o);
   }
   /** Onde cada um estava e para onde ia nos últimos instantes. */
   private readonly rastro: { x: number; y: number; vx: number; vy: number }[][] = [];

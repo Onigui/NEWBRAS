@@ -76,3 +76,36 @@ describe("replay do gol de longe e de falta", () => {
       }
   });
 });
+
+describe("replay do gol em dois ângulos", () => {
+  it("passa a jogada e, depois, o fim dela de trás da rede", () => {
+    const r = {
+      tipo: "gol",
+      de: 0,
+      ate: 5,
+      quem: -1,
+      ponto: { x: 53, y: 1 },
+      chute: { x: 38, y: 6 },
+    } as const;
+    const { olho, alvo } = tomadaDoReplay(r, [], { x: 45, y: 3, z: 1 }, 1);
+    expect(olho[0]).toBeGreaterThan(54);
+    expect(alvo[0]).toBeLessThan(olho[0]);
+    const g = new Jogo3D({
+      semente: "dois-angulos",
+      casa: timeDeExibicao("Rubro", 90, "4-3-3"),
+      fora: timeDeExibicao("Celeste", 70, "4-4-2"),
+    });
+    const tela = new JogoNaTela(g);
+    const chaves: string[] = [];
+    while (!g.arbitro.acabou && g.t < 900 && !chaves.includes("replay-rede")) {
+      const c = tela.avancar(0.04, "tv");
+      const chave = c.tomada?.chave ?? "";
+      if (g.placar[0] + g.placar[1] > 0 && chaves.at(-1) !== chave) chaves.push(chave);
+      if (tela.replay && g.placar[0] + g.placar[1] === 0) tela.pularReplay();
+    }
+    // A festa em dois planos, a jogada e o gol visto de trás da rede.
+    expect(chaves.indexOf("festa-perto")).toBeGreaterThan(chaves.indexOf("festa"));
+    expect(chaves.at(-1)).toBe("replay-rede");
+    expect(chaves.at(-2)).toBe("replay");
+  }, 240_000);
+});

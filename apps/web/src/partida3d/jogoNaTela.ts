@@ -17,7 +17,7 @@ import { tomadaDaFesta } from "./festa3d";
 import { abracar, tomadaDaDisputa } from "./disputa3d";
 import { CameraDaFalta } from "./falta3d";
 import { CameraDoEscanteio } from "./escanteio3d";
-import { andamento, CONGELA, Gravador, tomadaDoReplay, tracado } from "./replay3d";
+import { andamento, CONGELA, Gravador, SEGUNDO_ANGULO, tomadaDoReplay, tracado } from "./replay3d";
 
 /** Quanto a bola leva para sumir e aparecer quando é reposta em outro lugar (s). */
 const TROCA = 0.16;
@@ -48,7 +48,8 @@ export class JogoNaTela {
   private pausa: {
     fase: "apaga" | "replay" | "apaga-replay";
     em: number;
-    replay: { r: Repeticao; de: number; ate: number } | null;
+    /** `angulo`: o gol passa duas vezes, a segunda de trás da rede. */
+    replay: { r: Repeticao; de: number; ate: number; angulo: 0 | 1 } | null;
   } | null = null;
   private acende = 0;
   private ultimaTomada: Tomada | null = null;
@@ -193,7 +194,7 @@ export class JogoNaTela {
         this.pausa = {
           fase: "apaga",
           em: 0,
-          replay: trecho && repetir ? { r: repetir, ...trecho } : null,
+          replay: trecho && repetir ? { r: repetir, ...trecho, angulo: 0 } : null,
         };
         g.arbitro.repetir = null;
         return this.pausado(0, camera);
@@ -348,23 +349,28 @@ export class JogoNaTela {
         else this.voltar();
       }
     } else {
-      const { r, de, ate } = p.replay!;
+      const { r, de, ate, angulo } = p.replay!;
       if (p.fase === "replay") {
         // `em` é o instante do jogo que está na tela.
-        p.em += dt * (andamento(r, p.em, ate) - 1);
+        p.em += dt * (andamento(r, p.em, ate, angulo) - 1);
         if (r.linhas && p.em >= r.linhas.em && this.congelado < CONGELA) {
           this.congelado += dt;
           p.em = r.linhas.em;
         }
         this.noReplay = p.em;
         preto = Math.max(0, 1 - (p.em - de) / 0.16);
-        if (p.em >= ate) Object.assign(p, { fase: "apaga-replay", em: 0 });
+        if (p.em >= ate) {
+          if (r.tipo === "gol" && angulo === 0) {
+            const outra = Math.max(de, ate - SEGUNDO_ANGULO);
+            Object.assign(p, { em: outra, replay: { r, de: outra, ate, angulo: 1 } });
+          } else Object.assign(p, { fase: "apaga-replay", em: 0 });
+        }
       } else {
         preto = Math.min(1, p.em / APAGA);
         if (p.em >= APAGA) this.voltar();
       }
       bola = this.gravador.mostrar(this.noReplay, this.corpos);
-      tomada = tomadaDoReplay(r, this.corpos, bola);
+      tomada = tomadaDoReplay(r, this.corpos, bola, p.replay!.angulo);
     }
     return {
       corpos: this.corpos,

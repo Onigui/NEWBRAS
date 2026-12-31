@@ -122,14 +122,19 @@ export function tracado(s: number): { defesa: number; ataque: number } {
 
 const limita = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
+/** Quanto do fim do gol passa de novo, de trás da rede (s). */
+export const SEGUNDO_ANGULO = 2;
+
 /** Quanto o replay desacelera: quase parado no contato, mais solto no resto. */
-export function andamento(r: Repeticao, t: number, fim: number): number {
+export function andamento(r: Repeticao, t: number, fim: number, angulo: 0 | 1 = 0): number {
+  if (angulo) return 0.42;
   if (r.efeito) {
     const d = t - r.efeito.em;
     return d > -0.55 && d < 0.18 ? 0.22 : d < 0 ? 0.65 : 0.8;
   }
   if (r.tipo === "falta") return Math.abs(t - (r.de + 1.5)) < 0.35 ? 0.3 : 0.65;
-  if (r.tipo === "gol") return fim - t < 1 ? 0.45 : 0.7;
+  // A jogada do gol começa na velocidade do jogo e só depois desacelera.
+  if (r.tipo === "gol") return fim - t < 1 ? 0.45 : t - r.de < 1.6 ? 1 : 0.7;
   return 0.55;
 }
 
@@ -138,7 +143,23 @@ export function tomadaDoReplay(
   r: Repeticao,
   corpos: readonly CorpoNaTela[],
   bola: { x: number; y: number; z: number },
+  angulo: 0 | 1 = 0,
 ): Tomada {
+  if (angulo) {
+    // De trás da rede, um pouco de lado: a bola vem na direção de quem vê.
+    const s = Math.sign(r.ponto.x) || 1;
+    const de = r.chute ?? { x: s * 38, y: 0 };
+    const lado = de.y > 0 ? -1 : 1;
+    return {
+      chave: "replay-rede",
+      olho: [s * (LINHA + 4.6), lado * 3.4, 2.7],
+      alvo: [
+        bola.x + (de.x - bola.x) * 0.35,
+        bola.y + (de.y - bola.y) * 0.35,
+        limita(bola.z * 0.5, 0.6, 1.6) + 0.3,
+      ],
+    };
+  }
   const quem = corpos[r.quem];
   const p = quem ?? r.ponto;
   if (r.tipo === "falta") {

@@ -183,6 +183,9 @@ export class Corpo {
   gingar(lado: number, dura: number, pedala = false) {
     this.finta = { lado, t: 0, dura, pedala };
   }
+  /** De que lado (1 esquerda, -1 direita) e quanto o rival encosta nele; o jogo avisa. */
+  encosta = 0;
+  private ombro = 0;
   get gingando(): boolean {
     return this.finta !== null;
   }
@@ -699,6 +702,7 @@ export class Corpo {
     this.pesar("tronco", vira * ombros, h, 7);
     this.pesar("pescoco", vira * (0.95 - ombros), h, 10);
     this.aberto += ((this.cresce ? 1 : 0) - this.aberto) * (1 - 0.9 ** n);
+    this.ombro += (this.encosta - this.ombro) * (1 - 0.88 ** n);
     if (this.finta && (this.finta.t += h) >= this.finta.dura) this.finta = null;
     let toque = false;
     if (this.passo) {
@@ -765,6 +769,7 @@ export class Corpo {
       tronco: this.tronco,
       cabeca: this.pescoco,
       estilo: this.estilo,
+      ombro: this.ombro,
       ginga: f ? { lado: f.lado, k: finge } : null,
       busca,
     });

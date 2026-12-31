@@ -37,6 +37,8 @@ export interface Andamento {
   estilo?: number;
   /** A ginga: para que lado o corpo finge que vai (1 esquerda, -1 direita) e o quanto (0 a 1). */
   ginga?: { lado: number; k: number } | null;
+  /** Ombro com ombro: de que lado está o rival (1 esquerda, -1 direita), vezes o quanto encosta (0 a 1). */
+  ombro?: number;
   /** O pé que vai buscar a bola: qual, onde (à frente e à esquerda, m) e o quanto (0 a 1). */
   busca?: { pe: 0 | 1; frente: number; lado: number; alto: number; k: number } | null;
 }
@@ -181,7 +183,8 @@ export function passada(p: Pose, m: Andamento) {
   const corta = limita((Math.abs(m.curva) - 4) / 6, 0, 1) * corre;
   const finge = m.ginga?.k ?? 0;
   const paraLa = finge * (m.ginga?.lado ?? 0);
-  const deita = limita(Math.atan(m.curva / 9.8) * 0.72, -0.36, 0.36) - 0.27 * paraLa;
+  const deita =
+    limita(Math.atan(m.curva / 9.8) * 0.72, -0.36, 0.36) - 0.27 * paraLa - 0.08 * (m.ombro ?? 0);
   const ciclos = [cicloDoPe(m.fase, 0), cicloDoPe(m.fase, 1)] as const;
   const cd = Math.cos(m.desvio);
   const sd = Math.sin(m.desvio);
@@ -250,7 +253,8 @@ export function passada(p: Pose, m: Andamento) {
   for (const lado of [0, 1] as const) {
     const [ombro, cotovelo] = bracos[lado]!;
     const braco = lado ? 5 : 3;
-    const solto = 0.07 * estilo;
+    // O braço do lado do rival sai do corpo e segura o espaço.
+    const solto = 0.07 * estilo + 0.55 * Math.max(0, (m.ombro ?? 0) * (lado ? -1 : 1));
     por(p, braco, vezes(emY(lado ? abre + solto : -abre - solto), ombro), k);
     por(p, braco + 1, emX(-cotovelo * (1 - 0.14 * estilo)), k);
   }
