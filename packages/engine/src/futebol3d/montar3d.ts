@@ -140,6 +140,7 @@ export function criarJogador(j: JogadorPartida, o: NovoJogador, rng: Rng | null)
     corpo,
     intencao: null,
     ordem: null,
+    pensaCarrinho: 0,
     decideEm: 0,
     ideiaEm: 0,
     prontoEm: 0,

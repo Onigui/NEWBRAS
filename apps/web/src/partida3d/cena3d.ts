@@ -95,6 +95,8 @@ export interface CenaPronta {
   tomada?: Tomada | null;
   /** Quantos segundos do lance passam em cada segundo da tela (menos de 1 no replay lento; negativo: voltou). */
   ritmo?: number;
+  /** O anel no chão, embaixo de quem a pessoa controla. */
+  marca?: { x: number; y: number } | null;
   /** A tela apagada (0 a 1), quando quem manda a cena cuida disso. */
   preto?: number;
 }
@@ -241,6 +243,16 @@ export class Cena3D {
   private naMaoDoTrio: { coisa: THREE.Object3D; mao: "direito" | "esquerdo" }[] = [];
   private readonly cartao = fazerCartao();
   private readonly linhas = new LinhasNoCampo();
+  /** O anel de quem está na mão da pessoa. */
+  private readonly anel = new THREE.Mesh(
+    new THREE.RingGeometry(0.5, 0.66, 40),
+    new THREE.MeshBasicMaterial({
+      color: "#ffd21f",
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+    }),
+  );
   private estado = estadoInicial();
   private antes = 0;
   private tr = -1;
@@ -302,7 +314,9 @@ export class Cena3D {
     sol.shadow.normalBias = 0.03;
     sol.shadow.bias = -0.0004;
     if (!ambiente) this.cena.add(sol, sol.target);
-    this.cena.add(this.bola, this.linhas.grupo);
+    this.cena.add(this.bola, this.linhas.grupo, this.anel);
+    this.anel.visible = false;
+    this.anel.renderOrder = 2;
     // Na neve, a bola laranja.
     if (ambiente?.tempo === "neve")
       this.bola.material = fosco("#ff7a1c", { vertexColors: true, rugoso: 0.4 });
@@ -556,6 +570,8 @@ export class Cena3D {
         q.cartao === "amarelo" ? "#ffd21f" : "#e3202b",
       );
     this.linhas.mostrar(q.linhas ?? null);
+    this.anel.visible = !!q.marca;
+    if (q.marca) this.anel.position.set(q.marca.x, q.marca.y, 0.04);
     if (q.corta && this.mostrou) {
       this.corte = 1;
       this.estado = estadoInicial();

@@ -3,7 +3,7 @@
  * estilo de cada um e joga uma partida inteira, antes de o motor entrar no jogo. Não aparece em nenhum
  * menu.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   ESTILOS_PRONTOS,
@@ -28,6 +28,7 @@ import type { Ambiente } from "../partida3d/materia3d";
 import { aplicarNoDocumento } from "../opcoes/preferencias";
 import { aparenciaDe } from "../partida3d/aparencia3d";
 import type { Uniforme } from "../partida3d/jogador3d";
+import { LeitorDoControle } from "../partida3d/controle3d";
 import { entrarEmTelaCheia, TelaCheia, type PropsDaTelaCheia } from "../partida3d/TelaCheia";
 import "../styles.css";
 
@@ -71,6 +72,8 @@ const ASPECTO: PropsDaTelaCheia["aspecto"] = {
 
 interface Escolhas {
   humano: LadoCampo | null;
+  /** Os jogadores do time dela na mão da pessoa. */
+  controlar: boolean;
   casa: EstiloPronto;
   fora: EstiloPronto;
   mataMata: boolean;
@@ -117,6 +120,7 @@ function montar(e: Escolhas, semente: string): OpcoesPartida {
 
 const comecar = (e: Escolhas, semente: string) => ({
   humano: e.humano,
+  controlar: e.controlar && !!e.humano,
   opcoes: montar(e, semente),
   ambiente: ambienteDaPartida(semente, e),
 });
@@ -124,6 +128,7 @@ const comecar = (e: Escolhas, semente: string) => ({
 function Preparar({ onComecar }: { onComecar: (e: Escolhas) => void }) {
   const [e, setE] = useState<Escolhas>({
     humano: "casa",
+    controlar: true,
     casa: doEndereco("casa"),
     fora: doEndereco("fora"),
     mataMata: false,
@@ -174,6 +179,9 @@ function Preparar({ onComecar }: { onComecar: (e: Escolhas) => void }) {
           ))}
         </div>
       </fieldset>
+      {e.humano && (
+        <ComoJoga controlar={e.controlar} onMudar={(controlar) => setE({ ...e, controlar })} />
+      )}
       <fieldset>
         <legend className="mb-1.5 text-sm font-bold text-suave">{t("Nível dos times")}</legend>
         <div className="flex flex-wrap gap-1.5" role="radiogroup">
@@ -275,10 +283,91 @@ function Preparar({ onComecar }: { onComecar: (e: Escolhas) => void }) {
   );
 }
 
+/** O que cada botão faz: com a bola e sem ela. No controle, pelo nome do DualShock e do Xbox. */
+const BOTOES_DO_CONTROLE: readonly [string, string, string, string][] = [
+  [t("Alavanca esquerda"), t("Setas"), t("Correr com a bola"), t("Andar com o jogador")],
+  [t("Xis (A)"), "S", t("Passe curto"), t("Cercar quem está com a bola")],
+  [t("Bola (B)"), "A", t("Passe longo e cruzamento"), t("Carrinho")],
+  [t("Quadrado (X)"), "D", t("Chute"), t("Pressão dos colegas")],
+  [t("Triângulo (Y)"), "W", t("Passe em profundidade"), t("Sair com o goleiro")],
+  ["R1 (RB)", "E", t("Acelerar"), t("Acelerar")],
+  ["L1 (LB)", "Q", "", t("Trocar de jogador")],
+  ["R2 (RT)", "C", t("Bola colada no pé"), ""],
+  ["L2 (LT)", "Z", t("Junto com o passe: passe manual"), ""],
+  [t("Share ou o touchpad"), "Enter", t("Marcar um lance errado"), t("Marcar um lance errado")],
+  ["Options", t("Espaço"), t("Pausar"), t("Pausar")],
+];
+
+function ComoJoga({ controlar, onMudar }: { controlar: boolean; onMudar: (sim: boolean) => void }) {
+  const [nome, setNome] = useState<string | null>(null);
+  useEffect(() => {
+    const ver = () => setNome(LeitorDoControle.aparelho()?.id ?? null);
+    const de = setInterval(ver, 500);
+    return () => clearInterval(de);
+  }, []);
+  return (
+    <fieldset>
+      <legend className="mb-1.5 text-sm font-bold text-suave">{t("Como você joga")}</legend>
+      <div className="flex flex-wrap gap-1.5" role="radiogroup">
+        {(
+          [
+            [true, t("Controlando os jogadores")],
+            [false, t("Só como técnico")],
+          ] as const
+        ).map(([sim, rotulo]) => (
+          <button
+            key={rotulo}
+            type="button"
+            role="radio"
+            aria-checked={controlar === sim}
+            onClick={() => onMudar(sim)}
+            className={`rounded-sm px-4 py-2 font-bold ${controlar === sim ? "bg-canarinho text-placar" : "bg-white/10 hover:bg-white/20"}`}
+          >
+            {rotulo}
+          </button>
+        ))}
+      </div>
+      {controlar && (
+        <div className="mt-3">
+          <p className={`font-bold ${nome ? "text-canarinho" : "text-suave"}`} role="status">
+            {nome
+              ? t("Controle ligado: {nome}", { nome })
+              : t("Conecte o controle e aperte qualquer botão. Dá para jogar no teclado também.")}
+          </p>
+          <div className="mt-2 overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-left text-suave">
+                <tr>
+                  {[t("Controle"), t("Teclado"), t("Com a bola"), t("Sem a bola")].map((c) => (
+                    <th key={c} className="py-1 pr-3 font-bold">
+                      {c}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {BOTOES_DO_CONTROLE.map(([botao, tecla, com, sem]) => (
+                  <tr key={botao} className="border-t border-white/10">
+                    <td className="py-1 pr-3 font-bold">{botao}</td>
+                    <td className="py-1 pr-3">{tecla}</td>
+                    <td className="py-1 pr-3">{com}</td>
+                    <td className="py-1 pr-3">{sem}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </fieldset>
+  );
+}
+
 function Teste() {
   const filme = url.has("filme");
   const [jogo, setJogo] = useState<{
     humano: LadoCampo | null;
+    controlar: boolean;
     opcoes: OpcoesPartida;
     ambiente: Ambiente;
   } | null>(() => {
@@ -286,6 +375,7 @@ function Teste() {
     const h = url.get("humano");
     const e: Escolhas = {
       humano: h === "casa" || h === "fora" ? h : null,
+      controlar: url.has("controlar"),
       casa: doEndereco("casa"),
       fora: doEndereco("fora"),
       mataMata: url.has("matamata"),
@@ -308,6 +398,7 @@ function Teste() {
       key={jogo.opcoes.semente}
       opcoes={jogo.opcoes}
       humano={jogo.humano}
+      extras={{ controlar: jogo.controlar, gravar: true }}
       times={TIMES}
       aspecto={ASPECTO}
       filme={filme}

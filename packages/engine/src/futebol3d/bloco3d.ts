@@ -17,6 +17,11 @@ import { desvioPessoal, type Personalidade } from "../tempo-real/personalidade";
 import { limita, mistura, type V2 } from "./vetor";
 
 const MEIO = LARGURA / 2;
+/**
+ * Até onde a última linha sobe: o meio do campo. Dali para a frente não há impedimento, e cada metro a mais
+ * só aumenta o campo livre nas costas dela.
+ */
+const TETO_DA_LINHA = COMPRIMENTO / 2 - 2;
 
 export interface Bloco {
   /** Onde fica a última linha. */
@@ -35,7 +40,10 @@ export function blocoDoTime(inst: Instrucoes, s: Situacao): Bloco {
   if (s.fase === "ataque") {
     // Com a bola, a zaga sobe junto e segura a sobra; a frente do time estica para dar opção.
     return {
-      fundo: limita(13 + b * 0.55, 11, 58) + 3 * inst.linha,
+      fundo: Math.min(
+        limita(13 + b * 0.55, 11, 58) + 3 * inst.linha,
+        TETO_DA_LINHA + 2 + 2 * inst.linha,
+      ),
       comprimento: limita(26 + b * 0.05, 26, 31) - (especiais.includes("toque-curto") ? 4 : 0),
       largura: 0.72 + 0.14 * inst.largura,
       desliza: 0.14,
@@ -57,6 +65,7 @@ export function blocoDoTime(inst: Instrucoes, s: Situacao): Bloco {
         limita(piso + (b - 20) * sobe, piso, teto) +
           (b > 26 ? linha + (armada ? 3 : 0) - (s.bolaDescoberta ? 4 : 0) : 0),
         Math.max(b - 3, piso),
+        TETO_DA_LINHA,
       ),
     ),
     comprimento: 31 + (alto < 0 ? 5 : 2) * alto,

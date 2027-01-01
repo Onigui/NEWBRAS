@@ -33,6 +33,7 @@ import type {
   Periodo,
   ResultadoPartida,
 } from "../partida/tipos";
+import { Controle } from "./controle3d";
 import { Jogo3D, type Jogador3, type Lado } from "./jogo3d";
 import { definirIndividuais, definirPapel } from "./montar3d";
 import { NOME_DO_LADO } from "./sumula3d";
@@ -283,6 +284,11 @@ export class Partida3D {
       if (c.cpu && this.opcoes[lado].tecnico && minuto >= 15 && minuto % 15 === 0)
         this.lerOJogo(lado);
     }
+  }
+
+  /** A pessoa pega um dos times na mão: daqui em diante ela manda em quem está com a bola. */
+  assumir(lado: LadoCampo): Controle {
+    return (this.jogo.controle = new Controle(this.jogo, indice(lado)));
   }
 
   // ---------------------------------------------------------------- planos

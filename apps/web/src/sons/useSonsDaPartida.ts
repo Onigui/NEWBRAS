@@ -22,6 +22,8 @@ export function useSonsDaPartida(
   humano: LadoCampo | null,
   /** Milissegundos entre o lance do gol e a torcida (na partida com corpo, a bola já entrou). */
   atrasoDoGol = ATRASO_DO_GOL,
+  /** Na partida com corpo quem apita é o juiz do campo (`apitoDoJuiz`), na hora do gesto dele. */
+  juizApita = false,
 ): void {
   // Começa do zero: o apito inicial ("inicio") já está nos lances quando a tela abre.
   const vistos = useRef(0);
@@ -44,20 +46,21 @@ export function useSonsDaPartida(
       switch (ev.tipo) {
         case "inicio":
         case "penalti":
-          sons.apito();
+          if (!juizApita) sons.apito();
           break;
         case "reinicio":
         case "inicio-prorrogacao":
+          if (juizApita) break;
           // Chegou junto com o fim do tempo anterior: o apito do recomeço vem depois.
           if (comIntervalo) timers.push(setTimeout(sons.apito, 2200));
           else sons.apito();
           break;
         case "falta":
           // Com a vantagem o juiz não apita: abre os braços e o jogo segue.
-          if (!ev.vantagem) sons.apitoFalta();
+          if (!ev.vantagem && !juizApita) sons.apitoFalta();
           break;
         case "impedimento":
-          sons.apitoFalta();
+          if (!juizApita) sons.apitoFalta();
           break;
         case "chute-fora":
           sons.quase(0.8);
@@ -94,7 +97,7 @@ export function useSonsDaPartida(
       }
     }
     return () => timers.forEach(clearTimeout);
-  }, [eventos, placar, terminada, torcedor, atrasoDoGol]);
+  }, [eventos, placar, terminada, torcedor, atrasoDoGol, juizApita]);
 
   // Barulho de fundo: liga com a bola rolando, desliga na pausa, no fim e ao sair da tela.
   const { sons: ligado, torcida, volume } = usePreferencias();

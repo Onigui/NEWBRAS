@@ -21,6 +21,7 @@
     "calibrar": "tsx packages/engine/scripts/calibrar.ts",
     "equilibrio": "tsx packages/engine/scripts/equilibrio.ts",
     "jogadas": "tsx packages/engine/scripts/jogadas.ts",
+    "estilos": "tsx packages/engine/scripts/estilos.ts",
     "especialidades:cortes": "tsx scripts/cortes-especialidades.ts"
   },
   "devDependencies": {

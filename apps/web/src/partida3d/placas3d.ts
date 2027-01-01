@@ -25,6 +25,17 @@ export function placaDaVantagem(lado: "casa" | "fora", nome: string): Omit<Placa
   };
 }
 
+/** A pessoa marcou um lance que saiu errado (página de teste). */
+export function placaDaMarca(quantos: number): Omit<Placa, "n"> {
+  return {
+    tipo: "aviso",
+    lado: null,
+    titulo: t("Lance marcado"),
+    texto: t("{n} na gravação", { n: quantos }),
+    dura: 1.8,
+  };
+}
+
 /** A placa do lance (null: o lance já se explica no campo). */
 export function placaDoLance(
   e: Evento,

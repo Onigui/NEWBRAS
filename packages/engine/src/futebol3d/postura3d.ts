@@ -4,8 +4,9 @@
  * cenas fora do lance e à bola parada.
  */
 import type { Pose } from "./clipes";
+import { MAO_DIREITA, MAO_ESQUERDA, pontoDaJunta } from "./esqueleto";
 import { emX, emY, emZ, por, porPerna, QUADRIL, TORNOZELO, vezes, type Q } from "./passada3d";
-import type { V3 } from "./vetor";
+import { limita, type V3 } from "./vetor";
 
 export type Jeito = "solto" | "cintura" | "para-tras" | "maos-na-cabeca";
 
@@ -102,6 +103,87 @@ export function recolherBracos(p: Pose, parado: boolean, k: number) {
     ? BRACOS["para-tras"]
     : { umero: v(0.08, -0.12, -1), antebraco: v(-0.12, 0.45, -0.75) };
   for (const braco of ["direito", "esquerdo"] as const) porBraco(p, braco, b, k * 0.9);
+}
+
+const PEITO = 1;
+const BRACO = 0.33;
+/** Do cotovelo ao meio da luva. */
+const ATE_A_LUVA = 0.27;
+/** Do centro da bola à luva que encosta nela. */
+const NA_BOLA = 0.12;
+
+const menos = (a: V3, b: V3): V3 => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
+const soma = (a: V3, b: V3, k: number): V3 => ({
+  x: a.x + b.x * k,
+  y: a.y + b.y * k,
+  z: a.z + b.z * k,
+});
+const ponto = (a: V3, b: V3) => a.x * b.x + a.y * b.y + a.z * b.z;
+const unidade = (a: V3): V3 => {
+  const n = Math.hypot(a.x, a.y, a.z) || 1;
+  return { x: a.x / n, y: a.y / n, z: a.z / n };
+};
+/** O giro mais curto da direção `a` até a `b` (unitárias). */
+function doisRumos(a: V3, b: V3): Q {
+  const w = 1 + ponto(a, b);
+  if (w < 1e-4) return [1, 0, 0, 0];
+  const q = [a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x, w] as const;
+  const n = Math.hypot(...q);
+  return [q[0] / n, q[1] / n, q[2] / n, q[3] / n];
+}
+
+/**
+ * A luva do goleiro vai até a bola: dobra ou estica o braço para ela encostar em `bola` (no quadro do
+ * corpo), com força `k` (0 a 1). O outro braço só acompanha se já estava indo junto.
+ */
+export function levarAsMaos(p: Pose, bola: V3, k: number) {
+  if (k <= 0) return;
+  const peito = pontoDaJunta(p, PEITO);
+  const eixos = (
+    [
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+    ] as const
+  ).map(([x, y, z]) => menos(pontoDaJunta(p, PEITO, x, y, z), peito));
+  const noPeito = (d: V3): V3 => ({
+    x: ponto(d, eixos[0]!),
+    y: ponto(d, eixos[1]!),
+    z: ponto(d, eixos[2]!),
+  });
+  const bracos = [MAO_ESQUERDA, MAO_DIREITA].map((mao) => {
+    const luva = pontoDaJunta(p, mao, 0, 0, -ATE_A_LUVA);
+    const longe = menos(luva, bola);
+    return { mao, luva, longe: Math.hypot(longe.x, longe.y, longe.z) };
+  });
+  const perto = Math.min(bracos[0]!.longe, bracos[1]!.longe);
+  for (const { mao, luva, longe } of bracos) {
+    if (longe > perto && longe > 0.55) continue;
+    const ombro = pontoDaJunta(p, mao - 1);
+    const cotovelo = pontoDaJunta(p, mao);
+    const ate = noPeito(menos(bola, ombro));
+    const d = unidade(ate);
+    const r = limita(Math.hypot(ate.x, ate.y, ate.z) - NA_BOLA, 0.14, (BRACO + ATE_A_LUVA) * 0.995);
+    const umero = unidade(noPeito(menos(cotovelo, ombro)));
+    const ante = unidade(noPeito(menos(luva, cotovelo)));
+    // O cotovelo dobra para o lado em que já estava.
+    const lado = soma(umero, d, -ponto(umero, d));
+    const cos = limita((BRACO ** 2 + r ** 2 - ATE_A_LUVA ** 2) / (2 * BRACO * r), -1, 1);
+    const u = unidade(
+      soma({ x: d.x * cos, y: d.y * cos, z: d.z * cos }, unidade(lado), Math.sqrt(1 - cos * cos)),
+    );
+    const f = unidade(
+      menos(soma({ x: 0, y: 0, z: 0 }, d, r), soma({ x: 0, y: 0, z: 0 }, u, BRACO)),
+    );
+    const i = 3 + (mao - 1) * 4;
+    const q: Q = [p[i]!, p[i + 1]!, p[i + 2]!, p[i + 3]!];
+    const e: Q = [p[i + 4]!, p[i + 5]!, p[i + 6]!, p[i + 7]!];
+    const gira = doisRumos(umero, u);
+    const novo = vezes(gira, q);
+    const dobra = vezes(doisRumos(girar(gira, ante), f), vezes(novo, e));
+    por(p, mao - 1, novo, k);
+    por(p, mao, vezes(inverso(novo), dobra), k);
+  }
 }
 
 /** A cabeça baixa de quem perdeu. */

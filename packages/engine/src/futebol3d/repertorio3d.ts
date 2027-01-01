@@ -205,6 +205,44 @@ export const REPERTORIO: readonly Jogada[] = [
     },
   },
   {
+    nome: "três fechando na frente de quem conduz",
+    espera: "volta, abre ou vira o jogo; não entra no meio deles",
+    certo: 0.8,
+    errado: 0.18,
+    roda: (b) => {
+      const { g } = b;
+      const y = g.rng.float(-14, 14);
+      const p = { x: g.rng.float(-4, 10), y };
+      b.armar(p);
+      const m = b.quem(0, "M", p);
+      deFrente(b, m, p, 5);
+      const perto = g
+        .doTime(1)
+        .filter((o) => !o.goleiro)
+        .sort((o, q) => dist(b.q(o.corpo), p) - dist(b.q(q.corpo), p))
+        .slice(0, 3);
+      perto.forEach((o, k) =>
+        b.por(o, { x: p.x + [8, 7, 10.5][k]!, y: y + [-2.6, 2.8, 0.2][k]! }, p, 2),
+      );
+      b.noPe(m);
+      const t0 = g.t;
+      const { r } = b.rodar<Achado>(5, () => {
+        const u = g.jogadores[g.ultimo]!;
+        if (g.arbitro.fase === "parada")
+          return g.arbitro.parada!.time
+            ? fim("errado", "perdeu")
+            : fim("normal", `ganhou ${g.arbitro.parada!.tipo}`);
+        if (u.time === 1 && g.posse === 1 && g.t - g.posseEm > 0.3)
+          return fim("errado", g.t - t0 < 2.5 ? "perdeu logo" : "perdeu");
+        // Saiu do aperto: outro dos nossos está com ela, sem ninguém em cima.
+        return u !== m && u.time === 0 && g.destinatario < 0 && g.pressao(u.corpo, 0) < 0.5
+          ? fim("certo", b.q(u.corpo).x < p.x + 2 ? "voltou ou virou" : "achou alguém na frente")
+          : undefined;
+      });
+      return r ?? (g.posse === 0 ? fim("certo", "segurou") : fim("errado", "perdeu"));
+    },
+  },
+  {
     nome: "receber de costas com marcador",
     espera: "protege, devolve ou gira; não perde na hora",
     certo: 0.5,
@@ -517,6 +555,91 @@ export const REPERTORIO: readonly Jogada[] = [
         return dist(b.q(g.bola.p), { x: -52.5, y: 0 }) > 24 ? fim("certo", "tirou") : undefined;
       }).r;
       return r ?? fim("normal", "ficou por ali");
+    },
+  },
+  {
+    nome: "cruzamento deles sem ninguém na área",
+    espera: "o goleiro pega, ou a zaga tira com calma; nunca vira gol",
+    certo: 0.9,
+    errado: 0.02,
+    roda: (b) => {
+      const { g } = b;
+      const r = g.rng;
+      const lado = r.chance(0.5) ? 1 : -1;
+      const de = { x: -r.float(36, 47), y: lado * r.float(17, 27) };
+      b.armar({ x: -36, y: de.y });
+      const p = b.quem(1, "M", de);
+      b.por(p, de, { x: -46, y: 0 });
+      for (const o of g.doTime(1))
+        if (o !== p && !o.goleiro) b.por(o, { x: -14 + (o.i % 4) * 4, y: (o.i % 9) * 6 - 24 });
+      g.doTime(0)
+        .filter((j) => "ZL".includes(j.vaga.posicao))
+        .forEach((j, k) => b.por(j, { x: -42, y: [-3, 4, -11, 12][k]! }, de, 2));
+      const cai = { x: -r.float(44, 49.5), y: -lado * r.float(-3, 5) };
+      // Um em cada três vem rasteiro e forte, atravessando a pequena área.
+      if (r.chance(0.35)) b.passe(p, b.quem(1, "A"), r.float(13, 21), 0, cai);
+      else b.passe(p, b.quem(1, "A"), 0, r.float(0.9, 1.9), cai);
+      let goleiro = false;
+      const a = b.rodar<Achado>(6, (novos) => {
+        const gk = g.goleiroDe(0)!;
+        goleiro ||= gk.corpo.clipe.tipo === "defesa";
+        if (novos.some((e) => e.tipo === "gol"))
+          return fim("errado", g.jogadores[g.ultimo]!.time ? "gol deles" : "gol contra");
+        if (g.naMao === gk.i) return fim("certo", "goleiro pegou");
+        const u = g.jogadores[g.ultimo]!;
+        if (g.arbitro.fase === "parada") {
+          const q = g.arbitro.parada!;
+          return fim(q.tipo === "escanteio" ? "normal" : "certo", `${q.tipo}`);
+        }
+        if (u !== p && dist(b.q(g.bola.p), { x: -52.5, y: 0 }) > 24)
+          return fim(u.time ? "normal" : "certo", u.time ? "ficou com eles" : "a zaga tirou");
+        return undefined;
+      }).r;
+      return a ?? fim("normal", goleiro ? "goleiro tocou e sobrou" : "ficou por ali");
+    },
+  },
+  {
+    nome: "goleiro batido e a bola indo para o nosso gol",
+    espera: "o zagueiro que chega nela tira para o lado, sem empurrar para dentro",
+    certo: 0.85,
+    errado: 0.08,
+    roda: (b) => {
+      const { g } = b;
+      const r = g.rng;
+      const y = r.float(-5, 5);
+      b.armar({ x: -34, y });
+      b.por(g.goleiroDe(0)!, { x: -42, y: y + 3.5 }, { x: -20, y });
+      for (const o of g.doTime(1))
+        if (!o.goleiro) b.por(o, { x: -22 + (o.i % 4) * 4, y: (o.i % 9) * 6 - 24 });
+      const de = { x: -42, y };
+      const alvo = { x: -52.5, y: y * 0.5 };
+      const zs = g.doTime(0).filter((j) => "ZL".includes(j.vaga.posicao));
+      zs.forEach((j, k) => b.por(j, { x: -36, y: [-16, 18, -22, 24][k]! }, alvo));
+      const lado = r.chance(0.5) ? 1 : -1;
+      const z = zs[0]!;
+      // Ele vem de lado, correndo para o próprio gol, e chega na bola antes da linha.
+      b.por(z, { x: -43, y: y + lado * r.float(2, 4) }, { x: -51, y: y * 0.5 }, 6);
+      const m = b.quem(1, "M", de);
+      b.por(m, { x: -38, y }, alvo);
+      b.passe(m, b.quem(1, "A"), 0, 1, de);
+      g.bola.p = { ...b.noCampo(de), z: 0.11 };
+      const u = b.noCampo({ x: alvo.x - de.x, y: alvo.y - de.y });
+      const n = Math.hypot(u.x, u.y);
+      const v = r.float(5, 7.5);
+      g.bola.tocar({ x: (u.x / n) * v, y: (u.y / n) * v, z: 0 });
+      let tocou = false;
+      const a = b.rodar<Achado>(5, (novos) => {
+        tocou ||= g.jogadores[g.ultimo]!.time === 0;
+        if (novos.some((e) => e.tipo === "gol"))
+          return tocou ? fim("errado", "empurrou para dentro") : fim("normal", "não chegou nela");
+        if (g.arbitro.fase === "parada")
+          return tocou ? fim("certo", "tirou para fora") : fim("normal", "saiu sozinha");
+        if (g.naMao >= 0) return fim("certo", "goleiro pegou");
+        return tocou && dist(b.q(g.bola.p), { x: -52.5, y: 0 }) > 16
+          ? fim("certo", "tirou")
+          : undefined;
+      }).r;
+      return a ?? fim(tocou ? "certo" : "normal", "ficou com ela");
     },
   },
   {
