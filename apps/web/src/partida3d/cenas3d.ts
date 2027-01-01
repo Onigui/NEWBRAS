@@ -41,8 +41,6 @@ const PLANO = { campo: 4.6, casa: 9.4, fora: 13.1, capitaes: 16.8 };
 /** O passo de quem entra em campo (m/s), e a distância para o da frente. */
 const PASSEIO = 1.42;
 const ATRAS = 1.35;
-/** Quem é o capitão, a partir do goleiro. */
-const CAPITAO = 4;
 /** No fim: até quando dura a roda dos campeões, e quando todo mundo começa a sair (s). */
 const RODA = 6.6;
 const SAIDA = 9.6;
@@ -61,6 +59,8 @@ interface Ator {
   naRoda: number;
   /** Onde ele começa a partida. */
   lugar: V2 & { frente: number };
+  /** Usa a braçadeira: é ele que cumprimenta o outro capitão. */
+  capitao: boolean;
   /** Já entrou no túnel. */
   sumiu: boolean;
 }
@@ -91,6 +91,8 @@ export class CenaDeCampo {
     trio: readonly V2[],
     /** Quem ganhou, no fim (null: empate). */
     private readonly vencedor: 0 | 1 | null = null,
+    /** Quem usa a braçadeira em cada time (id); sem ele, o quinto da fila. */
+    capitaes: readonly (string | undefined)[] = [],
   ) {
     const contam = [0, 0];
     const doJogo = jogo.jogadores.map((j): Ator => {
@@ -99,6 +101,8 @@ export class CenaDeCampo {
       const x = (j.time ? 1 : -1) * (2.3 + k * VAO);
       const a = this.ator(j.time, k, { x, y: FILA_Y }, j.corpo.fisico.altura, j.corpo);
       a.sumiu = j.fora;
+      const c = capitaes[j.time];
+      a.capitao = c ? j.id === c : k === 4;
       return a;
     });
     const doTrio = trio.map((p, k) =>
@@ -151,6 +155,7 @@ export class CenaDeCampo {
       naRoda: 0,
       lugar: { x: em.x, y: em.y, frente: em.frente },
       sumiu: false,
+      capitao: false,
     };
   }
 
@@ -201,7 +206,7 @@ export class CenaDeCampo {
   private gravar(a: Ator) {
     const { na } = a;
     if (!this.armado) return;
-    if (this.armado === "capitaes" && a.k === CAPITAO && a.lado !== 2) {
+    if (this.armado === "capitaes" && a.capitao) {
       // Os dois vêm, apertam a mão e se afastam: gravados juntos, um de frente para o outro.
       const p = gesto(
         a.lado ? "aperta2" : "aperta1",
@@ -256,7 +261,7 @@ export class CenaDeCampo {
     // A câmera cortou: cada um já aparece no lugar.
     if (plano === "casa" || plano === "fora") c.colocar(a.fila.x, a.fila.y, 0);
     else if (a.lado === 2) c.colocar([0, -1.5, 1.5][a.k]!, 1.5 + (a.k ? 0.15 : 0), 0);
-    else if (a.k === CAPITAO) c.colocar(0, 0, a.lado ? -Math.PI / 2 : Math.PI / 2);
+    else if (a.capitao) c.colocar(0, 0, a.lado ? -Math.PI / 2 : Math.PI / 2);
     else {
       c.colocar(a.lugar.x, a.lugar.y, a.lugar.frente);
       // Quem começaria colado aos capitães taparia a câmera.

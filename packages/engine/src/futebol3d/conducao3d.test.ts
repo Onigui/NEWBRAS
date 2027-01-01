@@ -84,7 +84,8 @@ describe("partida com corpo: quem leva a bola", () => {
     const jogos = segundos / 500;
     // Antes do estudo 4, bem mais bola era tirada do pé de quem a levava; ele não protegia nem fingia, e
     // todo cruzamento era pelo alto.
-    expect(tomadas / jogos).toBeLessThan(13);
+    // (Subiu de 9 para perto de 13 quando quem corre do lado passou a disputar no ombro.)
+    expect(tomadas / jogos).toBeLessThan(14.5);
     expect(protegeu / jogos).toBeGreaterThan(4);
     expect(fingiu / jogos).toBeGreaterThan(6);
     expect(cruz.chao).toBeGreaterThan(3);

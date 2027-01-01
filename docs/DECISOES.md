@@ -4829,7 +4829,17 @@ O dono viu a versão com a corrida calculada e apontou: braço e perna fora de s
 - **Zaga presa na área:** com um atacante deles esquecido lá atrás, a linha inteira ficava com ele. Agora ela sai correndo junta e o deixa impedido. Só volta por ele se a bola também voltar.
 - **Rede do gol:** virou um pano de verdade, com nós ligados uns aos outros. Estica onde a bola bate, por dentro e por fora, a onda corre até as traves e o balanço morre aos poucos. No replay lento ela anda no tempo da bola.
 - **Time fraco que chuta pouco e menos faltas:** o dono gostou dos dois. Ficam.
-- **Repertório de jogadas (`pnpm jogadas`, `docs/JOGADAS.md`):** 20 situações montadas em campo sempre do mesmo jeito, com o que se espera de cada uma. A CI roda uma versão curta. Foi ele que achou o defeito de quem conduz. Toda reclamação nova do dono vira uma situação nova aqui.
+- **Repertório de jogadas (`pnpm jogadas`, `docs/JOGADAS.md`):** 21 situações montadas em campo sempre do mesmo jeito, com o que se espera de cada uma. A CI roda uma versão curta. Foi ele que achou o defeito de quem conduz. Toda reclamação nova do dono vira uma situação nova aqui.
+
+### Vantagem, disputa lado a lado e braçadeira (testes do dono, 01/01/2027, madrugada)
+
+- **Vantagem:** o apito soava no instante da falta, e só 0,9 segundo depois o juiz decidia. Nesse meio tempo o time que fez a falta podia seguir com a bola: parecia vantagem para quem errou, e depois virava falta para o outro lado. Agora:
+  - quem errou ficou com a bola, ou quem sofreu caiu e ninguém chega nela: ele **apita em cerca de dois décimos**;
+  - o time que sofreu continua com a bola: **sem apito**, ele corre com os dois braços esticados à frente, e aparece a placa "Vantagem";
+  - se a vantagem não dá em nada em uns dois segundos (perde a bola, ela sai), ele apita e volta para o lugar da falta, com a placa "Falta: a vantagem não veio". Se houve chute ou o ataque avançou, a falta já foi usada.
+- **Defensor que toma a frente e não pega a bola:** quem alcançava o atacante ficava correndo na fila atrás dele, ou à frente, sem nunca disputar. Agora ele emparelha o ombro e o corpo decide em um segundo ou dois: fica com a bola, ou leva o tranco e fica para trás. Se já tomou a frente, diminui em cima da bola e a toma. Quem tem mais técnica e força protege por mais tempo.
+  - Medido em 10 jogos: corridas lado a lado de mais de 2,5 segundos foram de 1,5 para perto de zero por jogo com times no máximo. As bolas roubadas subiram de 17 para cerca de 25 por jogo; chutes e gols ficaram no mesmo lugar.
+- **Braçadeira:** o capitão usa a faixa com a letra C no braço esquerdo, na entrada, no jogo e nos replays. Na carreira é o capitão escolhido pelo técnico; nos outros times, o líder do elenco. Se ele sai ou é expulso, a faixa passa para o seguinte. É ele também quem cumprimenta o outro capitão na entrada.
 
 ### Comandos dos jogadores (pedido do dono, 01/01/2027)
 
@@ -4850,13 +4860,18 @@ O dono escolheu a disposição dos botões do PES 2013 (tipo 1). O modo de contr
 - **Já respondem a ordem:** correr, passe curto, passe longo, passe em profundidade, chute e tirar a bola dali. Quem executa é o corpo: o passe ainda pode sair torto, e o giro leva o tempo dele, conforme os atributos.
 - **Falta:** as ordens de defesa (cercar, carrinho, pressão, goleiro), a força pelo tempo do botão, as fintas do botão especial e a tela de configurar botões.
 
-### Trilha: qual entrada toca em cada competição (pedido do dono, 31/12/2026)
+### Trilha: uma entrada para cada tipo de competição (pedido do dono, 31/12/2026)
 
 - **Mais de 20 músicas,** passando por metal, rock, post-hardcore e outros estilos. Podem chegar depois do lançamento, em pacotes.
-- **Entradas em campo escolhidas:** (1) na Taça Europa Ouro; a sem número na Taça Sul-América Ouro; (3) no Mundial de Seleções; (2) nas ligas de fora do Brasil.
+- **Entradas em campo por tipo, e não por campeonato** (dono, 01/01/2027); competições do mesmo tipo usam a mesma:
+  - Mundial de Seleções: a (3);
+  - continental principal de clubes (Taça Europa Ouro, Taça Sul-América Ouro e equivalentes): a (1);
+  - continental secundária de clubes (Pratas e Bronze): a sem número;
+  - liga do país: a (2);
+  - ainda sem música: copa nacional, continental de seleções e Mundial de Clubes com a Intercontinental. Uma para clássico e final é opcional.
 - **As músicas tocam em todo lugar, como no PES 2013** (pedido do dono, 01/01/2027): menu, carreira, mercado, calendário e também montando o time, uma atrás da outra, sem recomeçar ao trocar de tela. Param quando a partida começa (entrada em campo e sons do estádio) e voltam depois dela.
 - **Um botão só para trocar de música,** no controle e no teclado. Proposta: apertar o analógico direito, e a tecla M; nenhum dos dois é usado nos menus nem na lista de comandos acima.
-- **Faltam 21 faixas:** 8 entradas, a de campeão e 12 cantadas. A Prancheta que já existe entra na roda como instrumental; a versão longa virou opcional. Os textos para gerar todas estão no documento da trilha.
+- **Faltam 16 faixas:** 3 entradas, a de campeão e 12 cantadas. A Prancheta que já existe entra na roda como instrumental; a versão longa virou opcional. Os textos para gerar todas estão no documento da trilha.
 - Os arquivos ficam com o dono até a reta final; não entram no repositório público.
 
 ### Mais modos online (ideias do dono, 01/01/2027, para discutir antes do lançamento)

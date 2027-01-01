@@ -120,6 +120,8 @@ export interface TimePartida {
   moral?: number;
   /** Cobradores escolhidos pelo técnico (o primeiro que estiver em campo bate). */
   cobradores?: Cobradores;
+  /** Quem usa a braçadeira, na ordem: o primeiro que estiver em campo. */
+  capitaes?: readonly string[];
   /**
    * Marcação individual escolhida no pré-jogo (17o): o `marcador` (nosso) segue o `alvo` (deles)
    * sem a bola, entre ele e o gol. Fora de campo um dos dois, vale a escolha automática do
@@ -254,6 +256,8 @@ export interface Evento {
   gesto?: "bicicleta" | "voleio" | "peixinho";
   /** Falta com a lei da vantagem: quem sofreu segue de pé com a bola (a tela não o derruba). */
   vantagem?: boolean;
+  /** Na falta: o juiz deixou seguir, a vantagem não veio, e ele voltou atrás. */
+  voltou?: boolean;
   /** Onde a bola terminou (chutes e gols): no gol, na trave, fora ou nas mãos do goleiro. */
   destino?: { x: number; y: number };
   /** Placar logo depois do evento. */

@@ -210,11 +210,39 @@ describe("partida com corpo: as regras", () => {
       if (!livre) for (const j of g.doTime(0).slice(1, 9)) por(j, { x: -s * 30, y: j.corpo.y });
       bolaDe(g, livre ? b : z, { x: s * 14.6, y: 4 });
       g.arbitro.falta(z, a, { carrinho: false, porTras: false });
-      const parou = ate(g, () => g.arbitro.fase === "parada", 1.5);
+      const em = g.t;
+      const parou = ate(g, () => g.arbitro.fase === "parada", 1.2);
       expect(parou).toBe(!livre);
-      expect(evento(g, "vantagem")).toBe(livre);
+      // A bola ficou com quem fez a falta: apita na hora, sem o jogo correr a favor dele.
+      if (parou) expect(g.t - em).toBeLessThan(0.35);
       if (parou) expect(g.arbitro.parada).toMatchObject({ tipo: "falta", time: 0 });
+      expect(!!g.arbitro.dandoVantagem).toBe(livre);
+      // Enquanto ele só olha, nada aparece na lista de lances; apitando, aparece a falta comum.
+      expect(g.sumula.lances.filter((l) => l.tipo === "falta")).toHaveLength(livre ? 0 : 1);
+      if (!livre) continue;
+      expect(ate(g, () => evento(g, "vantagem"), 4)).toBe(true);
+      expect(g.sumula.lances.findLast((l) => l.tipo === "falta")?.vantagem).toBe(true);
     }
+  });
+
+  it("a vantagem que não dá em nada: ele volta e marca a falta no lugar dela", () => {
+    const g = novo("vantagem-volta");
+    jogando(g);
+    const s = g.ataca[0];
+    const [a, b] = [g.doTime(0)[9]!, g.doTime(0)[10]!];
+    const z = g.doTime(1)[5]!;
+    for (const j of g.doTime(1)) if (!j.goleiro) por(j, { x: -s * 30, y: j.corpo.y });
+    por(a, { x: s * 10, y: 0 });
+    por(b, { x: s * 14, y: 4 });
+    bolaDe(g, b, { x: s * 14.6, y: 4 });
+    g.arbitro.falta(z, a, { carrinho: false, porTras: false });
+    expect(ate(g, () => !!g.arbitro.dandoVantagem, 1)).toBe(true);
+    bolaDe(g, z, { x: s * 20, y: 10 });
+    expect(ate(g, () => g.arbitro.fase === "parada", 1)).toBe(true);
+    const p = g.arbitro.parada!;
+    expect(p).toMatchObject({ tipo: "falta", time: 0 });
+    expect(Math.hypot(p.ponto.x - s * 10, p.ponto.y)).toBeLessThan(2);
+    expect(g.sumula.lances.findLast((l) => l.tipo === "falta")).toMatchObject({ voltou: true });
   });
 
   it("dois amarelos tiram o jogador de campo", () => {

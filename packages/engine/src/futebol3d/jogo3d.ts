@@ -202,7 +202,10 @@ export type TipoDeEventoDoJogo =
   | "disputa"
   | "efeito"
   | "falta"
+  /** O juiz deixou seguir. */
   | "vantagem"
+  /** O juiz apitou a falta (a que virou vantagem e não deu em nada é marcada depois). */
+  | "apitou"
   | "braco"
   | "mao-na-bola"
   | "trave"
@@ -1201,7 +1204,7 @@ export class Jogo3D {
     const ao = ((v.x - c.x) * (b.p.x - c.x) + (v.y - c.y) * (b.p.y - c.y)) / linha;
     const lado = Math.abs((v.x - c.x) * (b.p.y - c.y) - (v.y - c.y) * (b.p.x - c.x)) / linha;
     const tapa = ao > 0 && ao < linha ? limita(1.5 - lado / 0.45, 0, 1) : 0;
-    if (this.ganharNoCorpo(j, deles)) return;
+    if (this.ganharNoCorpo(j, deles) || this.ficarComEla(j, deles)) return;
     const convida =
       (0.003 + 0.005 * (1 - des) + 0.115 * exposta) *
       (1 - limita((0.55 + 0.35 * des) * tapa, 0, 0.95)) *
@@ -1271,8 +1274,18 @@ export class Jogo3D {
       "protegeABola",
       j,
     );
-    // Menos de uma chance por segundo lado a lado, mais para quem é mais forte.
-    if (!this.rng.chance(limita(0.006 + 0.03 * (eu - ele), 0.001, 0.04))) return false;
+    // O ombro decide em um segundo, mais ou menos: ou ele fica com a bola, ou leva o tranco e fica para trás.
+    const r = this.rng;
+    if (!r.chance(limita(0.004 + 0.03 * (eu - ele), 0.001, 0.04))) {
+      if (r.chance(limita(0.008 + 0.03 * (ele - eu), 0.001, 0.04))) {
+        j.enganadoAte = this.t + 0.7 - 0.25 * j.notas.forca;
+        j.engana = { x: 0, y: 0 };
+        a.empurrao.x += ((a.x - v.x) / (d || 1)) * 0.03 - f.x * 0.02;
+        a.empurrao.y += ((a.y - v.y) / (d || 1)) * 0.03 - f.y * 0.02;
+        return true;
+      }
+      return false;
+    }
     if (!this.arbitro.podeTocar(j, "toque")) return false;
     const q = 2.4 + 0.5 * a.velocidade;
     const g = doRumo(this.ladoDoDesarme(j, q));
@@ -1281,6 +1294,53 @@ export class Jogo3D {
     v.empurrao.x += ((v.x - a.x) / (d || 1)) * 0.02;
     v.empurrao.y += ((v.y - a.y) / (d || 1)) * 0.02;
     deles.prontoEm = Math.max(deles.prontoEm, this.t + 0.55 - 0.2 * deles.notas.agilidade);
+    deles.intencao = null;
+    this.tocou(j, "desarme");
+    return true;
+  }
+
+  /** O defensor alcançou quem conduz e corre do lado dele, quase na mesma passada. */
+  ladoALado(j: Jogador3, deles: Jogador3): boolean {
+    const a = j.corpo;
+    const v = deles.corpo;
+    if (v.velocidade < 3 || a.velocidade < 3 || dist(a, v) > 2 || dist(v, this.bola.p) > 2)
+      return false;
+    const f = doRumo(rumoDe(v.vx, v.vy));
+    const ao = (a.x - v.x) * f.x + (a.y - v.y) * f.y;
+    return ao > -0.9 && ao <= 1 && (a.vx * f.x + a.vy * f.y) / a.velocidade > 0.7;
+  }
+
+  /** Quanto (m) o defensor está à frente de quem conduz, no caminho dele e perto da bola; 0 se não está. */
+  naFrenteDe(j: Jogador3, deles: Jogador3): number {
+    const a = j.corpo;
+    const v = deles.corpo;
+    if (v.velocidade < 2.2 || a.velocidade < 1.5 || dist(v, this.bola.p) > 2.4) return 0;
+    const f = doRumo(rumoDe(v.vx, v.vy));
+    const ao = (a.x - v.x) * f.x + (a.y - v.y) * f.y;
+    const lado = Math.abs((a.x - v.x) * f.y - (a.y - v.y) * f.x);
+    return ao > 0.2 && ao < 2.6 && lado < 1 && (a.vx * f.x + a.vy * f.y) / a.velocidade > 0.5
+      ? ao
+      : 0;
+  }
+
+  /**
+   * Tomou a frente de quem conduz: a bola vem nele, e ele fica com ela. Leva mais tempo contra quem a esconde
+   * bem, e quase nada se ela se descola do pé.
+   */
+  private ficarComEla(j: Jogador3, deles: Jogador3): boolean {
+    const b = this.bola.p;
+    const a = j.corpo;
+    if (!a.livre || a.pisando || dist(a, b) > 1 || !this.naFrenteDe(j, deles)) return false;
+    const eu = comEsp(j, 0.65 * j.notas.desarme + 0.35 * j.notas.forca, "desarmador", deles);
+    const ele = comEsp(deles, deles.notas.tecnica, "protegeABola", j);
+    const solta = limita((dist(deles.corpo, b) - 0.5) / 0.7, 0, 1);
+    if (!this.rng.chance(limita(0.005 + 0.03 * (eu - ele) + 0.02 * solta, 0.002, 0.06)))
+      return false;
+    if (!this.arbitro.podeTocar(j, "toque")) return false;
+    const q = 2 + 0.55 * a.velocidade;
+    const g = doRumo(this.ladoDoDesarme(j, q));
+    this.bola.tocar({ x: g.x * q, y: g.y * q, z: 0 });
+    deles.prontoEm = Math.max(deles.prontoEm, this.t + 0.6 - 0.2 * deles.notas.agilidade);
     deles.intencao = null;
     this.tocou(j, "desarme");
     return true;

@@ -142,7 +142,7 @@ import {
   type NotasDoUltimoJogo,
   type SelecaoDaRodada,
 } from "./selecaoDaRodada";
-import { freioDoCapitao, moralDaTorcida } from "./vestiario";
+import { capitaesDoTime, freioDoCapitao, moralDaTorcida } from "./vestiario";
 import {
   conversasDepoisDoJogo,
   diaDaDiretoria,
@@ -1479,6 +1479,7 @@ export function timeDoCompromisso(
     tatica: humano ? c.tatica : TATICA_PADRAO,
     ...(humano && c.planos ? { planos: c.planos } : {}),
     ...(humano && c.individuais ? { individuais: c.individuais } : {}),
+    capitaes: capitaesDoTime(c, mundo, clubeId),
     cpu: !humano,
     // O técnico da CPU tem perfil (estilo e flexibilidade) e lê o adversário antes do jogo.
     ...(!humano ? { tecnico: perfilDoTecnicoDoClube(clubeId) } : {}),

@@ -11,8 +11,12 @@ import {
   type LadoDaPeca,
 } from "@newbras/data";
 import { panoDaTatuagem, temTatuagem, uvDoBraco } from "./tatuagem3d";
+import { fazerBracadeira } from "./bracadeira3d";
 import { materialDoCorpo, TOQUE } from "./materia3d";
 import { JUNTAS, type Pose } from "@newbras/engine/futebol3d";
+
+/** O osso do braço esquerdo, do ombro ao cotovelo. */
+const BRACO_ESQUERDO = 3;
 
 interface Peca {
   nome: string;
@@ -164,7 +168,12 @@ export class Jogador3D {
     private readonly modelo: Modelo,
     uniforme: Uniforme,
     aparencia: Aparencia,
-    { numero, goleiro, altura }: { numero: number; goleiro: boolean; altura: number },
+    {
+      numero,
+      goleiro,
+      altura,
+      capitao = false,
+    }: { numero: number; goleiro: boolean; altura: number; capitao?: boolean },
   ) {
     const { peso = 1, ombros: pct = 100, barriga: pctBarriga = 0 } = aparencia;
     const ombros = pct / 100;
@@ -377,6 +386,11 @@ export class Jogador3D {
       malha.receiveShadow = true;
       malha.frustumCulled = false;
       this.grupo.add(malha);
+    }
+    if (capitao) {
+      const b = fazerBracadeira(modelo, molda, mundo[BRACO_ESQUERDO]!, manga);
+      this.ossos[BRACO_ESQUERDO]!.add(b.malha);
+      this.lixo.push(...b.lixo);
     }
     this.escala = altura / modelo.altura;
     this.grupo.scale.setScalar(this.escala);

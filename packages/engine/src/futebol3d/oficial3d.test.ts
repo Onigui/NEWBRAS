@@ -127,7 +127,8 @@ describe("partida com corpo: o que a tela e a carreira usam", () => {
     g.lesionar(deles);
     // (Com o jogo correndo, o aviso só sairia na próxima parada.)
     g.avisarLesoes();
-    ate(p, (o) => o.t > 8, 5);
+    const logo = g.t + 2;
+    ate(p, (o) => o.t > logo, 5);
     expect(meu.corpo.fisico.maxima).toBeLessThan(inteiro * 0.7);
     p.decidirNaHora("casa", true);
     expect(ate(p, parada, 120)).toBe(true);

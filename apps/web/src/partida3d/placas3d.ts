@@ -14,6 +14,17 @@ export interface Placa {
   dura: number;
 }
 
+/** O juiz abriu os braços: houve a falta, mas o time continua com a bola. */
+export function placaDaVantagem(lado: "casa" | "fora", nome: string): Omit<Placa, "n"> {
+  return {
+    tipo: "aviso",
+    lado,
+    titulo: t("Vantagem"),
+    texto: t("Falta em {nome}, e o jogo segue", { nome }),
+    dura: 2.2,
+  };
+}
+
 /** A placa do lance (null: o lance já se explica no campo). */
 export function placaDoLance(
   e: Evento,
@@ -81,6 +92,8 @@ export function placaDoLance(
     case "impedimento":
       return { tipo: "aviso", lado, titulo: t("Impedimento"), texto: jogador, dura: 3 };
     case "falta":
+      // A vantagem foi avisada quando o juiz deixou seguir (`placaDaVantagem`).
+      if (e.vantagem) return null;
       if (e.mao)
         return {
           tipo: "aviso",
@@ -88,8 +101,8 @@ export function placaDoLance(
           titulo:
             e.mao === "gol-anulado"
               ? t("Gol anulado")
-              : e.vantagem
-                ? t("Mão, com vantagem")
+              : e.voltou
+                ? t("Mão: a vantagem não veio")
                 : t("Mão na bola"),
           texto:
             e.mao === "gol-anulado"
@@ -100,7 +113,7 @@ export function placaDoLance(
       return {
         tipo: "aviso",
         lado,
-        titulo: e.vantagem ? t("Falta, com vantagem") : t("Falta"),
+        titulo: e.voltou ? t("Falta: a vantagem não veio") : t("Falta"),
         texto: t("{nome} em {outro}", { nome: jogador, outro }),
         dura: 2.6,
       };

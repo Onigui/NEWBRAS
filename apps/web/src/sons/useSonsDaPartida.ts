@@ -53,6 +53,9 @@ export function useSonsDaPartida(
           else sons.apito();
           break;
         case "falta":
+          // Com a vantagem o juiz não apita: abre os braços e o jogo segue.
+          if (!ev.vantagem) sons.apitoFalta();
+          break;
         case "impedimento":
           sons.apitoFalta();
           break;
