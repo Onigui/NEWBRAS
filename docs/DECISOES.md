@@ -4854,7 +4854,9 @@ O dono escolheu a disposição dos botões do PES 2013 (tipo 1). O modo de contr
 
 - **Mais de 20 músicas,** passando por metal, rock, post-hardcore e outros estilos. Podem chegar depois do lançamento, em pacotes.
 - **Entradas em campo escolhidas:** (1) na Taça Europa Ouro; a sem número na Taça Sul-América Ouro; (3) no Mundial de Seleções; (2) nas ligas de fora do Brasil.
-- **Faltam 22 faixas:** 8 entradas, a de campeão, uma Prancheta mais longa (a de hoje tem 32 s) e 12 para o menu. Os textos para gerar todas estão no documento da trilha.
+- **As músicas tocam em todo lugar, como no PES 2013** (pedido do dono, 01/01/2027): menu, carreira, mercado, calendário e também montando o time, uma atrás da outra, sem recomeçar ao trocar de tela. Param quando a partida começa (entrada em campo e sons do estádio) e voltam depois dela.
+- **Um botão só para trocar de música,** no controle e no teclado. Proposta: apertar o analógico direito, e a tecla M; nenhum dos dois é usado nos menus nem na lista de comandos acima.
+- **Faltam 21 faixas:** 8 entradas, a de campeão e 12 cantadas. A Prancheta que já existe entra na roda como instrumental; a versão longa virou opcional. Os textos para gerar todas estão no documento da trilha.
 - Os arquivos ficam com o dono até a reta final; não entram no repositório público.
 
 ### Mais modos online (ideias do dono, 01/01/2027, para discutir antes do lançamento)
