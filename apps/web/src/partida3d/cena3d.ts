@@ -26,6 +26,8 @@ export interface QuemJoga {
   altura: number;
   aparencia: Aparencia;
   uniforme: Uniforme;
+  /** Usa a braçadeira. */
+  capitao?: boolean;
 }
 
 /** O que a tela manda a cada quadro. */
@@ -430,7 +432,7 @@ export class Cena3D {
       this.tr = -1;
     }
     lista.forEach((j, i) => {
-      const chave = j ? `${j.id}|${j.uniforme.camisa}` : null;
+      const chave = j ? `${j.id}|${j.uniforme.camisa}|${j.capitao ? "c" : ""}` : null;
       if (this.quem[i] === chave && this.bonecos.length > i) return;
       this.bonecos[i]?.descartar();
       this.quem[i] = chave;
@@ -440,6 +442,7 @@ export class Cena3D {
         numero: j.numero,
         goleiro: j.goleiro,
         altura: j.altura,
+        ...(j.capitao && { capitao: true }),
       });
       const ator = this.interprete?.atores[i];
       if (ator) ator.corpo.fisico.altura = j.altura;

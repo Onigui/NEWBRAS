@@ -1752,6 +1752,35 @@ export class Cabeca {
         c.irPara(p, d > longe + 6 ? 0.7 : 0.5, b);
         return;
       }
+      if (g.naFrenteDe(j, dono) && g.t >= j.enganadoAte) {
+        // Já tomou a frente dele: não fica correndo na frente, diminui em cima da bola e a toma.
+        const v = g.bola.v;
+        c.irPara(
+          { x: b.x + v.x * 0.22, y: b.y + v.y * 0.22 },
+          limita((0.72 * dono.corpo.velocidade) / c.fisico.maxima, 0.25, 0.8),
+          b,
+        );
+        return;
+      }
+      if (primeiro && g.ladoALado(j, dono) && g.t >= j.enganadoAte) {
+        // Alcançou: não fica na fila atrás dele. Sai para o lado do gol, emparelha o ombro e passa à frente.
+        const v = dono.corpo;
+        const f = doRumo(rumoDe(v.vx, v.vy));
+        const dx = c.x - v.x;
+        const dy = c.y - v.y;
+        const esta = dy * f.x - dx * f.y;
+        const doGol = (gol.y - v.y) * f.x - (gol.x - v.x) * f.y;
+        const lado = Math.sign(Math.abs(esta) > 0.25 ? esta : doGol) || 1;
+        const ao = dx * f.x + dy * f.y;
+        const la = 0.62 + 0.25 * limita(-ao, 0, 1);
+        const em = v.velocidade * 0.45 + 1.8;
+        c.irPara(
+          { x: v.x + f.x * em - f.y * lado * la, y: v.y + f.y * em + f.x * lado * la },
+          1,
+          b,
+        );
+        return;
+      }
       const abre = primeiro ? 0 : (Math.sign(-alvo.y) || 1) * 1.6;
       // Ficou para trás, ou ele vem embalado: não corre atrás, corre para onde dá para barrar o caminho.
       const anda = Math.hypot(alvo.vx, alvo.vy);

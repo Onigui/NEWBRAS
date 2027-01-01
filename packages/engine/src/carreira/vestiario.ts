@@ -96,6 +96,26 @@ export function capitaoDe(c: Carreira, mundo: Mundo): string | undefined {
     ?.id;
 }
 
+/**
+ * Quem usa a braçadeira na partida, na ordem: no time do técnico, o capitão escolhido e depois os líderes; nos
+ * outros, os líderes do elenco.
+ */
+export function capitaesDoTime(c: Carreira, mundo: Mundo, clube: string): string[] {
+  const daSelecao = clube === c.selecao?.pais;
+  const primeiro = daSelecao
+    ? capitaoDaSelecao(c, mundo)
+    : clube === c.clube
+      ? capitaoDe(c, mundo)
+      : undefined;
+  const ordem = mundo
+    .elenco(clube)
+    .map((j) => ({ id: j.id, v: liderancaNoClube(c, j) }))
+    .sort((a, b) => b.v - a.v || a.id.localeCompare(b.id))
+    .map((j) => j.id)
+    .filter((id) => id !== primeiro);
+  return primeiro ? [primeiro, ...ordem] : ordem;
+}
+
 /** A liderança com os jogos do jogador pelo clube do técnico. */
 export const liderancaNoClube = (c: Carreira, j: Jogador): number =>
   lideranca(j, c.data, c.jogadores[j.id]?.jogos ?? 0);

@@ -4829,7 +4829,17 @@ O dono viu a versão com a corrida calculada e apontou: braço e perna fora de s
 - **Zaga presa na área:** com um atacante deles esquecido lá atrás, a linha inteira ficava com ele. Agora ela sai correndo junta e o deixa impedido. Só volta por ele se a bola também voltar.
 - **Rede do gol:** virou um pano de verdade, com nós ligados uns aos outros. Estica onde a bola bate, por dentro e por fora, a onda corre até as traves e o balanço morre aos poucos. No replay lento ela anda no tempo da bola.
 - **Time fraco que chuta pouco e menos faltas:** o dono gostou dos dois. Ficam.
-- **Repertório de jogadas (`pnpm jogadas`, `docs/JOGADAS.md`):** 20 situações montadas em campo sempre do mesmo jeito, com o que se espera de cada uma. A CI roda uma versão curta. Foi ele que achou o defeito de quem conduz. Toda reclamação nova do dono vira uma situação nova aqui.
+- **Repertório de jogadas (`pnpm jogadas`, `docs/JOGADAS.md`):** 21 situações montadas em campo sempre do mesmo jeito, com o que se espera de cada uma. A CI roda uma versão curta. Foi ele que achou o defeito de quem conduz. Toda reclamação nova do dono vira uma situação nova aqui.
+
+### Vantagem, disputa lado a lado e braçadeira (testes do dono, 01/01/2027, madrugada)
+
+- **Vantagem:** o apito soava no instante da falta, e só 0,9 segundo depois o juiz decidia. Nesse meio tempo o time que fez a falta podia seguir com a bola: parecia vantagem para quem errou, e depois virava falta para o outro lado. Agora:
+  - quem errou ficou com a bola, ou quem sofreu caiu e ninguém chega nela: ele **apita em cerca de dois décimos**;
+  - o time que sofreu continua com a bola: **sem apito**, ele corre com os dois braços esticados à frente, e aparece a placa "Vantagem";
+  - se a vantagem não dá em nada em uns dois segundos (perde a bola, ela sai), ele apita e volta para o lugar da falta, com a placa "Falta: a vantagem não veio". Se houve chute ou o ataque avançou, a falta já foi usada.
+- **Defensor que toma a frente e não pega a bola:** quem alcançava o atacante ficava correndo na fila atrás dele, ou à frente, sem nunca disputar. Agora ele emparelha o ombro e o corpo decide em um segundo ou dois: fica com a bola, ou leva o tranco e fica para trás. Se já tomou a frente, diminui em cima da bola e a toma. Quem tem mais técnica e força protege por mais tempo.
+  - Medido em 10 jogos: corridas lado a lado de mais de 2,5 segundos foram de 1,5 para perto de zero por jogo com times no máximo. As bolas roubadas subiram de 17 para cerca de 25 por jogo; chutes e gols ficaram no mesmo lugar.
+- **Braçadeira:** o capitão usa a faixa com a letra C no braço esquerdo, na entrada, no jogo e nos replays. Na carreira é o capitão escolhido pelo técnico; nos outros times, o líder do elenco. Se ele sai ou é expulso, a faixa passa para o seguinte. É ele também quem cumprimenta o outro capitão na entrada.
 
 ### Comandos dos jogadores (pedido do dono, 01/01/2027)
 

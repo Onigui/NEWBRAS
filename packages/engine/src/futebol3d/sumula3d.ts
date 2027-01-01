@@ -142,6 +142,8 @@ export class Sumula {
   readonly passes: PasseGravado[] = [];
   private passe: PasseNoAr | null = null;
   private chute: ChuteNoAr | null = null;
+  /** A falta que o juiz viu e ainda não decidiu. */
+  private falta: { j: Jogador3; extra: Partial<Evento> } | null = null;
   /** O último passe que chegou: vira assistência se quem recebeu chutar. */
   private ultimoPasse: { de: Jogador3; para: number; em: number } | null = null;
   private medidaDaLinha = 0;
@@ -397,22 +399,29 @@ export class Sumula {
         if (!j || !o) return;
         this.de(j).faltas++;
         this.de(o).faltasSofridas++;
-        this.lance("falta", j, { outro: o.id, ...this.onde(e.x, e.y) });
+        // O lance só aparece quando o juiz decide: apita, ou deixa seguir até o fim da vantagem.
+        this.falta = { j, extra: { outro: o.id, ...this.onde(e.x, e.y) } };
         return;
       case "mao-na-bola":
         if (!j) return;
         this.de(j).faltas++;
-        this.lance("falta", j, {
-          mao: e.valor ? "gol-anulado" : "falta",
-          ...(o ? { outro: o.id } : {}),
-          ...this.onde(e.x, e.y),
-        });
+        this.falta = {
+          j,
+          extra: {
+            mao: e.valor ? "gol-anulado" : "falta",
+            ...(o ? { outro: o.id } : {}),
+            ...this.onde(e.x, e.y),
+          },
+        };
+        // O gol anulado já sai apitado.
+        if (e.valor) this.marcou({});
         return;
-      case "vantagem": {
-        const falta = this.lances.findLast((l) => l.tipo === "falta");
-        if (falta) falta.vantagem = true;
+      case "vantagem":
+        this.marcou({ vantagem: true });
         return;
-      }
+      case "apitou":
+        this.marcou(e.valor ? { voltou: true } : {});
+        return;
       case "penalti":
         this.fecharPasse(null, false);
         if (!j) return;
@@ -459,6 +468,12 @@ export class Sumula {
       default:
         return;
     }
+  }
+
+  private marcou(como: { vantagem?: true; voltou?: true }) {
+    const f = this.falta;
+    this.falta = null;
+    if (f) this.lance("falta", f.j, { ...f.extra, ...como });
   }
 
   private toque(j: Jogador3, e: EventoDoJogo) {

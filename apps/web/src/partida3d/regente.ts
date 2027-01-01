@@ -2,6 +2,7 @@
  * Quem rege a partida em tela cheia: anda com o jogo no tempo dele, pausa, pula o resto, guarda as
  * placas e avisa a tela só quando algo que ela mostra mudou. O jogo só tem uma velocidade, a de verdade.
  */
+import { capitaoEmCampo } from "@newbras/engine";
 import type { Evento, LadoCampo, LetraDoPlano, OpcoesPartida } from "@newbras/engine";
 import { LATERAL, LINHA, Partida3D, type Jogador3 } from "@newbras/engine/futebol3d";
 import type { Aparencia } from "./jogador3d";
@@ -10,7 +11,7 @@ import type { Uniforme } from "./jogador3d";
 import { JogoNaTela } from "./jogoNaTela";
 import { CenaDeCampo, type TipoDeCena3D } from "./cenas3d";
 import { uniformeDoTrio } from "./aparencia3d";
-import { placaDoLance, type Placa } from "./placas3d";
+import { placaDaVantagem, placaDoLance, type Placa } from "./placas3d";
 
 export type Camera = "tv" | "alto" | "campo";
 export const CAMERAS: readonly Camera[] = ["tv", "alto", "campo"];
@@ -39,6 +40,7 @@ export class Regente {
   decisao: Decisao | null = null;
   momento: Momento | null = null;
   placas: Placa[] = [];
+  private vantagemVista = -1;
   /** Quem teve a bola por último, em cada time. */
   comABola: Jogador3 | null = null;
 
@@ -48,7 +50,7 @@ export class Regente {
   private relogio = 0;
   private fimEm = 0;
   private periodoVisto = 0;
-  private escalados = 0;
+  private escalados = "";
   private suja = true;
   private chave = "";
   private readonly ouvintes = new Set<() => void>();
@@ -100,7 +102,8 @@ export class Regente {
     // Empatou no campo e decidiu nos pênaltis: a festa é de quem ganhou a disputa.
     const [a, b] = penaltis ?? placar;
     const vencedor = a === b ? null : a > b ? 0 : 1;
-    this.cena = new CenaDeCampo(tipo, jogo, this.tela.lugarDoTrio(), vencedor);
+    this.escalaDeAgora();
+    this.cena = new CenaDeCampo(tipo, jogo, this.tela.lugarDoTrio(), vencedor, this.capitaes);
   }
   pularCena() {
     this.cena?.pular();
@@ -199,7 +202,7 @@ export class Regente {
     this.suja = false;
     this.relogio += anda;
     const pronta = this.tela.avancar(anda, this.camera);
-    if (this.escalados !== jogo.jogadores.length) this.escalar(cena);
+    if (this.escalados !== this.escalaDeAgora()) this.escalar(cena);
     if (this.clareia > 0) {
       this.clareia = Math.max(0, this.clareia - anda / 0.45);
       pronta.preto = Math.max(pronta.preto ?? 0, this.clareia);
@@ -216,7 +219,7 @@ export class Regente {
 
   private quadroDaCena(dt: number, palco: Cena3D): number {
     const c = this.cena!;
-    if (this.escalados !== this.partida.jogo.jogadores.length) this.escalar(palco);
+    if (this.escalados !== this.escalaDeAgora()) this.escalar(palco);
     c.andar(dt);
     this.relogio += dt;
     this.placas = this.placas.filter((p) => p.dura > this.relogio);
@@ -280,9 +283,28 @@ export class Regente {
     return p && { j, x: p[0], y: p[1] };
   }
 
+  /** Os capitães de agora (casa e fora): a braçadeira passa para outro na troca e na expulsão. */
+  private capitaes: (string | undefined)[] = [];
+  private contados = "";
+  /** Muda quando entra alguém, ou quando a braçadeira troca de dono. */
+  private escalaDeAgora(): string {
+    const { jogadores } = this.partida.jogo;
+    const conta = `${jogadores.length}|${jogadores.reduce((n, j) => n + (j.fora ? 0 : 1), 0)}`;
+    if (conta !== this.contados) {
+      this.contados = conta;
+      const de = (lado: LadoCampo, time: number) =>
+        capitaoEmCampo(
+          this.opcoes[lado],
+          jogadores.filter((j) => j.time === time && !j.fora).map((j) => j.id),
+        ) ?? this.capitaes[time];
+      this.capitaes = [de("casa", 0), de("fora", 1)];
+    }
+    return `${jogadores.length}|${this.capitaes.join()}`;
+  }
+
   private escalar(cena: Cena3D) {
     const { jogadores } = this.partida.jogo;
-    this.escalados = jogadores.length;
+    this.escalados = this.escalaDeAgora();
     cena.escalar(
       jogadores.map((j) => ({
         id: j.id,
@@ -291,6 +313,7 @@ export class Regente {
         altura: j.corpo.fisico.altura,
         aparencia: this.aspecto.aparencia(j.id),
         uniforme: this.aspecto.uniforme(j.time ? "fora" : "casa", j.goleiro),
+        capitao: this.capitaes.includes(j.id),
       })),
     );
     const camisas = (["casa", "fora"] as const).flatMap((l) =>
@@ -324,6 +347,15 @@ export class Regente {
           this.pausado = true;
         }
       }
+    }
+    const v = this.partida.jogo.arbitro.dandoVantagem;
+    if (v && v.desde !== this.vantagemVista) {
+      this.vantagemVista = v.desde;
+      const p = placaDaVantagem(
+        v.time ? "fora" : "casa",
+        this.nomes.get(this.partida.jogo.jogadores[v.quem]!.id) ?? "",
+      );
+      this.placas = [...this.placas, { ...p, n: ++this.n, dura: this.relogio + p.dura }].slice(-2);
     }
     const plano = this.humano && this.partida.planoSugerido(this.humano);
     if (plano && !this.decisao) {

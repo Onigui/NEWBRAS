@@ -178,12 +178,23 @@ export class Arbitro {
   linhas: LinhasDoImpedimento | null = null;
   /** A falta que ele viu e ainda está deixando seguir. */
   private vantagem: {
-    ate: number;
+    /** Quando foi. */
+    em: number;
     ponto: V2;
     de: Jogador3;
-    em: Jogador3;
+    sofreu: Jogador3;
     cartao: "amarelo" | "vermelho" | null;
+    /** Quando ele abriu os braços e deixou seguir (-1: ainda está olhando), e onde a bola estava. */
+    dada: number;
+    bola: number;
+    /** Há quanto tempo a bola está com o time que fez a falta (s). */
+    perdeu: number;
   } | null = null;
+  /** O time que está jogando com a vantagem agora, e desde quando. */
+  get dandoVantagem(): { time: Lado; desde: number; quem: number } | null {
+    const v = this.vantagem;
+    return v && v.dada >= 0 ? { time: v.sofreu.time, desde: v.dada, quem: v.sofreu.i } : null;
+  }
   /** A disputa de pênaltis, se o jogo chegou nela. */
   disputa: DisputaDePenaltis | null = null;
   /** Quem está na barreira e vai saltar, e quando. */
@@ -396,8 +407,8 @@ export class Arbitro {
   private encerrar() {
     const g = this.jogo;
     g.avisarLesoes();
+    this.vantagemUsada();
     this.parada = null;
-    this.vantagem = null;
     const empate = g.placar[0] + this.agregado[0] === g.placar[1] + this.agregado[1];
     const segue = this.periodo % 2 === 1 || (this.desempate !== "nenhum" && empate);
     this.fase = segue ? "intervalo" : "fim";
@@ -536,9 +547,13 @@ export class Arbitro {
 
   parar(tipo: TipoDeParada, time: Lado, ponto: V2) {
     const g = this.jogo;
+    const v = this.vantagem;
+    // O jogo parou com uma falta guardada: sem proveito para quem a sofreu, é ela que se marca.
+    if (v && tipo !== "penalti" && !this.chutouDepois(v) && (v.dada < 0 || time !== v.sofreu.time))
+      return this.marcarFalta();
+    this.vantagemUsada();
     const comCartao = this.cartoes.length > 0;
     this.aplicarCartoes();
-    this.vantagem = null;
     this.fase = "parada";
     this.faseEm = g.t;
     this.cobrou = -1;
@@ -1515,7 +1530,7 @@ export class Arbitro {
     }
     if (autor && autor.time === time && this.golDeMao(autor)) return;
     g.placar[time]++;
-    this.vantagem = null;
+    this.vantagemUsada();
     this.timeDoGol = time;
     this.autorDoGol = autor?.i ?? -1;
     g.evento(autor && autor.time !== time ? "gol-contra" : "gol", this.autorDoGol, { valor: time });
@@ -1544,7 +1559,12 @@ export class Arbitro {
   /** A perna acertou o adversário (ou foi um tranco por trás). Ele espera a vantagem ou apita. */
   falta(de: Jogador3, em: Jogador3, jeito: { carrinho: boolean; porTras: boolean }) {
     const g = this.jogo;
-    if (this.fase !== "jogo" || this.vantagem || this.disputa) return;
+    if (this.fase !== "jogo" || this.disputa) return;
+    if (this.vantagem) {
+      // Outra falta no mesmo ataque: a primeira já teve a vantagem dela, e agora ele olha esta.
+      if (this.vantagem.dada < 0 || this.vantagem.de.time !== de.time) return;
+      this.vantagemUsada();
+    }
     const r = g.rng;
     const ponto = this.noCampo(em.corpo);
     g.evento("falta", de.i, { outro: em.i, x: ponto.x, y: ponto.y });
@@ -1574,8 +1594,7 @@ export class Arbitro {
       cartao = "vermelho";
     // O grito de acalmar segura a mão de todo mundo.
     else if (r.chance(gravidade * (g.times[de.time].grito?.faltas ?? 1))) cartao = "amarelo";
-    // Com alguém machucado no chão não há vantagem: ele apita na hora.
-    this.vantagem = { ate: g.t + (machucou ? 0.3 : 0.9), ponto, de, em, cartao };
+    this.vantagem = { em: g.t, ponto, de, sofreu: em, cartao, dada: -1, bola: 0, perdeu: 0 };
   }
 
   /** O gol de quem teve a bola no braço logo antes, mesmo sem querer, não vale. */
@@ -1624,35 +1643,97 @@ export class Arbitro {
         ? "amarelo"
         : null;
     g.evento("mao-na-bola", j.i, { outro: em.i, x: ponto.x, y: ponto.y });
-    this.vantagem = { ate: g.t + 0.5, ponto, de: j, em, cartao };
+    this.vantagem = { em: g.t, ponto, de: j, sofreu: em, cartao, dada: -1, bola: 0, perdeu: 0 };
     return true;
   }
 
+  /** A bola sobrou para um companheiro de quem caiu: ele chega nela antes de qualquer rival. */
+  private sobraPara(time: Lado, caido: Jogador3): boolean {
+    const g = this.jogo;
+    const chega = (t: Lado) =>
+      Math.min(
+        ...g.doTime(t).map((o) => (o === caido || o.corpo.deitado ? 9 : (g.chegada[o.i]?.t ?? 9))),
+      );
+    const nossa = chega(time);
+    return nossa < 1.3 && nossa < chega(outro(time)) - 0.1;
+  }
+
+  /** O time que sofreu a falta chutou depois dela: a vantagem foi usada. */
+  private chutouDepois(v: NonNullable<Arbitro["vantagem"]>): boolean {
+    const g = this.jogo;
+    return g.eventos.some(
+      (e) =>
+        e.t >= v.em &&
+        (e.tipo === "chute" || e.tipo === "cabeceio") &&
+        g.jogadores[e.jogador]?.time === v.sofreu.time,
+    );
+  }
+
+  /** A vantagem valeu: a falta fica só na conta (e o cartão, para a próxima parada). */
+  private vantagemUsada() {
+    const v = this.vantagem;
+    if (!v) return;
+    this.vantagem = null;
+    this.jogo.evento("vantagem", v.sofreu.i);
+  }
+
+  /**
+   * Houve a falta: apita logo ou deixa seguir. Se quem fez (ou o time dele) ficou com a bola, apita na hora: o
+   * jogo não corre a favor de quem errou. Deixando seguir, ele abre os braços e espera um pouco: se o ataque
+   * morre em seguida, volta e marca a falta.
+   */
   private verVantagem() {
     const v = this.vantagem;
     const g = this.jogo;
-    if (!v || g.t < v.ate) return;
-    this.vantagem = null;
+    if (!v) return;
+    const time = v.sofreu.time;
+    const passou = g.t - v.em;
     const dono = g.jogadores[g.ultimo];
-    const segue =
-      !v.em.sentiu &&
-      !!dono &&
-      dono.time === v.em.time &&
-      !dono.corpo.deitado &&
-      dist(dono.corpo, g.bola.p) < 3.6 &&
-      g.pressao(g.bola.p, dono.time) < 0.75 &&
-      g.q(v.em.time, g.bola.p).x > -5 &&
-      !g.naAreaDe(v.de.time, v.ponto);
-    if (v.cartao) this.cartoes.push({ j: v.de, tipo: v.cartao });
-    if (segue) {
-      g.evento("vantagem", v.em.i);
+    const nossa = !!dono && dono.time === time;
+    // Há quanto tempo a bola está com o outro time.
+    v.perdeu = nossa ? 0 : v.perdeu + PASSO;
+    if (v.dada < 0) {
+      const naArea = g.naAreaDe(v.de.time, v.ponto);
+      const caiu = v.sofreu.corpo.deitado || v.sofreu.corpo.clipe.tipo === "tropeco";
+      // O dono da bola foi ao chão e nenhum companheiro está para chegar nela.
+      const sozinha = caiu && dono === v.sofreu && g.destinatario < 0;
+      const livre = sozinha ? this.sobraPara(time, v.sofreu) : nossa;
+      if (v.sofreu.sentiu || naArea || v.perdeu > 0.12 || (!livre && passou > 0.25)) {
+        if (passou >= 0.15) this.marcarFalta();
+        return;
+      }
+      if (passou < 0.45) return;
+      const segue =
+        !!dono &&
+        !dono.corpo.deitado &&
+        dist(dono.corpo, g.bola.p) < 3.6 &&
+        g.pressao(g.bola.p, time) < 0.75 &&
+        g.q(time, g.bola.p).x > -5;
+      if (!segue) return this.marcarFalta();
+      v.dada = g.t;
+      v.bola = g.q(time, g.bola.p).x;
+      if (v.cartao) this.cartoes.push({ j: v.de, tipo: v.cartao });
       return;
     }
+    if (this.chutouDepois(v)) return this.vantagemUsada();
+    if (v.perdeu > 0.35) return this.marcarFalta();
+    const ganhou = g.q(time, g.bola.p).x - v.bola;
+    if (g.t - v.dada > 2.2 || (ganhou > 12 && g.pressao(g.bola.p, time) < 0.5))
+      this.vantagemUsada();
+  }
+
+  /** Apita a falta guardada, no lugar dela. */
+  private marcarFalta() {
+    const v = this.vantagem!;
+    const g = this.jogo;
+    this.vantagem = null;
+    if (v.cartao && v.dada < 0) this.cartoes.push({ j: v.de, tipo: v.cartao });
+    g.evento("apitou", v.sofreu.i, { outro: v.de.i, valor: v.dada < 0 ? 0 : 1 });
     if (g.naAreaDe(v.de.time, v.ponto)) {
-      g.evento("penalti", v.em.i, { outro: v.de.i });
-      const s = g.ataca[v.em.time];
-      this.parar("penalti", v.em.time, { x: s * (LINHA - 11), y: 0 });
-    } else this.parar("falta", v.em.time, v.ponto);
+      g.evento("penalti", v.sofreu.i, { outro: v.de.i });
+      const s = g.ataca[v.sofreu.time];
+      this.parar("penalti", v.sofreu.time, { x: s * (LINHA - 11), y: 0 });
+    } else this.parar("falta", v.sofreu.time, v.ponto);
   }
 
   /** O goleiro foi expulso: sai alguém da linha para o reserva entrar, ou um da linha vai para o gol. */

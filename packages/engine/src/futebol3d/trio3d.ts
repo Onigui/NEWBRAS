@@ -20,6 +20,8 @@ interface Gesto {
   ate: number;
   /** O braço que faz o gesto: o do lado para onde ele aponta. */
   braco: "direito" | "esquerdo" | null;
+  /** Os dois braços esticados à frente: segue o jogo. */
+  ambos?: boolean;
 }
 /** O quanto ele precisa estar virado para o lado que aponta (rad): mais que isso, o ombro não deixa. */
 const DE_LADO = 1.15;
@@ -44,6 +46,8 @@ export class Trio {
   /** A mão em que cada um leva a bandeira (ou o cartão). */
   readonly maos: ("direito" | "esquerdo")[] = ["direito", "direito", "esquerdo"];
   private lidos = 0;
+  /** A última vantagem que ele já sinalizou. */
+  private seguiu = -1;
   private cortes = -1;
   private paradaDesde = -1;
   /** O cartão que falta mostrar, e para quem. */
@@ -253,6 +257,12 @@ export class Trio {
         this.gesto(this.bandeira, { x: 0, y: 0, z: 1 }, 0.1, 1.8);
       }
     }
+    const v = g.arbitro.dandoVantagem;
+    if (v && v.desde !== this.seguiu) {
+      this.seguiu = v.desde;
+      this.gesto(JUIZ, { x: g.ataca[v.time], y: 0, z: -0.1 }, 0, 1.3);
+      this.gestos[JUIZ]!.ambos = true;
+    }
     const p = g.arbitro.parada;
     if (!p || p.desde === this.paradaDesde) return;
     this.paradaDesde = p.desde;
@@ -290,7 +300,7 @@ export class Trio {
         this.mostrar = null;
         this.gestos[JUIZ] = null;
       } else juiz.irPara({ x: punido.x + u.x * 2.4, y: punido.y + u.y * 2.4 }, 1, punido);
-    } else if (this.gestos[JUIZ] && g.t < this.gestos[JUIZ].ate)
+    } else if (this.gestos[JUIZ] && !this.gestos[JUIZ].ambos && g.t < this.gestos[JUIZ].ate)
       juiz.parar(this.olharDoGesto(JUIZ, g.bola.p));
     else this.levarJuiz();
     for (const k of [1, 2]) {
@@ -320,7 +330,19 @@ export class Trio {
         const sobe = limita((g.t - q.de) / 0.3, 0, 1);
         const desce = limita((q.ate + 0.3 - g.t) / 0.3, 0, 1);
         const v = sobe * desce;
-        apontar(pose, c.rumo, q.para, v * v * (3 - 2 * v), q.braco);
+        const forca = v * v * (3 - 2 * v);
+        if (!q.ambos) apontar(pose, c.rumo, q.para, forca, q.braco);
+        else {
+          // Um braço para cada lado do rumo, sem se cruzarem: ele corre com os dois abertos à frente.
+          const f = rumoDe(q.para.x, q.para.y);
+          for (const [braco, abre] of [
+            ["direito", -0.35],
+            ["esquerdo", 0.35],
+          ] as const) {
+            const r = doRumo(f + abre);
+            apontar(pose, c.rumo, { x: r.x, y: r.y, z: q.para.z }, forca, braco);
+          }
+        }
       }
     });
     // O cartão só aparece com a mão já subindo.

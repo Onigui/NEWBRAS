@@ -19,3 +19,4 @@ export {
 export { COMPORTAMENTO, type Comportamento } from "./funcoes";
 export { Partida, simularPartida, type GritoDoTecnico, type ReacaoAoGrito } from "./motor";
 export { rotuloMinuto, textoDoEvento, type ContextoNarracao } from "./narracao";
+export * from "./capitao";

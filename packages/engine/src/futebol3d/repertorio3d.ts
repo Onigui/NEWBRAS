@@ -252,6 +252,38 @@ export const REPERTORIO: readonly Jogada[] = [
     },
   },
   {
+    nome: "rival alcança quem conduz e corre do lado",
+    espera: "em três segundos o lance se decide: um dos dois fica com ela, ou sai o passe",
+    certo: 0.8,
+    errado: 0.2,
+    roda: (b) => {
+      const { g } = b;
+      b.armar({ x: 2, y: 20 });
+      const a = b.quem(0, "M", { x: 0, y: 20 });
+      deFrente(b, a, { x: 0, y: 20 }, 6);
+      for (const o of g.jogadores)
+        if (o !== a && !o.goleiro && dist(b.q(o.corpo), { x: 8, y: 20 }) < 16)
+          b.por(o, { x: o.time ? 30 : -16, y: -14 + (o.i % 5) * 4 });
+      const r = b.quem(1, "M", { x: 0, y: 17 });
+      b.por(r, { x: -0.4, y: 18.7 }, { x: 52, y: 18.7 }, 6.5);
+      b.noPe(a);
+      let juntos = 0;
+      let maior = 0;
+      const { r: como } = b.rodar<string>(3, () => {
+        if (g.ultimo === r.i) return "o rival tomou";
+        if (g.arbitro.fase !== "jogo") return "parou o jogo";
+        if (g.ultimo !== a.i || g.ultimoToque !== "toque") return "soltou a bola";
+        juntos = dist(a.corpo, r.corpo) < 1.5 ? juntos + 0.01 : 0;
+        maior = Math.max(maior, juntos);
+        return undefined;
+      });
+      if (como) return fim("certo", como);
+      return juntos > 1.5
+        ? fim("errado", "correram juntos até o fim")
+        : fim("certo", "escapou dele");
+    },
+  },
+  {
     nome: "cara a cara com o goleiro",
     espera: "chuta sempre, e entra perto de metade",
     certo: 0.33,
