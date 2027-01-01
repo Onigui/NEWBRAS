@@ -4850,13 +4850,18 @@ O dono escolheu a disposição dos botões do PES 2013 (tipo 1). O modo de contr
 - **Já respondem a ordem:** correr, passe curto, passe longo, passe em profundidade, chute e tirar a bola dali. Quem executa é o corpo: o passe ainda pode sair torto, e o giro leva o tempo dele, conforme os atributos.
 - **Falta:** as ordens de defesa (cercar, carrinho, pressão, goleiro), a força pelo tempo do botão, as fintas do botão especial e a tela de configurar botões.
 
-### Trilha: qual entrada toca em cada competição (pedido do dono, 31/12/2026)
+### Trilha: uma entrada para cada tipo de competição (pedido do dono, 31/12/2026)
 
 - **Mais de 20 músicas,** passando por metal, rock, post-hardcore e outros estilos. Podem chegar depois do lançamento, em pacotes.
-- **Entradas em campo escolhidas:** (1) na Taça Europa Ouro; a sem número na Taça Sul-América Ouro; (3) no Mundial de Seleções; (2) nas ligas de fora do Brasil.
+- **Entradas em campo por tipo, e não por campeonato** (dono, 01/01/2027); competições do mesmo tipo usam a mesma:
+  - Mundial de Seleções: a (3);
+  - continental principal de clubes (Taça Europa Ouro, Taça Sul-América Ouro e equivalentes): a (1);
+  - continental secundária de clubes (Pratas e Bronze): a sem número;
+  - liga do país: a (2);
+  - ainda sem música: copa nacional, continental de seleções e Mundial de Clubes com a Intercontinental. Uma para clássico e final é opcional.
 - **As músicas tocam em todo lugar, como no PES 2013** (pedido do dono, 01/01/2027): menu, carreira, mercado, calendário e também montando o time, uma atrás da outra, sem recomeçar ao trocar de tela. Param quando a partida começa (entrada em campo e sons do estádio) e voltam depois dela.
 - **Um botão só para trocar de música,** no controle e no teclado. Proposta: apertar o analógico direito, e a tecla M; nenhum dos dois é usado nos menus nem na lista de comandos acima.
-- **Faltam 21 faixas:** 8 entradas, a de campeão e 12 cantadas. A Prancheta que já existe entra na roda como instrumental; a versão longa virou opcional. Os textos para gerar todas estão no documento da trilha.
+- **Faltam 16 faixas:** 3 entradas, a de campeão e 12 cantadas. A Prancheta que já existe entra na roda como instrumental; a versão longa virou opcional. Os textos para gerar todas estão no documento da trilha.
 - Os arquivos ficam com o dono até a reta final; não entram no repositório público.
 
 ### Mais modos online (ideias do dono, 01/01/2027, para discutir antes do lançamento)
