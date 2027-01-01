@@ -688,9 +688,16 @@ export class Cabeca {
     const comEla = g.ultimo === j.i ? g.t - g.donoDesde : 0;
     // Dois ou três fechando o caminho: não é hora de ir, é de voltar, abrir ou virar o jogo.
     const longeDaArea = 1 - 0.75 * limita((p.x - 27) / 8, 0, 1);
+    // Só com a defesa deles montada: no contra-ataque, com dois ou três para trás, é hora de ir.
+    const montada = limita(
+      (v.deles.filter((o) => !o.j.goleiro && !o.j.corpo.deitado && o.x > p.x + 1).length - 2.5) / 2,
+      0,
+      1,
+    );
     const fechou = parada
       ? 0
-      : longeDaArea *
+      : montada *
+        longeDaArea *
         limita(
           (this.quantosNoCaminho(v, p, doRumo(rumoDe(GOL.x - p.x, GOL.y - p.y))) - 1.15) / 1,
           0,
@@ -911,7 +918,7 @@ export class Cabeca {
       const vira = Math.abs(volta(rumo - frente));
       // Um na frente é um contra um; dois ou mais, muro.
       // (Na entrada da área todo mundo está na frente: ali vale tentar.)
-      const muro = longeDaArea * Math.max(0, this.quantosNoCaminho(v, p, f_) - 1.3);
+      const muro = longeDaArea * Math.max(0, this.quantosNoCaminho(v, p, f_) - 1.7 + 0.4 * montada);
       const passaMuro = 1 / (1 + 1.6 * muro);
       // Levar para dentro ou ficar aberto é da função (o ponta invertido corta, o ponta vai ao fundo).
       const corta =
@@ -964,7 +971,7 @@ export class Cabeca {
                 (0.6 + 0.4 * n.visao) *
                 passaMuro -
               // Quem insiste contra o muro perde a bola ou apanha: a cada segundo vale menos.
-              (0.022 + 0.02 * prende) * muro * limita(rapidez / 4, 0, 1) -
+              (0.012 + 0.01 * montada + 0.02 * prende) * muro * limita(rapidez / 4, 0, 1) -
               // Embalado e sem ninguém por perto, ele não freia à toa.
               0.0035 * Math.max(0, c.velocidade - 1 - rapidez) * limita(sobra * 1.5, 0, 1) +
               // Na cara do gol, vai direto e rápido, antes que a zaga volte.

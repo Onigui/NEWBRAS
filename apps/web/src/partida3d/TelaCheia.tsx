@@ -239,10 +239,7 @@ export function TelaCheia({
     0,
     true,
   );
-  useEffect(() => {
-    regente.aoApitar = (a) => APITO[a]();
-    return () => void (regente.aoApitar = null);
-  }, [regente]);
+  useEffect(() => regente.ouvirJuiz((a) => APITO[a]()), [regente]);
 
   // ---------- os botões que somem
 
@@ -330,7 +327,7 @@ export function TelaCheia({
 
   // Os botões do controle que são da tela: pausar, pular o que está passando e seguir adiante.
   useEffect(() => {
-    regente.aoPedir = (a) => {
+    return regente.ouvirBotoes((a) => {
       if (regente.pulando || confirma || opcoesAbertas || regente.decisao) return;
       if (naCena) return regente.pularCena();
       if (regente.noReplay) return regente.pularReplay();
@@ -341,8 +338,7 @@ export function TelaCheia({
       else if (painel) fechar();
       else regente.pausar();
       mostrar();
-    };
-    return () => void (regente.aoPedir = null);
+    });
   });
 
   return (

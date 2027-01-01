@@ -1118,13 +1118,10 @@ export class Jogo3D {
       const dx = b.x - onde.x;
       const dy = b.y - onde.y;
       const n = Math.hypot(dx, dy);
-      const k =
-        n > 0
-          ? Math.min(
-              1,
-              ((goleiroNoAr ? 2.5 : 1) * (0.15 + 0.15 * j.notas.agilidade + 1.6 * falta)) / n,
-            )
-          : 0;
+      const jeito = 0.15 + 0.15 * j.notas.agilidade + 1.6 * falta;
+      // No ar o goleiro se estica, não desliza: o que falta tem de caber no tempo que ainda há.
+      const anda = goleiroNoAr ? Math.min(2.5 * jeito, 7 * falta) : jeito;
+      const k = n > 0 ? Math.min(1, anda / n) : 0;
       j.corpo.corrigir({ x: dx * k, y: dy * k });
     }
   }
@@ -1235,7 +1232,6 @@ export class Jogo3D {
     // Quem conduz bem expõe menos: o mesmo palmo de grama entre o pé e a bola não convida ninguém.
     const guarda = comEsp(deles, deles.notas.tecnica, "conducao", j);
     const exposta = limita((dRival - 0.6 - 0.3 * guarda) / 0.8, 0, 1);
-    const s = this.ataca[deles.time];
     const plano = this.times[j.time].plano;
     const agride =
       (this.cabeca.valor(this.q(deles.time, b.p)) > 0.13 ? 1.7 : 1) *
@@ -1303,9 +1299,9 @@ export class Jogo3D {
     const ele = this.q(j.time, o);
     const onde = this.q(j.time, b.p);
     const gol = { x: -LINHA, y: 0 };
-    // Ele está indo embora: já passou (ou vai passar) e em pé não se alcança mais.
+    // Ele está indo embora: já passou, e em pé não se alcança mais. Com ele ainda na frente, cerca e atrasa.
     const corre = -o.vx * this.ataca[j.time];
-    const passou = limita((eu.x - ele.x + 1.2) / 1.6, 0, 1);
+    const passou = limita((eu.x - ele.x + 0.1) / 0.9, 0, 1);
     const outros = this.doTime(j.time).filter(
       (q) =>
         q !== j &&

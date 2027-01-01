@@ -118,11 +118,19 @@ export class Regente {
     return l.acoes;
   }
   /** O juiz apitou: a tela toca o som. */
-  aoApitar: ((a: Apito) => void) | null = null;
+  private aoApitar: ((a: Apito) => void) | null = null;
+  ouvirJuiz(f: (a: Apito) => void) {
+    this.aoApitar = f;
+    return () => void (this.aoApitar = null);
+  }
   private readonly juiz = new OuvidoDoJuiz();
 
   /** O que o controle pediu e a tela ainda não fez. */
-  aoPedir: ((a: AcaoDaTela) => void) | null = null;
+  private aoPedir: ((a: AcaoDaTela) => void) | null = null;
+  ouvirBotoes(f: (a: AcaoDaTela) => void) {
+    this.aoPedir = f;
+    return () => void (this.aoPedir = null);
+  }
 
   /** "Este lance saiu errado": fica guardado na gravação. */
   marcarLance() {
