@@ -71,6 +71,17 @@ export type Intencao =
   /** `ajeita`: de cabeça, no chão e perto, para ele mesmo ou um companheiro pegar. */
   | { tipo: "afastar"; rumo: number; ajeita?: number };
 
+/**
+ * O que alguém de fora (o teste, e um dia o controle) manda quem está com a bola fazer. Rumos no campo. Ele
+ * obedece, mas quem executa é o corpo: o passe ainda pode sair torto, e o giro leva o tempo dele.
+ */
+export type Ordem =
+  | { tipo: "correr"; rumo: number; rapidez?: number }
+  /** `frente`: em profundidade, na corrida do companheiro. */
+  | { tipo: "passar"; rumo: number; alto?: boolean; frente?: boolean }
+  | { tipo: "chutar" }
+  | { tipo: "afastar"; rumo: number };
+
 export interface Jogador3 {
   i: number;
   id: string;
@@ -113,6 +124,8 @@ export interface Jogador3 {
   chegouEm: number;
   corpo: Corpo;
   intencao: Intencao | null;
+  /** Mandaram ele fazer isto com a bola: vale no lugar do que ele decidiria. */
+  ordem: Ordem | null;
   /** Vai na bola alta para saltar (senão, espera ela descer e domina). */
   sobe: boolean;
   /** Segurou o marcador com o corpo para dominar a bola alta, e em qual toque isso foi decidido. */
@@ -142,6 +155,8 @@ export interface Jogador3 {
   expulso: boolean;
   /** Está machucado e segue no sacrifício (até trocarem). */
   lesionado: boolean;
+  /** Acabou de se machucar e está no chão: o aviso só sai depois de o lance ser visto. */
+  sentiu: boolean;
   /** Humor do dia. */
   humor: Humor;
   /** Os dados dele na carreira. */
@@ -461,6 +476,7 @@ export class Jogo3D {
       }
       // Quem sofreu a falta fica no chão até a cena cortar.
       const sente = this.arbitro.fase === "parada" && !this.arbitro.parada!.arrumada;
+      if (sente && j.sentiu) this.cairMachucado(j);
       if (c.deitado && this.t > j.caidoAte && !sente) {
         const comEle = this.naMao === j.i;
         if (j.caidoAte === 0) j.caidoAte = this.t + (comEle ? 0.7 : 0.25);
@@ -562,21 +578,36 @@ export class Jogo3D {
       arbitro.fase === "jogo" &&
       !arbitro.disputa &&
       !j.lesionado &&
+      !j.sentiu &&
       this.rngDoCorpo.chance(risco)
     )
       this.lesionar(j, true);
   }
 
-  /** Machucou: segue no sacrifício até trocarem. Sem falta, o juiz para o jogo. */
+  /** Machucou: cai, e o juiz para o jogo (na falta, ele mesmo apita). O aviso vem depois da queda. */
   lesionar(j: Jogador3, sozinho = false) {
-    if (j.lesionado || !j.ativo) return;
-    j.lesionado = true;
+    if (j.lesionado || j.sentiu || !j.ativo) return;
+    j.sentiu = true;
     j.gas = Math.max(0.05, j.gas - 0.25);
-    this.evento("lesao", j.i);
     if (!sozinho) return;
+    this.cairMachucado(j);
+    this.arbitro.pararPorLesao();
+  }
+
+  private cairMachucado(j: Jogador3) {
     const a = doRumo(j.corpo.frente);
     if (j.corpo.livre) this.derrubar(j, { x: -a.x, y: -a.y }, 2);
-    this.arbitro.pararPorLesao();
+  }
+
+  /** O lance já foi visto: quem se machucou é anunciado, e joga no sacrifício até trocarem. */
+  avisarLesoes() {
+    for (const j of this.jogadores) {
+      if (!j.sentiu) continue;
+      j.sentiu = false;
+      if (!j.ativo) continue;
+      j.lesionado = true;
+      this.evento("lesao", j.i);
+    }
   }
 
   /**
@@ -849,6 +880,8 @@ export class Jogo3D {
     this.ultimo = j.i;
     this.ultimoEm = this.t;
     this.ultimoToque = tipo;
+    // A ordem de passar ou chutar vale uma vez só.
+    if (j.ordem && j.ordem.tipo !== "correr" && tipo !== "toque") j.ordem = null;
     if (this.destinatario === j.i || this.jogadores[this.destinatario]?.time !== j.time)
       this.destinatario = -1;
     if (para !== undefined) {
@@ -1082,10 +1115,13 @@ export class Jogo3D {
     const f = doRumo(rumo);
     const depois = { x: f.x * rapidez, y: f.y * rapidez };
     const minha = this.ultimo === j.i;
-    // Ela já está indo para onde ele quer, na frente dele: só corre.
+    // Ela já está indo para onde ele quer, na frente dele: só corre. Mas se a grama a freou e ela está no pé
+    // dele, toca de novo: senão o corpo acompanha a bola, a bola para, e os dois param juntos.
     const vb = Math.hypot(b.v.x, b.v.y);
+    const naFrente = (b.p.x - c.x) * f.x + (b.p.y - c.y) * f.y;
     if (
       minha &&
+      (naFrente > 0.72 || vb > rapidez * 0.88) &&
       vb > c.velocidade * 0.86 &&
       vb > 1.5 &&
       Math.abs(volta(rumoDe(b.v.x, b.v.y) - rumo)) < 0.3
@@ -2147,12 +2183,18 @@ export class Jogo3D {
     return Math.abs(q.y) < 4.6 && q.z < 3;
   }
 
+  /** A bola veio de um passe de companheiro com o pé (ou do lateral dele): o goleiro não pode usar a mão. */
+  recuado(j: Jogador3): boolean {
+    const u = this.jogadores[this.ultimo];
+    return !!u && u !== j && u.time === j.time && this.ultimoToque === "passe";
+  }
+
   /** A mão na bola: agarra, espalma ou só desvia, conforme a força dela e onde pegou. */
   private defender(j: Jogador3, d: number, dz: number) {
     const c = j.corpo;
     const b = this.bola;
     const longe = Math.hypot(d, dz);
-    if (longe > 0.55 || !this.arbitro.podeTocar(j, "defesa")) return;
+    if (longe > 0.55 || this.recuado(j) || !this.arbitro.podeTocar(j, "defesa")) return;
     const r = this.rng;
     const ref = j.notas.reflexo;
     const vel = Math.hypot(b.v.x, b.v.y, b.v.z);

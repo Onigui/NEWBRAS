@@ -25,6 +25,8 @@ export interface CenaDaZaga {
   linha: readonly DaLinha[];
   rivais: readonly Rival[];
   bola: V2;
+  /** A bola está no pé de um rival (e não viajando): quem está atrás da linha agora está impedido. */
+  dominada?: boolean;
   /** O quanto quem tem a bola pode lançar agora (0: apertado ou de costas; 1: livre e de frente). */
   livre: number;
   /** O da linha que saiu na bola (-1: ninguém). */
@@ -49,6 +51,8 @@ export function armarZaga(c: CenaDaZaga): Zaga {
   const alturas = ordem.map((q) => q.base.x).sort((a, b) => a - b);
   let alvo = (alturas[Math.floor((n - 1) / 2)]! + alturas[Math.ceil((n - 1) / 2)]!) / 2;
   for (const r of rivais) {
+    // Quem ficou para trás da linha com a bola lá na frente está impedido: ninguém volta por ele.
+    if (c.dominada !== false && r.p.x < alvo - 2 && bola.x - r.p.x > 9) continue;
     if (r.v.x > -3 || r.p.x > alvo + 7 || Math.abs(r.p.y) > 26) continue;
     alvo = mistura(alvo, Math.min(alvo, r.p.x + r.v.x * 0.5 - 0.8), c.livre);
   }
@@ -58,7 +62,13 @@ export function armarZaga(c: CenaDaZaga): Zaga {
   const altura =
     c.antes === null || Math.abs(c.antes - alvo) > 14
       ? alvo
-      : c.antes + limita(alvo - c.antes, -7 * c.dt, 4 * c.dt);
+      : // Com a bola já longe, a linha sai da área correndo, todos juntos.
+        c.antes +
+        limita(
+          alvo - c.antes,
+          -7 * c.dt,
+          mistura(4, 6.2, limita((bola.x - c.antes - 16) / 12, 0, 1)) * c.dt,
+        );
   // A distância entre eles: aberta no meio do campo, fechada na frente da área.
   const perto = limita((-altura - 18) / 18, 0, 1);
   const vao = mistura(n > 4 ? 9 : n < 4 ? 12.5 : 10.5, n > 4 ? 6.2 : n < 4 ? 9 : 7.6, perto);

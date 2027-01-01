@@ -34,5 +34,3 @@ A ordem pode mudar com o que o dono sentir nos testes. Depois dela vem o que já
 - O gesto do juiz mandando seguir quando a bola bate num braço colado dentro da área, para o jogador entender por que não foi pênalti.
 - Reclamação do time quando a bola bate no braço de um rival.
 - Atacante **marcado** dentro da área que mata no peito com o corpo no zagueiro e chuta (visto no FIFA 20). Sozinho ele já faz.
-- Time muito mais fraco que chuta pouco (0,5 por jogo com 23 pontos de diferença): sair em contra-ataque com mais gente, bola longa para quem ganha no alto.
-- Corte de 180 graus em velocidade: ainda sem o pé cravado de verdade.

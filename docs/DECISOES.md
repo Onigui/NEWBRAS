@@ -4820,6 +4820,53 @@ O dono viu a versão com a corrida calculada e apontou: braço e perna fora de s
 - **Gols entre times médios:** ficaram na mesma ordem do PES 2013 para o mesmo tempo de bola rolando, e por isso não foram empurrados para cima. Se o dono achar pouco, o caminho é criar mais chances, e não piorar o goleiro.
 - **Faltas:** caíram de 5 para perto de 4 por jogo, porque há menos bote.
 
+### Testes do dono na virada do ano: goleiro com os pés, lesão, giro, zaga presa e rede (01/01/2027)
+
+- **Goleiro com os pés:** o recuo do companheiro era lido como chute, e ele ia com a mão (o que nem pode). Agora recebe com o pé, domina e sai jogando; apertado, procura alguém livre e, se não houver, tira dali. Quem é bom com os pés fica calmo com o rival mais perto. Quem recuou não corre mais atrás do próprio passe.
+- **Quem conduz não para mais sozinho:** era a causa da sensação de "jogada ótima e, logo depois, uma muito ruim". Com a bola colada no pé, ele esperava ela andar; a grama freava a bola, ele freava com ela, e os dois paravam em campo aberto. Agora ele toca de novo. Foi a correção que mais mudou o jogo.
+- **Lesão:** primeiro se vê a falta, o apito e ele no chão; o aviso vem uns dois segundos e meio depois. Com alguém machucado não há vantagem. Lesão sem falta também para o jogo.
+- **Giro de 180 graus:** ele freia, crava o pé de fora, baixa o quadril, gira em cima do pé e sai empurrando o chão. O pé não desliza.
+- **Zaga presa na área:** com um atacante deles esquecido lá atrás, a linha inteira ficava com ele. Agora ela sai correndo junta e o deixa impedido. Só volta por ele se a bola também voltar.
+- **Rede do gol:** virou um pano de verdade, com nós ligados uns aos outros. Estica onde a bola bate, por dentro e por fora, a onda corre até as traves e o balanço morre aos poucos. No replay lento ela anda no tempo da bola.
+- **Time fraco que chuta pouco e menos faltas:** o dono gostou dos dois. Ficam.
+- **Repertório de jogadas (`pnpm jogadas`, `docs/JOGADAS.md`):** 20 situações montadas em campo sempre do mesmo jeito, com o que se espera de cada uma. A CI roda uma versão curta. Foi ele que achou o defeito de quem conduz. Toda reclamação nova do dono vira uma situação nova aqui.
+
+### Comandos dos jogadores (pedido do dono, 01/01/2027)
+
+O dono escolheu a disposição dos botões do PES 2013 (tipo 1). O modo de controlar os jogadores continua planejado para depois, como extra pago; a parte que **recebe ordens** entrou agora no motor (`Ordem`, em `jogo3d.ts`), porque serve para testar cada ação.
+
+| Controle (padrão Xbox) | Com a bola            | Sem a bola          | Teclado (proposta) |
+| ---------------------- | --------------------- | ------------------- | ------------------ |
+| Analógico esquerdo     | Mover                 | Mover               | Setas              |
+| A                      | Passe curto           | Cercar o adversário | S                  |
+| B                      | Passe longo           | Carrinho            | A                  |
+| X                      | Chute                 | Pressão dos colegas | D                  |
+| Y                      | Passe em profundidade | Sair com o goleiro  | W                  |
+| RB                     | Acelerar              | Acelerar            | E                  |
+| LB                     | Trocar de jogador     | Trocar de jogador   | Q                  |
+| RT                     | Controles especiais   | Controles especiais | C                  |
+| LT                     | Passe manual          | —                   | Z                  |
+
+- **Já respondem a ordem:** correr, passe curto, passe longo, passe em profundidade, chute e tirar a bola dali. Quem executa é o corpo: o passe ainda pode sair torto, e o giro leva o tempo dele, conforme os atributos.
+- **Falta:** as ordens de defesa (cercar, carrinho, pressão, goleiro), a força pelo tempo do botão, as fintas do botão especial e a tela de configurar botões.
+
+### Trilha: qual entrada toca em cada competição (pedido do dono, 31/12/2026)
+
+- **Mais de 20 músicas,** passando por metal, rock, post-hardcore e outros estilos. Podem chegar depois do lançamento, em pacotes.
+- **Entradas em campo escolhidas:** (1) na Taça Europa Ouro; a sem número na Taça Sul-América Ouro; (3) no Mundial de Seleções; (2) nas ligas de fora do Brasil.
+- **Faltam 22 faixas:** 8 entradas, a de campeão, uma Prancheta mais longa (a de hoje tem 32 s) e 12 para o menu. Os textos para gerar todas estão no documento da trilha.
+- Os arquivos ficam com o dono até a reta final; não entram no repositório público.
+
+### Mais modos online (ideias do dono, 01/01/2027, para discutir antes do lançamento)
+
+Somam-se ao desenho de 10/12/2026 (o time da história no online). Nada é feito agora: a conversa acontece com o jogo lapidado.
+
+- **Partida casual:** dois jogadores entram, cada um escolhe um time, e o sistema junta os dois ao acaso. Sem pontos, sem ranking. Já havia um "amistoso contra adversário sorteado" no desenho; a novidade é escolher qualquer time do jogo, e não o da história.
+- **Copa na hora:** os jogadores entram, espera-se completar a chave, e as partidas vão uma atrás da outra até a final, com um vencedor. A discutir: premiação (ou liberar outro modo), quantos por chave, o que fazer quando alguém sai no meio e quanto tempo dura (com partidas de 10 minutos, 8 jogadores levam perto de 40 minutos e 16, perto de 50).
+- **Modo de montar time com cartas,** no espírito do Ultimate Team, aproveitando as cartas que o jogo já tem. A definir: como se ganham as cartas, as premiações e os modos dentro dele.
+  - **Evoluir os próprios jogadores** é o pedido mais antigo do dono para esse tipo de modo: partir do modelo que o FIFA lançou e melhorá-lo.
+  - A discutir: o desenho atual diz que nada pago dá força. Pacotes de cartas pagos quebrariam isso e têm regras próprias em vários países (sorteio pago) e na Steam.
+
 ### Plantel, formação e menus com o 3D (pedido do dono, 26/12/2026, para conversar depois)
 
 - **O jogo inteiro reflete a partida em 3D:** plantel, formação e menus mudam de visual, agora que os jogadores existem em 3D.

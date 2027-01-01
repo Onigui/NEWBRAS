@@ -92,6 +92,8 @@ const REACAO_LONGA = 3.8;
 const RAIO_LIVRE = 9.15;
 /** Quanto o jogo espera no gol sem comemoração, como o gol contra (s). */
 const DEMORA_DO_GOL = 4.5;
+/** Quanto o machucado fica no chão, com o jogo parado, antes do aviso (s). */
+const ATE_O_AVISO = 2.4;
 /** Quanto o lance ainda corre depois do apito, para a pessoa ver o que houve (s). */
 const DEIXA_VER: Readonly<Record<TipoDeParada, number>> = {
   saida: 0,
@@ -251,6 +253,7 @@ export class Arbitro {
   private arrumar(noIntervalo = false) {
     const g = this.jogo;
     const p = this.parada!;
+    g.avisarLesoes();
     if (!this.disputa) {
       // As trocas entram com o jogo parado; se quem ia cobrar saiu, cobra outro.
       for (const { banco } of g.times) banco.fazer(noIntervalo);
@@ -392,6 +395,7 @@ export class Arbitro {
 
   private encerrar() {
     const g = this.jogo;
+    g.avisarLesoes();
     this.parada = null;
     this.vantagem = null;
     const empate = g.placar[0] + this.agregado[0] === g.placar[1] + this.agregado[1];
@@ -1044,7 +1048,9 @@ export class Arbitro {
     const j = g.jogadores[p.cobrador]!;
     const c = j.corpo;
     if (!p.arrumada) {
-      if (passou >= DEIXA_VER[p.tipo] + (p.comCartao ? DO_CARTAO : 0)) this.arrumar();
+      const caido = g.jogadores.some((o) => o.sentiu);
+      if (caido && passou >= ATE_O_AVISO) g.avisarLesoes();
+      if (!caido && passou >= DEIXA_VER[p.tipo] + (p.comCartao ? DO_CARTAO : 0)) this.arrumar();
       return;
     }
     // (Um passo a mais ou a menos não atrasa a cobrança; quem se enrolou no lugar cobra de onde está.)
@@ -1544,7 +1550,8 @@ export class Arbitro {
     g.evento("falta", de.i, { outro: em.i, x: ponto.x, y: ponto.y });
     // A pancada machuca mais quem já tem risco.
     const pancada = 0.012 * (1 + (jeito.carrinho ? 1.5 : 0) + (jeito.porTras ? 0.5 : 0));
-    if (g.rngDoCorpo.chance(pancada * Math.sqrt(em.dados.risco ?? 1))) g.lesionar(em);
+    const machucou = g.rngDoCorpo.chance(pancada * Math.sqrt(em.dados.risco ?? 1));
+    if (machucou) g.lesionar(em);
     const Q = g.q(em.time, em.corpo);
     const atras = g
       .doTime(de.time)
@@ -1567,7 +1574,8 @@ export class Arbitro {
       cartao = "vermelho";
     // O grito de acalmar segura a mão de todo mundo.
     else if (r.chance(gravidade * (g.times[de.time].grito?.faltas ?? 1))) cartao = "amarelo";
-    this.vantagem = { ate: g.t + 0.9, ponto, de, em, cartao };
+    // Com alguém machucado no chão não há vantagem: ele apita na hora.
+    this.vantagem = { ate: g.t + (machucou ? 0.3 : 0.9), ponto, de, em, cartao };
   }
 
   /** O gol de quem teve a bola no braço logo antes, mesmo sem querer, não vale. */
@@ -1627,6 +1635,7 @@ export class Arbitro {
     this.vantagem = null;
     const dono = g.jogadores[g.ultimo];
     const segue =
+      !v.em.sentiu &&
       !!dono &&
       dono.time === v.em.time &&
       !dono.corpo.deitado &&

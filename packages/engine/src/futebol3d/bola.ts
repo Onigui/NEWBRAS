@@ -14,6 +14,11 @@ export const TRAVESSAO = 2.44;
 const G = 9.81;
 const ARRASTO = 0.0105;
 const RAIO_DA_TRAVE = 0.06;
+/** A rede: o fundo do gol, a altura da vara de trás, o caimento do teto e até quanto o pano estica (m). */
+const FUNDO = 2.1;
+const DE_TRAS = 1.7;
+const CAIMENTO = (TRAVESSAO - DE_TRAS) / FUNDO;
+const ESTICA = 0.85;
 
 export interface EstadoDaBola {
   p: V3;
@@ -21,6 +26,8 @@ export interface EstadoDaBola {
   /** Efeito: giro em torno do eixo vertical (curva) e para a frente (cai antes), em rad/s. */
   curva: number;
   mergulho: number;
+  /** Entrou no gol: a rede a segura por dentro. */
+  dentro?: boolean;
   /** O gramado de hoje (sem ele, o seco). */
   chao?: Chao;
 }
@@ -75,6 +82,7 @@ export function andarBola(b: EstadoDaBola, dt = PASSO): "trave" | "rede" | null 
 /** Trave, travessão, rede e placas. As contas são do gol da direita; o da esquerda é o espelho. */
 function bater(b: EstadoDaBola, antes: V3): "trave" | "rede" | null {
   if (Math.abs(b.p.x) < LINHA - 1) {
+    b.dentro = false;
     naPlaca(b, antes);
     return null;
   }
@@ -133,54 +141,66 @@ function noGol(b: EstadoDaBola, antes: V3): "trave" | "rede" | null {
     if (Math.abs(p.y) < TRAVE + 0.1 && Math.hypot(dx, dz) < alcance && rebate(dx, 0, dz))
       return "trave";
   }
-  // A rede: segura a bola por dentro (e por fora também, para quem erra por pouco).
-  const fundo = 2.1 - 1.15 * Math.min(1, Math.max(0, p.z / TRAVESSAO));
-  const dentroAntes =
-    antes.x > LINHA + 0.02 &&
-    antes.x < LINHA + fundo + 0.6 &&
+  const x = p.x - LINHA;
+  if (x < 0) b.dentro = false;
+  else if (
+    !b.dentro &&
+    antes.x <= LINHA + 0.02 &&
     Math.abs(antes.y) < TRAVE &&
-    antes.z < TRAVESSAO;
-  if (!dentroAntes) {
-    // Por fora: a rede segura quem erra por pouco, sem deixar a bola entrar pelo lado nem por trás.
-    const naCaixa =
-      p.x > LINHA + 0.05 && p.x - LINHA < fundo && Math.abs(p.y) < TRAVE && p.z < TRAVESSAO;
-    const pelaBoca = antes.x <= LINHA + 0.02 && Math.abs(antes.y) < TRAVE && antes.z < TRAVESSAO;
-    if (!naCaixa || pelaBoca) return null;
-    if (Math.abs(antes.y) >= TRAVE) {
-      p.y = Math.sign(antes.y) * (TRAVE + 0.02);
-      v.y *= -0.15;
-      v.x *= 0.6;
-    } else if (antes.z >= TRAVESSAO) {
-      p.z = TRAVESSAO + 0.02;
-      v.z *= -0.15;
-      v.x *= 0.8;
-    } else {
-      p.x = LINHA + fundo + 0.02;
-      v.x *= -0.15;
-    }
-    return "rede";
-  }
-  let bateu = false;
-  if (p.x - LINHA > fundo) {
-    p.x = LINHA + fundo + Math.min(0.55, (p.x - LINHA - fundo) * 0.8);
-    v.x *= 0.72;
-    if (v.x > 0) v.x -= 42 * PASSO;
-    v.y *= 0.86;
-    v.z *= 0.9;
-    bateu = true;
-  }
-  if (Math.abs(p.y) > TRAVE - RAIO) {
-    p.y = Math.sign(p.y) * (TRAVE - RAIO);
-    v.y *= -0.12;
+    antes.z < TRAVESSAO &&
+    Math.abs(p.y) < TRAVE
+  )
+    b.dentro = true;
+  if (b.dentro) return porDentro(b) ? "rede" : null;
+  // Por fora: a rede segura quem erra por pouco, sem deixar a bola entrar pelo lado nem por trás.
+  const fundo = p.z < DE_TRAS ? FUNDO : (TRAVESSAO - p.z) / CAIMENTO;
+  if (x < 0.05 || x > fundo || Math.abs(p.y) > TRAVE || p.z > TRAVESSAO) return null;
+  if (Math.abs(antes.y) >= TRAVE) {
+    p.y = Math.sign(antes.y) * (TRAVE + 0.02);
+    v.y *= -0.15;
+    v.x *= 0.6;
+  } else if (antes.z >= TRAVESSAO - CAIMENTO * (antes.x - LINHA)) {
+    p.z = TRAVESSAO - CAIMENTO * x + 0.02;
+    v.z *= -0.15;
     v.x *= 0.8;
-    bateu = true;
+  } else {
+    p.x = LINHA + fundo + 0.02;
+    v.x *= -0.15;
   }
-  if (p.z > TRAVESSAO - RAIO) {
-    p.z = TRAVESSAO - RAIO;
-    v.z *= -0.1;
+  return "rede";
+}
+
+/**
+ * Dentro do gol a rede é macia: a bola entra nela, o pano estica, segura e a devolve devagar. Cada lado é um
+ * plano com a direção de fora.
+ */
+function porDentro({ p, v }: EstadoDaBola): boolean {
+  const x = p.x - LINHA + RAIO;
+  const lado = Math.sign(p.y) || 1;
+  const n = Math.hypot(1, CAIMENTO);
+  let bateu = false;
+  for (const [nx, ny, nz, passou] of [
+    [1, 0, 0, x - FUNDO],
+    [0, lado, 0, Math.abs(p.y) + RAIO - TRAVE],
+    [CAIMENTO / n, 0, 1 / n, (CAIMENTO * x + p.z + RAIO - TRAVESSAO) / n],
+  ] as const) {
+    if (passou <= 0) continue;
     bateu = true;
+    const vn = v.x * nx + v.y * ny + v.z * nz;
+    const segura = Math.exp(-34 * PASSO);
+    const roca = Math.exp(-7 * PASSO);
+    const puxa = vn * segura - 95 * passou * PASSO;
+    v.x = (v.x - vn * nx) * roca + puxa * nx;
+    v.y = (v.y - vn * ny) * roca + puxa * ny;
+    v.z = (v.z - vn * nz) * roca + puxa * nz;
+    const demais = passou - ESTICA;
+    if (demais > 0) {
+      p.x -= demais * nx;
+      p.y -= demais * ny;
+      p.z = Math.max(RAIO, p.z - demais * nz);
+    }
   }
-  return bateu ? "rede" : null;
+  return bateu;
 }
 
 const copia = (b: EstadoDaBola): EstadoDaBola => ({
@@ -188,6 +208,7 @@ const copia = (b: EstadoDaBola): EstadoDaBola => ({
   v: { ...b.v },
   curva: b.curva,
   mergulho: b.mergulho,
+  dentro: !!b.dentro,
   ...(b.chao && { chao: b.chao }),
 });
 
@@ -196,6 +217,7 @@ export class Bola implements EstadoDaBola {
   v: V3 = { x: 0, y: 0, z: 0 };
   curva = 0;
   mergulho = 0;
+  dentro = false;
   chao: Chao = CHAO.seco;
   private caminho: V3[] = [];
   private ponta: EstadoDaBola | null = null;

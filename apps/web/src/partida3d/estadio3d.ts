@@ -1,6 +1,7 @@
 /** O estádio no estilo do jogo: gramado com pixel fino, medidas oficiais, torcida em blocos, bandeiras e luz de fim de tarde. */
 import * as THREE from "three";
 import { agora, emendar, fosco, LAMPADAS } from "./materia3d";
+import { Rede } from "./rede3d";
 import { montarGramado, type Gramado } from "./gramado3d";
 
 /** Sorteio fixo: o estádio sai sempre igual. */
@@ -131,13 +132,7 @@ function linhas(): THREE.Mesh {
 
 const LG = 52.5;
 const TR = 3.72;
-export type Rede = {
-  lado: 1 | -1;
-  base: Float32Array;
-  pontos: THREE.BufferAttribute;
-  mole: number;
-};
-function gol(s: 1 | -1): { grupo: THREE.Group; rede: Rede } {
+function gol(s: 1 | -1): { grupo: THREE.Group; rede: RedeNaTela } {
   const g = new THREE.Group();
   const branco = fosco("#f6f6f2", { vertexColors: true, rugoso: 0.35, neve: true });
   const traves = caixas(
@@ -152,52 +147,29 @@ function gol(s: 1 | -1): { grupo: THREE.Group; rede: Rede } {
   );
   traves.castShadow = true;
   g.add(traves);
-  // A rede fechada dos quatro lados, fio por fio.
-  const fio: number[] = [];
-  const liga = (a: THREE.Vector3, b: THREE.Vector3) => fio.push(a.x, a.y, a.z, b.x, b.y, b.z);
-  const pano = (p: [number, number, number][], nx: number, ny: number) => {
-    const [a, b, c, d] = p.map((q) => new THREE.Vector3(s * (LG + q[0]), q[1], q[2])) as [
-      THREE.Vector3,
-      THREE.Vector3,
-      THREE.Vector3,
-      THREE.Vector3,
-    ];
-    const em = (u: number, v: number) => a.clone().lerp(b, u).lerp(d.clone().lerp(c, u), v);
-    for (let i = 0; i <= nx; i++)
-      for (let j = 0; j < ny; j++) liga(em(i / nx, j / ny), em(i / nx, (j + 1) / ny));
-    for (let j = 0; j <= ny; j++)
-      for (let i = 0; i < nx; i++) liga(em(i / nx, j / ny), em((i + 1) / nx, j / ny));
-  };
-  const Y = 3.66;
-  pano([[2.1, -Y, 0], [2.1, Y, 0], [2.1, Y, 1.7], [2.1, -Y, 1.7]], 40, 10); // prettier-ignore
-  pano([[0, -Y, 2.44], [0, Y, 2.44], [2.1, Y, 1.7], [2.1, -Y, 1.7]], 40, 12); // prettier-ignore
-  for (const y of [-Y, Y]) pano([[0, y, 0], [2.1, y, 0], [2.1, y, 1.7], [0, y, 2.44]], 12, 12); // prettier-ignore
-  const pontos = new THREE.BufferAttribute(new Float32Array(fio), 3);
-  const rede = new THREE.LineSegments(
-    new THREE.BufferGeometry().setAttribute("position", pontos),
+  const rede = new Rede(s);
+  const pontos = new THREE.BufferAttribute(rede.pontos, 3);
+  pontos.setUsage(THREE.DynamicDrawUsage);
+  const fios = new THREE.LineSegments(
+    new THREE.BufferGeometry().setAttribute("position", pontos).setIndex(rede.fios),
     new THREE.LineBasicMaterial({ color: "#f4f4f0", transparent: true, opacity: 0.62 }),
   );
-  rede.frustumCulled = false;
-  g.add(rede);
-  return { grupo: g, rede: { lado: s, base: new Float32Array(fio), pontos, mole: 0 } };
+  fios.frustumCulled = false;
+  g.add(fios);
+  return { grupo: g, rede: { rede, pontos } };
 }
 
-/** A bola estufa a rede onde bate, e o pano volta devagar. */
-export function balancarRede(r: Rede, bola: { x: number; y: number; z: number }, dt: number) {
-  const dentro = bola.x * r.lado - LG;
-  const fundo = 2.1 - 0.4 * Math.min(1, bola.z / 1.7);
-  const noGol = dentro > 0.6 && dentro < 3.6 && Math.abs(bola.y) < 4.2 && bola.z < 2.8;
-  const quer = noGol ? Math.max(0.12, Math.min(0.9, dentro - fundo + 0.45)) : 0;
-  if (quer === 0 && r.mole < 0.004) return;
-  r.mole += (quer - r.mole) * (1 - Math.exp(-dt * (quer > r.mole ? 26 : 4)));
-  const a = r.pontos.array as Float32Array;
-  for (let i = 0; i < a.length; i += 3) {
-    const [x, y, z] = [r.base[i]!, r.base[i + 1]!, r.base[i + 2]!];
-    const d2 = (y - bola.y) ** 2 + (z - bola.z) ** 2;
-    const k = r.mole * Math.exp(-d2 / 1.1) * Math.min(1, Math.max(0, (x * r.lado - LG) / 1.7));
-    a[i] = x + r.lado * k;
-  }
-  r.pontos.needsUpdate = true;
+/** O pano do gol e o que a tela desenha dele. */
+export type RedeNaTela = { rede: Rede; pontos: THREE.BufferAttribute };
+/** Passa `dt` segundos de jogo no pano, com a bola onde ela está; `solta`: a cena cortou. */
+export function balancarRede(
+  r: RedeNaTela,
+  bola: { x: number; y: number; z: number },
+  dt: number,
+  solta: boolean,
+) {
+  if (solta) r.rede.soltar();
+  if (r.rede.passar(bola, dt) || solta) r.pontos.needsUpdate = true;
 }
 
 // ---------- torcida
@@ -511,7 +483,7 @@ export function montarEstadio(
     densidade?: number;
   },
 ): {
-  redes: Rede[];
+  redes: RedeNaTela[];
   perto: THREE.Group;
   gramado: Gramado | null;
   /** Quanto da torcida aparece (0 a 1). */

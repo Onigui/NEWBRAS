@@ -9,7 +9,7 @@ import { Interprete, RAIO, type Cartao, type LinhasDoImpedimento } from "@newbra
 import { focoDaCamera, seguir, estadoInicial } from "../partida/camera25d";
 import { golNoLance } from "../partida/gestos25d";
 import type { Instantaneo } from "../partida/usePartidaAoVivo";
-import { balancarRede, montarEstadio, vida, type Rede } from "./estadio3d";
+import { balancarRede, montarEstadio, vida, type RedeNaTela } from "./estadio3d";
 import { carregarModelo, Jogador3D, type Aparencia, type Modelo, type Uniforme } from "./jogador3d";
 import { enquadrarPontos, type Ponto3 } from "./escanteio3d";
 import { LinhasNoCampo } from "./linhas3d";
@@ -91,6 +91,8 @@ export interface CenaPronta {
   /** Os jogadores foram postos em outro lugar: corta a cena. */
   corta: boolean;
   tomada?: Tomada | null;
+  /** Quantos segundos do lance passam em cada segundo da tela (menos de 1 no replay lento; negativo: voltou). */
+  ritmo?: number;
   /** A tela apagada (0 a 1), quando quem manda a cena cuida disso. */
   preto?: number;
 }
@@ -214,7 +216,7 @@ export class Cena3D {
   private readonly camera = new THREE.PerspectiveCamera(24, 16 / 9, 1, 320);
   private readonly sol = new THREE.DirectionalLight("#ffe3bb", 3.1);
   private readonly bola = fazerBola();
-  private readonly redes: Rede[];
+  private readonly redes: RedeNaTela[];
   /** A arquibancada do lado da câmera da TV: some quando a câmera está atrás dela. */
   private readonly perto: THREE.Group;
   private readonly gramado: Gramado | null;
@@ -560,7 +562,11 @@ export class Cena3D {
     this.corte = q.preto ?? Math.max(0, this.corte - dt / 0.4);
     this.bola.scale.setScalar(Math.max(0.001, q.aparece));
     this.porBola(q.bola, noMotor === null);
-    for (const r of this.redes) balancarRede(r, q.bola, dt);
+    // No replay o pano anda no tempo do lance, devagar junto com a bola; voltou a fita, ele se solta.
+    const ritmo = q.ritmo ?? 1;
+    const rebobinou = ritmo < 0 || ritmo > 3;
+    for (const r of this.redes)
+      balancarRede(r, q.bola, rebobinou ? 0 : dt * ritmo, q.corta || rebobinou);
     vida.t.value += dt;
     const festa = q.festa ? 1 : q.perigo ? 0.4 : 0.16;
     vida.festa.value += (festa - vida.festa.value) * (1 - Math.exp(-dt * 3));

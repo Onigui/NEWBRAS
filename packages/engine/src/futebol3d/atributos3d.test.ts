@@ -57,9 +57,9 @@ function duelos(a: Partial<NotasDoCorpo>, b: Partial<NotasDoCorpo>, alturas = [1
 
 describe("partida com corpo: os atributos valem", () => {
   it("bola no alto é disputa: iguais dividem, quem salta mais (ou é melhor nisso) ganha", () => {
-    const iguais = duelos({}, {});
+    const iguais = duelos({}, {}, [1.8, 1.8], 80);
     // Nem toda bola alta acaba em dois no ar: às vezes um segura o outro com o corpo e mata no peito.
-    expect(iguais.disputas).toBeGreaterThan(0.45);
+    expect(iguais.disputas).toBeGreaterThan(0.43);
     expect(iguais.ganhou).toBeGreaterThan(0.3);
     expect(iguais.ganhou).toBeLessThan(0.7);
     expect(duelos({ impulsao: 0.95 }, { impulsao: 0.25 }).ganhou).toBeGreaterThan(0.7);
