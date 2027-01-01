@@ -17,7 +17,7 @@ import {
 import { pontoDaJunta, PE_DIREITO, PE_ESQUERDO } from "./esqueleto";
 import type { Bola } from "./bola";
 import { PASSO } from "./bola";
-import { cadencia, cicloDoPe, crescer, passada } from "./passada3d";
+import { cadencia, cicloDoPe, crescer, passada, type Andamento } from "./passada3d";
 import { aVontade, recolherBracos, type Jeito } from "./postura3d";
 import { emPe, quantoAnda } from "./passo3d";
 import { doRumo, gira, limita, mistura, rumoDe, volta, type V2, type V3 } from "./vetor";
@@ -186,6 +186,14 @@ export class Corpo {
   /** De que lado (1 esquerda, -1 direita) e quanto o rival encosta nele; o jogo avisa. */
   encosta = 0;
   private ombro = 0;
+  /**
+   * O pé cravado de quem volta para o lado de onde veio: ele freia, finca o pé de fora à frente do corpo,
+   * gira em cima dele e sai empurrando o chão. `onde` é no campo: o pé não se mexe enquanto o corpo gira.
+   */
+  private crava: { pe: 0 | 1; gira: number; onde: V2; t: number } | null = null;
+  get cravando(): boolean {
+    return this.crava !== null;
+  }
   get gingando(): boolean {
     return this.finta !== null;
   }
@@ -231,6 +239,7 @@ export class Corpo {
     this.empurrao = { x: 0, y: 0 };
     this.passeia = false;
     this.passo = null;
+    this.crava = null;
     this.anda = this.arranca = this.curva = this.tronco = this.pescoco = 0;
     this.forca = { x: 0, y: 0 };
     Object.assign(this.embaloDe, { arranca: 0, curva: 0, tronco: 0, pescoco: 0 });
@@ -270,6 +279,7 @@ export class Corpo {
   comecar(c: Clipe, rumo: number, escala = 1, taxa = 1, fusao = 0.12) {
     this.passeia = false;
     this.passo = null;
+    this.crava = null;
     this.deAntes.set(this.pose);
     // A pose antiga passa para o espaço do clipe novo (só o giro do quadril depende do rumo).
     const d = (this.rumo - rumo) / 2;
@@ -469,7 +479,7 @@ export class Corpo {
       const dx = qx - vx;
       const dy = qy - vy;
       const d = Math.hypot(dx, dy) || 1;
-      const a = Math.min(forca, d / 0.09);
+      const a = Math.min(forca * (this.crava ? 1.15 : 1), d / 0.09);
       return { x: (dx / d) * a, y: (dy / d) * a, frente: a, lado: 0 };
     }
     const ux = vx / v;
@@ -481,7 +491,9 @@ export class Corpo {
     const custa = limita((erro - 0.4) / 0.9, 0, 1);
     const alvo = querV * teto * (1 - custa) + aFavor * custa;
     // Longe do lance ele freia sem pressa; no lance, crava o pé.
-    const freio = (5 + 2 * this.alerta + 2.6 * agil * this.alerta) * this.agarra;
+    // (Com o pé fincado ele freia e sai com mais força.)
+    const finca = this.crava ? 1.25 : 1;
+    const freio = (5 + 2 * this.alerta + 2.6 * agil * this.alerta) * this.agarra * finca;
     const vira = (5.6 + 1.6 * this.alerta + 4.4 * agil) * this.agarra;
     const frente = limita((alvo - v) / 0.11, -freio, forca);
     const lado = limita(deLado / 0.13, -vira, vira);
@@ -652,6 +664,7 @@ export class Corpo {
   private passear(h: number): boolean {
     const n = h / PASSO;
     if (!this.passeia) this.soltar();
+    this.verSeCrava(h);
     const a = this.embalo(this.vx, this.vy);
     // O músculo leva um instante para mudar a força: a aceleração não salta de um lado para o outro.
     const pega = 1 - Math.exp(-h / 0.06);
@@ -677,9 +690,16 @@ export class Corpo {
       if (Math.abs(abre) < 2.2) para = anda + limita(abre, -ate, ate);
       else para = this.olhar;
     }
-    const giro = (4 + 3.5 * limita(v / 4, 0, 1)) * h;
+    const crava = this.crava;
+    const giro = (crava ? 8.5 : 4 + 3.5 * limita(v / 4, 0, 1)) * h;
+    let falta = volta(para - this.frente);
+    if (crava) {
+      // Gira em cima do pé, para o lado que ele fincou, até olhar para onde vai sair.
+      falta = volta(rumoDe(this.quer.x, this.quer.y) - this.frente);
+      if (falta * crava.gira < -1.2) falta += crava.gira * 2 * Math.PI;
+    }
     const virou = limita(
-      volta(para - this.frente) * (0.09 + 0.09 * limita(v / 4, 0, 1)) * n,
+      falta * (crava ? 0.16 : 0.09 + 0.09 * limita(v / 4, 0, 1)) * n,
       -giro,
       giro,
     );
@@ -725,6 +745,54 @@ export class Corpo {
     return toque;
   }
 
+  /** Querendo voltar, crava o pé no fim da freada; solta quando já saiu para o outro lado. */
+  private verSeCrava(h: number) {
+    const v = this.velocidade;
+    const q = Math.hypot(this.quer.x, this.quer.y);
+    const c = this.crava;
+    if (c) {
+      c.t += h;
+      const a = q > 0.5 ? (this.vx * this.quer.x + this.vy * this.quer.y) / q : 0;
+      const longe = Math.hypot(c.onde.x - this.x, c.onde.y - this.y);
+      const saiu = a > 1.3 || q <= 0.5 || (c.t > 0.2 && longe > 0.62) || c.t > 0.75;
+      if (!saiu) return;
+      // O pé que empurrou fica para trás, e a passada recomeça dali.
+      this.crava = null;
+      this.passada = 2 * Math.PI * ((c.pe ? 0.8 : 0.3) % 1);
+      this.misturarDaqui(0.16);
+      return;
+    }
+    if (q < 2 || v < 1.3 || v > 2.9 || this.passo || this.fundir > 0.5) return;
+    const volta_ = volta(rumoDe(this.quer.x, this.quer.y) - rumoDe(this.vx, this.vy));
+    if (Math.abs(volta_) < 1.95) return;
+    // Só quem vinha de frente: quem recua já está olhando para lá.
+    const anda = rumoDe(this.vx, this.vy);
+    if (Math.abs(volta(anda - this.frente)) > 1) return;
+    // Quase meia-volta: gira para o lado do pé que está para pousar.
+    const pousa = cicloDoPe(this.passada, 0) > cicloDoPe(this.passada, 1) ? 0 : 1;
+    const gira_ = Math.abs(volta_) > 2.7 ? (pousa ? 1 : -1) : Math.sign(volta_);
+    const pe = gira_ > 0 ? 1 : 0;
+    const f = doRumo(anda);
+    // Onde o corpo vai parar, e mais um passo curto à frente; do lado de fora do giro.
+    const la = (v * v) / 22 + 0.3;
+    const fora = -gira_ * 0.13;
+    const esq = { x: -f.y, y: f.x };
+    this.crava = {
+      pe,
+      gira: gira_,
+      onde: { x: this.x + f.x * la + esq.x * fora, y: this.y + f.y * la + esq.y * fora },
+      t: 0,
+    };
+    this.misturarDaqui(0.14);
+  }
+
+  /** A pose de agora passa aos poucos para a que vier. */
+  private misturarDaqui(dura: number) {
+    this.deAntes.set(this.pose);
+    this.fundir = 1;
+    this.duracaoDaFusao = dura;
+  }
+
   /** Põe na pose a passada de agora. */
   private posar() {
     amostrar(this.clipe, this.quadro, this.pose);
@@ -761,7 +829,7 @@ export class Corpo {
     passada(this.pose, {
       fase: this.passada,
       v,
-      k: this.anda,
+      k: this.crava ? Math.max(0.95, this.anda) : this.anda,
       desvio: v > 0.35 ? volta(rumoDe(this.vx, this.vy) - this.frente) : 0,
       arranca: this.arranca,
       curva: -this.curva,
@@ -772,10 +840,19 @@ export class Corpo {
       ombro: this.ombro,
       ginga: f ? { lado: f.lado, k: finge } : null,
       busca,
+      crava: this.peFincado(),
     });
     this.recolhido += limita(this.guarda - this.recolhido, -0.05, 0.09);
     if (this.recolhido > 0.01) recolherBracos(this.pose, this.velocidade < 2.4, this.recolhido);
     crescer(this.pose, this.aberto);
+  }
+
+  /** O pé cravado visto do corpo, e o quanto do giro já foi. */
+  private peFincado(): Andamento["crava"] {
+    const c = this.crava;
+    if (!c) return null;
+    const g = gira(c.onde.x - this.x, c.onde.y - this.y, -this.frente);
+    return { pe: c.pe, frente: -g.y, lado: g.x, u: limita(c.t / 0.5, 0, 1) };
   }
 
   /** Está para tocar na bola com o pé da própria passada. */

@@ -337,6 +337,7 @@ export class JogoNaTela {
     const p = this.pausa!;
     p.em += dt;
     let preto: number;
+    let ritmo = 0;
     let bola: { x: number; y: number; z: number };
     let tomada: Tomada | null;
     if (p.fase === "apaga") {
@@ -357,6 +358,7 @@ export class JogoNaTela {
           this.congelado += dt;
           p.em = r.linhas.em;
         }
+        ritmo = dt > 0 ? (p.em - this.noReplay) / dt : 0;
         this.noReplay = p.em;
         preto = Math.max(0, 1 - (p.em - de) / 0.16);
         if (p.em >= ate) {
@@ -391,6 +393,7 @@ export class JogoNaTela {
       camera,
       corta: false,
       preto,
+      ritmo,
       tomada,
     };
   }

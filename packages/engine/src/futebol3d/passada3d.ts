@@ -40,6 +40,8 @@ export interface Andamento {
   /** Ombro com ombro: de que lado está o rival (1 esquerda, -1 direita), vezes o quanto encosta (0 a 1). */
   ombro?: number;
   /** O pé que vai buscar a bola: qual, onde (à frente e à esquerda, m) e o quanto (0 a 1). */
+  /** O pé cravado no chão em que ele gira (à frente e à esquerda, m), e quanto do giro já foi (0 a 1). */
+  crava?: { pe: 0 | 1; frente: number; lado: number; u: number } | null | undefined;
   busca?: { pe: 0 | 1; frente: number; lado: number; alto: number; k: number } | null;
 }
 
@@ -198,6 +200,7 @@ export function passada(p: Pose, m: Andamento) {
     0.11 * Math.min(1, freia) -
     0.06 * Math.max(corta, finge) -
     0.03 * Math.min(1, sai) -
+    (m.crava ? 0.15 * Math.sin(Math.PI * limita(0.2 + 0.7 * m.crava.u, 0, 1)) : 0) -
     // Quem deita para dentro da curva gira em volta do pé, não do quadril.
     QUADRIL * (1 - Math.cos(deita));
   const quadril = vezes(emY(-deita), vezes(emX(inclina * 0.5), quat(l, 6)));
@@ -230,6 +233,21 @@ export function passada(p: Pose, m: Andamento) {
       x = mistura(x, b.lado - base, b.k);
       alto = mistura(alto, TORNOZELO + b.alto, b.k);
       ponta = mistura(ponta, 0.12, b.k);
+    }
+    const c = m.crava;
+    if (c) {
+      if (c.pe === lado) {
+        y = c.frente;
+        x = c.lado - base;
+        alto = TORNOZELO;
+        ponta = 0;
+      } else {
+        // O outro pé sai do chão e vai na frente, já para o lado novo.
+        y = mistura(-0.16, 0.32, c.u);
+        x = base * 0.5;
+        alto = TORNOZELO + 0.13 * Math.sin(Math.PI * c.u);
+        ponta = 0.25 * Math.sin(Math.PI * c.u);
+      }
     }
     // O pé fica onde está no chão, qualquer que seja o giro do quadril.
     porPernaNoMundo(p, lado, quadril, { x: x + base, y, z: alto - h }, deita, ponta, k);

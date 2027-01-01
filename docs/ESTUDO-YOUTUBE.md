@@ -273,3 +273,12 @@ O dono pediu para seguir sem parar e avaliar tudo no fim, porque um estudo mexe 
 **10. Corpo a corpo.** Os dois abrem o braço e se apoiam no ombro. No nosso corriam lado a lado sem se encostar; agora se apoiam. **Não resolvido:** o time de nota 65 continua chutando 0,5 vez por jogo contra o de 88. Tentei fazê-lo soltar a bola antes, e não mudou nada; a diferença está na velocidade e no alcance de cada um.
 
 **11. Câmeras.** O gol tem festa em dois planos e replay com a jogada desde o começo. O nosso ganhou o segundo plano da festa, a jogada mais longa e o fim do gol visto de trás da rede.
+
+## Décima primeira parte: o que os estudos viram em teste (01/01/2027)
+
+Os estudos mediam jogos inteiros. Um jogo inteiro mostra a média e esconde o lance ruim: um jogador que para sozinho em campo aberto uma vez a cada dois minutos quase não muda número nenhum, e é o que mais incomoda quem joga. Por isso as jogadas vistas agora são montadas em campo, sempre iguais, e repetidas dezenas de vezes (`docs/JOGADAS.md`).
+
+- **As faixas** vêm de dois lugares: do que se viu nos jogos estudados (um passe em cada quatro não chega; quem recebe de costas segura a bola ou perde, não dispara; cara a cara o atacante leva vantagem) e do que é absurdo em qualquer futebol (goleiro com a mão no recuo, zaga presa com um impedido).
+- **Dois tipos de jogada:** as livres, em que os times decidem, e as de ordem, em que um jogador recebe o comando e se vê só se o corpo obedece.
+- **O que elas acharam no primeiro dia:** quem conduzia parava sozinho quando a bola ficava colada no pé. Num contra-ataque de três contra dois com nota 75, as chegadas que viravam chute foram de 8 para 12 em 20; cara a cara, os gols foram de 0 para 4 em 20. São amostras pequenas, mas o defeito se via na velocidade: de 6 m/s para 1,3 m/s sem ninguém por perto.
+- **No jogo inteiro** (nota 75, 40 jogos contra 72 da versão anterior) finalizações, gols, passes e faltas ficaram dentro do acaso.
