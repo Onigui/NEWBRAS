@@ -210,6 +210,15 @@ export class Corpo {
 
   /** Quanto a chuteira agarra no gramado de hoje (1: não escorrega). */
   agarra = 1;
+  /** Está na mão da pessoa: o corpo responde na hora, sem o instante de quem ainda está pensando. */
+  atento = false;
+  /**
+   * O quanto ele é solto (0 a 1,35). O craque ágil arranca, freia e vira como se não pesasse; até o bom
+   * jogador isso quase não aparece, e no comum não existe.
+   */
+  private get solto(): number {
+    return limita((this.fisico.agil - 0.55) / 0.45, 0, 1) ** 1.3 + (this.atento ? 0.35 : 0);
+  }
 
   constructor(readonly fisico: Fisico) {
     this.clipe = clipe("templates/idleD000");
@@ -460,7 +469,7 @@ export class Corpo {
     const n = Math.ceil(Math.max(0, t - resta) / 0.06);
     const h = n ? (t - resta) / n : 0;
     const f = this.passeia ? { ...this.forca } : { x: 0, y: 0 };
-    const pega = 1 - Math.exp(-h / 0.06);
+    const pega = 1 - Math.exp(-h / this.demora);
     for (let k = 0; k < n; k++) {
       const a = this.embalo(p.vx, p.vy);
       f.x += (a.x - f.x) * pega;
@@ -485,13 +494,17 @@ export class Corpo {
     const teto = querV > maxima ? maxima / querV : 1;
     const qx = this.quer.x * teto;
     const qy = this.quer.y * teto;
+    const solto = this.solto;
     const forca =
-      (5.6 + 4.2 * arranque) * Math.max(0.3, 1 - 0.57 * (v / maxima)) * (0.5 + 0.5 * this.agarra);
+      (5.6 + 4.2 * arranque) *
+      (1 + 0.45 * solto) *
+      Math.max(0.3 + 0.15 * solto, 1 - (0.57 - 0.14 * solto) * (v / maxima)) *
+      (0.5 + 0.5 * this.agarra);
     if (v < 0.6) {
       const dx = qx - vx;
       const dy = qy - vy;
       const d = Math.hypot(dx, dy) || 1;
-      const a = Math.min(forca * (this.crava ? 1.15 : 1), d / 0.09);
+      const a = Math.min(forca * (this.crava ? 1.15 : 1), d / (0.09 - 0.03 * solto));
       return { x: (dx / d) * a, y: (dy / d) * a, frente: a, lado: 0 };
     }
     const ux = vx / v;
@@ -505,11 +518,18 @@ export class Corpo {
     // Longe do lance ele freia sem pressa; no lance, crava o pé.
     // (Com o pé fincado ele freia e sai com mais força.)
     const finca = this.crava ? 1.25 : 1;
-    const freio = (5 + 2 * this.alerta + 2.6 * agil * this.alerta) * this.agarra * finca;
-    const vira = (5.6 + 1.6 * this.alerta + 4.4 * agil) * this.agarra;
-    const frente = limita((alvo - v) / 0.11, -freio, forca);
-    const lado = limita(deLado / 0.13, -vira, vira);
+    const freio =
+      (5 + 2 * this.alerta + 2.6 * agil * this.alerta) * (1 + 0.75 * solto) * this.agarra * finca;
+    const vira = (5.6 + 1.6 * this.alerta + 4.4 * agil) * (1 + 0.9 * solto) * this.agarra;
+    const pressa = 1 - 0.3 * solto;
+    const frente = limita((alvo - v) / (0.11 * pressa), -freio, forca);
+    const lado = limita(deLado / (0.13 * pressa), -vira, vira);
     return { x: ux * frente - uy * lado, y: uy * frente + ux * lado, frente, lado };
+  }
+
+  /** Quanto o músculo leva para mudar a força (s): no corpo solto, quase nada. */
+  private get demora(): number {
+    return 0.06 - 0.03 * Math.min(1, this.solto);
   }
 
   /** Com a bola nas mãos, o goleiro anda com os gestos que a abraçam. */
@@ -679,7 +699,7 @@ export class Corpo {
     this.verSeCrava(h);
     const a = this.embalo(this.vx, this.vy);
     // O músculo leva um instante para mudar a força: a aceleração não salta de um lado para o outro.
-    const pega = 1 - Math.exp(-h / 0.06);
+    const pega = 1 - Math.exp(-h / this.demora);
     this.forca.x += (a.x - this.forca.x) * pega;
     this.forca.y += (a.y - this.forca.y) * pega;
     this.vx += this.forca.x * h;
@@ -703,7 +723,8 @@ export class Corpo {
       else para = this.olhar;
     }
     const crava = this.crava;
-    const giro = (crava ? 8.5 : 4 + 3.5 * limita(v / 4, 0, 1)) * h;
+    const solto = this.solto;
+    const giro = (crava ? 8.5 : 4 + 3.5 * limita(v / 4, 0, 1)) * (1 + 0.8 * solto) * h;
     let falta = volta(para - this.frente);
     if (crava) {
       // Gira em cima do pé, para o lado que ele fincou, até olhar para onde vai sair.
@@ -711,7 +732,7 @@ export class Corpo {
       if (falta * crava.gira < -1.2) falta += crava.gira * 2 * Math.PI;
     }
     const virou = limita(
-      falta * (crava ? 0.16 : 0.09 + 0.09 * limita(v / 4, 0, 1)) * n,
+      falta * (crava ? 0.16 : 0.09 + 0.09 * limita(v / 4, 0, 1)) * (1 + 0.5 * solto) * n,
       -giro,
       giro,
     );
@@ -905,6 +926,38 @@ export class Corpo {
           menor = x;
           melhor = { falta: t, total: t, pe, onde: { x: b.x, y: b.y, z: b.z } };
         }
+      }
+    }
+    if (!melhor) return false;
+    this.passo = melhor;
+    return true;
+  }
+
+  /**
+   * O toque de quem manda na bola: em qualquer hora da passada, e para qualquer lado, com o pé que estiver
+   * mais à mão. É o que deixa virar com ela na hora, em vez de esperar o pé certo chegar.
+   */
+  tocarJa(bola: Pick<Bola, "prever">, alcance: number): boolean {
+    // (O pé que já tocou e está voltando pode ir de novo.)
+    if (!this.passeia || this.pisando) return false;
+    const f = doRumo(this.velocidade > 1 ? rumoDe(this.vx, this.vy) : this.frente);
+    let menor = Infinity;
+    let melhor: { falta: number; total: number; pe: 0 | 1; onde: V3 } | null = null;
+    for (let t = 0.04; t <= 0.2; t += 0.02) {
+      const b = bola.prever(t);
+      if (b.z > 0.5) continue;
+      const eu = this.daquiA(t);
+      const dx = b.x - eu.x;
+      const dy = b.y - eu.y;
+      const d = Math.hypot(dx, dy);
+      if (d > alcance) continue;
+      const lado = dy * f.x - dx * f.y;
+      const atras = dx * f.x + dy * f.y < -0.1 ? 0.15 : 0;
+      const pe = lado > 0 ? 0 : 1;
+      const x = Math.abs(d - 0.38) + 1.6 * t + atras;
+      if (x < menor) {
+        menor = x;
+        melhor = { falta: t, total: t, pe, onde: { x: b.x, y: b.y, z: b.z } };
       }
     }
     if (!melhor) return false;

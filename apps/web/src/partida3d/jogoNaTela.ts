@@ -17,6 +17,7 @@ import { tomadaDaFesta } from "./festa3d";
 import { abracar, tomadaDaDisputa } from "./disputa3d";
 import { CameraDaFalta } from "./falta3d";
 import { CameraDoEscanteio } from "./escanteio3d";
+import { CameraAberta } from "./aberta3d";
 import { andamento, CONGELA, Gravador, SEGUNDO_ANGULO, tomadaDoReplay, tracado } from "./replay3d";
 
 /** Quanto a bola leva para sumir e aparecer quando é reposta em outro lugar (s). */
@@ -276,6 +277,7 @@ export class JogoNaTela {
   }
   private readonly escanteio = new CameraDoEscanteio();
   private readonly falta = new CameraDaFalta();
+  private readonly aberta = new CameraAberta();
   private cortou = false;
   private olhando = -1;
   private visto = 0;
@@ -302,7 +304,8 @@ export class JogoNaTela {
       this.ultimaTomada = festa;
       return festa;
     }
-    const canto = this.escanteio.tomada(g);
+    // Com o controle na mão, a bola parada é para jogar: a câmera abre e não muda de lado.
+    const canto = g.controle ? this.aberta.tomada(g) : this.escanteio.tomada(g);
     if (canto) {
       this.ultimaTomada = canto;
       return canto;
@@ -327,7 +330,7 @@ export class JogoNaTela {
       this.ultimaTomada = t;
       return t;
     }
-    const t = this.falta.tomada(g);
+    const t = g.controle ? null : this.falta.tomada(g);
     this.ultimaTomada = t;
     return t;
   }

@@ -73,10 +73,10 @@ interface Combinado {
   quem: Map<number, Lance>;
 }
 /**
- * Quanto do pique sobra com a bola no pé: quem conduz bem perde menos, mas ninguém corre com ela o que
- * corre sem ela. É o que deixa o zagueiro alcançar, e o que faz o passe valer mais que a corrida.
+ * Quanto do pique sobra com a bola no pé. É a condução de cada um que diz: o comum perde um quinto da
+ * velocidade (é o que deixa o zagueiro alcançar), e o craque corre com ela quase como corre sem.
  */
-const comABolaNoPe = (tecnica: number) => 0.79 + 0.07 * limita(tecnica, 0, 1);
+const comABolaNoPe = (tecnica: number) => 0.78 + 0.2 * limita(tecnica, 0, 1) ** 2.6;
 /** Quanto custa soltar a bola sem ter dominado, com tempo para jogar. */
 const PRESSA = 0.12;
 /** Quanto cada papel se afasta do ponto ideal para achar onde a bola chega (m). */
@@ -341,7 +341,7 @@ export class Cabeca {
       );
       return;
     }
-    if (prepararEfeito(g, j, meu === j)) return;
+    if (!naMaoDela && prepararEfeito(g, j, meu === j)) return;
     const d = g.disputa;
     j.sobe =
       !!d &&
@@ -351,6 +351,12 @@ export class Cabeca {
         (d.dividida && (this.temQueTirar(j, d) || this.temQueCortar(j, d) || !ondeDominar(g, j))));
     if (d && j.sobe) {
       this.disputar(j, d);
+      // A cabeçada é da pessoa: o que ela pediu, ou um toque para o lado em que ela aponta.
+      const o = j.ordem;
+      if (naMaoDela && o && ctl.conduzindo)
+        j.intencao =
+          (o.tipo !== "correr" && this.obedecer(j, o)) ||
+          ({ tipo: "afastar", rumo: o.tipo === "correr" ? o.rumo : 0, ajeita: 6 } as const);
       return;
     }
     if (naMaoDela) {
@@ -404,18 +410,40 @@ export class Cabeca {
     const tDeles = deles ? g.chegada[deles.i]!.t : 9;
     const solta = g.naMao < 0 && !this.noPe(deles) && minha.t < tDeles - 0.03;
     if (
-      (nossa && !this.deixaParaOGoleiro(j.time)) ||
+      (nossa && (j.goleiro || !this.deixaParaOGoleiro(j.time))) ||
       // Bola solta: ele vai nela sozinho, ou a domina quando a pessoa o leva até ela.
       (solta && (!ctl.conduzindo || dist(j.corpo, g.bola.p) < 2.6))
     ) {
-      if (g.t - g.ultimoEm > 0.12 || g.ultimo !== j.i) this.decidir(j);
-      this.irNaBola(j, minha.p);
+      const o = j.ordem;
+      j.intencao = o && this.obedecer(j, o);
+      const adiantou =
+        g.foiNaFrente(j) || (g.ultimo === j.i && g.bola.p.z < 0.5 && dist(j.corpo, g.bola.p) > 1.5);
+      if (adiantou && o?.tipo === "correr" && ctl.conduzindo) this.buscarNaFrente(j, o.rumo);
+      else if (!g.levaNaMao(j)) this.irNaBola(j, minha.p);
       return;
     }
     j.intencao = null;
     if (ctl.andarSemBola(j)) return;
     if (ctl.cercando) this.aperta[j.time] = j.i;
     this.defender(j, g.naMao >= 0 ? null : deles, g.naMao >= 0 ? null : meu);
+  }
+
+  /** Jogou a bola na frente: corre solto até ela, no pique, pelo caminho mais curto. */
+  private buscarNaFrente(j: Jogador3, rumo: number) {
+    const g = this.jogo;
+    const c = j.corpo;
+    const onde = g.chegada[j.i]!.p;
+    const d = dist(c, onde);
+    // Se a pessoa aponta para outro lado, ela não quer a bola: o corpo obedece.
+    if (Math.abs(volta(rumoDe(onde.x - c.x, onde.y - c.y) - rumo)) > 1.3 && d > 2.5) {
+      const f = doRumo(rumo);
+      c.quer = { x: f.x * c.fisico.maxima * 0.7, y: f.y * c.fisico.maxima * 0.7 };
+    } else
+      c.quer = {
+        x: ((onde.x - c.x) / (d || 1)) * c.fisico.maxima,
+        y: ((onde.y - c.y) / (d || 1)) * c.fisico.maxima,
+      };
+    c.olhar = null;
   }
 
   /** Sozinho na bola alta: de cabeça só no gol deles ou para tirar da própria área; senão, domina. */
@@ -1136,6 +1164,13 @@ export class Cabeca {
         rumo: o.rumo,
         rapidez: o.rapidez ?? j.corpo.fisico.maxima * comABolaNoPe(j.notas.tecnica),
       };
+    if (o.tipo === "adiantar")
+      return {
+        tipo: "conduzir",
+        rumo: o.rumo,
+        rapidez: j.corpo.fisico.maxima,
+        adianta: true,
+      };
     if (o.tipo === "afastar") return { tipo: "afastar", rumo: o.rumo };
     if (o.tipo === "chutar") {
       const alvo = this.ondeChutar(j, g.q(j.time, j.corpo));
@@ -1154,23 +1189,39 @@ export class Cabeca {
           : o.forca > 0.25
             ? 4 + 34 * o.forca
             : null;
+    // Correndo, ele bate um pouco adiante: é de lá que se olha quem está no rumo.
+    const daqui = { x: de.x + j.corpo.vx * 0.2, y: de.y + j.corpo.vy * 0.2 };
+    const desvio = (m: Visto) =>
+      Math.abs(volta(rumoDe(m.j.corpo.x - daqui.x, m.j.corpo.y - daqui.y) - o.rumo));
     const torto = (m: Visto) => {
-      const d = dist(m.j.corpo, de);
-      const a = Math.abs(volta(rumoDe(m.j.corpo.x - de.x, m.j.corpo.y - de.y) - o.rumo));
+      const d = dist(m.j.corpo, daqui);
+      const a = desvio(m);
       return a + (quer === null ? 0.006 * d : 0.014 * Math.abs(d - quer));
     };
     const m = v.meus
-      .filter((q) => q.j !== j && !q.j.corpo.deitado && dist(q.j.corpo, de) > 3)
+      .filter((q) => q.j !== j && !q.j.corpo.deitado && dist(q.j.corpo, daqui) > 3.5)
       .sort((a, b) => torto(a) - torto(b))[0];
     if (!m) return null;
-    if (o.manual) {
+    // No manual, ou sem ninguém naquele rumo, a bola vai para onde a pessoa apontou, e vai buscá-la quem
+    // estiver mais perto de lá.
+    if (o.manual || desvio(m) > 0.8) {
       const f = doRumo(o.rumo);
-      const d = quer ?? 9;
+      const d = quer ?? 11;
       const ponto = {
         x: limita(de.x + f.x * d, -LINHA + 1, LINHA - 1),
         y: limita(de.y + f.y * d, -LATERAL + 1, LATERAL - 1),
       };
-      return { tipo: "passe", para: m.j.i, ponto, alto: !!o.alto, cruza: false };
+      const busca = v.meus
+        .filter((q) => q.j !== j && !q.j.goleiro && !q.j.corpo.deitado)
+        .sort((a, b) => dist(a.j.corpo, ponto) - dist(b.j.corpo, ponto))[0];
+      return {
+        tipo: "passe",
+        para: (busca ?? m).j.i,
+        ponto,
+        alto: !!o.alto,
+        cruza: false,
+        noPonto: true,
+      };
     }
     const rivais = v.deles.map((q) => q.j);
     const l = this.passesPara(de, m, rivais, s, 0, j.notas.passe)
@@ -2642,6 +2693,15 @@ export class Cabeca {
     const p = g.arbitro.penalti;
     if (!p || p.time === j.time || g.t - p.em > 0.9) return false;
     if (g.ultimo !== g.arbitro.cobrou) return false;
+    if (p.daPessoa) {
+      const { canto } = g.controle!;
+      const vai = b.prever(Math.min(0.6, Math.abs((LINHA - Math.abs(b.p.x)) / (b.v.x || 1)))).y;
+      if (canto) {
+        p.palpite = Math.abs(vai) > 0.6 && Math.sign(vai) === canto ? "certo" : "errado";
+        p.daPessoa = false;
+        p.lado = canto;
+      } else if (g.t - p.em > 0.14) p.daPessoa = false;
+    }
     if (p.palpite === "meio") {
       if (g.t - p.em > 0.32) return false;
       c.parar(b.p);
@@ -2649,31 +2709,59 @@ export class Cabeca {
     }
     // O lado errado é o espelho da bola; se ela vai no meio, ele pula para um dos cantos.
     const chega = b.prever(Math.min(0.6, Math.abs((LINHA - Math.abs(b.p.x)) / (b.v.x || 1)))).y;
-    const fora = Math.abs(chega) < 1 ? (j.i % 2 ? 2.4 : -2.4) : 0;
+    const fora = p.lado ? p.lado * 2.4 : Math.abs(chega) < 1 ? (j.i % 2 ? 2.4 : -2.4) : 0;
     const errado = p.palpite === "errado";
-    const vista = !errado
-      ? b
-      : {
-          v: { ...b.v, y: -b.v.y },
-          prever: (t: number) => {
-            const q = b.prever(t);
-            return { x: q.x, y: fora ? fora * Math.min(1, t * 2.4) : -q.y, z: Math.min(q.z, 1.2) };
-          },
-        };
-    const jeito = c.jeitoDeTocar(vista, {
-      tipos: ["defesa"],
-      alcance: errado ? 1.2 : -0.04 + 0.5 * j.notas.reflexo + 0.05 * nivel(j, "pegadorDePenalti"),
-      ritmos: [1, 1.15, 1.3],
-      altura: 0.45,
-      esticado: true,
-      filtro: (k) => !!k.deita || Math.abs(chega) < 1.3,
-    });
+    const jeito = errado
+      ? null
+      : c.jeitoDeTocar(b, {
+          tipos: ["defesa"],
+          alcance: -0.04 + 0.5 * j.notas.reflexo + 0.05 * nivel(j, "pegadorDePenalti"),
+          ritmos: [1, 1.15, 1.3],
+          altura: 0.45,
+          esticado: true,
+          filtro: (k) => !!k.deita || Math.abs(chega) < 1.3,
+        });
     if (jeito) c.executar(jeito);
-    else {
-      const y = errado ? fora || -chega : chega;
-      c.irPara({ x: c.x, y: limita(y, -TRAVE, TRAVE) }, 0.55 + 0.3 * j.notas.reflexo, b.p);
-    }
+    // Para o lado errado, ou para o certo sem alcançar: ele se atira do mesmo jeito.
+    else if (!this.atirarSe(j, errado ? fora || -chega : chega, errado ? 0.7 : b.prever(0.4).z))
+      c.irPara(
+        { x: c.x, y: limita(errado ? fora || -chega : chega, -TRAVE, TRAVE) },
+        0.55 + 0.3 * j.notas.reflexo,
+        b.p,
+      );
     return true;
+  }
+
+  /** O mergulho para um lado do gol, com ou sem chance de pegar: vai até onde o corpo dele dá. */
+  private atirarSe(j: Jogador3, y: number, z: number): boolean {
+    const c = j.corpo;
+    const lado = Math.sign(y - c.y) || 1;
+    const ate = c.y + lado * Math.min(Math.abs(y - c.y), 1.9 + 0.5 * j.notas.impulsao);
+    // No quadro do corpo dele, que olha para o campo, o lado esquerdo é o positivo.
+    const esquerda = lado * this.jogo.ataca[j.time];
+    const alvo = {
+      v: this.jogo.bola.v,
+      prever: (t: number) => ({
+        x: c.x,
+        y: mistura(c.y, ate, limita(t / 0.4, 0, 1)),
+        z: limita(z, 0.25, 1.8),
+      }),
+    };
+    for (const alcance of [0.6, 1.3]) {
+      const jeito = c.jeitoDeTocar(alvo, {
+        tipos: ["defesa"],
+        alcance,
+        ritmos: [1, 1.15, 1.3],
+        altura: 0.7,
+        esticado: true,
+        filtro: (k) => !!k.deita && k.toque!.x * esquerda > 0.5,
+      });
+      if (jeito) {
+        c.executar(jeito);
+        return true;
+      }
+    }
+    return false;
   }
 
   /** A chance de o companheiro ganhar no alto uma bola que cai em `onde` (no campo). */
@@ -2851,6 +2939,7 @@ export class Cabeca {
   /** Com a bola nas mãos: levanta a cabeça, anda até a frente da área e repõe. */
   private comABola(j: Jogador3) {
     const g = this.jogo;
+    if (g.controle?.comAMao(j)) return;
     const c = j.corpo;
     const s = g.ataca[j.time];
     const tem = g.t - g.maosDesde;
@@ -3100,8 +3189,40 @@ export class Cabeca {
     const s = g.ataca[j.time];
     const v = this.visao(j.time);
     const P = { x: p.ponto.x * s, y: p.ponto.y * s };
-    if (j.ordem && j.ordem.tipo !== "correr" && p.tipo !== "penalti") {
-      const i = this.obedecer(j, j.ordem);
+    const o = j.ordem;
+    if (o && (o.tipo === "passar" || o.tipo === "chutar")) {
+      const forca = o.forca ?? 0.4;
+      if (p.tipo === "penalti" || (p.tipo === "falta" && o.tipo === "chutar")) {
+        const lado = o.tipo === "chutar" ? (o.lado ?? 0) : Math.sign(doRumo(o.rumo).y);
+        const canto = TRAVE - mistura(0.95, 0.42, limita(j.notas.penalti, 0, 1));
+        const porCima = p.tipo === "falta";
+        j.intencao = {
+          tipo: "chute",
+          alvo: {
+            x: LINHA * s,
+            y: lado * canto,
+            z:
+              forca > 0.92
+                ? 3.1
+                : porCima
+                  ? mistura(1.2, 2.15, forca)
+                  : mistura(0.2, 2.1, limita(forca * 1.2, 0, 1)),
+          },
+        };
+        return;
+      }
+      // (Na saída e no lateral não se chuta: vale como passe para onde ele aponta.)
+      const i = this.obedecer(
+        j,
+        o.tipo === "passar" && p.tipo !== "lateral"
+          ? o
+          : {
+              tipo: "passar",
+              rumo: o.tipo === "passar" ? o.rumo : rumoDe(s, 0),
+              forca,
+              alto: p.tipo === "lateral",
+            },
+      );
       if (i) {
         j.intencao = i;
         return;

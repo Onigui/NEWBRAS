@@ -291,7 +291,19 @@ const BOTOES_DO_CONTROLE: readonly [string, string, string, string][] = [
   [t("Quadrado (X)"), "D", t("Chute"), t("Pressão dos colegas")],
   [t("Triângulo (Y)"), "W", t("Passe em profundidade"), t("Sair com o goleiro")],
   ["R1 (RB)", "E", t("Acelerar"), t("Acelerar")],
-  ["L1 (LB)", "Q", "", t("Trocar de jogador")],
+  [t("R1 duas vezes"), t("E duas vezes"), t("Jogar a bola na frente e arrancar"), ""],
+  [
+    t("Alavanca direita"),
+    "I J K L",
+    t("Jogar a bola na frente, para aquele lado"),
+    t("Trocar para o jogador daquele lado"),
+  ],
+  [
+    "L1 (LB)",
+    "Q",
+    t("Na bola parada: escolher outro jogador"),
+    t("Trocar para o mais perto da bola (de novo: o segundo)"),
+  ],
   ["R2 (RT)", "C", t("Bola colada no pé"), ""],
   ["L2 (LT)", "Z", t("Junto com o passe: passe manual"), ""],
   [t("Share ou o touchpad"), "Enter", t("Marcar um lance errado"), t("Marcar um lance errado")],
@@ -357,6 +369,11 @@ function ComoJoga({ controlar, onMudar }: { controlar: boolean; onMudar: (sim: b
               </tbody>
             </table>
           </div>
+          <p className="mt-2 text-sm text-suave">
+            {t(
+              "Nas bolas paradas, mire com a alavanca e aperte o botão. No pênalti, a alavanca escolhe o canto, batendo e defendendo. Com a bola nas mãos do goleiro: xis lança, bola e quadrado chutam longe, triângulo põe no chão.",
+            )}
+          </p>
         </div>
       )}
     </fieldset>

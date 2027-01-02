@@ -45,6 +45,13 @@ const SETAS: Record<string, readonly [number, number]> = {
   arrowup: [0, 1],
   arrowdown: [0, -1],
 };
+/** A alavanca da direita no teclado. */
+const LETRAS: Record<string, readonly [number, number]> = {
+  j: [-1, 0],
+  l: [1, 0],
+  i: [0, 1],
+  k: [0, -1],
+};
 const TECLA_DE_MARCAR = "enter";
 
 /** Folga no meio da alavanca: nenhuma volta exatamente para o zero. */
@@ -58,6 +65,9 @@ export type Aparelho = Pick<Gamepad, "id" | "mapping" | "axes" | "connected"> & 
 export function lerAparelho(p: Aparelho): {
   x: number;
   y: number;
+  /** A alavanca da direita. */
+  dx: number;
+  dy: number;
   botoes: BotaoDoControle[];
   tela: AcaoDaTela[];
 } {
@@ -77,9 +87,15 @@ export function lerAparelho(p: Aparelho): {
     x = Number(sim(15)) - Number(sim(14));
     y = Number(sim(12)) - Number(sim(13));
   }
+  // (Sem a tradução do navegador, a vertical da direita vem noutro eixo.)
+  const dx = p.axes[2] ?? 0;
+  const dy = -(p.axes[mapa === SONY_CRU ? 5 : 3] ?? 0);
+  const firme = Math.hypot(dx, dy) > 0.5;
   return {
     x,
     y,
+    dx: firme ? dx : 0,
+    dy: firme ? dy : 0,
     botoes: (Object.keys(mapa.jogo) as BotaoDoControle[]).filter((b) => sim(mapa.jogo[b])),
     tela: (Object.keys(mapa.tela) as AcaoDaTela[]).filter((a) => mapa.tela[a].some(sim)),
   };
@@ -103,7 +119,7 @@ export class LeitorDoControle {
   /** Esta tecla é do controle (a tela não a usa para outra coisa)? */
   static usa(tecla: string): boolean {
     const k = tecla.toLowerCase();
-    return k in SETAS || k === TECLA_DE_MARCAR || Object.values(TECLAS).includes(k);
+    return k in SETAS || k in LETRAS || k === TECLA_DE_MARCAR || Object.values(TECLAS).includes(k);
   }
 
   private readonly desce = (e: KeyboardEvent) => {
@@ -124,8 +140,8 @@ export class LeitorDoControle {
 
   ler(): Leitura {
     const p = LeitorDoControle.aparelho();
-    const c = p ? lerAparelho(p) : { x: 0, y: 0, botoes: [], tela: [] };
-    let { x, y } = c;
+    const c = p ? lerAparelho(p) : { x: 0, y: 0, dx: 0, dy: 0, botoes: [], tela: [] };
+    let { x, y, dx, dy } = c;
     const botoes = new Set<BotaoDoControle>(c.botoes);
     const tela = new Set<AcaoDaTela>(c.tela);
     let [tx, ty] = [0, 0];
@@ -141,11 +157,15 @@ export class LeitorDoControle {
       const n = Math.hypot(tx, ty);
       [x, y] = [tx / n, ty / n];
     }
+    for (const k of this.teclas) {
+      const l = LETRAS[k];
+      if (l) [dx, dy] = l;
+    }
     for (const b of Object.keys(TECLAS) as BotaoDoControle[])
       if (this.teclas.has(TECLAS[b])) botoes.add(b);
     const agora = [...tela];
     const acoes = agora.filter((a) => !this.antes.includes(a));
     this.antes = agora;
-    return { x, y, botoes: [...botoes], acoes };
+    return { x, y, dx, dy, botoes: [...botoes], acoes };
   }
 }

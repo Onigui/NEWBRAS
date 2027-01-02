@@ -4,14 +4,20 @@
  *
  * Os botões são os do PES 2013 (tipo 1): passe curto / cercar, passe longo / carrinho, chute / pressão dos
  * colegas, em profundidade / sair com o goleiro, correr, trocar de jogador, controles especiais e passe
- * manual.
+ * manual. A alavanca da direita joga a bola na frente (com ela) ou escolhe o jogador daquele lado (sem ela).
+ *
+ * Três regras valem sempre:
+ * - a ordem dada sai: o passe e o chute não se perdem porque o pé não encaixou;
+ * - com a bola, ninguém do time faz nada que a pessoa não pediu: quem está com ela é quem ela comanda, e isso
+ *   inclui o goleiro e quem bate as bolas paradas;
+ * - sem a bola, trocar leva a quem está mais perto dela; de novo, ao segundo; e volta ao primeiro.
  *
  * O jogo continua determinístico: o que entra é um comando por passo, guardado quando muda. A mesma semente
  * com os mesmos comandos dá a mesma partida, e é assim que uma partida jogada é revista lance a lance.
  */
 import { PASSO } from "./bola";
 import type { Jogador3, Jogo3D, Lado, Ordem } from "./jogo3d";
-import { dist, doRumo, limita, rumoDe, type V2 } from "./vetor";
+import { dist, doRumo, limita, rumoDe, volta, type V2 } from "./vetor";
 
 export const BOTOES = [
   "passe",
@@ -29,20 +35,35 @@ export type BotaoDoControle = (typeof BOTOES)[number];
 export interface ComandoDoControle {
   x: number;
   y: number;
+  /** A alavanca da direita. */
+  dx?: number;
+  dy?: number;
   botoes: ReadonlySet<BotaoDoControle> | readonly BotaoDoControle[];
 }
 
-/** O comando que mudou: [passo, x de -100 a 100, y, botões em bits]. */
-export type RegistroDoControle = readonly [number, number, number, number];
+/** O comando que mudou: [passo, x de -100 a 100, y, botões em bits, x e y da alavanca da direita]. */
+export type RegistroDoControle =
+  | readonly [number, number, number, number]
+  | readonly [number, number, number, number, number, number];
 
 /** Quanto tempo segurando o botão enche a barra de força (s). */
-const ENCHE = 0.9;
-/** A ordem que não saiu neste tempo é esquecida (s). */
-const ESQUECE = 1.7;
+const ENCHE = 0.8;
+/** A ordem que não saiu neste tempo, com a bola no pé, é esquecida (s). */
+const ESQUECE = 1.2;
+/** Com a bola ainda a caminho, a ordem espera por ela (s). */
+const ESPERA_A_BOLA = 3.5;
 /** Abaixo disto a alavanca está solta. */
 const SOLTA = 0.25;
+/** Dois toques no botão de correr dentro deste tempo jogam a bola na frente (s). */
+const DOIS_TOQUES = 0.32;
+/** O juiz espera a cobrança até aqui; depois a máquina bate (s). */
+const PACIENCIA = 14;
+/** Com a bola nas mãos do goleiro, a máquina repõe antes dos oito segundos. */
+const PACIENCIA_COM_A_MAO = 6.5;
 
 const DE_CHUTAR: readonly BotaoDoControle[] = ["passe", "longo", "chute", "fundo"];
+const bit = (b: BotaoDoControle) => 1 << BOTOES.indexOf(b);
+const NADA = [0, 0, 0, 0, 0] as const;
 
 export class Controle {
   /** Quem a pessoa comanda agora (-1: ninguém). */
@@ -51,13 +72,18 @@ export class Controle {
   private x = 0;
   private y = 0;
   private bits = 0;
-  private proximo: RegistroDoControle | null = null;
+  private dx = 0;
+  private dy = 0;
+  private proximo: readonly [number, number, number, number, number] = NADA;
   private carrega: { botao: BotaoDoControle; desde: number } | null = null;
-  private pendente: { ordem: Ordem; em: number; de: number } | null = null;
+  private pendente: { ordem: Ordem; em: number; de: number; noPeEm: number } | null = null;
   private trocouEm = -9;
-  private vistos: number[] = [];
+  private correuEm = -9;
   private donoVisto = -1;
   private lido = 0;
+  /** Na bola parada: a cobrança de que se trata e onde a pessoa deixou cada um. */
+  private parada: unknown = null;
+  private readonly postos = new Map<number, V2>();
 
   constructor(
     private readonly jogo: Jogo3D,
@@ -69,17 +95,13 @@ export class Controle {
   /** O que a pessoa está fazendo agora; vale a partir do próximo passo. */
   mandar(c: ComandoDoControle) {
     let bits = 0;
-    for (const b of c.botoes) bits |= 1 << BOTOES.indexOf(b);
-    this.proximo = [
-      0,
-      Math.round(limita(c.x, -1, 1) * 100),
-      Math.round(limita(c.y, -1, 1) * 100),
-      bits,
-    ];
+    for (const b of c.botoes) bits |= bit(b);
+    const cem = (x = 0) => Math.round(limita(x, -1, 1) * 100);
+    this.proximo = [cem(c.x), cem(c.y), bits, cem(c.dx), cem(c.dy)];
   }
 
   apertado(b: BotaoDoControle): boolean {
-    return (this.bits & (1 << BOTOES.indexOf(b))) !== 0;
+    return (this.bits & bit(b)) !== 0;
   }
   /** A barra de força (0 a 1) enquanto o botão está apertado; `null` sem nenhum. */
   get forca(): number | null {
@@ -93,34 +115,44 @@ export class Controle {
     const j = this.jogo.jogadores[i];
     return j && j.ativo && !j.fora ? j : undefined;
   }
+  /** Há quanto tempo a ordem espera com a bola já no pé (s). */
+  get esperando(): number {
+    const p = this.pendente;
+    return p && p.noPeEm >= 0 ? this.jogo.t - p.noPeEm : 0;
+  }
 
   /** No começo de cada passo: lê o comando, escolhe o jogador e transforma os botões em ordens. */
   passo() {
     const g = this.jogo;
     const antes = this.bits;
+    const torta = Math.hypot(this.dx, this.dy) > 55;
     if (this.gravado) {
       for (let r = this.gravado[this.lido]; r && r[0] <= g.passo; r = this.gravado[++this.lido])
-        [, this.x, this.y, this.bits] = r;
-    } else if (this.proximo) {
-      const [, x, y, bits] = this.proximo;
-      if (x !== this.x || y !== this.y || bits !== this.bits) {
-        [this.x, this.y, this.bits] = [x, y, bits];
-        this.registro.push([g.passo, x, y, bits]);
+        [, this.x, this.y, this.bits, this.dx = 0, this.dy = 0] = r;
+    } else {
+      const [x, y, bits, dx, dy] = this.proximo;
+      if (x !== this.x || y !== this.y || bits !== this.bits || dx !== this.dx || dy !== this.dy) {
+        [this.x, this.y, this.bits, this.dx, this.dy] = [x, y, bits, dx, dy];
+        this.registro.push([g.passo, x, y, bits, dx, dy]);
       }
     }
-    const apertou = (b: BotaoDoControle) => this.apertado(b) && !(antes & (1 << BOTOES.indexOf(b)));
-    this.escolher(apertou("troca"));
-    const j = this.jogador(this.cursor);
+    const apertou = (b: BotaoDoControle) => this.apertado(b) && !(antes & bit(b));
+    // A alavanca da direita vale no instante em que é empurrada.
+    const toque =
+      !torta && Math.hypot(this.dx, this.dy) > 55 ? { rumo: rumoDe(this.dx, this.dy) } : null;
+    this.verParada();
+    this.escolher(apertou("troca"), toque);
     const nossa = this.temABola();
+    const batendo = DE_CHUTAR.some(apertou);
+    // Ajeitava um companheiro na bola parada e apertou o passe: volta para quem bate.
+    const { parada } = g.arbitro;
+    if (batendo && parada?.time === this.time && parada.cobrador !== this.cursor)
+      this.por(parada.cobrador);
+    const j = this.jogador(this.cursor);
     if (j && apertou("longo") && !nossa && g.arbitro.fase === "jogo") g.darCarrinho(j);
+    this.adiantar(j, apertou("correr"), toque);
     this.carregar(apertou, nossa);
-    // A ordem já saiu, passou da hora ou a bola foi para outro: acabou.
-    const p = this.pendente;
-    if (
-      p &&
-      (g.t - p.em > ESQUECE || p.de !== this.cursor || (j && !j.ordem && g.t - p.em > PASSO))
-    )
-      this.pendente = null;
+    this.verPendente(j);
     for (const q of g.doTime(this.time)) if (q.i !== this.cursor) q.ordem = null;
     if (j) j.ordem = this.pendente?.ordem ?? this.conducao(j);
   }
@@ -130,6 +162,34 @@ export class Controle {
     const g = this.jogo;
     const { parada } = g.arbitro;
     return parada ? parada.time === this.time : g.posse === this.time;
+  }
+
+  /** A ordem já saiu, passou da hora ou a bola foi para outro: acabou. */
+  private verPendente(j: Jogador3 | undefined) {
+    const g = this.jogo;
+    const p = this.pendente;
+    if (!p) return;
+    const noPe = !!j && dist(j.corpo, g.bola.p) < 1.6;
+    if (noPe && p.noPeEm < 0) p.noPeEm = g.t;
+    const passou =
+      g.arbitro.fase === "parada"
+        ? false
+        : p.noPeEm >= 0
+          ? g.t - p.noPeEm > ESQUECE
+          : g.t - p.em > ESPERA_A_BOLA;
+    const saiu = !!j && !j.ordem && g.t - p.em > PASSO;
+    if (passou || saiu || p.de !== this.cursor || !this.temABola()) this.pendente = null;
+  }
+
+  /** Dois toques no correr, ou a alavanca da direita: a bola vai na frente e ele arranca. */
+  private adiantar(j: Jogador3 | undefined, correu: boolean, toque: { rumo: number } | null) {
+    const g = this.jogo;
+    const duplo = correu && g.t - this.correuEm < DOIS_TOQUES;
+    if (correu) this.correuEm = duplo ? -9 : g.t;
+    if (!j || !(duplo || toque) || g.arbitro.fase !== "jogo" || g.naMao >= 0) return;
+    if (g.posse !== this.time || g.ultimo !== j.i || dist(j.corpo, g.bola.p) > 1.8) return;
+    const rumo = toque?.rumo ?? this.alavanca?.rumo ?? j.corpo.frente;
+    this.pendente = { ordem: { tipo: "adiantar", rumo }, em: g.t, de: j.i, noPeEm: g.t };
   }
 
   /** Segurou o botão: a barra enche. Soltou (ou encheu): a ordem sai. */
@@ -160,96 +220,251 @@ export class Controle {
             frente: c.botao === "fundo",
             manual: this.apertado("manual"),
           };
-    this.pendente = { ordem, em: g.t, de: j.i };
-    const { parada } = g.arbitro;
-    if (parada?.cobrador === j.i && parada.arrumada && parada.tipo !== "penalti" && j.corpo.livre) {
-      const i = g.cabeca.obedecer(j, ordem);
-      if (i) j.intencao = i;
-    }
+    this.pendente = { ordem, em: g.t, de: j.i, noPeEm: -1 };
   }
 
   /** Sem botão de chutar, a alavanca leva a bola; solta, ele para com ela no pé. */
   private conducao(j: Jogador3): Ordem {
     const a = this.alavanca;
     const c = j.corpo;
-    if (!a) return { tipo: "correr", rumo: c.frente, rapidez: 0.7 };
-    const maxima = c.fisico.maxima * 0.85;
+    if (!a) return { tipo: "correr", rumo: c.frente, rapidez: 0.2 };
+    const maxima = c.fisico.maxima * (0.8 + 0.2 * limita(j.notas.tecnica, 0, 1) ** 2);
     const rapidez = this.apertado("especial")
-      ? 2.4
+      ? 2.6
       : this.apertado("correr")
         ? maxima
-        : 0.64 * maxima * a.forca;
+        : 0.68 * maxima * a.forca;
     return { tipo: "correr", rumo: a.rumo, rapidez: Math.max(1.4, rapidez) };
   }
 
   // ---------- quem está na mão da pessoa
 
-  private escolher(pediu: boolean) {
+  private por(i: number) {
+    if (i === this.cursor) return;
+    const velho = this.jogo.jogadores[this.cursor];
+    if (velho) velho.ordem = null;
+    this.cursor = i;
+  }
+
+  private escolher(pediu: boolean, toque: { rumo: number } | null) {
     const g = this.jogo;
     const { parada, fase } = g.arbitro;
-    const por = (i: number) => {
-      if (i === this.cursor) return;
-      const velho = g.jogadores[this.cursor];
-      if (velho) velho.ordem = null;
-      this.cursor = i;
-    };
+    const atual = this.jogador(this.cursor);
     if (parada) {
-      if (parada.time === this.time && !g.jogadores[parada.cobrador]?.goleiro) por(parada.cobrador);
-    } else if (fase !== "jogo") return;
-    else if (g.posse === this.time) {
-      // Com a bola, o cursor é de quem está com ela, ou de quem vai receber.
+      if (g.arbitro.disputa) {
+        // Nos pênaltis ela é quem bate, ou o goleiro.
+        const gol = g.goleiroDe(this.time);
+        this.por(parada.time === this.time ? parada.cobrador : (gol?.i ?? -1));
+        return;
+      }
+      if (parada.tipo === "penalti") {
+        const gol = g.goleiroDe(this.time);
+        if (!atual || !(pediu || toque))
+          if (parada.time === this.time) this.por(parada.cobrador);
+          else if (gol) this.por(gol.i);
+        return;
+      }
+      if (pediu || toque) this.trocar(toque);
+      else if (!atual || (atual.goleiro && parada.cobrador !== atual.i))
+        this.por(parada.time === this.time ? parada.cobrador : (this.maisPertos()[0]?.i ?? -1));
+      return;
+    }
+    if (fase !== "jogo") return;
+    const gk = g.goleiroDe(this.time);
+    if (gk && g.naMao === gk.i) return this.por(gk.i);
+    if (g.posse === this.time) {
+      // Com a bola, o cursor é de quem está com ela, ou de quem vai receber: o goleiro também.
       this.donoVisto = -1;
       const vai = this.jogador(g.destinatario);
       const dono = this.jogador(g.ultimo);
-      const comEle = dono && dono.time === this.time && dist(dono.corpo, g.bola.p) < 3.5;
-      const quem =
-        vai?.time === this.time && !vai.goleiro
-          ? vai
-          : comEle && !dono.goleiro
-            ? dono
-            : g.cabeca.maisRapido(this.time);
-      if (quem) por(quem.i);
+      const perto = dono && dist(dono.corpo, g.bola.p);
+      const comEle =
+        dono?.time === this.time && perto !== undefined && perto < (g.foiNaFrente(dono) ? 12 : 3.5);
+      const quem = vai?.time === this.time ? vai : comEle ? dono : g.cabeca.maisRapido(this.time);
+      if (quem) this.por(quem.i);
       return;
     }
-    const atual = this.jogador(this.cursor);
-    if (pediu) {
-      // Cada toque no botão passa para o próximo mais perto da bola.
-      if (g.t - this.trocouEm > 1.6) this.vistos = [];
-      this.vistos.push(this.cursor);
-      const outro = this.maisPerto(this.vistos);
-      if (outro) por(outro.i);
-      else this.vistos = [];
-      this.trocouEm = g.t;
+    if (pediu || toque) return this.trocar(toque);
+    if (!atual || atual.goleiro) {
+      const perto = this.maisPertos()[0];
+      if (perto) this.por(perto.i);
       return;
     }
+    // Um companheiro vai roubar (ou pegar) a bola: ela passa a ser dele antes do toque.
+    const deles = g.cabeca.maisRapido(this.time ? 0 : 1);
+    const nosso = g.cabeca.maisRapido(this.time);
+    if (nosso && nosso !== atual) {
+      const t = g.chegada[nosso.i]!.t;
+      const solta = g.ultimo < 0 || dist(g.jogadores[g.ultimo]!.corpo, g.bola.p) > 2;
+      if (solta && t < 0.3 && t < (deles ? g.chegada[deles.i]!.t : 9) - 0.05)
+        if (t < g.chegada[atual.i]!.t - 0.1) return this.por(nosso.i);
+    }
+    // Perdemos a bola, ou ela foi para longe de quem a pessoa tinha na mão: vai para o mais perto.
     const dono = g.jogadores[g.ultimo];
     const mudou = !!dono && dono.time !== this.time && dono.i !== this.donoVisto;
+    const perdemos = mudou && this.donoVisto === -1;
     if (dono) this.donoVisto = dono.i;
-    const perto = this.maisPerto([]);
+    if (!mudou || g.t - this.trocouEm < 1.2) return;
+    const perto = this.maisPertos()[0];
     if (!perto || perto === atual) return;
-    const longe = atual ? dist(atual.corpo, this.ondeVai()) : 99;
-    const folga = longe - dist(perto.corpo, this.ondeVai());
-    // Sozinho ele só troca quando a bola foi para longe de quem a pessoa tinha na mão.
-    if (!atual || (g.t - this.trocouEm > 1.5 && longe > 9 && folga > (mudou ? 4 : 9))) por(perto.i);
+    const folga = dist(atual.corpo, g.bola.p) - dist(perto.corpo, g.bola.p);
+    if (perdemos || folga > 6) this.por(perto.i);
   }
 
-  private ondeVai(): V2 {
-    const g = this.jogo;
-    const vai = g.jogadores[g.destinatario];
-    return vai ? g.chegada[vai.i]!.p : g.bola.p;
+  /** O botão: o mais perto da bola, depois o segundo, e de volta ao primeiro. A alavanca: quem está naquele lado. */
+  private trocar(toque: { rumo: number } | null) {
+    this.trocouEm = this.jogo.t;
+    const fila = this.maisPertos();
+    const atual = this.jogador(this.cursor);
+    if (toque && atual) {
+      let menor = Infinity;
+      let quem: Jogador3 | null = null;
+      for (const j of fila) {
+        if (j === atual) continue;
+        const dx = j.corpo.x - atual.corpo.x;
+        const dy = j.corpo.y - atual.corpo.y;
+        const torto = Math.abs(volta(rumoDe(dx, dy) - toque.rumo));
+        if (torto > 1.1) continue;
+        const nota = Math.hypot(dx, dy) * (1 + 1.6 * torto * torto);
+        if (nota < menor) {
+          menor = nota;
+          quem = j;
+        }
+      }
+      if (quem) this.por(quem.i);
+      return;
+    }
+    const [primeiro, segundo] = fila;
+    const vai = primeiro && primeiro.i === this.cursor ? segundo : primeiro;
+    if (vai) this.por(vai.i);
   }
-  private maisPerto(menos: readonly number[]): Jogador3 | null {
+
+  /** Os nossos de linha, do mais perto da bola para o mais longe. */
+  private maisPertos(): Jogador3[] {
     const g = this.jogo;
-    const onde = this.ondeVai();
-    const gol = { x: -g.ataca[this.time] * 52.5, y: 0 };
-    const nota = (j: Jogador3) =>
-      dist(j.corpo, onde) + (dist(j.corpo, gol) > dist(onde, gol) + 1 ? 4 : 0);
+    // Lançamento no ar: conta de onde ela vai cair, não de onde está passando.
+    const vai = g.jogadores[g.destinatario];
+    const la = vai && g.chegada[vai.i]!.p;
+    const onde = la && dist(la, g.bola.p) > 14 ? la : g.bola.p;
+    return g
+      .doTime(this.time)
+      .filter((j) => !j.goleiro && j.ativo && !j.fora && !j.expulso && !j.corpo.deitado)
+      .sort((a, b) => dist(a.corpo, onde) - dist(b.corpo, onde));
+  }
+
+  // ---------- a bola parada
+
+  private verParada() {
+    const { parada } = this.jogo.arbitro;
+    // Cobrança nova, ou a cena cortou e todo mundo foi para o lugar: esquece onde tinha deixado cada um.
+    const chave = parada && (parada.arrumada ? parada : parada.ponto);
+    if (chave === this.parada) return;
+    this.parada = chave;
+    this.postos.clear();
+    this.carrega = null;
+    this.pendente = null;
+    if (parada && !parada.arrumada) this.cursor = -1;
+  }
+
+  /** É a pessoa quem bate esta cobrança? Enquanto ela não bate, o juiz espera (até certo ponto). */
+  bate(j: Jogador3): boolean {
+    const { parada } = this.jogo.arbitro;
     return (
-      g
-        .doTime(this.time)
-        .filter((j) => !j.goleiro && !j.corpo.deitado && !menos.includes(j.i))
-        .sort((a, b) => nota(a) - nota(b))[0] ?? null
+      j.time === this.time &&
+      parada?.cobrador === j.i &&
+      parada.apito !== null &&
+      this.jogo.t - parada.apito < PACIENCIA
     );
+  }
+  /** A cobrança que ela pediu, se já pediu. */
+  get cobranca(): Ordem | null {
+    return this.pendente?.de === this.cursor ? this.pendente.ordem : null;
+  }
+  /** Para que lado quem bate está mirando (rad), ou `null` com a alavanca solta. */
+  get mira(): number | null {
+    return this.alavanca?.rumo ?? null;
+  }
+  /** O lado do pênalti, para quem bate e para quem defende: -1, 0 ou 1 (o sinal do y no campo). */
+  get canto(): number {
+    return Math.abs(this.y) > 35 ? Math.sign(this.y) : 0;
+  }
+
+  /**
+   * Com o jogo parado, quem está na mão da pessoa anda livre, dentro do que a regra deixa, e fica onde ela o
+   * deixou. Devolve `false` se a máquina é que arruma este jogador.
+   */
+  naParada(j: Jogador3): boolean {
+    const g = this.jogo;
+    const { parada, disputa } = g.arbitro;
+    if (!parada || disputa || j.time !== this.time || j.goleiro || parada.cobrador === j.i)
+      return false;
+    const c = j.corpo;
+    const a = j.i === this.cursor ? this.alavanca : null;
+    if (!a) {
+      const posto = this.postos.get(j.i);
+      if (!posto) return false;
+      const la = g.arbitro.respeitar(j, posto, 0.3);
+      if (dist(c, la) < 0.5) c.parar(g.bola.p);
+      else c.irPara(la, 0.5, g.bola.p);
+      return true;
+    }
+    const f = doRumo(a.rumo);
+    const v = c.fisico.maxima * (this.apertado("correr") ? 1 : 0.62 * a.forca);
+    // Um palmo à frente, pela regra: na beirada da distância ele escorrega por ela em vez de travar.
+    const alvo = { x: c.x + f.x * 1.2, y: c.y + f.y * 1.2 };
+    const pode = g.arbitro.respeitar(j, alvo, 0.3);
+    const dx = pode.x - c.x;
+    const dy = pode.y - c.y;
+    const n = Math.hypot(dx, dy);
+    const k = n > 0.1 ? Math.min(v, n * 4) / n : 0;
+    c.quer = { x: dx * k, y: dy * k };
+    c.olhar = v < 4.6 ? rumoDe(g.bola.p.x - c.x, g.bola.p.y - c.y) : null;
+    this.postos.set(j.i, { x: c.x, y: c.y });
+    return true;
+  }
+
+  // ---------- o goleiro com a bola nas mãos
+
+  /** Devolve `false` quando a pessoa demorou demais e a máquina repõe. */
+  comAMao(j: Jogador3): boolean {
+    const g = this.jogo;
+    if (j.i !== this.cursor || g.t - g.maosDesde > PACIENCIA_COM_A_MAO) return false;
+    const c = j.corpo;
+    const p = this.pendente;
+    if (p && g.t - g.maosDesde > 0.35) {
+      const { ordem } = p;
+      if (ordem.tipo === "passar" && ordem.frente) {
+        // No chão: daqui em diante ele joga com o pé.
+        g.porNoChao(j);
+        this.pendente = null;
+        return true;
+      }
+      const chutao = ordem.tipo === "chutar" || (ordem.tipo === "passar" && !!ordem.alto);
+      const i = g.cabeca.obedecer(
+        j,
+        ordem.tipo === "passar"
+          ? { ...ordem, alto: true }
+          : { tipo: "passar", rumo: this.alavanca?.rumo ?? c.frente, alto: true, forca: 1 },
+      );
+      if (i?.tipo === "passe" && g.arremessar(j, i, chutao)) this.pendente = null;
+      else if (i?.tipo === "passe") c.parar(i.ponto);
+      return true;
+    }
+    const a = this.alavanca;
+    if (!a) {
+      c.parar({ x: 0, y: c.y * 0.5 });
+      return true;
+    }
+    const f = doRumo(a.rumo);
+    const s = g.ataca[j.time];
+    // Não sai da área com ela na mão.
+    const x = limita((c.x + f.x) * s, -51.5, -37) * s;
+    const y = limita(c.y + f.y, -19, 19);
+    const n = Math.hypot(x - c.x, y - c.y);
+    const v = n > 0.1 ? 4 / n : 0;
+    c.quer = { x: (x - c.x) * v, y: (y - c.y) * v };
+    c.olhar = null;
+    return true;
   }
 
   // ---------- o que a cabeça dos outros pergunta
@@ -259,7 +474,7 @@ export class Controle {
     const a = this.alavanca;
     if (j.i !== this.cursor || !a || this.cercando) return false;
     const c = j.corpo;
-    const v = c.fisico.maxima * (this.apertado("correr") ? 1 : 0.62 * a.forca);
+    const v = c.fisico.maxima * (this.apertado("correr") ? 1 : 0.66 * a.forca);
     const f = doRumo(a.rumo);
     c.quer = { x: f.x * v, y: f.y * v };
     const b = this.jogo.bola.p;

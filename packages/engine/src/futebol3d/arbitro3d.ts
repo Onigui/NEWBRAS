@@ -18,7 +18,7 @@ import {
   type TipoDoToque,
 } from "./jogo3d";
 import { comemoracaoDe, porBracos, type Comemoracao } from "./comemoracao3d";
-import { dist, limita, mistura, rumoDe, type V2 } from "./vetor";
+import { doRumo, dist, limita, mistura, rumoDe, type V2 } from "./vetor";
 
 export type TipoDeParada =
   "saida" | "lateral" | "meta" | "escanteio" | "falta" | "indireto" | "penalti" | "bola-ao-chao";
@@ -38,6 +38,8 @@ export interface Parada {
   comCartao: boolean;
   /** Quando ele apitou (null: ainda espera a distância e a área armada). */
   apito: number | null;
+  /** Quando quem bate resolveu o que fazer: com a pessoa batendo, é quando ela aperta o botão. */
+  pediu?: number;
   barreira: number[];
   /** Escanteio e falta para cruzar: quem sobe, em que lugar, e quem marca quem. */
   naArea: Map<number, V2>;
@@ -163,7 +165,13 @@ export class Arbitro {
   /** Quem cobrou e ainda não pode tocar de novo (outro precisa tocar antes). */
   cobrou = -1;
   /** O pênalti que acabou de ser batido, e o que o goleiro adivinhou. */
-  penalti: { em: number; time: Lado; palpite: "certo" | "errado" | "meio" } | null = null;
+  penalti: {
+    em: number;
+    time: Lado;
+    palpite: "certo" | "errado" | "meio";
+    daPessoa?: boolean;
+    lado?: number;
+  } | null = null;
   autorDoGol = -1;
   /** O time que fez o último gol. */
   timeDoGol: Lado = 0;
@@ -1087,13 +1095,16 @@ export class Arbitro {
       if (passou < 8 && g.jogadores.some((o) => this.irregular(o) || this.irregular(o, 0.3)))
         return;
       // No lateral ele espera alguém ficar livre; demorou, joga no melhor que tiver.
-      if (p.tipo === "lateral" && passou < 5.5 && !g.cabeca.temLivreNoLateral(j, p)) return;
+      const daPessoa = g.controle?.time === p.time;
+      if (p.tipo === "lateral" && !daPessoa && passou < 5.5 && !g.cabeca.temLivreNoLateral(j, p))
+        return;
       p.apito = g.t;
-      g.cabeca.decidirCobranca(j, p);
+      if (!daPessoa) this.resolver(j, p);
       return;
     }
+    if (!j.intencao && !this.resolver(j, p)) return;
     // Já apitou: ele vai na bola (e, se se enrolou no passo, se estica um pouco mais).
-    const demora = g.t - p.apito;
+    const demora = g.t - (p.pediu ?? p.apito);
     if (p.tipo === "lateral") {
       const i = j.intencao;
       if (i?.tipo !== "passe") g.cabeca.decidirCobranca(j, p);
@@ -1101,7 +1112,6 @@ export class Arbitro {
       return;
     }
     if (!c.livre) return;
-    if (!j.intencao) g.cabeca.decidirCobranca(j, p);
     if (g.passo % 2 === 0) g.tentarTocar(j, limita((demora - 1.6) * 0.4, 0, 1));
     if (demora > 7) {
       // Não achou o pé de jeito nenhum: volta e bate de novo.
@@ -1109,6 +1119,20 @@ export class Arbitro {
       p.desde = g.t;
       j.intencao = null;
     }
+  }
+
+  /** O que quem bate vai fazer: o que a pessoa pediu, ou a cabeça dele. `false`: ainda espera por ela. */
+  private resolver(j: Jogador3, p: Parada): boolean {
+    const g = this.jogo;
+    const ctl = g.controle;
+    if (ctl?.bate(j)) {
+      const o = ctl.cobranca;
+      if (!o) return false;
+      j.ordem = o;
+    }
+    g.cabeca.decidirCobranca(j, p);
+    p.pediu = g.t;
+    return true;
   }
 
   // ---------- quem se mexe com o jogo parado
@@ -1133,6 +1157,7 @@ export class Arbitro {
     }
     const p = this.parada;
     if (!p) return c.parar(g.bola.p);
+    if (g.controle?.naParada(j)) return;
     if (!p.arrumada) {
       // O apito acabou de soar: quem vinha correndo diminui e olha o lance.
       if (c.velocidade > 1.2)
@@ -1141,6 +1166,12 @@ export class Arbitro {
       return;
     }
     if (j.i === p.cobrador && p.apito !== null) {
+      if (!j.intencao && g.controle?.bate(j)) {
+        // A pessoa vai bater: ele espera olhando para onde ela aponta.
+        const { mira } = g.controle;
+        const f = mira === null ? null : doRumo(mira);
+        return c.parar(f ? { x: c.x + f.x * 9, y: c.y + f.y * 9 } : g.bola.p);
+      }
       if (p.tipo === "lateral")
         c.parar(j.intencao?.tipo === "passe" ? j.intencao.ponto : undefined);
       else g.cabeca.irNaBola(j, g.bola.p);
@@ -1402,6 +1433,11 @@ export class Arbitro {
       0.15,
       0.75,
     );
+    if (g.controle?.time === gol.time) {
+      // O lado é o que a pessoa escolher: o goleiro dela espera um instante pela alavanca.
+      this.penalti = { em: g.t, time: j.time, palpite: "meio", daPessoa: true };
+      return;
+    }
     const x = g.rng.float(0, 1);
     const palpite = x < certo ? "certo" : x > 0.93 ? "meio" : "errado";
     this.penalti = { em: g.t, time: j.time, palpite };

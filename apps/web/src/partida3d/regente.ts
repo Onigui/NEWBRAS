@@ -284,6 +284,7 @@ export class Regente {
       pronta.preto = Math.max(pronta.preto ?? 0, this.clareia);
     }
     pronta.marca = this.marcaNoChao();
+    pronta.mira = this.miraNoChao();
     cena.pintar(pronta, anda);
     if (!this.pausado) {
       const a = this.juiz.ouvir(jogo.arbitro);
@@ -358,6 +359,16 @@ export class Regente {
     const { jogo } = this.partida;
     const j = jogo.jogadores[jogo.controle?.cursor ?? -1];
     return j && j.ativo && !j.fora ? j : null;
+  }
+  /** A seta de quem vai bater a bola parada, ou do goleiro com ela nas mãos. */
+  private miraNoChao(): { x: number; y: number; rumo: number } | null {
+    const { jogo } = this.partida;
+    const c = jogo.controle;
+    const j = this.quemTemNome();
+    if (!c || !j || c.mira === null) return null;
+    const bate = jogo.arbitro.parada?.cobrador === j.i && jogo.arbitro.parada.arrumada;
+    if (!bate && jogo.naMao !== j.i) return null;
+    return { x: jogo.bola.p.x, y: jogo.bola.p.y, rumo: c.mira };
   }
   /** O anel no chão, embaixo de quem a pessoa controla. */
   private marcaNoChao(): { x: number; y: number } | null {

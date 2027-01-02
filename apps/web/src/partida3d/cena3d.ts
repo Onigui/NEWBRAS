@@ -97,6 +97,8 @@ export interface CenaPronta {
   ritmo?: number;
   /** O anel no chão, embaixo de quem a pessoa controla. */
   marca?: { x: number; y: number } | null;
+  /** A seta no chão, para onde a pessoa vai bater (o rumo em radianos, no campo). */
+  mira?: { x: number; y: number; rumo: number } | null;
   /** A tela apagada (0 a 1), quando quem manda a cena cuida disso. */
   preto?: number;
 }
@@ -243,6 +245,28 @@ export class Cena3D {
   private naMaoDoTrio: { coisa: THREE.Object3D; mao: "direito" | "esquerdo" }[] = [];
   private readonly cartao = fazerCartao();
   private readonly linhas = new LinhasNoCampo();
+  private readonly seta = new THREE.Mesh(
+    new THREE.ShapeGeometry(
+      new THREE.Shape(
+        [
+          [1, -0.1],
+          [4.4, -0.16],
+          [4.4, -0.5],
+          [5.6, 0],
+          [4.4, 0.5],
+          [4.4, 0.16],
+          [1, 0.1],
+        ].map(([x, y]) => new THREE.Vector2(x, y)),
+      ),
+    ),
+    new THREE.MeshBasicMaterial({
+      color: "#ffd21f",
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+  );
   /** O anel de quem está na mão da pessoa. */
   private readonly anel = new THREE.Mesh(
     new THREE.RingGeometry(0.5, 0.66, 40),
@@ -314,7 +338,9 @@ export class Cena3D {
     sol.shadow.normalBias = 0.03;
     sol.shadow.bias = -0.0004;
     if (!ambiente) this.cena.add(sol, sol.target);
-    this.cena.add(this.bola, this.linhas.grupo, this.anel);
+    this.cena.add(this.bola, this.linhas.grupo, this.anel, this.seta);
+    this.seta.visible = false;
+    this.seta.renderOrder = 2;
     this.anel.visible = false;
     this.anel.renderOrder = 2;
     // Na neve, a bola laranja.
@@ -570,6 +596,11 @@ export class Cena3D {
         q.cartao === "amarelo" ? "#ffd21f" : "#e3202b",
       );
     this.linhas.mostrar(q.linhas ?? null);
+    this.seta.visible = !!q.mira;
+    if (q.mira) {
+      this.seta.position.set(q.mira.x, q.mira.y, 0.05);
+      this.seta.rotation.z = Math.atan2(-Math.cos(q.mira.rumo), Math.sin(q.mira.rumo));
+    }
     this.anel.visible = !!q.marca;
     if (q.marca) this.anel.position.set(q.marca.x, q.marca.y, 0.04);
     if (q.corta && this.mostrou) {
