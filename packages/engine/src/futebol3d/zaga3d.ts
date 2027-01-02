@@ -60,7 +60,7 @@ export function armarZaga(c: CenaDaZaga): Zaga {
   const fundo = LINHA - Math.min(11, Math.max(5, bola.x + LINHA - 1));
   // Do meio para a frente não há impedimento: subir mais só abre campo nas costas.
   // Com a bola livre na frente dela, a linha guarda distância: colada, qualquer passe a atravessa.
-  const guarda = mistura(1.5, 10, c.livre) * limita((bola.x + 38) / 14, 0.15, 1);
+  const guarda = mistura(1.5, 8, c.livre) * limita((bola.x + 38) / 14, 0.15, 1);
   alvo = Math.max(Math.min(alvo, bola.x - Math.max(1.5, guarda), -1), -fundo);
   const altura =
     c.antes === null || Math.abs(c.antes - alvo) > 14

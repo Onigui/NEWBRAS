@@ -19,7 +19,7 @@ describe("estilos prontos", () => {
     const altura = (livre: number) =>
       armarZaga({ linha, rivais: [], bola: { x: 2, y: 0 }, livre, sai: -1, antes: null, dt: 0 })
         .altura;
-    expect(altura(1)).toBeLessThan(-6);
+    expect(altura(1)).toBeLessThan(-5);
     expect(altura(0)).toBeGreaterThan(-4);
   });
 

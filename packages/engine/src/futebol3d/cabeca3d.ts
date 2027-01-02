@@ -273,7 +273,7 @@ export class Cabeca {
       // Com a bola lá na frente, a zaga não vai atrás do jogo: fica do lado do gol de quem eles deixaram
       // na frente, para a bola perdida não virar corrida sozinha.
       const frente = Math.min(...v.deles.map((o) => (o.j.goleiro ? 99 : o.x))) + 52.5;
-      if (frente < 70) p.x = Math.min(p.x, Math.max(frente - 2, p.x - 14, 12));
+      if (frente < 70) p.x = Math.min(p.x, Math.max(frente - 2, p.x - 6, 12));
     }
     return g.q(j.time, { x: p.x - 52.5, y: p.y - 34 });
   }
