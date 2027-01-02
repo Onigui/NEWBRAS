@@ -53,7 +53,7 @@ describe("partida com corpo: quem leva a bola", () => {
     let protegeu = 0;
     let fingiu = 0;
     const cruz = { alto: 0, chao: 0 };
-    for (let k = 0; k < 4; k++) {
+    for (let k = 0; k < 6; k++) {
       const g = new Jogo3D({
         semente: `leva-${k}`,
         diaNormal: true,
@@ -84,8 +84,9 @@ describe("partida com corpo: quem leva a bola", () => {
     const jogos = segundos / 500;
     // Antes do estudo 4, bem mais bola era tirada do pé de quem a levava; ele não protegia nem fingia, e
     // todo cruzamento era pelo alto.
-    // (Subiu de 9 para perto de 13 quando quem corre do lado passou a disputar no ombro.)
-    expect(tomadas / jogos).toBeLessThan(14.5);
+    // (Subiu de 9 para perto de 14 quando quem corre do lado passou a disputar no ombro: 14,5 e 13,6 em duas
+    // medidas de 16 jogos. De um jogo para o outro varia de 6 a 22, daí a folga com só seis.)
+    expect(tomadas / jogos).toBeLessThan(17.5);
     expect(protegeu / jogos).toBeGreaterThan(4);
     expect(fingiu / jogos).toBeGreaterThan(6);
     expect(cruz.chao).toBeGreaterThan(3);
