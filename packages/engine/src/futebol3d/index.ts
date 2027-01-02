@@ -16,3 +16,5 @@ export { aVontade, cabisbaixo, palmas, porBraco, pulinho, type Jeito } from "./p
 export { apontar, bracoPara, noAlcance } from "./gesto3d";
 export { bracosNaPose, COMEMORACOES, comemoracaoDe, type Comemoracao } from "./comemoracao3d";
 export { NOME_DO_LADO, Sumula, type Feitos } from "./sumula3d";
+export * from "./controle3d";
+export * from "./gravacao3d";

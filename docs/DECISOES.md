@@ -4884,6 +4884,35 @@ Somam-se ao desenho de 10/12/2026 (o time da história no online). Nada é feito
   - **Evoluir os próprios jogadores** é o pedido mais antigo do dono para esse tipo de modo: partir do modelo que o FIFA lançou e melhorá-lo.
   - A discutir: o desenho atual diz que nada pago dá força. Pacotes de cartas pagos quebrariam isso e têm regras próprias em vários países (sorteio pago) e na Steam.
 
+### Controle na mão, gravação da partida e os defeitos que ele achou jogando (pedidos do dono, 01/01/2027, tarde)
+
+**Controle para testar.** O modo de controlar os jogadores continua sendo um produto para depois do lançamento. O que entrou agora é só na página de teste, para o dono sentir cada ação e mostrar o que está errado.
+
+- Os botões são os do PES 2013, tipo 1 (`controle3d.ts`, no motor e na web), com teclado de reserva: setas, S passe curto, A longo, D chute, W profundidade, E correr, Q trocar, C bola colada, Z passe manual.
+- Cada botão vira uma ordem para o corpo; quem executa ainda é o jogador, com os atributos dele. Os outros dez pensam sozinhos.
+- Faltas, laterais, escanteios e tiros de meta são cobrados pela máquina, a não ser que a pessoa aperte o botão antes. Pênalti ainda é só da máquina.
+
+**Gravação.** `gravacao3d.ts` guarda a semente, os times e o que a pessoa mandou em cada passo. Como o motor é determinístico, `reviver` joga a mesma partida de novo, e dá para ver o que cada um pensava. Share, touchpad ou Enter marcam "este lance saiu errado". As posições, cinco vezes por segundo, conferem se a partida revivida é a mesma.
+
+**O que estava errado, com a medida (times com tudo em 99, salvo quando dito).**
+
+| Defeito                          | Causa                                                                                 | Antes               | Agora                                    |
+| -------------------------------- | ------------------------------------------------------------------------------------- | ------------------- | ---------------------------------------- |
+| Goleiro espalma no meio da área  | só 55% das bolas do canto iam para fora; no resto, sempre para a frente               | 1,7 por jogo        | 0,1                                      |
+| Bola desvia antes da mão         | o toque valia a até 55 cm da luva                                                     | até 79 cm           | 13 cm (a luva encosta)                   |
+| Goleiro atrasado                 | reação de 0,16 s no melhor; pouca perna                                               |                     | 0,10 s no melhor; o fraco continua lento |
+| Time se desmonta na pressão alta | a zaga subia até 25 m dentro do campo deles                                           | 17 bolas nas costas | 9                                        |
+| Corre para cima de três          | "muro" só contava a partir de quase dois, e o toque para trás não valia mais por isso | perde 32%           | perde 13%                                |
+| Não consegue frear com a bola    | sem toque para segurar, ele seguia a bola até ela parar                               | mais de 2,6 s       | 1,4 s do trote, 2,2 s do pique           |
+| Sumiu o carrinho                 | era sorteio com chance minúscula                                                      | 0,5 a 2 por jogo    | 3 a 6                                    |
+
+- **Quem espalma sempre tenta tirar dali**: por cima, pela linha de fundo ou para o lado vazio. Se consegue depende de `maos` (encaixe, reflexo e elasticidade), da força do chute e do quanto ele se esticou.
+- **Carrinho é escolha**: o que salva (a fuga, o chute, a bola que escapou), a chance de pegar só a bola e o que custa errar (falta, pênalti, segundo amarelo, ficar no chão). Com o rival ainda na frente ele cerca e atrasa; só se joga quando o outro já escapou ou vai bater. Quem marca mal se engana mais nessa conta.
+- **O muro só conta com a defesa montada**: no contra-ataque, com dois ou três para trás, quem conduz vai para cima.
+- **A última linha não passa do meio do campo** para defender, e guarda distância quando o rival está com a bola livre à frente dela.
+- **Apito do juiz** (`apito3d.ts`): quando a bola sai, na falta, no pênalti, no gol e em toda autorização. Os sons ainda são os de agora; a troca por sons melhores continua planejada.
+- **Bateria de estilos e formações** (`pnpm estilos`, `docs/ESTILOS.md`): não existia, e foi por isso que a pressão alta passou despercebida.
+
 ### Plantel, formação e menus com o 3D (pedido do dono, 26/12/2026, para conversar depois)
 
 - **O jogo inteiro reflete a partida em 3D:** plantel, formação e menus mudam de visual, agora que os jogadores existem em 3D.

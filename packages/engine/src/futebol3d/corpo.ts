@@ -18,7 +18,7 @@ import { pontoDaJunta, PE_DIREITO, PE_ESQUERDO } from "./esqueleto";
 import type { Bola } from "./bola";
 import { PASSO } from "./bola";
 import { cadencia, cicloDoPe, crescer, passada, type Andamento } from "./passada3d";
-import { aVontade, recolherBracos, type Jeito } from "./postura3d";
+import { aVontade, levarAsMaos, recolherBracos, type Jeito } from "./postura3d";
 import { emPe, quantoAnda } from "./passo3d";
 import { doRumo, gira, limita, mistura, rumoDe, volta, type V2, type V3 } from "./vetor";
 
@@ -276,6 +276,13 @@ export class Corpo {
     return this.noCampo(pontoDaJunta(this.pose, j, x, y, z));
   }
 
+  /** Estica (ou dobra) os braços até a luva encostar na bola, que está em `bola` no campo. */
+  levarAsMaos(bola: V3, k: number) {
+    const f = this.fisico.altura / 1.83;
+    const g = gira(bola.x - this.x, bola.y - this.y, -this.rumo);
+    levarAsMaos(this.pose, { x: g.x / f, y: g.y / f, z: bola.z / f }, k);
+  }
+
   comecar(c: Clipe, rumo: number, escala = 1, taxa = 1, fusao = 0.12) {
     this.passeia = false;
     this.passo = null;
@@ -363,6 +370,11 @@ export class Corpo {
           salto = Math.max(-0.05, b.z - toque.z);
           dz = Math.abs(b.z - toque.z - salto);
         } else if (dz > altura) continue;
+        else if (c.tipo === "defesa") {
+          // O goleiro acerta a altura do pulo pela da bola.
+          salto = limita(b.z - toque.z, -0.04, 0.3);
+          dz = Math.abs(b.z - toque.z - salto);
+        }
         const ajuste = { x: b.x - this.x - g.x, y: b.y - this.y - g.y };
         const folga = Math.hypot(ajuste.x, ajuste.y);
         const limite = alcance * limita(tempo / 0.16, 0.35, 1.4) * (0.75 + 0.5 * this.fisico.agil);

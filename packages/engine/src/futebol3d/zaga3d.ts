@@ -58,7 +58,10 @@ export function armarZaga(c: CenaDaZaga): Zaga {
   }
   // Não passa da bola, e perto do gol para na altura da marca do pênalti: atrás disso é do goleiro.
   const fundo = LINHA - Math.min(11, Math.max(5, bola.x + LINHA - 1));
-  alvo = Math.max(Math.min(alvo, bola.x - 1.5), -fundo);
+  // Do meio para a frente não há impedimento: subir mais só abre campo nas costas.
+  // Com a bola livre na frente dela, a linha guarda distância: colada, qualquer passe a atravessa.
+  const guarda = mistura(1.5, 8, c.livre) * limita((bola.x + 38) / 14, 0.15, 1);
+  alvo = Math.max(Math.min(alvo, bola.x - Math.max(1.5, guarda), -1), -fundo);
   const altura =
     c.antes === null || Math.abs(c.antes - alvo) > 14
       ? alvo

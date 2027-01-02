@@ -4,14 +4,23 @@
  */
 import { capitaoEmCampo } from "@newbras/engine";
 import type { Evento, LadoCampo, LetraDoPlano, OpcoesPartida } from "@newbras/engine";
-import { LATERAL, LINHA, Partida3D, type Jogador3 } from "@newbras/engine/futebol3d";
+import {
+  GravadorDaPartida,
+  LATERAL,
+  LINHA,
+  Partida3D,
+  type Jogador3,
+} from "@newbras/engine/futebol3d";
+import { OuvidoDoJuiz, type Apito } from "./apito3d";
+import { LeitorDoControle, type AcaoDaTela } from "./controle3d";
 import type { Aparencia } from "./jogador3d";
 import type { Cena3D } from "./cena3d";
 import type { Uniforme } from "./jogador3d";
 import { JogoNaTela } from "./jogoNaTela";
 import { CenaDeCampo, type TipoDeCena3D } from "./cenas3d";
 import { uniformeDoTrio } from "./aparencia3d";
-import { placaDaVantagem, placaDoLance, type Placa } from "./placas3d";
+import { placaDaVantagem, placaDoLance, placaDaMarca, type Placa } from "./placas3d";
+import { APP_VERSION } from "../version";
 
 export type Camera = "tv" | "alto" | "campo";
 export const CAMERAS: readonly Camera[] = ["tv", "alto", "campo"];
@@ -29,7 +38,17 @@ export interface Aspecto {
   aparencia: (id: string) => Aparencia;
 }
 
+/** O que a página de teste liga a mais na partida. */
+export interface Extras {
+  /** A pessoa controla os jogadores do time que comanda. */
+  controlar?: boolean;
+  /** Guarda tudo o que acontece, para rever depois os lances que a pessoa marcar. */
+  gravar?: boolean;
+}
+
 export class Regente {
+  readonly leitor: LeitorDoControle | null = null;
+  readonly gravador: GravadorDaPartida | null = null;
   readonly partida: Partida3D;
   private readonly tela: JogoNaTela;
   readonly numeros = new Map<string, number>();
@@ -62,8 +81,14 @@ export class Regente {
     readonly humano: LadoCampo | null,
     /** Mostra a entrada, a saída e a volta do intervalo e o fim. */
     private readonly comCenas = false,
+    extras: Extras = {},
   ) {
     this.partida = new Partida3D(opcoes);
+    const controla = extras.controlar && humano ? humano : null;
+    // (Antes de qualquer mudança: o que a tela pede ao jogo também é gravado.)
+    if (extras.gravar) this.gravador = new GravadorDaPartida(this.partida, opcoes, controla);
+    if (controla) this.partida.assumir(controla);
+    if (controla || extras.gravar) this.leitor = new LeitorDoControle();
     this.tela = new JogoNaTela(this.partida.jogo);
     if (comCenas) this.abrirCena("entrada");
     if (humano) this.partida.decidirNaHora(humano, true);
@@ -75,6 +100,56 @@ export class Regente {
         this.numeros.set(j.id, j.numero ?? ordem.indexOf(j.id) + 1);
       }
     }
+  }
+
+  descartar() {
+    this.leitor?.descartar();
+  }
+
+  // ---------- o controle na mão
+
+  /** Lê o controle e entrega ao jogo; devolve o que a pessoa pediu para a tela (pausar, pular). */
+  private lerControle(): AcaoDaTela[] {
+    const { leitor, partida } = this;
+    if (!leitor) return [];
+    const l = leitor.ler();
+    partida.jogo.controle?.mandar(l);
+    if (l.acoes.includes("marcar")) this.marcarLance();
+    return l.acoes;
+  }
+  /** O juiz apitou: a tela toca o som. */
+  private aoApitar: ((a: Apito) => void) | null = null;
+  ouvirJuiz(f: (a: Apito) => void) {
+    this.aoApitar = f;
+    return () => void (this.aoApitar = null);
+  }
+  private readonly juiz = new OuvidoDoJuiz();
+
+  /** O que o controle pediu e a tela ainda não fez. */
+  private aoPedir: ((a: AcaoDaTela) => void) | null = null;
+  ouvirBotoes(f: (a: AcaoDaTela) => void) {
+    this.aoPedir = f;
+    return () => void (this.aoPedir = null);
+  }
+
+  /** "Este lance saiu errado": fica guardado na gravação. */
+  marcarLance() {
+    const { gravador, partida } = this;
+    if (!gravador || partida.terminada || this.cena) return;
+    gravador.marcar();
+    const p = placaDaMarca(gravador.marcas.length);
+    this.placas = [...this.placas, { ...p, n: ++this.n, dura: this.relogio + p.dura }].slice(-2);
+    this.mudou();
+  }
+  /** A gravação pronta para virar arquivo. */
+  gravacao(): string | null {
+    return this.gravador
+      ? JSON.stringify(this.gravador.gravacao(APP_VERSION, new Date().toISOString()))
+      : null;
+  }
+  /** A barra de força do chute e do passe (0 a 1), enquanto o botão está apertado. */
+  get forca(): number | null {
+    return this.pausado ? null : (this.partida.jogo.controle?.forca ?? null);
   }
 
   // ---------- a tela escuta
@@ -184,6 +259,7 @@ export class Regente {
   /** Anda `dt` segundos e pinta. Devolve quanto a tela está escura (0 a 1). */
   quadro(dt: number, cena: Cena3D): number {
     const { jogo } = this.partida;
+    for (const a of this.lerControle()) if (a !== "marcar") this.aoPedir?.(a);
     if (this.pulando) {
       const ate = performance.now() + FATIA;
       while (!this.partida.terminada && performance.now() < ate) jogo.umPasso();
@@ -207,8 +283,11 @@ export class Regente {
       this.clareia = Math.max(0, this.clareia - anda / 0.45);
       pronta.preto = Math.max(pronta.preto ?? 0, this.clareia);
     }
+    pronta.marca = this.marcaNoChao();
     cena.pintar(pronta, anda);
     if (!this.pausado) {
+      const a = this.juiz.ouvir(jogo.arbitro);
+      if (a) this.aoApitar?.(a);
       this.lerLances();
       this.verMomento(anda);
     }
@@ -260,6 +339,7 @@ export class Regente {
     const { jogo } = this.partida;
     const { arbitro, bola } = jogo;
     if (this.cena || this.pulando || this.momento || this.noReplay || arbitro.disputa) return null;
+    if (jogo.controle) return this.naMao();
     if (arbitro.fase !== "jogo") {
       if (arbitro.fase === "parada" && !arbitro.parada?.arrumada) return null;
       return this.partida.comABola;
@@ -272,6 +352,18 @@ export class Regente {
     return recebe && !recebe.fora && recebe.time === dono?.time && longe(recebe) < 16
       ? recebe
       : null;
+  }
+  /** Quem está na mão da pessoa agora. */
+  private naMao(): Jogador3 | null {
+    const { jogo } = this.partida;
+    const j = jogo.jogadores[jogo.controle?.cursor ?? -1];
+    return j && j.ativo && !j.fora ? j : null;
+  }
+  /** O anel no chão, embaixo de quem a pessoa controla. */
+  private marcaNoChao(): { x: number; y: number } | null {
+    const j = this.quemTemNome() && this.naMao();
+    const c = j && this.tela.corpo(j.i);
+    return c?.presente ? { x: c.x, y: c.y } : null;
   }
   /** O nome em cima do jogador, e onde ele fica na tela (em fração da largura e da altura). */
   nomeNaTela(cena: Cena3D): { j: Jogador3; x: number; y: number } | null {

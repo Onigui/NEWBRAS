@@ -24,11 +24,23 @@ import { Mapas } from "../partida/Mapas";
 import { NotasAoVivo } from "../partida/NotasAoVivo";
 import { Estatisticas, LanceALance } from "../partida/Resumo";
 import { mudarPreferencias, preferencias, usePreferencias } from "../opcoes/preferencias";
+import { sons } from "../sons/sons";
 import { useSonsDaPartida } from "../sons/useSonsDaPartida";
 import { aquecer3D, Cena3D } from "./cena3d";
+import type { Apito } from "./apito3d";
 import type { Placa } from "./placas3d";
 import { Trocas } from "./Trocas";
-import { Regente, type Aspecto, type Camera, type Momento } from "./regente";
+import { Regente, type Aspecto, type Camera, type Extras, type Momento } from "./regente";
+import { LeitorDoControle } from "./controle3d";
+
+const APITO: Record<Apito, () => void> = {
+  saiu: () => sons.apitoSaiu(),
+  marcou: () => sons.apitoMarcou(),
+  penalti: () => sons.apitoPenalti(),
+  autoriza: () => sons.apitoAutoriza(),
+  saida: () => sons.apito(),
+  gol: () => sons.apitoGol(),
+};
 
 /** Quanto os botões ficam na tela depois do último movimento do mouse (ms). */
 const SOME = 2600;
@@ -77,6 +89,8 @@ export interface PropsDaTelaCheia {
   ambiente?: Ambiente | null;
   /** A entrada em campo, o intervalo e o fim de jogo (sem isto, vale a opção da pessoa). */
   cenas?: boolean;
+  /** A página de teste: controlar os jogadores e gravar a partida. */
+  extras?: Extras;
 }
 
 export function TelaCheia({
@@ -90,6 +104,7 @@ export function TelaCheia({
   filme = false,
   ambiente = null,
   cenas,
+  extras,
 }: PropsDaTelaCheia) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const escuro = useRef<HTMLDivElement>(null);
@@ -97,7 +112,8 @@ export function TelaCheia({
   const caixa = useRef<HTMLDivElement>(null);
   const prefs = usePreferencias();
   const comCenas = cenas ?? (!filme && prefs.cenas25d && !prefs.menosMovimento);
-  const [regente] = useState(() => new Regente(opcoes, aspecto, humano, comCenas));
+  const [regente] = useState(() => new Regente(opcoes, aspecto, humano, comCenas, extras));
+  const forca = useRef<HTMLDivElement>(null);
   useSyncExternalStore(regente.ouvir, regente.lerVersao);
   const { partida } = regente;
   const [pronta, setPronta] = useState(false);
@@ -137,6 +153,11 @@ export function TelaCheia({
           preferencias().nomeNaBola ? regente.nomeNaTela(cena) : null,
           times,
         );
+      const f = regente.forca;
+      if (forca.current) {
+        forca.current.style.opacity = f === null ? "0" : "1";
+        (forca.current.firstElementChild as HTMLElement).style.width = `${(f ?? 0) * 100}%`;
+      }
     };
     void aquecer3D().then(() => {
       if (!vivo) return;
@@ -177,6 +198,7 @@ export function TelaCheia({
       vivo = false;
       cancelAnimationFrame(pedido);
       removeEventListener("resize", caber);
+      regente.descartar();
       cena.descartar();
     };
     // A cena nasce uma vez por partida.
@@ -215,7 +237,9 @@ export function TelaCheia({
     partida.terminada,
     humano,
     0,
+    true,
   );
+  useEffect(() => regente.ouvirJuiz((a) => APITO[a]()), [regente]);
 
   // ---------- os botões que somem
 
@@ -285,6 +309,8 @@ export function TelaCheia({
       }
       if (regente.momento || regente.decisao) return;
       const k = e.key.toLowerCase();
+      // Com um time na mão, as letras do controle são do controle.
+      if (partida.jogo.controle && LeitorDoControle.usa(k)) return;
       if (k === "m") mudarPreferencias({ sons: !prefs.sons });
       else if (k === "o") setOpcoesAbertas(true);
       else if (k === "c") regente.trocarCamera();
@@ -297,6 +323,22 @@ export function TelaCheia({
     };
     addEventListener("keydown", tecla);
     return () => removeEventListener("keydown", tecla);
+  });
+
+  // Os botões do controle que são da tela: pausar, pular o que está passando e seguir adiante.
+  useEffect(() => {
+    return regente.ouvirBotoes((a) => {
+      if (regente.pulando || confirma || opcoesAbertas || regente.decisao) return;
+      if (naCena) return regente.pularCena();
+      if (regente.noReplay) return regente.pularReplay();
+      if (regente.comemorando) return regente.pularComemoracao();
+      if (a !== "pausar") return;
+      if (regente.momento === "fim") return;
+      if (regente.momento) seguir();
+      else if (painel) fechar();
+      else regente.pausar();
+      mostrar();
+    });
   });
 
   return (
@@ -326,6 +368,15 @@ export function TelaCheia({
           <span className="mt-0.5 h-0 w-0 border-x-[5px] border-t-[6px] border-x-transparent" />
         </div>
       </div>
+      {partida.jogo.controle && (
+        <div
+          ref={forca}
+          className="pointer-events-none absolute bottom-16 left-1/2 h-2.5 w-52 -translate-x-1/2 overflow-hidden rounded-sm bg-placar/85 opacity-0"
+          aria-hidden
+        >
+          <div className="h-full bg-canarinho" />
+        </div>
+      )}
       {prefs.video.mostrarFps && (
         <p
           ref={contador}
@@ -436,6 +487,7 @@ export function TelaCheia({
             {t("Números")}
           </BotaoDoCampo>
           <BotaoDoCampo onClick={() => setConfirma("pular")}>{t("Pular partida")}</BotaoDoCampo>
+          {regente.gravador && <SalvarGravacao regente={regente} noCampo />}
         </div>
       </div>
 
@@ -448,9 +500,12 @@ export function TelaCheia({
           onAba={setAba}
           rodape={
             regente.momento === "fim" ? (
-              <Botao variante="primario" onClick={onSair}>
-                {rotuloSair}
-              </Botao>
+              <>
+                {regente.gravador && <SalvarGravacao regente={regente} />}
+                <Botao variante="primario" onClick={onSair}>
+                  {rotuloSair}
+                </Botao>
+              </>
             ) : regente.momento ? (
               <>
                 <Botao onClick={() => setConfirma("pular")}>{t("Pular partida")}</Botao>
@@ -557,6 +612,31 @@ export function TelaCheia({
         <p className="text-suave">{t("A partida usa a tela deitada.")}</p>
       </div>
     </div>
+  );
+}
+
+/** Baixa a partida gravada, com os lances que a pessoa marcou. */
+function SalvarGravacao({ regente, noCampo }: { regente: Regente; noCampo?: boolean }) {
+  const [salvou, setSalvou] = useState(false);
+  const salvar = () => {
+    const texto = regente.gravacao();
+    if (!texto) return;
+    const url = URL.createObjectURL(new Blob([texto], { type: "application/json" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `craque-gravacao-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    setSalvou(true);
+  };
+  const n = regente.gravador?.marcas.length ?? 0;
+  const nome = salvou
+    ? t("Gravação salva em Downloads")
+    : t("Salvar gravação ({n} marcados)", { n });
+  return noCampo ? (
+    <BotaoDoCampo onClick={salvar}>{nome}</BotaoDoCampo>
+  ) : (
+    <Botao onClick={salvar}>{nome}</Botao>
   );
 }
 

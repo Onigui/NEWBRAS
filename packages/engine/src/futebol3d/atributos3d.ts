@@ -41,6 +41,8 @@ export interface NotasDoCorpo {
   folego: number;
   recuperacao: number;
   reflexo: number;
+  /** Mão do goleiro: segurar a bola e, quando não dá, mandar para onde ninguém aproveita. */
+  maos: number;
   saida: number;
 }
 
@@ -55,8 +57,13 @@ export function notasDe(d: Detalhes, goleiro: boolean, esp: Especialidades): Not
   const mais = (e: Especialidade, x: number) => Math.min(1.12, x + 0.05 * (esp[e] ?? 0));
   const g = goleiro ? 45 : 50;
   return {
-    velocidade: goleiro ? 0.35 : mais("velocista", m(["pique", 1])),
-    arranque: goleiro ? 0.5 : mais("explosao", m(["aceleracao", 0.8], ["agilidade", 0.2])),
+    // O goleiro não é velocista, mas o mais solto do elenco arranca bem nos primeiros passos.
+    velocidade: goleiro
+      ? 0.25 + 0.3 * m(["elasticidade", 0.6], ["saida", 0.4])
+      : mais("velocista", m(["pique", 1])),
+    arranque: goleiro
+      ? 0.35 + 0.55 * m(["elasticidade", 0.7], ["reflexo", 0.3])
+      : mais("explosao", m(["aceleracao", 0.8], ["agilidade", 0.2])),
     agilidade: goleiro ? deNota(n("elasticidade", 60)) : m(["agilidade", 0.7], ["equilibrio", 0.3]),
     tecnica: goleiro ? 0.25 : m(["controle", 0.65], ["drible", 0.35]),
     drible: goleiro ? 0.1 : m(["drible", 0.7], ["agilidade", 0.3]),
@@ -83,6 +90,9 @@ export function notasDe(d: Detalhes, goleiro: boolean, esp: Especialidades): Not
     folego: mais("incansavel", m(["folego", 1])),
     recuperacao: mais("incansavel", m(["recuperacao", 1])),
     reflexo: goleiro ? mais("paredao", m(["reflexo", 0.8], ["encaixe", 0.2])) : 0.1,
+    maos: goleiro
+      ? mais("maosSeguras", m(["encaixe", 0.65], ["reflexo", 0.2], ["elasticidade", 0.15]))
+      : 0.1,
     saida: goleiro ? mais("goleiroDeSaida", deNota(n("saida", 60))) : 0,
   };
 }

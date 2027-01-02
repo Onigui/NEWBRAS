@@ -449,6 +449,16 @@ export const sons = {
   },
   /** Falta e impedimento: um apito curto e mais baixo. */
   apitoFalta: () => apitar(0, 0.18, 0.55),
+  /** A bola saiu (lateral, escanteio, tiro de meta): um toque curto. */
+  apitoSaiu: () => apitar(0, 0.22, 0.6),
+  /** O juiz marcou alguma coisa (falta, mão, impedimento): seco e forte. */
+  apitoMarcou: () => apitar(0, 0.34, 1),
+  /** Pênalti: longo, apontando a marca. */
+  apitoPenalti: () => apitar(0, 0.95, 1.15),
+  /** Autorizou a cobrança: um toque firme. */
+  apitoAutoriza: () => apitar(0, 0.26, 0.8),
+  /** Gol: o apito comprido, com o braço para o meio do campo. */
+  apitoGol: () => apitar(0, 0.8, 1),
   /** Cartão: o apito da falta, forte; no vermelho, o "uuuh" de reprovação. */
   cartao: (vermelho = false) => {
     apitar(0, 0.28, 1.15);
