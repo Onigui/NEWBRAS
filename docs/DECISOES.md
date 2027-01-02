@@ -4913,6 +4913,29 @@ Somam-se ao desenho de 10/12/2026 (o time da história no online). Nada é feito
 - **Apito do juiz** (`apito3d.ts`): quando a bola sai, na falta, no pênalti, no gol e em toda autorização. Os sons ainda são os de agora; a troca por sons melhores continua planejada.
 - **Bateria de estilos e formações** (`pnpm estilos`, `docs/ESTILOS.md`): não existia, e foi por isso que a pressão alta passou despercebida.
 
+### A resposta do controle (pedidos do dono, 02/01/2027, de madrugada)
+
+O dono jogou o modo de controle com tudo no máximo: "eu estou controlando os jogadores, mas não sinto ainda que estou de verdade". As gravações dele confirmaram em números.
+
+| Defeito na partida dele         | Causa                                                                           | Antes                | Agora (tudo em 99)                        |
+| ------------------------------- | ------------------------------------------------------------------------------- | -------------------- | ----------------------------------------- |
+| Passe que nunca sai             | a ordem vencia antes de o corpo achar um gesto inteiro                          | 30 de 87             | a ordem espera a bola e sempre sai        |
+| Passe e chute demoram           | esperava a passada certa                                                        | 0,5 s, até 1,3 s     | perto de 0,2 s                            |
+| Bola vai para outro lugar       | o motor trocava o passe por um "melhor", ou mirava um companheiro longe do rumo |                      | vai para onde a alavanca aponta           |
+| Curva travada                   | o giro com a bola era limitado pelo que a máquina acha seguro                   | corpo torto em 29%   | 90° em 0,3 s; meia-volta em 0,4 a 0,6 s   |
+| Com a bola fica lento           | teto fixo de velocidade com a bola para todos                                   | 62% do pique         | 99% no melhor; o limitado perde uns 12%   |
+| Jogo age sozinho                | o motor escolhia cabeceio, jogada de efeito e saída do goleiro                  |                      | só o que a pessoa pede                    |
+| Trocar de jogador escolhe longe | contava quem chega primeiro                                                     | 2º ao 10º mais perto | o mais perto; de novo, o segundo; e volta |
+
+- **Os atributos continuam valendo**: agilidade muda quanto o corpo vira, acelera e freia; técnica muda de quanto em quanto tempo ele toca na bola e quanto perde de velocidade com ela. O 99 é o teto da fluidez, não o padrão.
+- **Alavanca direita**: sem a bola, passa para o jogador daquele lado de quem está na mão (como no FIFA); com a bola, joga na frente naquele rumo.
+- **Jogar na frente e arrancar**: dois toques no correr (como no PES) ou a alavanca direita (como no FC). Quem conduz corre solto até alcançá-la, e um adversário pode chegar antes.
+- **Goleiro**: recuou, é a pessoa quem joga com ele, com o pé ou com a mão (A lança, B e X chutam longe, Y põe no chão). Ela tem uns 6 s com a bola nas mãos; depois a máquina repõe.
+- **Bola parada nossa**: falta, escanteio, lateral, tiro de meta e pênalti são cobrados pela pessoa. Uma seta no chão mostra a mira. O juiz espera 14 s depois do apito.
+- **Bola parada deles**: ela escolhe e posiciona quem quiser, e cada um fica onde foi deixado, dentro da distância da regra.
+- **Pênalti**: a alavanca escolhe o canto, batendo e defendendo. Solta, a máquina escolhe.
+- **Câmera da bola parada** (`aberta3d.ts`): com o controle na mão ela não muda de lado. Abre com a área inteira e acompanha a bola depois da batida.
+
 ### Plantel, formação e menus com o 3D (pedido do dono, 26/12/2026, para conversar depois)
 
 - **O jogo inteiro reflete a partida em 3D:** plantel, formação e menus mudam de visual, agora que os jogadores existem em 3D.

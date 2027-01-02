@@ -2708,7 +2708,8 @@ export class Cabeca {
       return true;
     }
     // O lado errado é o espelho da bola; se ela vai no meio, ele pula para um dos cantos.
-    const chega = b.prever(Math.min(0.6, Math.abs((LINHA - Math.abs(b.p.x)) / (b.v.x || 1)))).y;
+    const falta = Math.min(0.6, Math.abs((LINHA - Math.abs(b.p.x)) / (b.v.x || 1)));
+    const chega = b.prever(falta).y;
     const fora = p.lado ? p.lado * 2.4 : Math.abs(chega) < 1 ? (j.i % 2 ? 2.4 : -2.4) : 0;
     const errado = p.palpite === "errado";
     const jeito = errado
@@ -2722,8 +2723,12 @@ export class Cabeca {
           filtro: (k) => !!k.deita || Math.abs(chega) < 1.3,
         });
     if (jeito) c.executar(jeito);
-    // Para o lado errado, ou para o certo sem alcançar: ele se atira do mesmo jeito.
-    else if (!this.atirarSe(j, errado ? fora || -chega : chega, errado ? 0.7 : b.prever(0.4).z))
+    // Para o lado errado ele se atira na hora. Para o certo, vai chegando enquanto ainda dá para pegar, e no
+    // fim se atira mesmo sem alcançar.
+    else if (
+      !(errado || falta < 0.2) ||
+      !this.atirarSe(j, errado ? fora || -chega : chega, errado ? 0.7 : b.prever(falta).z)
+    )
       c.irPara(
         { x: c.x, y: limita(errado ? fora || -chega : chega, -TRAVE, TRAVE) },
         0.55 + 0.3 * j.notas.reflexo,

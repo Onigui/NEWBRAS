@@ -599,6 +599,7 @@ export class Cena3D {
     this.seta.visible = !!q.mira;
     if (q.mira) {
       this.seta.position.set(q.mira.x, q.mira.y, 0.05);
+      this.seta.scale.setScalar(1.8);
       this.seta.rotation.z = Math.atan2(-Math.cos(q.mira.rumo), Math.sin(q.mira.rumo));
     }
     this.anel.visible = !!q.marca;
