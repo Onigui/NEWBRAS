@@ -1762,6 +1762,18 @@ export class Jogo3D {
     const n = j.notas;
     const aperto = this.pressao(c, j.time);
     const i = j.intencao;
+    // O companheiro que rouba ou corta no chão domina e entrega a jogada para a pessoa: não a decide por ela.
+    const { controle } = this;
+    if (
+      controle?.time === j.time &&
+      controle.cursor !== j.i &&
+      (i?.tipo === "passe" || i?.tipo === "chute") &&
+      b.p.z < 0.6 &&
+      !this.arbitro.parada
+    ) {
+      this.levarBola(j, i, aperto);
+      return;
+    }
     if (tipo === "bote" && onde.z < 1.2 && antes && antes.time !== j.time) {
       // Um contra um: quem dribla bem tira a bola na hora do bote, e o outro passa no vazio.
       const dribla = comEsp(antes, antes.notas.drible, "drible", j);

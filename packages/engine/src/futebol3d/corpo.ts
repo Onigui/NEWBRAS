@@ -214,10 +214,12 @@ export class Corpo {
   atento = false;
   /**
    * O quanto ele é solto (0 a 1,35). O craque ágil arranca, freia e vira como se não pesasse; até o bom
-   * jogador isso quase não aparece, e no comum não existe.
+   * jogador isso quase não aparece, e no comum não existe. Quem está na mão da pessoa responde mais: entre
+   * o olho dela e o botão já se perde um tempo que a máquina não perde.
    */
   private get solto(): number {
-    return limita((this.fisico.agil - 0.55) / 0.45, 0, 1) ** 1.3 + (this.atento ? 0.35 : 0);
+    const agil = limita((this.fisico.agil - 0.55) / 0.45, 0, 1) ** 1.3;
+    return this.atento ? agil + 0.35 : 0.5 * agil;
   }
 
   constructor(readonly fisico: Fisico) {

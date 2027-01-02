@@ -49,7 +49,7 @@ export type RegistroDoControle =
 /** Quanto tempo segurando o botão enche a barra de força (s). */
 const ENCHE = 0.8;
 /** A ordem que não saiu neste tempo, com a bola no pé, é esquecida (s). */
-const ESQUECE = 1.2;
+const ESQUECE = 1.5;
 /** Com a bola ainda a caminho, a ordem espera por ela (s). */
 const ESPERA_A_BOLA = 3.5;
 /** Abaixo disto a alavanca está solta. */
@@ -275,7 +275,8 @@ export class Controle {
     if (g.posse === this.time) {
       // Com a bola, o cursor é de quem está com ela, ou de quem vai receber: o goleiro também.
       this.donoVisto = -1;
-      const vai = this.jogador(g.destinatario);
+      // (Quem conduz depois de um passe já não está passando para ninguém.)
+      const vai = g.ultimoToque === "toque" ? undefined : this.jogador(g.destinatario);
       const dono = this.jogador(g.ultimo);
       const perto = dono && dist(dono.corpo, g.bola.p);
       const comEle =
