@@ -122,7 +122,7 @@ describe("partida com corpo: os atributos valem", () => {
   }, 90000);
 
   it("pênalti: o goleiro adivinha o lado (às vezes erra), e batedor e goleiro bons fazem diferença", () => {
-    const bater = (batedor: number, goleiro: number, n = 50) => {
+    const bater = (batedor: number, goleiro: number, n = 110) => {
       let gols = 0;
       let errou = 0;
       for (let k = 0; k < n; k++) {
@@ -147,7 +147,7 @@ describe("partida com corpo: os atributos valem", () => {
     expect(craque.gols).toBeGreaterThan(0.65);
     expect(craque.errou).toBeGreaterThan(0.2);
     expect(bater(0.5, 0.1).gols).toBeGreaterThan(bater(0.5, 0.98).gols + 0.1);
-  }, 90000);
+  }, 180_000);
 
   it("escanteio: a bola não vai sempre no mesmo lugar nem no mesmo jogador", () => {
     const alvos = new Set<number>();
