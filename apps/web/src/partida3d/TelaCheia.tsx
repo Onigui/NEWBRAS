@@ -18,6 +18,8 @@ import type { Ambiente } from "./materia3d";
 import { Compasso } from "./video3d";
 import { OpcoesDeVideo } from "../opcoes/OpcoesDeVideo";
 import { locale, t } from "@newbras/textos";
+import { IconeDaEspecialidade } from "../components/IconeDaEspecialidade";
+import { especialidadesEmOrdem } from "../components/SeloDeEspecialidades";
 import { Botao } from "../editor/ui";
 import { Comando } from "../partida/Comando";
 import { Mapas } from "../partida/Mapas";
@@ -30,7 +32,14 @@ import { aquecer3D, Cena3D } from "./cena3d";
 import type { Apito } from "./apito3d";
 import type { Placa } from "./placas3d";
 import { Trocas } from "./Trocas";
-import { Regente, type Aspecto, type Camera, type Extras, type Momento } from "./regente";
+import {
+  Regente,
+  type Aspecto,
+  type Camera,
+  type Extras,
+  type HabilidadeNaTela,
+  type Momento,
+} from "./regente";
 import { LeitorDoControle } from "./controle3d";
 
 const APITO: Record<Apito, () => void> = {
@@ -114,6 +123,8 @@ export function TelaCheia({
   const comCenas = cenas ?? (!filme && prefs.cenas25d && !prefs.menosMovimento);
   const [regente] = useState(() => new Regente(opcoes, aspecto, humano, comCenas, extras));
   const forca = useRef<HTMLDivElement>(null);
+  const [habilidades, setHabilidades] = useState<HabilidadeNaTela[]>([]);
+  const lugares = useRef(new Map<string, HTMLDivElement>());
   useSyncExternalStore(regente.ouvir, regente.lerVersao);
   const { partida } = regente;
   const [pronta, setPronta] = useState(false);
@@ -144,6 +155,7 @@ export function TelaCheia({
     addEventListener("resize", caber);
     let vivo = true;
     let pedido = 0;
+    let mostrando = "";
     const quadro = (dt: number) => {
       const preto = regente.quadro(dt, cena);
       if (escuro.current) escuro.current.style.opacity = preto.toFixed(2);
@@ -153,6 +165,16 @@ export function TelaCheia({
           preferencias().nomeNaBola ? regente.nomeNaTela(cena) : null,
           times,
         );
+      const usadas = preferencias().especialidadesNaPartida ? regente.habilidadesNaTela(cena) : [];
+      for (const h of usadas) {
+        const el = lugares.current.get(h.chave);
+        if (el) el.style.transform = lugarDaHabilidade(h);
+      }
+      const quais = usadas.map((h) => h.chave).join();
+      if (quais !== mostrando) {
+        mostrando = quais;
+        setHabilidades(usadas);
+      }
       const f = regente.forca;
       if (forca.current) {
         forca.current.style.opacity = f === null ? "0" : "1";
@@ -367,6 +389,23 @@ export function TelaCheia({
           <span className="rounded-[3px] bg-placar/85 px-1.5 py-0.5 font-placar text-sm font-bold leading-none whitespace-nowrap [@media(max-height:480px)]:text-xs" />
           <span className="mt-0.5 h-0 w-0 border-x-[5px] border-t-[6px] border-x-transparent" />
         </div>
+        {habilidades.map((h) => (
+          <div
+            key={h.chave}
+            ref={(el) => {
+              if (el) lugares.current.set(h.chave, el);
+              else lugares.current.delete(h.chave);
+            }}
+            className="absolute left-0 top-0"
+            style={{ transform: lugarDaHabilidade(h) }}
+          >
+            <IconeDaEspecialidade
+              qual={h.qual}
+              nivel={h.nivel}
+              className="habilidade-surge h-9 w-9 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)] [@media(max-height:480px)]:h-7 [@media(max-height:480px)]:w-7"
+            />
+          </div>
+        ))}
       </div>
       {partida.jogo.controle && (
         <div
@@ -770,6 +809,10 @@ function porNome(el: HTMLElement, em: ReturnType<Regente["nomeNaTela"]>, times: 
   seta.style.borderTopColor = times[j.time ? "fora" : "casa"].cores[0];
 }
 
+/** Em cima da cabeça, e acima do nome de quem o tem na tela. */
+const lugarDaHabilidade = (h: HabilidadeNaTela) =>
+  `translate(${(h.x * innerWidth).toFixed(1)}px, ${(h.y * innerHeight).toFixed(1)}px) translate(-50%, -100%) translateY(${h.comNome ? -28 : 0}px)`;
+
 function ComABola({ regente, times }: { regente: Regente; times: Times }) {
   const j = regente.comABola;
   if (!j) return null;
@@ -787,6 +830,11 @@ function ComABola({ regente, times }: { regente: Regente; times: Times }) {
           </span>
           <span className="font-bold">{j.nome}</span>
           {j.amarelos > 0 && <span className="h-3 w-2 rounded-[1px] bg-[#f5d020]" />}
+          <span className="flex self-center">
+            {especialidadesEmOrdem(j.esp).map(([e, n]) => (
+              <IconeDaEspecialidade key={e} qual={e} nivel={n} className="h-6 w-6" />
+            ))}
+          </span>
         </p>
         <span className="mt-1.5 block h-1 w-28 overflow-hidden rounded bg-white/15">
           <span

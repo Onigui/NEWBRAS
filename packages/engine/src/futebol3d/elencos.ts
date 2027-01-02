@@ -90,17 +90,21 @@ export function timePerfeito(
   nomes?: readonly string[],
 ): TimePartida {
   const time = timeDeExibicao(nome, 99, formacao, tatica, undefined, nomes);
-  const tudo = <T>(chaves: readonly string[]) =>
-    Object.fromEntries(chaves.map((k) => [k, 99])) as T;
   return {
     ...time,
-    jogadores: time.jogadores.map((j) => ({
-      ...j,
-      forca: 99,
-      atributos: tudo<Atributos>(Object.keys(j.atributos)),
-      detalhes: tudo<Detalhes>(TODOS_OS_DETALHES),
-      especialidades: {},
-      humor: "normal",
-    })),
+    jogadores: noMaximo(time.jogadores.map((j) => ({ ...j, especialidades: {} }))),
   };
+}
+
+/** Os mesmos jogadores com todos os atributos em 99 e o humor normal. As especialidades ficam as de cada um. */
+export function noMaximo(jogadores: readonly JogadorPartida[]): JogadorPartida[] {
+  const tudo = <T>(chaves: readonly string[]) =>
+    Object.fromEntries(chaves.map((k) => [k, 99])) as T;
+  return jogadores.map((j) => ({
+    ...j,
+    forca: 99,
+    atributos: tudo<Atributos>(Object.keys(j.atributos)),
+    detalhes: tudo<Detalhes>(TODOS_OS_DETALHES),
+    humor: "normal",
+  }));
 }

@@ -256,6 +256,10 @@ export class JogoNaTela {
     const autor =
       arbitro.fase === "gol" && g.t - arbitro.faseEm > 0.9 ? arbitro.autorDoGol : this.quemCaiu();
     this.olhando = autor;
+    const arma =
+      arbitro.fase === "jogo" &&
+      (g.t - g.pancadaEm < 0.08 || g.jogadores.some((j) => j.armaEm >= 0));
+    this.aproxima += ((arma ? 1 : 0) - this.aproxima) * (1 - Math.exp(-dt * (arma ? 9 : 7)));
     return {
       corpos: this.corpos,
       trio: this.trioNaTela,
@@ -270,6 +274,7 @@ export class JogoNaTela {
       // Na hora do cartão a câmera vai no juiz; no impedimento, na bandeira.
       autor: this.trioNaTela[this.trio.emCena] ?? this.corpos[autor] ?? null,
       camera,
+      aproxima: this.aproxima,
       corta,
       preto: this.acende,
       tomada: camera === "tv" ? this.tomada() : null,
@@ -279,6 +284,7 @@ export class JogoNaTela {
   private readonly falta = new CameraDaFalta();
   private readonly aberta = new CameraAberta();
   private cortou = false;
+  private aproxima = 0;
   private olhando = -1;
   private visto = 0;
 

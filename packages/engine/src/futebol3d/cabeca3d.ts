@@ -696,7 +696,16 @@ export class Cabeca {
         ansia *
         (1 - 0.94 * caminho) *
         (1 + 0.6 * cresce);
-      opcao(x, { tipo: "chute", alvo: this.ondeChutar(j, p) });
+      // De longe, com tempo para armar a perna, quem tem a bomba solta a pancada.
+      const pancada =
+        d > 17 &&
+        n.potencia + 0.1 * nivel(j, "bomba") > 0.85 &&
+        !v.deles.some((o) => Math.hypot(o.x - p.x, o.y - p.y) < 3.2);
+      opcao(x, {
+        tipo: "chute",
+        alvo: this.ondeChutar(j, p),
+        ...(pancada && { jeito: "super" as const }),
+      });
     }
     // Passar: quanto vale lá, vezes a chance de chegar, menos o preço de perder no caminho. Ele
     // imagina a bola rolando e quem chegaria antes (veja `passe3d.ts`).
@@ -1174,10 +1183,11 @@ export class Cabeca {
     if (o.tipo === "afastar") return { tipo: "afastar", rumo: o.rumo };
     if (o.tipo === "chutar") {
       const alvo = this.ondeChutar(j, g.q(j.time, j.corpo));
-      if (o.lado) alvo.y = o.lado * (TRAVE - 0.45 - 0.5 * (1 - j.notas.chute));
+      const canto = o.jeito === "colocado" ? 0.24 : 0.45;
+      if (o.lado) alvo.y = o.lado * (TRAVE - canto - 0.5 * (1 - j.notas.chute));
       const f = o.forca;
       if (f !== undefined) alvo.z = f < 0.3 ? 0.35 : f < 0.6 ? 1.1 : f < 0.88 ? 1.9 : 3.3;
-      return { tipo: "chute", alvo };
+      return { tipo: "chute", alvo, ...(o.jeito && { jeito: o.jeito }) };
     }
     const v = this.visao(j.time);
     // A força escolhe entre quem está perto e quem está longe no mesmo rumo.
@@ -2478,7 +2488,10 @@ export class Cabeca {
   private leOCorpo(j: Jogador3, bate: Jogador3): number {
     const n = bate.notas;
     const le = 0.5 + 0.42 * j.notas.reflexo + 0.12 * j.notas.posicao;
-    return limita(le - 0.42 * n.chute - 0.14 * n.frieza, 0.12, 0.85);
+    // O colocado engana: o corpo aberto esconde o canto até a bola sair.
+    const i = bate.intencao;
+    const esconde = i?.tipo === "chute" && i.jeito === "colocado" ? 0.5 * n.tecnica : 0;
+    return limita(le - 0.42 * n.chute - 0.14 * n.frieza - esconde, 0.06, 0.85);
   }
 
   /** Pode pegar com a mão: dentro da área, e não é recuo nem lateral do companheiro. */
@@ -2528,7 +2541,10 @@ export class Cabeca {
         // Reage depois de ver a bola sair.
         const leu = this.leu[j.time];
         const certo = leu.certo && Math.abs(leu.golpe - g.ultimoEm * 20) < 4;
-        if (g.t - g.ultimoEm < (certo ? 0.01 : 0.1 + 0.27 * (1 - ref))) return c.parar(b.p);
+        // (A bola com efeito começa indo para fora: ele só acredita nela um instante depois.)
+        const engana = certo ? 0 : 0.003 * Math.abs(b.curva);
+        if (g.t - g.ultimoEm < (certo ? 0.01 : 0.1 + 0.27 * (1 - ref) + engana))
+          return c.parar(b.p);
         const passa = Math.max(0, (eu.x - b.p.x * s) / v.x);
         const la = noQuadro(b.prever(passa));
         if (this.comAMao(j, b.prever(passa)) || t < 0.6) {
@@ -3213,6 +3229,7 @@ export class Cabeca {
                   ? mistura(1.2, 2.15, forca)
                   : mistura(0.2, 2.1, limita(forca * 1.2, 0, 1)),
           },
+          ...(porCima && o.tipo === "chutar" && o.jeito === "super" && { jeito: "super" }),
         };
         return;
       }

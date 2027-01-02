@@ -2,6 +2,7 @@
  * Quem rege a partida em tela cheia: anda com o jogo no tempo dele, pausa, pula o resto, guarda as
  * placas e avisa a tela só quando algo que ela mostra mudou. O jogo só tem uma velocidade, a de verdade.
  */
+import type { Especialidade, NivelEspecialidade } from "@newbras/data";
 import { capitaoEmCampo } from "@newbras/engine";
 import type { Evento, LadoCampo, LetraDoPlano, OpcoesPartida } from "@newbras/engine";
 import {
@@ -44,6 +45,20 @@ export interface Extras {
   controlar?: boolean;
   /** Guarda tudo o que acontece, para rever depois os lances que a pessoa marcar. */
   gravar?: boolean;
+}
+
+/** Quanto tempo o desenho da especialidade fica em cima da cabeça (s). */
+const HABILIDADE_NA_TELA = 1.6;
+
+export interface HabilidadeNaTela {
+  chave: string;
+  qual: Especialidade;
+  nivel: NivelEspecialidade;
+  /** Em fração da largura e da altura. */
+  x: number;
+  y: number;
+  /** O nome dele também está na tela: o desenho vai por cima. */
+  comNome: boolean;
 }
 
 export class Regente {
@@ -384,6 +399,31 @@ export class Regente {
     // (A cena conta o campo a partir do canto.)
     const p = cena.naTela(corpo.x + LINHA, corpo.y + LATERAL, j.corpo.fisico.altura + 0.35);
     return p && { j, x: p[0], y: p[1] };
+  }
+
+  /** Quem acabou de usar uma especialidade, e onde o desenho dela vai na tela. */
+  habilidadesNaTela(cena: Cena3D): HabilidadeNaTela[] {
+    const { jogo } = this.partida;
+    if (this.cena || this.pulando || this.momento || this.noReplay || jogo.arbitro.disputa)
+      return [];
+    const r: HabilidadeNaTela[] = [];
+    for (const j of jogo.jogadores) {
+      const h = j.habilidade;
+      if (!h || j.fora || jogo.t - h.em > HABILIDADE_NA_TELA) continue;
+      const corpo = this.tela.corpo(j.i);
+      if (!corpo?.presente) continue;
+      const p = cena.naTela(corpo.x + LINHA, corpo.y + LATERAL, j.corpo.fisico.altura + 0.35);
+      if (p)
+        r.push({
+          chave: `${j.i}-${h.em.toFixed(2)}`,
+          qual: h.qual,
+          nivel: h.nivel as NivelEspecialidade,
+          x: p[0],
+          y: p[1],
+          comNome: this.quemTemNome() === j,
+        });
+    }
+    return r;
   }
 
   /** Os capitães de agora (casa e fora): a braçadeira passa para outro na troca e na expulsão. */

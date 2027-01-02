@@ -6,13 +6,16 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  escalacaoAutomatica,
   ESTILOS_PRONTOS,
   taticaDoEstilo,
   type EstiloPronto,
+  type JogadorPartida,
   type LadoCampo,
   type OpcoesPartida,
+  type TimePartida,
 } from "@newbras/engine";
-import { timeDeExibicao, timePerfeito } from "@newbras/engine/futebol3d";
+import { noMaximo } from "@newbras/engine/futebol3d";
 import { t } from "@newbras/textos";
 import { IDEIA_DO_ESTILO, NOME_DO_ESTILO } from "../components/PainelDeTatica";
 import { Botao, Campo, estiloCampo } from "../editor/ui";
@@ -30,23 +33,28 @@ import { aparenciaDe } from "../partida3d/aparencia3d";
 import type { Uniforme } from "../partida3d/jogador3d";
 import { LeitorDoControle } from "../partida3d/controle3d";
 import { entrarEmTelaCheia, TelaCheia, type PropsDaTelaCheia } from "../partida3d/TelaCheia";
+import times from "./times.json";
 import "../styles.css";
 
 const url = new URLSearchParams(location.search);
-const NOMES = { casa: "Rubro", fora: "Celeste" } as const;
-/** Nomes inventados, na ordem do elenco de exibição (o banco no fim). */
-const ELENCOS = {
-  casa: `Beto Farias, Tonho, Cássio Lopes, Durval, Índio Paiva, Marcão, Jonas Reis, Pedrinho,
-    Vavá Moreira, Lipe, Dudu Prates, Zé Raio, Romildo, Canela, Neném, Gilmar Sá, Rubão, Ditinho,
-    Anselmo, Quirino, Tico Sales, Adão`,
-  fora: `Osvaldo, Nilo Bastos, Fabinho Luz, Teixeira, Ademar, Bruno Cruz, Salomão, Kiko Neves,
-    Wesley Prado, Raí Amaral, Edinho, Toninho Bala, Maicon Leal, Josué, Pipoca, Hélio, Baiano,
-    Caio Rocha, Severino, Alemão, Neto Ramos, Gegê`,
-} as const;
-const nomesDe = (lado: LadoCampo) => ELENCOS[lado].split(",").map((n) => n.trim());
+/** O Madrid Blanco e o Barcelona Azulgrana do nosso banco (`packages/banco/scripts/times-de-teste.ts`). */
+const DADOS = times as unknown as Record<
+  LadoCampo,
+  {
+    nome: string;
+    sigla: string;
+    cores: { primaria: string; secundaria: string };
+    jogadores: JogadorPartida[];
+  }
+>;
+const NOMES = { casa: DADOS.casa.nome, fora: DADOS.fora.nome };
+const coresDe = (lado: LadoCampo): [string, string] => [
+  DADOS[lado].cores.primaria,
+  DADOS[lado].cores.secundaria,
+];
 const TIMES: PropsDaTelaCheia["times"] = {
-  casa: { sigla: "RUB", cores: ["#c8262d", "#1d1d22"] },
-  fora: { sigla: "CEL", cores: ["#f1efe8", "#2359b4"] },
+  casa: { sigla: DADOS.casa.sigla, cores: coresDe("casa") },
+  fora: { sigla: DADOS.fora.sigla, cores: coresDe("fora") },
 };
 const uniforme = (lado: LadoCampo, goleiro: boolean): Uniforme => {
   const fora = lado === "fora";
@@ -56,14 +64,9 @@ const uniforme = (lado: LadoCampo, goleiro: boolean): Uniforme => {
     return { camisa: g, detalhe: e, calcao: e, meias: g, numero: "#f4f0e8", estilo: "lisa" };
   }
   const [camisa, detalhe] = TIMES[lado].cores;
-  return {
-    camisa,
-    detalhe,
-    calcao: detalhe,
-    meias: camisa,
-    numero: fora ? detalhe : "#f4f0e8",
-    estilo: fora ? "listras" : "lisa",
-  };
+  return fora
+    ? { camisa, detalhe, calcao: detalhe, meias: detalhe, numero: "#f4c430", estilo: "listras" }
+    : { camisa, detalhe, calcao: camisa, meias: camisa, numero: "#1d1d22", estilo: "lisa" };
 };
 const ASPECTO: PropsDaTelaCheia["aspecto"] = {
   uniforme,
@@ -77,7 +80,7 @@ interface Escolhas {
   casa: EstiloPronto;
   fora: EstiloPronto;
   mataMata: boolean;
-  /** Os dois times com tudo no máximo: o que sair ruim é defeito do jogo. */
+  /** Todos com tudo no máximo (cada um com as especialidades dele): o que sair ruim é defeito do jogo. */
   perfeitos: boolean;
   /** Sem escolha, sai no sorteio. */
   hora: Hora | null;
@@ -89,24 +92,18 @@ const doEndereco = (chave: string): EstiloPronto =>
   ESTILOS_PRONTOS.find((e) => e === url.get(chave)) ?? "equilibrado";
 
 function montar(e: Escolhas, semente: string): OpcoesPartida {
-  const time = (lado: LadoCampo) => ({
-    ...(e.perfeitos
-      ? timePerfeito(
-          NOMES[lado],
-          lado === "casa" ? "4-3-3" : "4-4-2",
-          taticaDoEstilo(e[lado]),
-          nomesDe(lado),
-        )
-      : timeDeExibicao(
-          NOMES[lado],
-          78,
-          lado === "casa" ? "4-3-3" : "4-4-2",
-          taticaDoEstilo(e[lado]),
-          lado === "casa" ? 11 : 9,
-          nomesDe(lado),
-        )),
-    cpu: e.humano !== lado,
-  });
+  const time = (lado: LadoCampo): TimePartida => {
+    const { nome } = DADOS[lado];
+    const jogadores = e.perfeitos ? noMaximo(DADOS[lado].jogadores) : DADOS[lado].jogadores;
+    return {
+      id: nome,
+      nome,
+      jogadores,
+      escalacao: escalacaoAutomatica(DADOS[lado].jogadores, "4-3-3"),
+      tatica: taticaDoEstilo(e[lado]),
+      cpu: e.humano !== lado,
+    };
+  };
   return {
     semente,
     casa: time("casa"),
@@ -132,7 +129,7 @@ function Preparar({ onComecar }: { onComecar: (e: Escolhas) => void }) {
     casa: doEndereco("casa"),
     fora: doEndereco("fora"),
     mataMata: false,
-    perfeitos: true,
+    perfeitos: false,
     hora: horaDoEndereco(),
     tempo: tempoDoEndereco(),
   });
@@ -158,7 +155,7 @@ function Preparar({ onComecar }: { onComecar: (e: Escolhas) => void }) {
         <h1 className="font-placar text-4xl font-black leading-none">{t("Teste da partida")}</h1>
         <p className="mt-2 text-suave">
           {t(
-            "Dois times inventados, para jogar a partida nova do começo ao fim. A partida ocupa a tela inteira e dura uns 10 minutos.",
+            "Os nossos dois gigantes da Espanha, para jogar a partida nova do começo ao fim. A partida ocupa a tela inteira e dura uns 10 minutos.",
           )}
         </p>
       </div>
@@ -187,8 +184,8 @@ function Preparar({ onComecar }: { onComecar: (e: Escolhas) => void }) {
         <div className="flex flex-wrap gap-1.5" role="radiogroup">
           {(
             [
+              [false, t("Como eles são")],
               [true, t("Tudo no máximo")],
-              [false, t("Times normais, com um craque")],
             ] as const
           ).map(([perfeitos, nome]) => (
             <button
@@ -206,9 +203,9 @@ function Preparar({ onComecar }: { onComecar: (e: Escolhas) => void }) {
         <p className="mt-1.5 text-xs text-suave">
           {e.perfeitos
             ? t(
-                "Todos os atributos em 99, sem sorte do dia: o que sair ruim aqui é defeito do jogo, não do jogador.",
+                "Todos os atributos em 99, sem sorte do dia e cada um com as especialidades dele: o que sair ruim aqui é defeito do jogo, não do jogador.",
               )
-            : t("Força 78, com o humor e o dia de cada um valendo.")}
+            : t("Cada um com os atributos e as especialidades dele, e o dia de cada um valendo.")}
         </p>
       </fieldset>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -305,6 +302,9 @@ const BOTOES_DO_CONTROLE: readonly [string, string, string, string][] = [
     t("Trocar para o mais perto da bola (de novo: o segundo)"),
   ],
   ["R2 (RT)", "C", t("Bola colada no pé"), ""],
+  [t("L1 + R1 + chute"), "Q + E + D", t("Superchute: demora mais e sai muito mais forte"), ""],
+  [t("L1 + chute"), "Q + D", t("Cavadinha, por cima do goleiro"), ""],
+  [t("R2 + chute"), "C + D", t("Chute colocado, com curva"), ""],
   ["L2 (LT)", "Z", t("Junto com o passe: passe manual"), ""],
   [t("Share ou o touchpad"), "Enter", t("Marcar um lance errado"), t("Marcar um lance errado")],
   ["Options", t("Espaço"), t("Pausar"), t("Pausar")],

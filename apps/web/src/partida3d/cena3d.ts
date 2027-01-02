@@ -90,6 +90,8 @@ export interface CenaPronta {
   /** Quem a câmera procura depois do gol. */
   autor: CorpoNaTela | null;
   camera: "tv" | "alto" | "campo";
+  /** Quanto a câmera da TV chega perto de quem arma o superchute (0 a 1). */
+  aproxima?: number;
   /** Os jogadores foram postos em outro lugar: corta a cena. */
   corta: boolean;
   tomada?: Tomada | null;
@@ -734,7 +736,7 @@ export class Cena3D {
       this.sol.position.set(x - 46, y - 34, 36);
       return;
     }
-    if (!this.volta) this.abrir(this.aberturaDaTv);
+    if (!this.volta) this.abrir(this.aberturaDaTv * (1 - 0.24 * (q.aproxima ?? 0)));
     if (q.tomada) {
       const { olho, alvo } = q.tomada;
       const k = 1 - Math.exp(-dt * 9);

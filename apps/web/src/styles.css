@@ -69,7 +69,33 @@ body {
 .noticia-chegando {
   animation: chegar-noticia 0.3s ease-out;
 }
+/* A especialidade que pesou no lance surge em cima da cabeça do jogador e some. */
+@keyframes habilidade-surge {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  12% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+  22%,
+  80% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+.habilidade-surge {
+  animation: habilidade-surge 1.6s ease-out both;
+}
 @media (prefers-reduced-motion: reduce) {
+  .habilidade-surge {
+    animation: none;
+  }
   .folha-virando,
   .noticia-chegando {
     animation: none;

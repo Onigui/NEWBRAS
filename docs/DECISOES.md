@@ -4940,6 +4940,29 @@ O dono jogou o modo de controle com tudo no máximo: "eu estou controlando os jo
 - **Câmera da bola parada** (`aberta3d.ts`): com o controle na mão ela não muda de lado. Abre com a área inteira e acompanha a bola depois da batida. Com o goleiro repondo, mostra até o meio do campo.
 - **Falta fazer**: cara a cara com o goleiro, com os dois em 95, o atacante marca perto de 1 em cada 4. Já era assim desde que os goleiros ficaram mais rápidos; o pedido é que o atacante leve vantagem. Faltam a cavadinha e o drible no goleiro. A máquina também ainda não joga a bola na frente para arrancar.
 
+### Especialidades à vista, superchute e os times do teste (pedidos do dono, 02/01/2027, de madrugada)
+
+**Ícone em cima da cabeça.** No FC, a marca do PlayStyle aparece em cima do jogador quando ele a usa. As nossas 31 especialidades já pesavam nas contas da partida nova, mas nada aparecia, e os times do teste quase não as tinham (com "tudo no máximo", nenhuma).
+
+- Cada especialidade tem um desenho próprio, num losango da cor do nível: bronze, prata ou ouro (`IconeDaEspecialidade.tsx`).
+- Ele surge por 1,6 s em cima de quem usou a especialidade num lance, dos dois times (`habilidade3d.ts`). Se o rival a anula, não aparece.
+- As de corpo (velocista, explosão, incansável) só contam com a bola ou no pé a pé com quem a tem, e uma vez a cada 18 s por jogador. Dá perto de 125 por partida, uma a cada 4 a 5 segundos.
+- O cartão de quem está com a bola mostra todas as que ele tem. A opção "especialidades na partida" desliga tudo.
+
+**Três chutes no controle.** As combinações partem do FC 26 (superchute em L1 + R1) e do PES 2013 (cavadinha em L1, colocado em R2).
+
+| Chute      | Botões          | O que muda                                                                               | Especialidade  |
+| ---------- | --------------- | ---------------------------------------------------------------------------------------- | -------------- |
+| Superchute | L1 + R1 + chute | arma a perna por uns 0,3 s a mais, sai 30% a 40% mais forte; a câmera chega perto        | Bomba          |
+| Cavadinha  | L1 + chute      | a bola mais rápida que passa por cima do goleiro e ainda cai no gol; boa quando ele saiu | nenhuma        |
+| Colocado   | R2 + chute      | menos força, curva e canto fechado; o goleiro lê pior o corpo de quem bate               | Chute colocado |
+
+- Medido a 16 m, sem marcador, com batedor e goleiro em 99: normal 40% de gol, superchute 60%, colocado 32%, cavadinha 37%. Com os dois em 80: 47%, 60%, 60% e 22%.
+- Armar o superchute custa tempo: com o goleiro ou um zagueiro em cima, ele perde a bola antes de bater.
+- A máquina também usa o superchute, de longe e com espaço, se tem potência; e a cavadinha, se tem frieza e técnica.
+
+**Times do teste.** Saíram os dois times inventados. Entraram o Madrid Blanco e o Barcelona Azulgrana do nosso banco, com os nomes do jogo (`packages/banco/scripts/times-de-teste.ts` grava o arquivo). O padrão agora é "Como eles são"; "Tudo no máximo" continua, com as especialidades de cada um.
+
 ### Plantel, formação e menus com o 3D (pedido do dono, 26/12/2026, para conversar depois)
 
 - **O jogo inteiro reflete a partida em 3D:** plantel, formação e menus mudam de visual, agora que os jogadores existem em 3D.
