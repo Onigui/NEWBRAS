@@ -16,7 +16,7 @@
  * com os mesmos comandos dá a mesma partida, e é assim que uma partida jogada é revista lance a lance.
  */
 import { PASSO } from "./bola";
-import type { Jogador3, Jogo3D, Lado, Ordem } from "./jogo3d";
+import type { JeitoDoChute, Jogador3, Jogo3D, Lado, Ordem } from "./jogo3d";
 import { dist, doRumo, limita, rumoDe, volta, type V2 } from "./vetor";
 
 export const BOTOES = [
@@ -75,7 +75,11 @@ export class Controle {
   private dx = 0;
   private dy = 0;
   private proximo: readonly [number, number, number, number, number] = NADA;
-  private carrega: { botao: BotaoDoControle; desde: number } | null = null;
+  private carrega: {
+    botao: BotaoDoControle;
+    desde: number;
+    jeito?: JeitoDoChute | undefined;
+  } | null = null;
   private pendente: { ordem: Ordem; em: number; de: number; noPeEm: number } | null = null;
   private trocouEm = -9;
   private correuEm = -9;
@@ -155,6 +159,9 @@ export class Controle {
     this.verPendente(j);
     for (const q of g.doTime(this.time)) if (q.i !== this.cursor) q.ordem = null;
     if (j) j.ordem = this.pendente?.ordem ?? this.conducao(j);
+    // Desistiu do superchute, ou perdeu a bola armando: a perna abaixa.
+    for (const q of g.doTime(this.time))
+      if (q.ordem?.tipo !== "chutar" || q.ordem.jeito !== "super") q.armaEm = -9;
   }
 
   /** A nossa bola (no pé, a caminho, ou parada para a gente cobrar). */
@@ -203,6 +210,8 @@ export class Controle {
       return;
     }
     const forca = this.forca ?? 0;
+    // Os botões do jeito valem se apertados em qualquer momento enquanto a barra enche.
+    c.jeito = this.jeitoDoChute ?? c.jeito;
     if (this.apertado(c.botao) && forca < 1) return;
     this.carrega = null;
     const j = this.jogador(this.cursor);
@@ -211,7 +220,12 @@ export class Controle {
     const rumo = a?.rumo ?? j.corpo.frente;
     const ordem: Ordem =
       c.botao === "chute"
-        ? { tipo: "chutar", forca, lado: a && Math.abs(this.y) > 35 ? Math.sign(this.y) : 0 }
+        ? {
+            tipo: "chutar",
+            forca,
+            lado: a && Math.abs(this.y) > 35 ? Math.sign(this.y) : 0,
+            ...(c.jeito && { jeito: c.jeito }),
+          }
         : {
             tipo: "passar",
             rumo,
@@ -221,6 +235,12 @@ export class Controle {
             manual: this.apertado("manual"),
           };
     this.pendente = { ordem, em: g.t, de: j.i, noPeEm: -1 };
+  }
+
+  /** L1 e R1 juntos: superchute. Só L1: cavadinha. Só R2 (especial): colocado. */
+  private get jeitoDoChute(): JeitoDoChute | undefined {
+    if (this.apertado("troca")) return this.apertado("correr") ? "super" : "cavado";
+    return this.apertado("especial") ? "colocado" : undefined;
   }
 
   /** Sem botão de chutar, a alavanca leva a bola; solta, ele para com ela no pé. */
@@ -264,7 +284,8 @@ export class Controle {
           else if (gol) this.por(gol.i);
         return;
       }
-      if (pediu || toque) this.trocar(toque);
+      // (Armando o superchute da falta, o L1 não troca ninguém.)
+      if ((pediu && !this.apertado("correr")) || toque) this.trocar(toque);
       else if (!atual || (atual.goleiro && parada.cobrador !== atual.i))
         this.por(parada.time === this.time ? parada.cobrador : (this.maisPertos()[0]?.i ?? -1));
       return;

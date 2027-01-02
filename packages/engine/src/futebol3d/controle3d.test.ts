@@ -5,6 +5,7 @@ import { Bancada } from "./bancada3d";
 import { BOTOES, Controle, type BotaoDoControle } from "./controle3d";
 import { timeDeExibicao } from "./elencos";
 import { GravadorDaPartida, reviver } from "./gravacao3d";
+import type { Jogador3 } from "./jogo3d";
 import { Partida3D } from "./oficial3d";
 import { dist } from "./vetor";
 
@@ -127,6 +128,52 @@ describe("o time na mão da pessoa", () => {
     const v = b.q(b.g.bola.v);
     expect(v.y).toBeGreaterThan(4);
     expect(Math.abs(v.x)).toBeLessThan(v.y * 0.35);
+  });
+
+  /** Chuta de `x` com estes botões junto, e diz quando saiu, com que força e a que altura passou no goleiro. */
+  function chutar(x: number, ...junto: BotaoDoControle[]) {
+    const { b, m, mandar } = livre(x, 2, 90);
+    mandar(1, 0);
+    b.rodar(0.5, () => undefined);
+    mandar(0.7, 0.7, "chute", ...junto);
+    b.rodar(0.3, () => undefined);
+    mandar(0.7, 0.7);
+    const t0 = b.g.t;
+    b.rodar(2, () => (b.g.ultimo === m.i && b.g.ultimoToque === "chute") || undefined);
+    const { x: vx, y: vy } = b.g.bola.v;
+    const r = { b, m, espera: b.g.t - t0, forca: Math.hypot(vx, vy), alto: 0 };
+    b.rodar(1, () => void (r.alto = Math.max(r.alto, b.g.bola.p.z)));
+    return r;
+  }
+
+  it("L1 e R1 com o chute: o superchute demora mais e sai muito mais forte", () => {
+    const normal = chutar(30);
+    const pancada = chutar(30, "troca", "correr");
+    expect(pancada.forca).toBeGreaterThan(normal.forca * 1.2);
+    expect(pancada.espera).toBeGreaterThan(normal.espera + 0.15);
+    expect(pancada.espera).toBeLessThan(0.9);
+  });
+
+  it("L1 com o chute: a cavadinha sobe por cima do goleiro, devagar", () => {
+    const cavada = chutar(36, "troca");
+    expect(cavada.alto).toBeGreaterThan(2.6);
+    expect(cavada.forca).toBeLessThan(chutar(36).forca * 0.7);
+  });
+
+  it("a especialidade usada no lance fica anotada, com o nível, e quem não a tem não mostra nada", () => {
+    const com = (esp: Jogador3["esp"]) => {
+      const { b, m, mandar } = livre(28, 2, 90);
+      m.esp = esp;
+      mandar(1, 0);
+      b.rodar(0.5, () => undefined);
+      mandar(0.7, 0.7, "chute", "troca", "correr");
+      b.rodar(0.3, () => undefined);
+      mandar(0.7, 0.7);
+      b.rodar(2, () => (b.g.ultimo === m.i && b.g.ultimoToque === "chute") || undefined);
+      return m.habilidade;
+    };
+    expect(com({ bomba: 3 })).toMatchObject({ qual: "bomba", nivel: 3 });
+    expect(com({})).toBeNull();
   });
 
   it("dois toques no correr jogam a bola na frente, e ele arranca atrás dela", () => {
